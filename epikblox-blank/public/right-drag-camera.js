@@ -5,10 +5,10 @@ export function attachRightDragCamera(canvas,camera,controls) {
   const options={capture:true,signal:controller.signal};
   const doc=canvas.ownerDocument,view=doc.defaultView;
   const offset=new Vector3(),orbit=new Spherical();
-  let held=false,hadLock=false,pointerId=null,lastX=0,lastY=0;
+  let held=false,hadLock=false,pointerId=null,lastX=0,lastY=0,lockSource=null;
 
   function stop() {
-    hadLock=false;
+    hadLock=false;lockSource=null;
     if(!held)return;
     held=false;
     if(pointerId!==null&&canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);
@@ -19,7 +19,7 @@ export function attachRightDragCamera(canvas,camera,controls) {
 
   canvas.addEventListener('pointerdown',event=>{
     if(event.pointerType!=='mouse'||event.button!==2||!controls.enabled)return;
-    event.preventDefault();event.stopImmediatePropagation();
+    event.stopImmediatePropagation();
     held=true;pointerId=event.pointerId;lastX=event.clientX;lastY=event.clientY;
     canvas.setPointerCapture(pointerId);
     controls.dispatchEvent({type:'start'});
@@ -42,8 +42,16 @@ export function attachRightDragCamera(canvas,camera,controls) {
     camera.position.copy(controls.target).add(offset.setFromSpherical(orbit));
     controls.update();
   }
-  view.addEventListener('pointermove',event=>{if(doc.pointerLockElement!==canvas)move(event);},options);
-  view.addEventListener('mousemove',event=>{if(doc.pointerLockElement===canvas)move(event);},options);
+  function onMove(type,event) {
+    if(doc.pointerLockElement===canvas) {
+      if(!event.movementX&&!event.movementY)return;
+      lockSource=lockSource||type;
+      if(lockSource!==type)return;
+    } else if(type!=='pointermove')return;
+    move(event);
+  }
+  view.addEventListener('pointermove',event=>onMove('pointermove',event),options);
+  view.addEventListener('mousemove',event=>onMove('mousemove',event),options);
 
   view.addEventListener('pointerup',event=>{if(event.button===2)stop();},options);
   view.addEventListener('mouseup',event=>{if(event.button===2)stop();},options);
@@ -53,6 +61,7 @@ export function attachRightDragCamera(canvas,camera,controls) {
   doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stop();},options);
   doc.addEventListener('pointerlockchange',()=>{
     const locked=doc.pointerLockElement===canvas;
+    lockSource=null;
     if(locked&&!held)doc.exitPointerLock();
     else if(hadLock&&!locked)stop();
     hadLock=locked&&held;

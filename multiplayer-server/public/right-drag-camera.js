@@ -19,7 +19,7 @@ export function attachRightDragCamera(canvas,camera,controls) {
 
   canvas.addEventListener('pointerdown',event=>{
     if(event.pointerType!=='mouse'||event.button!==2||!controls.enabled)return;
-    event.preventDefault();event.stopImmediatePropagation();
+    event.stopImmediatePropagation();
     held=true;pointerId=event.pointerId;lastX=event.clientX;lastY=event.clientY;
     canvas.setPointerCapture(pointerId);
     controls.dispatchEvent({type:'start'});
