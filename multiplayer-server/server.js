@@ -24,12 +24,19 @@ const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState==
 
 await R.init();
 
-const map=JSON.parse(
-  await readFile(new URL('./map.json',import.meta.url),'utf8')
-);
-
-const physics=new Physics(R,map);
-const combat=new Combat(physics,players,broadcast);
+const rooms=new Map();
+for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json']]) {
+  const map=JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'));
+  map.gameId=id;
+  const room={id,map,players:new Map()};
+  room.physics=new Physics(R,map);
+  room.broadcast=(message,except)=>{
+    const text=JSON.stringify(message);
+    for(const p of room.players.values())if(p!==except)send(p.socket,text);
+  };
+  room.combat=new Combat(room.physics,room.players,room.broadcast);
+  rooms.set(id,room);
+}
 
 const parts=[
   'head','torso','leftarm','rightarm','leftleg','rightleg'
@@ -74,7 +81,8 @@ function verify(token,requirePortable=false) {
      !data.name||
      data.name.length>40||
      typeof data.jti!=='string'||
-     usedTickets.has(data.jti)) {
+     usedTickets.has(data.jti)||
+     !rooms.has(data.gameId||'crossroads')) {
     throw new Error();
   }
 
@@ -92,6 +100,7 @@ function verify(token,requirePortable=false) {
 
   return {
     id:data.sub,
+    gameId:data.gameId||'crossroads',
     name:data.name,
     material:materialFor(data.name,data.material),
     colors
@@ -111,22 +120,14 @@ function send(socket,message) {
   );
 }
 
-function broadcast(message,except) {
-  const text=JSON.stringify(message);
-
-  for(const player of players.values()) {
-    if(player!==except)send(player.socket,text);
-  }
-}
-
 function publicPlayer(player) {
   return {
     id:player.id,
     name:player.name,
     colors:player.colors,
     material:player.material,
-    ...combat.status(player),
-    ...physics.snapshot(player.actor)
+    ...player.room.combat.status(player),
+    ...player.room.physics.snapshot(player.actor)
   };
 }
 
@@ -160,7 +161,9 @@ const server=http.createServer((request,response)=>{
           portable:1,
           accounts:'cloudflare',
           website:origin,
-          map:'Crossroads'
+          map:'Crossroads',
+          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:room.players.size,tools:room.map.tools||[1,2,3,4]})),
+          release:'classic-places-v1'
         }
       : {error:'Not found'}
   ));
@@ -190,7 +193,7 @@ server.on('upgrade',(request,socket,head)=>{
 });
 
 wss.on('connection',(socket,requirePortable)=>{
-  let player=null,count=0,period=Date.now();
+  let player=null,room=null,physics=null,combat=null,broadcast=null,count=0,period=Date.now();
   socket.alive=true;
 
   const timeout=setTimeout(()=>{
@@ -222,15 +225,24 @@ wss.on('connection',(socket,requirePortable)=>{
       if(!player) {
         if(data.type!=='join')throw new Error();
 
-        if(data.version!==VERSION) {
+        if(data.version!==VERSION&&data.version!==8) {
           socket.close(4002,'Refresh the game for the new version');
           return;
         }
 
         const identity=verify(data.token,requirePortable);
-        const previous=players.get(identity.id);
+        room=rooms.get(identity.gameId);
+        ({physics,combat,broadcast}=room);
+        if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
+        let previous=players.get(identity.id);
+        if(previous&&previous.room!==room) {
+          previous.socket.close(4001,'Account opened in another game');
+          previous.room.broadcast({type:'leave',id:previous.id});
+          previous.room.players.delete(previous.id);previous.room.physics.remove(previous.id);
+          players.delete(previous.id);previous=null;
+        }
 
-        if(!previous&&players.size>=24) {
+        if(!previous&&room.players.size>=24) {
           socket.close(1013,'Server full');
           return;
         }
@@ -245,21 +257,23 @@ wss.on('connection',(socket,requirePortable)=>{
           player.lastInput=now;player.disconnectedUntil=0;
         } else {
           player={
-            ...identity,socket,actor:physics.add(identity.id),queue:[],
+            ...identity,room,socket,actor:physics.add(identity.id),queue:[],
             held:{x:0,z:0,j:false},lastReceived:0,lastInput:now,disconnectedUntil:0
           };
           combat.add(player);
         }
 
         players.set(player.id,player);
+        room.players.set(player.id,player);
         clearTimeout(timeout);
 
         send(socket,{
           type:'welcome',
-          version:VERSION,
+          gameId:room.id,
+          version:data.version,
           id:player.id,
           world:combat.snapshot(),
-          players:connectedPlayers().map(publicPlayer)
+          players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
         });
 
         broadcast({
@@ -337,12 +351,17 @@ const tick=setInterval(()=>{
 
   for(const [id,player] of players) {
     if(player.disconnectedUntil&&Date.now()>=player.disconnectedUntil) {
-      players.delete(id);physics.remove(id);
+      players.delete(id);player.room.players.delete(id);player.room.physics.remove(id);
     }
   }
 
   while(remaining>=STEP) {
-    for(const player of players.values()) {
+    remaining-=STEP;
+    ticks++;
+    for(const room of rooms.values()) {
+    if(!room.players.size)continue;
+    const {physics,combat,broadcast}=room;
+    for(const player of room.players.values()) {
       const frame=player.queue.shift();
 
       if(frame) {
@@ -367,7 +386,6 @@ const tick=setInterval(()=>{
 
     physics.step();
     combat.tick();
-    remaining-=STEP;
 
     for(const sound of physics.events) {
       if(!['jump','fall'].includes(sound.name))continue;
@@ -379,15 +397,17 @@ const tick=setInterval(()=>{
       });
     }
 
-    if(++ticks%3===0) {
+    if(ticks%3===0) {
       broadcast({
         type:'world',
         epoch:combat.epoch,
         clockHour:combat.clockHour(),
+        hint:combat.place.hint(),
         parts:ticks%6===0?physics.parts.snapshot():[],
         projectiles:ticks%6===0?[...combat.projectiles.values()].map(p=>combat.projectileState(p)):undefined,
-        players:connectedPlayers().map(publicPlayer)
+        players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
       });
+    }
     }
   }
 },8);
@@ -425,5 +445,5 @@ process.on('SIGTERM',()=>{
 server.listen(
   Number(process.env.PORT)||10000,
   '0.0.0.0',
-  ()=>console.log('EpikBlox Crossroads multiplayer is ready.')
+  ()=>console.log('EpikBlox multiplayer rooms service is ready.')
 );

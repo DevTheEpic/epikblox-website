@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {TOOL_GRIPS} from './weapon-grips.js?v=2';
+import {TOOL_GRIPS} from './weapon-grips.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export async function createCombatView({scene,physics,listener,getActor,environment}) {
@@ -20,15 +20,27 @@ export async function createCombatView({scene,physics,listener,getActor,environm
   const ballMaterial=new T.MeshPhongMaterial({color:superballModel.color,shininess:35,specular:0x777777,
     envMap:environment,reflectivity:superballModel.reflectance});
   const ball=new T.Mesh(ballGeometry,ballMaterial);ball.name=superballModel.name;ball.castShadow=true;ball.receiveShadow=true;weapons.push(ball);
+  for(const [name,file] of [['timebomb','bombtex.png'],['PaintballGun','PaintballGunTex128.png'],['trowel','TrowelTexture.png']]) {
+    const response=await fetch('/assets/2008/'+name+'.json');
+    if(!response.ok)throw new Error('Could not load '+name);
+    const data=await response.json(),geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));
+    geometry.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2));
+    const map=await textures.loadAsync('/assets/2008/'+file);map.colorSpace=T.SRGBColorSpace;
+    const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({map,shininess:28}));mesh.castShadow=true;weapons.push(mesh);
+  }
+  // HopperBins are cursor tools in the original engine: they have no held Handle.
+  for(let i=0;i<3;i++)weapons.push(new T.Group());
   const ballMaterials=new Map();
   function ballColor(color){if(!ballMaterials.has(color)){const m=ballMaterial.clone();m.color.set(color);ballMaterials.set(color,m);}return ballMaterials.get(color);}
   const sounds={};
-  const audioFiles={rocket:'RocketWhoosh.wav',explosion:'collide.wav',pellet:'SlingshotFire.wav',boing:superballModel.sound,slash:'swordslash.wav',lunge:'swordlunge.wav',equip:'unsheath.wav',death:'uuhhh.wav'};
+  const audioFiles={rocket:'RocketWhoosh.wav',explosion:'collide.wav',pellet:'SlingshotFire.wav',boing:superballModel.sound,slash:'swordslash.wav',lunge:'swordlunge.wav',equip:'unsheath.wav',death:'uuhhh.wav',paint:'paintball.wav',build:'bass.wav',tick:'clickfast.wav',moon:'Rocket-shot.wav'};
   await Promise.allSettled(Object.entries(audioFiles).map(async ([key,file])=>{
     const response=await fetch('/assets/2008/'+file);if(!response.ok)return;
     sounds[key]=await listener.context.decodeAudioData(await response.arrayBuffer());
   }));
-  const audio=new Set(),projectiles=new Map(),flashes=[],corpses=[];
+  const audio=new Set(),projectiles=new Map(),flashes=[],corpses=[],splats=[];
   const rocketGeometry=new T.BoxGeometry(1,1,4),pelletGeometry=new T.SphereGeometry(1,16,12);
   const rocketMaterial=new T.MeshPhongMaterial({color:0x0d69ff,shininess:20});
   const pelletMaterial=new T.MeshPhongMaterial({color:0xa3a2a5,shininess:12});
@@ -61,13 +73,15 @@ export async function createCombatView({scene,physics,listener,getActor,environm
   function projectile(data,instant=false) {
     let item=projectiles.get(data.id);
     if(!item) {
-      const rocket=data.kind==='rocket',superball=data.kind==='superball';
+      const rocket=data.kind==='rocket',superball=['superball','bomb','paintball'].includes(data.kind);
       const mesh=new T.Mesh(rocket?rocketGeometry:superball?ballGeometry:pelletGeometry,rocket?rocketMaterial:superball?ballColor(data.color||superballModel.color):pelletMaterial);
       mesh.receiveShadow=true;scene.add(mesh);
+      if(data.kind==='paintball')mesh.scale.setScalar(.5);
       item={mesh,p:new T.Vector3().fromArray(data.p),v:new T.Vector3().fromArray(data.v),kind:data.kind,age:0};projectiles.set(data.id,item);
       if(rocket)item.audio=sound('rocket',data.p,true);
     }
     item.p.fromArray(data.p);item.v.fromArray(data.v);item.age=0;
+    if(data.color)item.mesh.material=ballColor(data.color);
     if(instant||item.mesh.position.distanceTo(item.p)>15)item.mesh.position.copy(item.p);
   }
   function removeProjectile(id){const item=projectiles.get(id);if(!item)return;item.mesh.removeFromParent();if(item.audio){if(item.audio.isPlaying)item.audio.stop();item.audio.removeFromParent();item.audio.disconnect();audio.delete(item.audio);}projectiles.delete(id);}
@@ -126,7 +140,18 @@ export async function createCombatView({scene,physics,listener,getActor,environm
     message(data){
       const actor=getActor(data.id);
       if(data.op==='equip'){equip(actor,data.slot);if(data.slot===2)sound('equip',data.p);}
-      else if(data.op==='projectile'){projectile(data.projectile,true);if(data.projectile.kind==='pellet')sound('pellet',data.projectile.p);else if(data.projectile.kind==='superball')sound('boing',data.projectile.p);}
+      else if(data.op==='projectile'){projectile(data.projectile,true);if(data.projectile.kind==='pellet')sound('pellet',data.projectile.p);else if(data.projectile.kind==='superball')sound('boing',data.projectile.p);else if(data.projectile.kind==='paintball')sound('paint',data.projectile.p);}
+      else if(data.op==='build')sound('build',data.p);
+      else if(data.op==='moon-impact')sound('moon',data.p);
+      else if(data.op==='bomb-tick'){projectile(data.projectile,true);sound('tick',data.projectile.p);}
+      else if(data.op==='paint-splat'){
+        for(let i=0;i<3;i++) {
+          const mesh=new T.Mesh(new T.BoxGeometry(1,.4,1),new T.MeshPhongMaterial({color:data.color}));
+          mesh.position.fromArray(data.p).add(new T.Vector3(Math.random()*2-1,Math.random(),Math.random()*2-1));
+          scene.add(mesh);splats.push({mesh,age:0});
+        }
+        while(splats.length>120){const old=splats.shift();old.mesh.removeFromParent();old.mesh.geometry.dispose();old.mesh.material.dispose();}
+      }
       else if(data.op==='bounce'){projectile(data.projectile,true);if(data.sound==='boing')sound('boing',data.projectile.p);}
       else if(data.op==='remove-projectile')removeProjectile(data.id);
       else if(data.op==='sword'){actor?.swing?.(data.lunge?'ToolLunge':'ToolSlash',data.attack);sound(data.lunge?'lunge':'slash',data.p);}
@@ -138,10 +163,11 @@ export async function createCombatView({scene,physics,listener,getActor,environm
       }
     },
     update(dt){
-      for(const [id,item] of projectiles){item.age+=dt;if(item.age>8){removeProjectile(id);continue;}if(item.kind!=='rocket')item.v.y-=196.2*dt;item.p.addScaledVector(item.v,dt);item.mesh.position.copy(item.p);if(item.audio)item.audio.position.copy(item.p);if(item.v.lengthSq()>.001)item.mesh.quaternion.setFromUnitVectors(forward,item.v.clone().normalize());}
+      for(const [id,item] of projectiles){item.age+=dt;if(item.age>8){removeProjectile(id);continue;}if(item.kind!=='rocket')item.v.y-=(item.kind==='paintball'?106.2:196.2)*dt;item.p.addScaledVector(item.v,dt);item.mesh.position.copy(item.p);if(item.audio)item.audio.position.copy(item.p);if(item.v.lengthSq()>.001)item.mesh.quaternion.setFromUnitVectors(forward,item.v.clone().normalize());}
+      for(let i=splats.length-1;i>=0;i--){const s=splats[i];s.age+=dt;if(s.age>24){s.mesh.removeFromParent();s.mesh.geometry.dispose();s.mesh.material.dispose();splats.splice(i,1);}}
       for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.age+=dt;f.mesh.scale.setScalar(Math.max(.1,f.radius*Math.min(1,f.age/.18)));f.mesh.material.opacity=.7*Math.max(0,1-f.age/.4);if(f.age>.4){f.mesh.removeFromParent();f.mesh.material.dispose();flashes.splice(i,1);}}
       for(let i=corpses.length-1;i>=0;i--){const c=corpses[i];c.age+=dt;if(c.age>5){removeCorpse(c);corpses.splice(i,1);continue;}for(const {root,body} of c.items){root.position.copy(body.translation());root.quaternion.copy(body.rotation());}}
     },
-    reset(){for(const id of projectiles.keys())removeProjectile(id);for(const c of corpses)removeCorpse(c);corpses.length=0;}
+    reset(){for(const id of projectiles.keys())removeProjectile(id);for(const c of corpses)removeCorpse(c);corpses.length=0;for(const s of splats){s.mesh.removeFromParent();s.mesh.geometry.dispose();s.mesh.material.dispose();}splats.length=0;}
   };
 }

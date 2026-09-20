@@ -9,7 +9,7 @@ const output = join(root, 'dist');
 await rm(output, {recursive: true, force: true});
 await cp(join(root, 'epikblox-blank/public'), output, {recursive: true});
 
-for (const name of ['test', 'buildings']) {
+for (const name of ['test']) {
   const path = join(output, 'play', name);
   const entry = await stat(path).catch(() => null);
   if (!entry?.isFile()) continue;

@@ -1,6 +1,8 @@
 import {TOOL_GRIPS} from './weapon-grips.js';
 import {STEP} from './physics.js';
 import {choosePlayerColor} from './player-colors.js';
+import {PlaceBehaviors} from './place-behaviors.js';
+import {useBuildingTool,paintColor} from './building-tools.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -18,6 +20,8 @@ export class Combat {
     this.projectiles=new Map();this.serial=0;this.time=0;
     this.beacons=(physics.map.beacons||[]).map(ids=>({ids,until:0,height:0,healAt:0}));
     this.portals=physics.map.parts.map((p,id)=>({...p,id})).filter(p=>p.behavior==='teleporter');
+    this.tools=physics.map.tools||[1,2,3,4];this.temporary=new Map();
+    this.place=new PlaceBehaviors(this);
   }
 
   event(op,data={}) {this.broadcast({type:'combat',op,event:++this.serial,...data});}
@@ -27,20 +31,20 @@ export class Combat {
     player.health=player.maxHealth=100;player.kos=player.wipeouts=0;
     player.equipped=0;player.attack=0;player.attackName='';player.dead=false;
     player.protectedUntil=this.time+10;player.respawnAt=0;
-    player.nextUse=[0,0,0,0,0];player.lastSwing=-100;player.team=null;
+    player.nextUse=Array(11).fill(0);player.lastSwing=-100;player.team=null;player.grabbed=null;player.paintColor=null;
     player.jumpPadAt=0;player.portalAt=0;player.nextEquip=0;
   }
 
   status(player) {
     return {nameColor:player.nameColor,health:player.health,maxHealth:player.maxHealth,kos:player.kos,wipeouts:player.wipeouts,
-      equipped:player.equipped,attack:player.attack,attackName:player.attackName,
+      equipped:player.equipped,attack:player.attack,attackName:player.attackName,paintColor:player.paintColor,
       reload:Math.max(0,(player.nextUse[player.equipped]||0)-this.time),dead:player.dead,protected:this.time<player.protectedUntil,team:player.team};
   }
 
-  clockHour() {return (14+(this.clock()-this.startedAt)/6)%24;}
+  clockHour() {return this.physics.map.clockHour??(14+(this.clock()-this.startedAt)/6)%24;}
 
   snapshot() {
-    return {epoch:this.epoch,clockHour:this.clockHour(),resetIn:Math.max(0,this.nextReset-this.clock()),
+    return {epoch:this.epoch,clockHour:this.clockHour(),hint:this.place.hint(),resetIn:Math.max(0,this.nextReset-this.clock()),
       parts:this.physics.parts.snapshot(true),projectiles:[...this.projectiles.values()].map(p=>this.projectileState(p))};
   }
 
@@ -48,8 +52,9 @@ export class Combat {
     if(player.dead)return;
     if(data.op==='reset'){this.kill(player);return;}
     if(data.op==='equip') {
-      if(Number.isInteger(data.slot)&&data.slot>=0&&data.slot<=4&&this.time>=player.nextEquip) {
+      if(Number.isInteger(data.slot)&&(data.slot===0||this.tools.includes(data.slot))&&this.time>=player.nextEquip) {
         player.equipped=data.slot;player.nextEquip=this.time+.1;
+        player.grabbed=null;
         this.event('equip',{id:player.id,slot:data.slot,p:point(player.actor.body)});
       }
       return;
@@ -59,6 +64,8 @@ export class Combat {
     const slot=player.equipped;
     const lunge=slot===2&&this.time-player.lastSwing>=.12&&this.time-player.lastSwing<.3&&player.attackName==='ToolSlash';
     if(this.time<player.nextUse[slot]&&!lunge)return;
+    if(!this.tools.includes(slot))return;
+    if(useBuildingTool(this,player,data))return;
     const aim=unit(data.aim),p=point(player.actor.body);
     let origin=add(p,[0,4.2,0]);
     if(slot===2) {
@@ -91,8 +98,10 @@ export class Combat {
     if(this.projectiles.size>=96)return;
     player.nextUse[slot]=this.time+TOOL_GRIPS[slot-1].cooldown;
     const direction=aim;
-    const projectile={id:++this.serial,owner:player.id,kind:slot===1?'rocket':slot===4?'superball':'pellet',
-      p:origin,v:mul(direction,slot===1?75:slot===4?200:95),born:this.time,life:slot===1?6:slot===4?5:3,bounces:0};
+    const projectile={id:++this.serial,owner:player.id,kind:slot===1?'rocket':slot===4?'superball':slot===5?'bomb':slot===6?'paintball':'pellet',
+      p:origin,v:mul(direction,slot===1?75:slot===4?200:slot===5?0:slot===6?100:95),born:this.time,life:slot===1?6:slot===4?5:slot===6?8:3,bounces:0};
+    if(slot===5){projectile.life=3.08493;projectile.tickAt=this.time+.4;projectile.interval=.4;projectile.color='#c4281c';}
+    if(slot===6)projectile.color=paintColor();
     if(slot===4) {
       const colors=['#f5cd30','#c4281c','#0d69ac','#4b974b','#da8541','#7b2e8d','#ff98dc','#f2f3f3','#a3a2a5','#1b2a35'];
       projectile.color=colors[Math.floor(Math.random()*colors.length)];
@@ -125,7 +134,7 @@ export class Combat {
 
   respawn(player) {
     player.dead=false;player.health=player.maxHealth=100;
-    player.team=null;player.equipped=0;player.protectedUntil=this.time+10;
+    player.team=null;player.equipped=0;player.grabbed=null;player.paintColor=null;player.protectedUntil=this.time+10;
     this.physics.place(player.actor,this.physics.spawn());player.actor.revision++;
     this.event('respawn',{id:player.id});
   }
@@ -149,9 +158,15 @@ export class Combat {
 
   stepProjectile(projectile) {
     if(this.time-projectile.born>projectile.life) {
+      if(projectile.kind==='bomb')this.explode(projectile,projectile.p);
       this.projectiles.delete(projectile.id);this.event('remove-projectile',{id:projectile.id});return;
     }
-    if(projectile.kind!=='rocket')projectile.v[1]-=196.2*STEP;
+    if(projectile.kind==='bomb'&&this.time>=projectile.tickAt){
+      projectile.interval*=.9;projectile.tickAt=this.time+projectile.interval;
+      projectile.color=projectile.color==='#c4281c'?'#1b2a35':'#c4281c';
+      this.event('bomb-tick',{projectile:this.projectileState(projectile)});
+    }
+    if(projectile.kind!=='rocket')projectile.v[1]-=(projectile.kind==='paintball'?106.2:196.2)*STEP;
     const delta=mul(projectile.v,STEP),distance=length(delta),dir=unit(delta);
     const owner=this.players.get(projectile.owner)?.actor;
     const R=this.physics.R;
@@ -159,7 +174,7 @@ export class Combat {
     const superball=projectile.kind==='superball';
     const start=projectile.p;
     const travel=rocket?add(delta,mul(dir,2)):delta;
-    const shape=new R.Ball(rocket?.5:1);
+    const shape=new R.Ball(rocket||projectile.kind==='paintball'?.5:1);
     const hit=this.physics.world.castShape(vec(start),{x:0,y:0,z:0,w:1},vec(travel),shape,0,1,true,
       undefined,undefined,undefined,owner?.body,c=>!c.isSensor());
     if(hit) {
@@ -167,6 +182,17 @@ export class Combat {
       const victim=this.players.get(hit.collider?.userData?.player);
       if(rocket) {
         this.explode(projectile,at,victim?.id);this.projectiles.delete(projectile.id);
+      } else if(projectile.kind==='paintball') {
+        if(victim){this.damage(victim,2,projectile.owner);victim.paintColor=projectile.color;}
+        const id=hit.collider?.userData?.part,part=this.physics.map.parts[id];
+        if(part&&part.s.reduce((a,b)=>a*b,1)<240)this.physics.parts.paint(id,projectile.color);
+        this.event('paint-splat',{p:at,color:projectile.color});
+        this.projectiles.delete(projectile.id);this.event('remove-projectile',{id:projectile.id});
+      } else if(projectile.kind==='bomb') {
+        const n=hit.normal1,normal=unit([n.x,n.y,n.z]);
+        const dot=projectile.v.reduce((sum,v,i)=>sum+v*normal[i],0);
+        projectile.v=mul(sub(projectile.v,mul(normal,1.2*dot)),.65);
+        projectile.p=add(at,mul(normal,.05));
       } else if(superball) {
         const n=hit.normal1,normal=unit([n.x,n.y,n.z]);
         const dot=projectile.v.reduce((sum,v,i)=>sum+v*normal[i],0);
@@ -270,7 +296,9 @@ export class Combat {
 
   tick() {
     this.time=this.physics.time;
-    if(this.clock()>=this.nextReset)this.reset();
+    if(!this.physics.map.gameId||this.physics.map.gameId==='crossroads')if(this.clock()>=this.nextReset)this.reset();
+    this.place.tick();
+    for(const [id,expires] of this.temporary)if(this.time>=expires){this.physics.parts.hide(id);this.temporary.delete(id);}
     for(const p of this.players.values())if(p.dead&&this.time>=p.respawnAt)this.respawn(p);
     for(const e of this.physics.events)if(e.name==='void') {
       const p=this.players.get(e.id);if(p)this.kill(p);

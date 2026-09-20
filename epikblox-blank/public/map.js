@@ -36,6 +36,7 @@ export async function addMap(scene,map) {
   const groups=new Map();
   const meshes=[];
   const instances=new Map(), moving=new Map();
+  const originalLength=map.parts.length,dynamic=new Map();
   let partId=0;
 
   const boxes=new Map();
@@ -137,7 +138,7 @@ export async function addMap(scene,map) {
         uv.setXY(i,(u+width/2)/2,(v+height/2)/4);
       }
 
-      add(geometry,part,face===2?3:face===3?4:0);
+      add(geometry,part,part.surfaces?.[face]??(face===2?3:face===3?4:0));
     }
   }
 
@@ -181,12 +182,23 @@ export async function addMap(scene,map) {
   function write(id,item) {
     transform.compose(item.position,item.rotation,unitScale);
     for(const {mesh,instance} of instances.get(id)||[])mesh.setMatrixAt(instance,transform);
+    const mesh=dynamic.get(id);if(mesh){mesh.position.copy(item.position);mesh.quaternion.copy(item.rotation);}
   }
   return {
     meshes,
     apply(states,instant=false) {
       for(const state of states||[]) {
         const part=map.parts[state.id];if(!part)continue;
+        if(state.definition&&state.id>=originalLength&&dynamic.get(state.id)?.userData.definition!==JSON.stringify(state.definition)) {
+          const previous=dynamic.get(state.id);
+          if(previous){previous.removeFromParent();previous.geometry.dispose();previous.material.dispose();}
+          const d=state.definition;
+          const geometry=d.shape===0?new T.SphereGeometry(.5,16,12):d.shape===1?new T.BoxGeometry(1,1,1):new T.CylinderGeometry(.5,.5,1,16);
+          if(d.shape===2)geometry.rotateZ(Math.PI/2);
+          const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({color:d.color,shininess:18}));
+          mesh.scale.fromArray(d.s);mesh.position.fromArray(d.p);mesh.quaternion.fromArray(d.q);
+          mesh.receiveShadow=true;mesh.userData.definition=JSON.stringify(d);scene.add(mesh);dynamic.set(state.id,mesh);moving.delete(state.id);
+        }
         let item=moving.get(state.id);
         if(!item) {
           const position=new T.Vector3().fromArray(part.p),rotation=new T.Quaternion().fromArray(part.q);
@@ -194,6 +206,11 @@ export async function addMap(scene,map) {
         }
         item.hidden=!!state.gone;
         for(const {mesh,instance} of instances.get(state.id)||[])mesh.setVisibleAt(instance,!item.hidden);
+        const created=dynamic.get(state.id);if(created)created.visible=!item.hidden;
+        if(state.color){
+          for(const {mesh,instance} of instances.get(state.id)||[])mesh.setColorAt(instance,new T.Color(state.color));
+          created?.material.color.set(state.color);
+        }
         if(!item.hidden) {
           item.p.fromArray(state.p);item.q.fromArray(state.q).normalize();
           if(instant||item.position.distanceToSquared(item.p)>400) {
@@ -213,7 +230,10 @@ export async function addMap(scene,map) {
     reset() {
       for(const id of moving.keys())for(const {mesh,instance} of instances.get(id)||[]) {
         mesh.setMatrixAt(instance,bindMatrices[id]);mesh.setVisibleAt(instance,true);
+        mesh.setColorAt(instance,new T.Color(map.parts[id].color));
       }
+      for(const mesh of dynamic.values()){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();}
+      dynamic.clear();
       moving.clear();
     }
   };

@@ -18,7 +18,13 @@ export function getSession() {
 export async function requireUser() {
   const user = await getSession();
   if (!user.loggedIn) {
-    location.replace('/login');
+    const status=document.getElementById('status')||document.querySelector('main');
+    if(status){
+      status.hidden=false;
+      const login=document.createElement('a');login.href='/login';login.textContent='Log in';
+      const signup=document.createElement('a');signup.href='/signup';signup.textContent='create an account';
+      status.replaceChildren('Welcome to EpikBlox! ',login,' or ',signup,' to use your account. You can browse Games, Forums, and Members without signing in.');
+    }
     return null;
   }
   return user;

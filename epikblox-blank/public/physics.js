@@ -1,7 +1,7 @@
-import {PartWorld} from './part-world.js?v=2';
+import {PartWorld} from './part-world.js?v=3';
 
 export const STEP=1/60;
-export const VERSION=8;
+export const VERSION=9;
 export const MAX_STEP_HEIGHT=3.515206;
 export const WALK_SPEED=16;
 

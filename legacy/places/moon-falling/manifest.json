@@ -1,0 +1,52 @@
+{
+  "title": "OH NOES! The moon is falling!",
+  "sourceFile": "2007 - OH NOES! The moon is falling!.rbxl",
+  "sha256": "93f96f5a89284812b0e08c97b5645f87f08762fee06abd8a6d7d43334346e53c",
+  "parts": 702,
+  "scripts": [
+    {
+      "path": "Workspace/DoomSpire/RegenerateSpire1",
+      "class": "Script",
+      "disabled": false,
+      "file": "01-RegenerateSpire1.lua",
+      "sha256": "083c57c30f9b4b3adabdf16545851c1adb091002983996bebba04a6a076caa15"
+    },
+    {
+      "path": "Workspace/Moon/Moon/BodyPosition/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "02-Script.lua",
+      "sha256": "5eb328a1133fef045318fbcc567ea90f23efcffe0fffafd0fbd3d8452bcda86a"
+    },
+    {
+      "path": "Workspace/Moon/Moon/Sound",
+      "class": "Script",
+      "disabled": false,
+      "file": "03-Sound.lua",
+      "sha256": "ec67cd4fa111b72c8c08f5571a7d46cd38825f231013bf93daa9d068b7346f35"
+    },
+    {
+      "path": "Workspace/Moon/Moon/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "04-Script.lua",
+      "sha256": "65b42df104a8ebf94e031ec47a7788d52b2b0ce3889687e1d7fc2eb1f6f6d67d"
+    },
+    {
+      "path": "Workspace/Moon/MoonScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "05-MoonScript.lua",
+      "sha256": "033cd619f2ee4a4118f98baba41012997c2e31d546543a05634fa3627e3c61b3"
+    },
+    {
+      "path": "Workspace/Moon/The Regen",
+      "class": "Script",
+      "disabled": false,
+      "file": "06-The-Regen.lua",
+      "sha256": "944c4b37f9b7c420494ccc137690c453539e755c74f1a865d3782c3104b58281"
+    }
+  ],
+  "tools": [],
+  "note": "Lua is preserved verbatim after XML decoding; browser behavior is implemented in multiplayer-server/place-behaviors.js and combat.js."
+}

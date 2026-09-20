@@ -13,7 +13,7 @@ const ALPHA_KEY = "ThisKeyIsSoEpik26";
 const SESSION_COOKIE = "__Host-epikblox_session";
 const SESSION_LENGTH_SECONDS = 60 * 60 * 24 * 7;
 const PASSWORD_ITERATIONS = 100000;
-const PROTECTED_PAGES = new Set(["/", "/index.html", "/games", "/games.html"]);
+const PROTECTED_PAGES = new Set();
 const encoder = new TextEncoder();
 
 function bytesToBase64(bytes) {
@@ -546,6 +546,7 @@ const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if(/^\/(?:games|play)\/buildings(?:\/|\/index.html)?$/.test(path))return redirect("/games");
 
     if (path === "/api/portable-bridge") return handlePortableBridge(request);
 

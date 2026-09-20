@@ -20,7 +20,7 @@ test('votes persist, repeated votes count once, and changing/removing a vote adj
   const second={_id:new ObjectId()};await call(db,{person:second,vote:1});
   result=await (await call(db,{person:second})).json();assert.equal(result.score,5);assert.equal(result.myVote,1);
   result=await (await call(db,{vote:0})).json();assert.equal(result.total,1);assert.equal(result.dislikes,0);assert.equal(result.score,10);assert.equal(result.myVote,0);
-  result=await (await call(db,{game:'buildings'})).json();assert.equal(result.total,0);
+  result=await (await call(db,{game:'doomspire'})).json();assert.equal(result.total,0);
   result=await (await call(db,{person:null})).json();assert.equal(result.canVote,false);assert.equal(result.myVote,0);assert.equal(result.likes,1);
   assert.deepEqual(Object.keys(result).sort(),['canVote','dislikes','gameId','likes','myVote','score','total']);
 });

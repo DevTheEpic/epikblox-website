@@ -1,22 +1,29 @@
+import {GAMES,gameById} from './game-definitions.js';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
+import {attachRightDragCamera} from './right-drag-camera.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=3';
-import {createCombatView} from './combat-view.js?v=3';
+import {createClassicHUD} from './classic-hud.js?v=4';
+import {createCombatView} from './combat-view.js?v=4';
 import {createWorldColors} from './world-colors.js?v=1';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=8';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=9';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=8';
+import {addMap} from './map.js?v=9';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=1';
 import {createBustusOverride} from './bustus-override.js?v=3';
 
 async function main() {
+  const gameId=document.body.dataset.game||'crossroads';
+  const game=gameById(gameId);if(!game)throw new Error('Game not found.');
+  const hint=document.createElement('div');hint.id='place-hint';hint.setAttribute('role','status');
+  hint.style.cssText='position:fixed;top:0;left:22%;right:22%;text-align:center;background:#0008;color:#fff;font:14px Arial;padding:5px;pointer-events:none;z-index:10;display:none';
+  document.body.append(hint);
   const response=await fetch('/api/me',{cache:'no-store'});
   if(!response.ok)throw new Error('Could not load your account.');
 
@@ -56,7 +63,7 @@ async function main() {
   controls.mouseButtons={
     LEFT:null,
     MIDDLE:T.MOUSE.DOLLY,
-    RIGHT:T.MOUSE.ROTATE
+    RIGHT:null
   };
   controls.touches={
     ONE:T.TOUCH.ROTATE,
@@ -105,6 +112,7 @@ async function main() {
   canvas.addEventListener('lostpointercapture',stopDrag);
   canvas.addEventListener('contextmenu',event=>event.preventDefault());
   addEventListener('blur',stopDrag);
+  const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls);
 
   function resize() {
     renderer.setSize(innerWidth,innerHeight);
@@ -222,7 +230,7 @@ async function main() {
     return response.json();
   }
 
-  const mapData=await loadJSON('/map.json?v=5');
+  const mapData=await loadJSON(game.map);
   const mapView=await addMap(scene,mapData);
 
   const defaults={
@@ -580,9 +588,9 @@ async function main() {
     if(!combatView.muzzle(local,aimOrigin))return;
     aimDirection.copy(target).sub(aimOrigin).normalize();
     const muzzle=local.root.worldToLocal(aimOrigin.clone()).toArray();
-    sendTool({op:'use',aim:aimDirection.toArray(),muzzle});
+    sendTool({op:'use',aim:aimDirection.toArray(),muzzle,target:target.toArray()});
   }
-  const hud=createClassicHUD({equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
+  const hud=createClassicHUD({allowedTools:game.tools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
   const removeTapControls=attachTapControls(canvas,fire);
   function updateStatus(actor,data) {
     if(actor.dead&&!data.dead){actor.action=null;actor.state='';}
@@ -592,10 +600,11 @@ async function main() {
     actor.root.visible=!actor.dead;
     if(actor.dead) {actor.toolAction?.stop();actor.action?.stop();footsteps(actor,'Idle',0);}
     if(!actor.dead&&data.attack&&data.attack!==actor.attackId)actor.swing(data.attackName,data.attack);
-    if(actor.team!==data.team) {
+    if(actor.team!==data.team||actor.paintColor!==data.paintColor) {
+      actor.paintColor=data.paintColor||null;
       actor.team=data.team||null;
       if(!actor.material||actor.material==='normal')for(const key of ['torso','leftleg','rightleg']) {
-        actor.parts[key].material.color.set(data.team||data.colors?.[key]||defaults[key]);
+        actor.parts[key].material.color.set(data.paintColor||data.team||data.colors?.[key]||defaults[key]);
       }
     }
     roster.set(data.id,data);hud.players([...roster.values()]);
@@ -603,6 +612,7 @@ async function main() {
     else {const proxy=physics.players.get(data.id);if(proxy)physics.setDead(proxy,actor.dead);}
   }
   function worldState(data,initial=false) {
+    if(typeof data.hint==='string'){hint.textContent=data.hint;hint.style.display=data.hint?'block':'none';}
     if(Number.isFinite(data.clockHour))clockHour=data.clockHour;
     if(initial||data.epoch!==undefined&&data.epoch!==worldEpoch) {
       mapView.reset();physics.parts.reset();combatView.reset();worldEpoch=data.epoch;
@@ -728,7 +738,7 @@ async function main() {
     connecting=true;
 
     try {
-      const response=await fetch('/api/multiplayer-ticket',{
+      const response=await fetch('/api/multiplayer-ticket?game='+encodeURIComponent(gameId),{
         method:'POST',
         credentials:'same-origin',
         cache:'no-store',
@@ -778,7 +788,7 @@ async function main() {
           const now=performance.now();
 
           if(data.type==='welcome') {
-            if(data.version!==VERSION) {
+            if(data.version!==VERSION||data.gameId&&data.gameId!==gameId) {
               connection.close(4002,'Update both game and server');
               return;
             }
@@ -872,7 +882,7 @@ async function main() {
   function disconnect() {
     stopped=true;
     joined=false;
-    removeTapControls();extras.destroy();combatView.reset();
+    removeTapControls();removeRightDragCamera();extras.destroy();combatView.reset();
     clearTimeout(reconnectTimer);
 
     if(socket)socket.close();
@@ -1108,7 +1118,7 @@ async function main() {
     camera.updateMatrixWorld();
     player.visible=!local.dead&&camera.position.distanceTo(target)>0.7;
 
-    clockHour=(clockHour+dt/6)%24;
+    clockHour=mapData.clockHour??(clockHour+dt/6)%24;
     sunlightDirection.copy(classicSunDirection(clockHour));
     daylight=T.MathUtils.smoothstep(sunlightDirection.y,-.05,.3);
     lightDirection.copy(sunlightDirection).multiplyScalar(sunlightDirection.y>=0?1:-1);
@@ -1174,7 +1184,6 @@ async function main() {
   connect();
 }
 
-main().catch(console.error);
-
+main().catch(error=>{console.error(error);const notice=document.createElement('p');notice.textContent='The game could not start: '+error.message;notice.style.cssText='position:fixed;top:65px;left:12px;right:12px;background:white;color:#a00;padding:16px;z-index:30';document.body.append(notice);});
 
 

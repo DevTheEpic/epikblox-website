@@ -6,6 +6,7 @@ export class PartWorld {
   constructor(R,world,map,shape,authoritative=true) {
     this.R=R;this.world=world;this.map=map;this.shape=shape;
     this.authoritative=authoritative;
+    this.originalLength=map.parts.length;
     this.colliders=new Map();this.bodies=new Map();this.changed=new Map();
     this.dirty=new Set();this.clock=0;
     map.parts.forEach((part,id)=>this.restore(id));
@@ -93,7 +94,29 @@ export class PartWorld {
   }
 
   hide(id) {
-    this.erase(id);const state={id,gone:true};this.changed.set(id,state);this.dirty.add(id);
+    this.erase(id);const state={...this.changed.get(id),id,gone:true};this.changed.set(id,state);this.dirty.add(id);
+  }
+
+  create(part) {
+    let id=this.originalLength;
+    while(id<this.map.parts.length&&!this.changed.get(id)?.gone)id++;
+    if(id>=this.originalLength+192)return null;
+    this.map.parts[id]=structuredClone(part);this.restore(id);
+    this.changed.set(id,{id,p:part.p,q:part.q,gone:false,definition:structuredClone(part)});
+    this.dirty.add(id);return id;
+  }
+
+  paint(id,color) {
+    const part=this.map.parts[id];if(!part||this.changed.get(id)?.gone)return;
+    this.changed.set(id,{id,p:part.p,q:part.q,...this.changed.get(id),color});this.dirty.add(id);
+  }
+
+  restoreIds(ids) {
+    for(const id of ids) {
+      this.restore(id);const part=this.map.parts[id];
+      this.changed.set(id,{id,p:part.p,q:part.q,color:part.color,gone:false});this.dirty.add(id);
+    }
+    this.world.propagateModifiedBodyPositionsToColliders();
   }
 
   setKinematic(id,p,q=this.map.parts[id].q) {
@@ -106,6 +129,7 @@ export class PartWorld {
       c.userData={map:true,part:id};this.colliders.set(id,c);
       entry={id,body,awake:this.clock};this.bodies.set(id,entry);
     }
+    entry.body.setBodyType(this.R.RigidBodyType.KinematicPositionBased,true);
     entry.body.setTranslation(vec(p),true);entry.body.setNextKinematicTranslation(vec(p));
     entry.body.setRotation(quat(q),true);entry.body.setNextKinematicRotation(quat(q));
     this.dirty.add(id);
@@ -113,7 +137,11 @@ export class PartWorld {
 
   apply(states) {
     for(const state of states||[]) {
-      if(!Number.isInteger(state.id)||!this.map.parts[state.id])continue;
+      if(!Number.isInteger(state.id)||state.id<0||state.id>=this.originalLength+192)continue;
+      if(state.definition&&state.id>=this.originalLength&&JSON.stringify(this.map.parts[state.id])!==JSON.stringify(state.definition)) {
+        this.map.parts[state.id]=structuredClone(state.definition);this.restore(state.id);
+      }
+      if(!this.map.parts[state.id])continue;
       if(state.gone){this.hide(state.id);continue;}
       if(!Array.isArray(state.p)||!Array.isArray(state.q))continue;
       if(!this.colliders.has(state.id))this.restore(state.id);
@@ -142,7 +170,7 @@ export class PartWorld {
       const b=this.bodies.get(id)?.body;
       if(b) {
         const p=b.translation(),q=b.rotation();
-        this.changed.set(id,{id,p:[p.x,p.y,p.z].map(round),q:[q.x,q.y,q.z,q.w].map(round)});
+        this.changed.set(id,{...this.changed.get(id),id,p:[p.x,p.y,p.z].map(round),q:[q.x,q.y,q.z,q.w].map(round)});
       }
       const state=this.changed.get(id);if(state)out.push(state);
     }
@@ -151,7 +179,10 @@ export class PartWorld {
   }
 
   reset() {
-    for(const id of new Set([...this.bodies.keys(),...this.changed.keys()]))this.restore(id);
+    for(const id of new Set([...this.bodies.keys(),...this.changed.keys()])) {
+      if(id>=this.originalLength)this.erase(id);else this.restore(id);
+    }
+    this.map.parts.length=this.originalLength;
     this.changed.clear();this.dirty.clear();
     this.world.propagateModifiedBodyPositionsToColliders();
   }

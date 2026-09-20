@@ -1,4 +1,4 @@
-const games=new Set(['crossroads','buildings']);
+const games=new Set(['crossroads','doomspire','moon-falling']);
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 let indexed=false;
 

@@ -1,6 +1,6 @@
 import {playerColor} from './player-colors.js';
 
-export function createClassicHUD({equip,reset,resetInput}) {
+export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}) {
   const style=document.createElement('style');
   style.textContent=`
     @font-face{font-family:EpikFont;src:url('/font.ttf')}
@@ -12,8 +12,8 @@ export function createClassicHUD({equip,reset,resetInput}) {
     #classic-health{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:125px;display:flex;align-items:center;flex-direction:column;gap:5px;color:#2222ed;font-size:18px}
     #health-track{position:relative;width:11px;height:145px;background:#60606080;border:1px solid #9998}
     #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;background:#71d400;transition:height .1s}
-    #classic-tools{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
-    #classic-tools button{position:relative;width:80px;height:80px;padding:0;background:#8887;border:2px solid transparent;cursor:pointer;color:white;font:12px EpikFont,Arial,sans-serif;touch-action:manipulation}
+    #classic-tools{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;max-width:calc(100vw - 24px);overflow-x:auto}
+    #classic-tools button{position:relative;flex:0 0 68px;width:68px;height:80px;padding:0;background:#8887;border:2px solid transparent;cursor:pointer;color:white;font:12px EpikFont,Arial,sans-serif;touch-action:manipulation}
     #classic-tools button[aria-pressed=true]{border-color:#f5f500;background:#777a}#classic-tools img{display:block;object-fit:contain;width:60px;height:56px;margin:auto;image-rendering:auto;pointer-events:none}
     #classic-tools .key{position:absolute;bottom:2px;left:4px}#classic-tools .tool-name{display:block;font-size:11px}
     #classic-hud[data-touch=true] #classic-health{bottom:320px;right:14px}#classic-hud[data-touch=true] #health-track{height:85px}
@@ -29,13 +29,14 @@ export function createClassicHUD({equip,reset,resetInput}) {
   root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><nav id="classic-tools" aria-label="Tools"></nav><button id="classic-reset" type="button">Reset</button>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
-  const names=['Rocket','Sword','Slingshot','Superball'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png'];
+  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png'];
   let selection=0,dead=false;
   const resetButton=root.querySelector("#classic-reset");resetButton.addEventListener("click",()=>{if(!dead){resetInput();reset();}});
   function choose(slot){if(dead)return;selection=selection===slot?0:slot;equip(selection);paint();}
   names.forEach((name,i)=>{
-    const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
-    b.innerHTML=`<img alt="" src="/assets/2008/${icons[i]}"><span class="tool-name">${name}</span><span class="key">${i+1}</span>`;
+    if(!allowedTools.includes(i+1))return;
+    const b=document.createElement('button');b.type='button';b.dataset.slot=String(i+1);b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
+    b.innerHTML=`<img alt="" src="/assets/2008/${icons[i]}"><span class="tool-name">${name}</span><span class="key">${(i+1)%10}</span>`;
     let lastTouch=-Infinity;
     b.addEventListener('pointerdown',e=>{
       e.stopPropagation();
@@ -45,8 +46,8 @@ export function createClassicHUD({equip,reset,resetInput}) {
     });
     b.addEventListener('click',e=>{if(e.detail===0||performance.now()-lastTouch>700)choose(i+1);});tools.append(b);
   });
-  function paint(){[...tools.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(selection===i+1));b.disabled=dead;});}
-  addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const key=Number(e.key);if(key>=1&&key<=4){e.preventDefault();choose(key);}});
+  function paint(){[...tools.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(selection===Number(b.dataset.slot)));b.disabled=dead;});}
+  addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const key=e.key==='0'?10:Number(e.key);if(allowedTools.includes(key)){e.preventDefault();choose(key);}});
   let lastRoster='';
   return {
     get slot(){return selection;},

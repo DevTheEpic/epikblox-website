@@ -1,4 +1,5 @@
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
+import {gameById} from '../epikblox-blank/public/game-definitions.js';
 export async function handleMultiplayerTicket(request, env, getSignedInUser) {
   const reply = (body, status = 200) => Response.json(body, {
     status,
@@ -39,6 +40,9 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser) {
     return reply({error: 'Please log in again.'}, 401);
   }
 
+  const gameId=new URL(request.url).searchParams.get('game')||'crossroads';
+  if(!gameById(gameId))return reply({error:'Game not found.'},404);
+
   const defaults = {
     head: '#f5cd30',
     torso: '#0d69ac',
@@ -68,6 +72,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser) {
     name: user.username,
     material: materialFor(user.username,user.data?.avatarMaterial),
     colors,
+    gameId,
     aud: 'epikblox-test',
     iat: now,
     exp: now + 60,

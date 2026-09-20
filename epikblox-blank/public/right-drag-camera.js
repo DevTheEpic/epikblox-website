@@ -1,0 +1,63 @@
+import {Spherical,Vector3} from 'three';
+
+export function attachRightDragCamera(canvas,camera,controls) {
+  const controller=new AbortController();
+  const options={capture:true,signal:controller.signal};
+  const doc=canvas.ownerDocument,view=doc.defaultView;
+  const offset=new Vector3(),orbit=new Spherical();
+  let held=false,hadLock=false,pointerId=null,lastX=0,lastY=0;
+
+  function stop() {
+    hadLock=false;
+    if(!held)return;
+    held=false;
+    if(pointerId!==null&&canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);
+    pointerId=null;
+    if(doc.pointerLockElement===canvas)doc.exitPointerLock();
+    controls.dispatchEvent({type:'end'});
+  }
+
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='mouse'||event.button!==2||!controls.enabled)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    held=true;pointerId=event.pointerId;lastX=event.clientX;lastY=event.clientY;
+    canvas.setPointerCapture(pointerId);
+    controls.dispatchEvent({type:'start'});
+    try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
+  },options);
+
+  function move(event) {
+    if(!held)return;
+    if(!(event.buttons&2))return;
+    const locked=doc.pointerLockElement===canvas;
+    const dx=locked?event.movementX:event.clientX-lastX;
+    const dy=locked?event.movementY:event.clientY-lastY;
+    lastX=event.clientX;lastY=event.clientY;
+    if(!controls.enableRotate)return;
+    orbit.setFromVector3(offset.copy(camera.position).sub(controls.target));
+    const speed=2*Math.PI*controls.rotateSpeed/Math.max(1,canvas.clientHeight);
+    orbit.theta-=dx*speed;
+    orbit.phi=Math.max(controls.minPolarAngle,Math.min(controls.maxPolarAngle,orbit.phi-dy*speed));
+    orbit.makeSafe();
+    camera.position.copy(controls.target).add(offset.setFromSpherical(orbit));
+    controls.update();
+  }
+  view.addEventListener('pointermove',event=>{if(doc.pointerLockElement!==canvas)move(event);},options);
+  view.addEventListener('mousemove',event=>{if(doc.pointerLockElement===canvas)move(event);},options);
+
+  view.addEventListener('pointerup',event=>{if(event.button===2)stop();},options);
+  view.addEventListener('mouseup',event=>{if(event.button===2)stop();},options);
+  view.addEventListener('pointercancel',stop,options);
+  view.addEventListener('blur',stop,options);
+  view.addEventListener('keydown',event=>{if(event.code==='Escape')stop();},options);
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)stop();},options);
+  doc.addEventListener('pointerlockchange',()=>{
+    const locked=doc.pointerLockElement===canvas;
+    if(locked&&!held)doc.exitPointerLock();
+    else if(hadLock&&!locked)stop();
+    hadLock=locked&&held;
+  },options);
+  canvas.addEventListener('contextmenu',event=>event.preventDefault(),options);
+
+  return ()=>{stop();controller.abort();};
+}

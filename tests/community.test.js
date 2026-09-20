@@ -57,7 +57,7 @@ test('legacy topics appear in General, new topics use validated sections and lin
   assert.equal((await api('/api/forums',{title:'Bad section',body:'Test',section:'admin'})).status,400);
   assert.equal((await api('/api/forums',{title:'Fake author',body:'Test',authorId:'other'})).status,400);
   assert.equal((await api('/api/forums',{title:'Cross-site',body:'Test'},'https://other.test')).status,403);
-  assert.equal((await harness(db,false)('/api/forums')).status,401);
+  assert.equal((await harness(db,false)('/api/forums')).status,200);
 });
 
 test('a long topic opens at its real latest replies and pages backward without gaps',async()=>{
@@ -77,5 +77,26 @@ test('profile URLs serve the profile page and private APIs still require a sessi
   let served;
   const response=await worker.fetch(new Request(origin+'/users/12'),{ASSETS:{async fetch(request){served=new URL(request.url).pathname;return new Response('profile');}}});
   assert.equal(response.status,200);assert.equal(served,'/users/');
-  for(const path of ['/api/users/12','/api/members'])assert.equal((await worker.fetch(new Request(origin+path),{})).status,401);
+  for(const path of ['/api/users/12'])assert.equal((await worker.fetch(new Request(origin+path),{})).status,401);
+});
+
+test('guests can read forum sections and members; all posting is filtered and authenticated',async()=>{
+ const topicId=oid(70),db=memoryDatabase({users:[user(1)],forum_topics:[{_id:topicId,authorId:oid(1),title:'Old fuck topic',body:'f u c k',section:'general',createdAt:new Date()}]});
+ const guest=harness(db,false),signed=harness(db);
+ assert.equal((await guest('/api/members')).status,200);
+ const read=await guest('/api/forums/'+topicId+'?tail=1');assert.equal(read.status,200);assert.equal(read.data.topic.body,'[Removed by the forum filter.]');assert.equal(read.data.topic.title,'[Removed by the forum filter.]');
+ assert.equal((await guest('/api/forums',{title:'Hello',body:'Hello'})).status,401);
+ assert.equal((await guest('/api/forums/'+topicId,{body:'Hello'})).status,401);
+ for(const payload of [{title:'f u c k',body:'Hello'},{title:'Hello',body:'fυck'}])assert.equal((await signed('/api/forums',payload)).status,400);
+ assert.equal((await signed('/api/forums/'+topicId,{body:'%66uck'})).status,400);
+ assert.equal(db.rows.forum_topics.length,1);assert(!db.rows.forum_posts?.length);assert(!db.rows.forum_cooldowns?.length);
+ assert.equal((await signed('/api/forums',{title:'Classic castle',body:'Grass and brick blocks'})).status,201);
+});
+
+test('public browsing does not redirect or require database access',async()=>{
+ for(const path of ['/','/index.html','/games','/forums','/members']) {
+  const response=await worker.fetch(new Request(origin+path),{ASSETS:{fetch:async()=>new Response('public page')}});
+  assert.equal(response.status,200,path);assert.equal(response.headers.get('location'),null);
+ }
+ assert.equal((await worker.fetch(new Request(origin+'/play/buildings/'),{})).headers.get('location'),'/games');
 });

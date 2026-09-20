@@ -1,4 +1,5 @@
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
+import {filteredForumText} from './forum-filter.js';
 
 const SEQUENCE='player-ids-v1';
 const transactionOptions={readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000};
@@ -71,9 +72,9 @@ const validId=value=>/^[1-9][0-9]{0,14}$/.test(value)&&Number.isSafeInteger(Numb
 
 export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
   if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
-  if(!await getSignedInUser(request,env))return reply({error:'Please log in.'},401);
   const url=new URL(request.url);
   const match=url.pathname.match(/^\/api\/users\/([1-9][0-9]*)\/?$/);
+  if(match&&!await getSignedInUser(request,env))return reply({error:'Please log in.'},401);
   if(url.pathname!=='/api/members'&&(!match||!validId(match[1])))return reply({error:'Player not found.'},404);
   const search=(url.searchParams.get('q')||'').trim();
   const order=url.searchParams.get('sort')||'oldest';
@@ -96,7 +97,7 @@ export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
           .sort({_id:-1}).limit(5).toArray()
       ]);
       return reply({player:publicPlayer(user),stats:{topics,replies},
-        recentTopics:recent.map(t=>({id:String(t._id),title:t.title,createdAt:t.createdAt,section:t.section||'general'}))});
+        recentTopics:recent.map(t=>({id:String(t._id),title:filteredForumText(t.title),createdAt:t.createdAt,section:t.section||'general'}))});
     }
     const filter=search?{usernameKey:{$regex:'^'+search.toLowerCase()}}:{};
     const pageFilter={...filter};

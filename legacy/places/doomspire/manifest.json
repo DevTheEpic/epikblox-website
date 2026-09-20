@@ -1,0 +1,225 @@
+{
+  "title": "DoomSpire and Towers",
+  "sourceFile": "2006 - DoomSpire and Towers.rbxl",
+  "sha256": "00c8b267cc209689b854769d44912676fe2ae62c91f5cc37c716b6a9aecd1458",
+  "parts": 1169,
+  "scripts": [
+    {
+      "path": "Workspace/DoomSpire/RegenerateSpire1",
+      "class": "Script",
+      "disabled": false,
+      "file": "01-RegenerateSpire1.lua",
+      "sha256": "10e6aaa37ae9daaeeb94326efdf00fd6f938032c05778812fa00e23ad1a2773d"
+    },
+    {
+      "path": "StarterPack/ClassicTimebomb/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "02-Local-Gui.lua",
+      "sha256": "accf889476a6829b636e1000afbff03c4d80e3219cd788dcdee78f1d18f13d7e"
+    },
+    {
+      "path": "StarterPack/ClassicTimebomb/PlantBomb",
+      "class": "Script",
+      "disabled": false,
+      "file": "03-PlantBomb.lua",
+      "sha256": "13092838690bbfcb89c28e85856f2bda62cb8d4712014cc296ab21bdbb59d6d0"
+    },
+    {
+      "path": "StarterPack/ClassicTimebomb/Bomb",
+      "class": "Script",
+      "disabled": true,
+      "file": "04-Bomb.lua",
+      "sha256": "9fb59ffe69ee0fa59b909279d118e0b2eb58a34017bb262a2a1724281d6b1474"
+    },
+    {
+      "path": "StarterPack/ClassicSuperball/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "05-Local-Gui.lua",
+      "sha256": "e16b59f8c0256a8b46a492ce056b07916ea38aa51fccd9946b625798136063bf"
+    },
+    {
+      "path": "StarterPack/ClassicSuperball/CannonBall",
+      "class": "Script",
+      "disabled": true,
+      "file": "06-CannonBall.lua",
+      "sha256": "7092463895c28843129c179d8e3af96ebea4d3df034ce5700c14384a6b5fb5c5"
+    },
+    {
+      "path": "StarterPack/ClassicSuperball/CannonScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "07-CannonScript.lua",
+      "sha256": "03118257cb1f4b184cea4fd6d7ed1682aed1d112ad0fd068d7e62d1235ba2687"
+    },
+    {
+      "path": "StarterPack/ClassicPaintballGun/Paintball",
+      "class": "Script",
+      "disabled": true,
+      "file": "08-Paintball.lua",
+      "sha256": "7cbb2c3fbd8fa152c3c226b7c2b8452e5e2862cd97daf726eabc8a37a8af08c4"
+    },
+    {
+      "path": "StarterPack/ClassicPaintballGun/Mouselcon",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "09-Mouselcon.lua",
+      "sha256": "f03ea57ebac8ea533178aa355b76a1cb1d08f74b1d4c00cc0806da61e04288d8"
+    },
+    {
+      "path": "StarterPack/ClassicPaintballGun/PaintballShooter",
+      "class": "Script",
+      "disabled": false,
+      "file": "10-PaintballShooter.lua",
+      "sha256": "13cbec69f7076996bc5a9551a85cfaae519825b79329f080b2e7ec871505691a"
+    },
+    {
+      "path": "StarterPack/ClassicPaintballGun/BrickCleanup",
+      "class": "Script",
+      "disabled": true,
+      "file": "11-BrickCleanup.lua",
+      "sha256": "9500bbb0b855221bb612ff5917d1d63c401d929d6246fe5f2c067d5b81b40848"
+    },
+    {
+      "path": "StarterPack/ClassicRPG/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "12-Local-Gui.lua",
+      "sha256": "75bd125948ad73aa153d427ca35c9749d1f826e6b2c5d2c3f88ad47c6b3edbaa"
+    },
+    {
+      "path": "StarterPack/ClassicRPG/RocketScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "13-RocketScript.lua",
+      "sha256": "2f17f49d1a17dd05ae7b20edcb4fc1307b69baa4eb305e42639b23b238e52c58"
+    },
+    {
+      "path": "StarterPack/ClassicRPG/Server Launcher",
+      "class": "Script",
+      "disabled": false,
+      "file": "14-Server-Launcher.lua",
+      "sha256": "c59770749879816b09b616b2ddf5bfd36e9694cb40d8c0e98e0baeb9b24f07da"
+    },
+    {
+      "path": "StarterPack/ClassicSlingshot/Mouselcon",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "15-Mouselcon.lua",
+      "sha256": "f03ea57ebac8ea533178aa355b76a1cb1d08f74b1d4c00cc0806da61e04288d8"
+    },
+    {
+      "path": "StarterPack/ClassicSlingshot/Slingshot",
+      "class": "Script",
+      "disabled": false,
+      "file": "16-Slingshot.lua",
+      "sha256": "469ee64d1180c19695fe8385bb66743d0fc194855044247a1627bd548eaf7365"
+    },
+    {
+      "path": "StarterPack/ClassicSlingshot/PelletScript",
+      "class": "Script",
+      "disabled": true,
+      "file": "17-PelletScript.lua",
+      "sha256": "5f2f3492de2eb5ebe909f6f20f5ffb0d3d0acbae26c25fbcf2be2c794341b2ba"
+    },
+    {
+      "path": "StarterPack/ClassicSword/Swordscript",
+      "class": "Script",
+      "disabled": false,
+      "file": "18-Swordscript.lua",
+      "sha256": "ef8adc0444a43f8b6dfc9fe3285316b9fc8081a07122cc6b5042b99ed9f6965d"
+    },
+    {
+      "path": "StarterPack/ClassicSword/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "19-Local-Gui.lua",
+      "sha256": "99f8a7c12f8684dcedc2b874a29edb4c2b3f45ab1b048bb2dae5bee46e6d1690"
+    },
+    {
+      "path": "StarterPack/ClassicTrowel/WallMaker",
+      "class": "Script",
+      "disabled": false,
+      "file": "20-WallMaker.lua",
+      "sha256": "28d0fead63564bdfcb93180ebf0d140bb41a4c94943194e45b6763b768d8b33d"
+    },
+    {
+      "path": "StarterPack/ClassicTrowel/BrickCleanup",
+      "class": "Script",
+      "disabled": true,
+      "file": "21-BrickCleanup.lua",
+      "sha256": "47cfe48bed340779c02abaf9a18e8a14e6ef368ce944ec19d9413bb7a571f8a2"
+    },
+    {
+      "path": "StarterPack/ClassicTrowel/Mouselcon",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "22-Mouselcon.lua",
+      "sha256": "f03ea57ebac8ea533178aa355b76a1cb1d08f74b1d4c00cc0806da61e04288d8"
+    }
+  ],
+  "tools": [
+    {
+      "name": "Delete",
+      "class": "HopperBin",
+      "icon": "rbxasset://Textures\\Hammer.png",
+      "properties": "<Properties>\n\t\t\t\t<token name=\"BinType\">4</token>\n\t\t\t\t<string name=\"Name\">Delete</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Hammer.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t"
+    },
+    {
+      "name": "Grab",
+      "class": "HopperBin",
+      "icon": "rbxasset://Textures\\GameTool.png",
+      "properties": "<Properties>\n\t\t\t\t<token name=\"BinType\">1</token>\n\t\t\t\t<string name=\"Name\">Grab</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\GameTool.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t"
+    },
+    {
+      "name": "Copy",
+      "class": "HopperBin",
+      "icon": "rbxasset://Textures\\Clone.png",
+      "properties": "<Properties>\n\t\t\t\t<token name=\"BinType\">3</token>\n\t\t\t\t<string name=\"Name\">Copy</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Clone.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t"
+    },
+    {
+      "name": "ClassicTimebomb",
+      "class": "Tool",
+      "icon": "rbxasset://Textures/Bomb.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>0</R11>\n\t\t\t\t\t<R12>-1</R12>\n\t\t\t\t\t<R20>-0</R20>\n\t\t\t\t\t<R21>1</R21>\n\t\t\t\t\t<R22>0</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">ClassicTimebomb</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures/Bomb.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "ClassicSuperball",
+      "class": "Tool",
+      "icon": "rbxasset://Textures/Superball.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>0</R21>\n\t\t\t\t\t<R22>1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">ClassicSuperball</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures/Superball.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "ClassicPaintballGun",
+      "class": "Tool",
+      "icon": "rbxasset://Textures\\PaintballIcon.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0.400000006</Y>\n\t\t\t\t\t<Z>0.5</Z>\n\t\t\t\t\t<R00>1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>0</R11>\n\t\t\t\t\t<R12>1</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-1</R21>\n\t\t\t\t\t<R22>-0</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">ClassicPaintballGun</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\PaintballIcon.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "ClassicRPG",
+      "class": "Tool",
+      "icon": "rbxasset://Textures/Rocket.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>-1</X>\n\t\t\t\t\t<Y>-0.75</Y>\n\t\t\t\t\t<Z>0.25</Z>\n\t\t\t\t\t<R00>0</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>1</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>-0</R12>\n\t\t\t\t\t<R20>-1</R20>\n\t\t\t\t\t<R21>0</R21>\n\t\t\t\t\t<R22>-0</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">ClassicRPG</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures/Rocket.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "ClassicSlingshot",
+      "class": "Tool",
+      "icon": "rbxasset://Textures\\Slingshot.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>-0.699999988</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>0</R21>\n\t\t\t\t\t<R22>1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">ClassicSlingshot</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Slingshot.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "ClassicSword",
+      "class": "Tool",
+      "icon": "rbxasset://Textures\\Sword128.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>-1.5</Z>\n\t\t\t\t\t<R00>0</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>1</R02>\n\t\t\t\t\t<R10>1</R10>\n\t\t\t\t\t<R11>0</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>1</R21>\n\t\t\t\t\t<R22>0</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">ClassicSword</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Sword128.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "ClassicTrowel",
+      "class": "Tool",
+      "icon": "rbxasset://Textures\\Wall.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>-1.29999995</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>0</R21>\n\t\t\t\t\t<R22>1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">ClassicTrowel</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Wall.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    }
+  ],
+  "note": "Lua is preserved verbatim after XML decoding; browser behavior is implemented in multiplayer-server/place-behaviors.js and combat.js."
+}
