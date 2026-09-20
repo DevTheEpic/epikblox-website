@@ -1,7 +1,7 @@
 const limits = new Map([
   ['doomspire', new Map([
     ['gnarpy', 0],
-    ['fox', 0.15],
+    ['fox', 0],
     ['vizarrd', 0.25],
     ['classicisbetter', 0.25],
     ['Bob', 0.15]
