@@ -92,18 +92,30 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
       message.players.some(player=>player.id==='FixturePlayerOne'&&player.ack===1));
     assert.equal(world.players.length,2);
 
-    const doom=await connect('DoomPlayer','doomspire');
+    const doom=await connect('Gnarpy','doomspire');
     const moon=await connect('MoonPlayer','moon-falling');
     assert.equal(doom.welcome.gameId,'doomspire');assert.equal(moon.welcome.gameId,'moon-falling');
-    assert.deepEqual(doom.welcome.players.map(p=>p.id),['DoomPlayer']);
+    assert.deepEqual(doom.welcome.players.map(p=>p.id),['Gnarpy']);
     assert.deepEqual(moon.welcome.players.map(p=>p.id),['MoonPlayer']);
     doom.socket.send(JSON.stringify({type:'tool',op:'equip',slot:5}));
     await waitFor(doom,m=>m.type==='combat'&&m.op==='equip'&&m.slot===5);
+    for(let i=0;i<8;i++)doom.socket.send(JSON.stringify({type:'tool',op:'use',aim:[0,0,1],cooldown:0,nextUse:0,admin:true}));
+    doom.socket.send(JSON.stringify({type:'input',frames:[{n:30,x:0,z:0,j:false}]}));
+    const fired=await waitFor(doom,m=>m.type==='world'&&m.players.some(p=>p.id==='Gnarpy'&&p.ack===30));
+    assert.equal(doom.messages.filter(m=>m.type==='combat'&&m.op==='projectile').length,1,'former exception cannot burst-fire bombs');
+    assert(fired.players.find(p=>p.id==='Gnarpy').reload>0);
+    doom.socket.close();await once(doom.socket,'close');
+    const reconnected=await connect('Gnarpy','doomspire');
+    assert(reconnected.welcome.players.find(p=>p.id==='Gnarpy').reload>0,'reconnecting keeps the cooldown');
+    reconnected.socket.send(JSON.stringify({type:'tool',op:'use',aim:[0,0,1],cooldown:0}));
+    reconnected.socket.send(JSON.stringify({type:'input',frames:[{n:31,x:0,z:0,j:false}]}));
+    await waitFor(reconnected,m=>m.type==='world'&&m.players.some(p=>p.id==='Gnarpy'&&p.ack===31));
+    assert.equal(reconnected.messages.filter(m=>m.type==='combat'&&m.op==='projectile').length,0,'reconnecting cannot fire early');
     moon.socket.send(JSON.stringify({type:'tool',op:'equip',slot:5}));
     moon.socket.send(JSON.stringify({type:'input',frames:[{n:20,x:0,z:0,j:false}]}));
     const moonWorld=await waitFor(moon,m=>m.type==='world'&&m.players.some(p=>p.ack===20));
     assert.equal(moonWorld.players.length,1);assert.equal(moonWorld.players[0].equipped,0);
-    assert(!first.messages.some(m=>m.player?.id==='DoomPlayer'||m.id==='DoomPlayer'));
+    assert(!first.messages.some(m=>m.player?.id==='Gnarpy'||m.id==='Gnarpy'));
     for(const game of ['fencing','midnight-sword-fight','speeding-wall']){
       const client=await connect('NewPlayer'+game,game);assert.equal(client.welcome.gameId,game);assert.equal(client.welcome.players.length,1);
       client.socket.send(JSON.stringify({type:'input',frames:[{n:1,x:1,z:0,j:false}]}));

@@ -14,7 +14,32 @@ const vec=a=>({x:a[0],y:a[1],z:a[2]});
 const point=body=>{const p=body.translation();return [p.x,p.y,p.z];};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
+// Server minimums are independent of account overrides and mutable tool metadata.
+const minimumUseDelay=Object.freeze([3,.45,.25,2,6,.5,5,.25,.25,.25]);
+
 export class Combat {
+  #timing=new WeakMap();
+
+  #usage(player) {
+    let state=this.#timing.get(player);
+    if(!state){state={ready:Array(11).fill(0),swordAt:-Infinity,swordAction:null};this.#timing.set(player,state);}
+    return state;
+  }
+
+  #isLunge(player) {
+    const state=this.#usage(player),elapsed=this.time-state.swordAt;
+    return state.swordAction==='slash'&&elapsed>=.12&&elapsed<.3;
+  }
+
+  #commitUse(player,slot,requested,lunge=false) {
+    const state=this.#usage(player);
+    const minimum=lunge?1:minimumUseDelay[slot-1];
+    state.ready[slot]=this.time+Math.max(minimum,Number.isFinite(requested)?requested:minimum);
+    if(slot===2){state.swordAt=this.time;state.swordAction=lunge?'lunge':'slash';}
+    // Retained for compatibility only. This field is never the authority for firing.
+    player.nextUse[slot]=state.ready[slot];
+  }
+
   constructor(physics,players,broadcast,{clock=()=>Date.now()/1000}={}) {
     this.physics=physics;this.players=players;this.broadcast=broadcast;
     this.clock=clock;this.startedAt=clock();this.nextReset=clock()+600;this.epoch=1;
@@ -41,7 +66,7 @@ export class Combat {
   status(player) {
     return {nameColor:player.nameColor,health:player.health,maxHealth:player.maxHealth,kos:player.kos,wipeouts:player.wipeouts,
       equipped:player.equipped,attack:player.attack,attackName:player.attackName,paintColor:player.paintColor,
-      reload:Math.max(0,(player.nextUse[player.equipped]||0)-this.time),dead:player.dead,protected:this.time<player.protectedUntil,team:player.team};
+      reload:Math.max(0,(this.#usage(player).ready[player.equipped]||0)-this.time),dead:player.dead,protected:this.time<player.protectedUntil,team:player.team};
   }
 
   clockHour() {return this.physics.map.clockHour??(14+(this.clock()-this.startedAt)/6)%24;}
@@ -65,14 +90,18 @@ export class Combat {
     if(data.op!=='use'||!player.equipped||!Array.isArray(data.aim)||data.aim.length!==3||
       !data.aim.every(Number.isFinite)||length(data.aim)<.5||length(data.aim)>1.5)return;
     const slot=player.equipped;
-    const lunge=slot===2&&this.time-player.lastSwing>=.12&&this.time-player.lastSwing<.3&&player.attackName==='ToolSlash';
-    if(this.time<player.nextUse[slot]&&!lunge)return;
-    if(!this.tools.includes(slot))return;
-    if(useBuildingTool(this,player,data))return;
+    if(!Number.isInteger(slot)||slot<1||slot>minimumUseDelay.length||!this.tools.includes(slot))return;
+    const lunge=slot===2&&this.#isLunge(player);
+    if(this.time<this.#usage(player).ready[slot]&&!lunge)return;
+    if(slot>=7) {
+      if(useBuildingTool(this,player,data))this.#commitUse(player,slot,this.cooldown(player,minimumUseDelay[slot-1]));
+      return;
+    }
     const aim=unit(data.aim),p=point(player.actor.body);
     let origin=add(p,[0,4.2,0]);
     if(slot===2) {
-      player.lastSwing=this.time;player.nextUse[2]=this.time+this.cooldown(player,lunge?1:.45);
+      this.#commitUse(player,slot,this.cooldown(player,lunge?1:.45),lunge);
+      player.lastSwing=this.time;
       player.attackName=lunge?'ToolLunge':'ToolSlash';player.attack++;
       this.event('sword',{id:player.id,p:origin,lunge,attack:player.attack});
       const reach=lunge?8:6;
@@ -99,7 +128,7 @@ export class Combat {
     const block=this.physics.ray(vec(origin),vec(unit(path)),distance,player.actor,c=>!c.isSensor());
     origin=block?add(origin,mul(unit(path),Math.max(0,block.timeOfImpact-(slot===1?.56:1.035)))):muzzle;
     if(this.projectiles.size>=96)return;
-    player.nextUse[slot]=this.time+this.cooldown(player,TOOL_GRIPS[slot-1].cooldown);
+    this.#commitUse(player,slot,this.cooldown(player,TOOL_GRIPS[slot-1].cooldown));
     const direction=aim;
     const projectile={id:++this.serial,owner:player.id,kind:slot===1?'rocket':slot===4?'superball':slot===5?'bomb':slot===6?'paintball':'pellet',
       p:origin,v:mul(direction,slot===1?75:slot===4?200:slot===5?0:slot===6?100:95),born:this.time,life:slot===1?6:slot===4?5:slot===6?8:3,bounces:0};
