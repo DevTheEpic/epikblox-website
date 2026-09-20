@@ -21,12 +21,12 @@ export function useBuildingTool(combat,player,data) {
       const block={p:[target[0]+(horizontal?0:offset),target[1]+.6+row*1.2,target[2]+(horizontal?offset:0)],q:horizontal?[0,Math.SQRT1_2,0,Math.SQRT1_2]:[0,0,0,1],s:[4,1.2,2],shape:1,color,alpha:1,solid:true,anchored:false,name:'Trowel brick'};
       const created=parts.create(block);if(created!==null)combat.temporary.set(created,combat.time+24);
     }
-    player.nextUse[slot]=combat.time+5;combat.event('build',{p:target});return true;
+    player.nextUse[slot]=combat.time+combat.cooldown(player,5);combat.event('build',{p:target});return true;
   }
   if(slot===9&&Number.isInteger(player.grabbed)) {
     const held=physics.map.parts[player.grabbed];
     if(held&&!parts.changed.get(player.grabbed)?.gone)parts.setKinematic(player.grabbed,[target[0],target[1]+Math.max(...held.s)/2+.1,target[2]]);
-    player.grabbed=null;player.nextUse[slot]=combat.time+.25;return true;
+    player.grabbed=null;player.nextUse[slot]=combat.time+combat.cooldown(player,.25);return true;
   }
   if(!part||part.anchored!==false||part.behavior||part.s.reduce((a,b)=>a*b,1)>2500||parts.changed.get(id)?.gone)return true;
   if(slot===8)parts.hide(id);
@@ -37,6 +37,6 @@ export function useBuildingTool(combat,player,data) {
     const created=parts.create({...copied,p:[copied.p[0],copied.p[1]+Math.max(...copied.s)+.25,copied.p[2]]});
     if(created!==null)combat.temporary.set(created,combat.time+120);
   }
-  player.nextUse[slot]=combat.time+.25;
+  player.nextUse[slot]=combat.time+combat.cooldown(player,.25);
   return true;
 }

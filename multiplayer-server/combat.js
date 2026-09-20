@@ -3,6 +3,7 @@ import {STEP} from './physics.js';
 import {choosePlayerColor} from './player-colors.js';
 import {PlaceBehaviors} from './place-behaviors.js';
 import {useBuildingTool,paintColor} from './building-tools.js';
+import {noCooldown} from './cooldowns.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -25,6 +26,8 @@ export class Combat {
   }
 
   event(op,data={}) {this.broadcast({type:'combat',op,event:++this.serial,...data});}
+
+  cooldown(player,seconds) {return noCooldown(this.physics.map.gameId,player.name)?0:seconds;}
 
   add(player) {
     player.nameColor=choosePlayerColor(player.name,new Set([...this.players.values()].map(p=>p.nameColor)));
@@ -69,7 +72,7 @@ export class Combat {
     const aim=unit(data.aim),p=point(player.actor.body);
     let origin=add(p,[0,4.2,0]);
     if(slot===2) {
-      player.lastSwing=this.time;player.nextUse[2]=this.time+(lunge?1:.45);
+      player.lastSwing=this.time;player.nextUse[2]=this.time+this.cooldown(player,lunge?1:.45);
       player.attackName=lunge?'ToolLunge':'ToolSlash';player.attack++;
       this.event('sword',{id:player.id,p:origin,lunge,attack:player.attack});
       const reach=lunge?8:6;
@@ -96,7 +99,7 @@ export class Combat {
     const block=this.physics.ray(vec(origin),vec(unit(path)),distance,player.actor,c=>!c.isSensor());
     origin=block?add(origin,mul(unit(path),Math.max(0,block.timeOfImpact-(slot===1?.56:1.035)))):muzzle;
     if(this.projectiles.size>=96)return;
-    player.nextUse[slot]=this.time+TOOL_GRIPS[slot-1].cooldown;
+    player.nextUse[slot]=this.time+this.cooldown(player,TOOL_GRIPS[slot-1].cooldown);
     const direction=aim;
     const projectile={id:++this.serial,owner:player.id,kind:slot===1?'rocket':slot===4?'superball':slot===5?'bomb':slot===6?'paintball':'pellet',
       p:origin,v:mul(direction,slot===1?75:slot===4?200:slot===5?0:slot===6?100:95),born:this.time,life:slot===1?6:slot===4?5:slot===6?8:3,bounces:0};
