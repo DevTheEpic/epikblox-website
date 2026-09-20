@@ -6,6 +6,10 @@ test('Gnarpy has no cooldown in Doomspire regardless of capitalization',()=>{
   assert.equal(cooldownFor('doomspire','Gnarpy',6),0);
   assert.equal(cooldownFor('doomspire','  GNARPY ',.25),0);
 });
+test('Roxanne steals from gnarpus mua hahah bah',()=>{
+  assert.equal(cooldownFor('doomspire','fox',6),0);
+  assert.equal(cooldownFor('doomspire','  FOX ',.25),0); // how does this second thing work?? ???!
+});
 test('Vizarrd and ClassicIsBetter wait at most half a second in Doomspire',()=>{
   for (const name of ['Vizarrd','vizarrd','ClassicIsBetter','CLASSICISBETTER']) {
     assert.equal(cooldownFor('doomspire',name,6),.5);
