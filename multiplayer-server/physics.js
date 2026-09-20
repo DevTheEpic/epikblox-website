@@ -1,7 +1,8 @@
+import {detectLadders} from './ladders.js';
 import {PartWorld} from './part-world.js?v=3';
 
 export const STEP=1/60;
-export const VERSION=9;
+export const VERSION=10;
 export const MAX_STEP_HEIGHT=3.515206;
 export const WALK_SPEED=16;
 
@@ -10,6 +11,8 @@ const GRAVITY=196.2;
 const RADIUS=0.85;
 const SKIN=0.035;
 const STEP_SPEED=20;
+const MAX_SLOPE=Math.PI/3+0.001;
+const WALKABLE_NORMAL=Math.cos(MAX_SLOPE);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const vec=a=>({x:a[0],y:a[1],z:a[2]});
 const yawQuaternion=y=>({
@@ -57,6 +60,7 @@ export class Physics {
   constructor(R,map,{authoritative=true}={}) {
     this.R=R;
     this.map=map;
+    this.ladders=detectLadders(map);
     this.players=new Map();
     this.events=[];
     this.time=0;
@@ -67,8 +71,8 @@ export class Physics {
 
     this.controller=this.world.createCharacterController(SKIN);
     this.controller.setSlideEnabled(true);
-    this.controller.setMaxSlopeClimbAngle(Math.PI/4);
-    this.controller.setMinSlopeSlideAngle(Math.PI/4+0.01);
+    this.controller.setMaxSlopeClimbAngle(MAX_SLOPE);
+    this.controller.setMinSlopeSlideAngle(MAX_SLOPE+0.01);
     this.controller.setApplyImpulsesToDynamicBodies(false);
 
     this.parts=new PartWorld(R,this.world,map,roundedPoints,authoritative);
@@ -92,7 +96,7 @@ export class Physics {
         c=>!!c.userData?.map
       );
 
-      if(hit&&hit.normal.y>0.7) {
+      if(hit&&hit.normal.y>=WALKABLE_NORMAL) {
         candidates.push([
           origin.x,
           origin.y-hit.timeOfImpact+0.1,
@@ -236,7 +240,7 @@ export class Physics {
     const obstacles=[];
     for(let i=0;i<c.numComputedCollisions();i++) {
       const hit=c.computedCollision(i);
-      if(hit?.collider?.userData?.map&&hit.normal1.y<0.7&&hit.normal1.y>-.2&&
+      if(hit?.collider?.userData?.map&&hit.normal1.y<WALKABLE_NORMAL&&hit.normal1.y>-.2&&
          desired.x*hit.normal1.x+desired.z*hit.normal1.z<-.00001) {
         obstacles.push({point:{...hit.witness1},normal:{...hit.normal1}});
         if(Math.hypot(a.input.x,a.input.z)>.1&&desired.y<=0) {
@@ -268,7 +272,7 @@ export class Physics {
         y:p.y+MAX_STEP_HEIGHT,
         z:point.z-n.z/flat*.08
       },{x:0,y:-1,z:0},MAX_STEP_HEIGHT,a,c=>!!c.userData?.map);
-      if(!hit||hit.normal.y<Math.SQRT1_2||hit.timeOfImpact<.0001)continue;
+      if(!hit||hit.normal.y<WALKABLE_NORMAL||hit.timeOfImpact<.0001)continue;
       const top=p.y+MAX_STEP_HEIGHT-hit.timeOfImpact;
       const rise=top+SKIN-p.y;
       if(rise<.04||rise>MAX_STEP_HEIGHT+.003)continue;
@@ -313,7 +317,7 @@ export class Physics {
     if(desired.y<=0&&!a.stepTarget) {
       const floor=this.ray({x:next.x,y:p.y+.1,z:next.z},
         {x:0,y:-1,z:0},.1+Math.max(0,p.y-next.y)+SKIN*2,a);
-      if(floor&&floor.normal.y>=Math.SQRT1_2) {
+      if(floor&&floor.normal.y>=WALKABLE_NORMAL) {
         const y=p.y+.1-floor.timeOfImpact+SKIN;
         if(y>=next.y&&y<=p.y+SKIN) {
           next.y=y;
@@ -342,28 +346,28 @@ export class Physics {
   }
 
   support(a) {
-    const p=a.body.translation();
-    for(const [x,z] of [[0,0],[.58,0],[-.58,0],[0,.58],[0,-.58]]) {
-      const hit=this.ray({x:p.x+x,y:p.y+.12,z:p.z+z},{x:0,y:-1,z:0},.26,a);
-      if(hit&&hit.normal.y>=Math.SQRT1_2)return true;
-    }
-    return false;
+    // Test the capsule itself: foot rays miss the ground on steep inclines.
+    const hit=this.sweep(a,{x:0,y:-.1,z:0});
+    return hit.grounded&&hit.y>-.095;
   }
 
   ladder(a) {
     if(this.time<a.climbCooldown||a.dead)return null;
     const p=a.body.translation(),i=a.input;
-    for(const ladder of this.map.ladders||[]) {
-      const intact=ladder.parts.filter(id=>{const change=this.parts.changed.get(id);return !change||!change.gone&&(!change.p||Math.hypot(...change.p.map((v,k)=>v-this.map.parts[id].p[k]))<.3);});
-      if(intact.length<3)continue;
-      const lo=ladder.min,hi=ladder.max;
-      if(p.y+4<lo[1]||p.y>hi[1]+.55)continue;
-      const side=ladder.axis===0?'z':'x';
-      const along=ladder.axis===0?'x':'z';
-      const k=ladder.axis===0?2:0,j=ladder.axis;
-      const middle=(lo[k]+hi[k])/2;
-      if(p[along]<lo[j]-.5||p[along]>hi[j]+.5||Math.abs(p[side]-middle)>(hi[k]-lo[k])/2+RADIUS+.25)continue;
-      if(i[side]*(middle-p[side])>.04||a.climbing&&Math.hypot(i.x,i.z)<.05)return ladder;
+    for(const ladder of this.ladders) {
+      if(p.y+4<ladder.low||p.y>ladder.high+.55)continue;
+      const dx=p.x-ladder.center[0],dz=p.z-ladder.center[1];
+      const [ax,az]=ladder.along,side=-az*dx+ax*dz,along=ax*dx+az*dz;
+      if(Math.abs(along)>ladder.width/2+.5||Math.abs(side)>ladder.depth/2+RADIUS+.3)continue;
+      let nearby=0;
+      for(const id of ladder.parts) {
+        const part=this.map.parts[id],change=this.parts.changed.get(id);
+        if(change?.gone||change?.p&&Math.hypot(...change.p.map((v,k)=>v-part.p[k]))>.3)continue;
+        if(part.p[1]>=p.y-2&&part.p[1]<=p.y+7)nearby++;
+      }
+      if(nearby<2)continue;
+      const toward=(-az*i.x+ax*i.z)*-side;
+      if(toward>.025||a.climbing&&Math.hypot(i.x,i.z)<.05)return ladder;
     }
     return null;
   }

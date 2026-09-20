@@ -1,0 +1,629 @@
+{
+  "title": "Be Crushed by a Speeding Wall!",
+  "sourceFile": "speeding-wall.rbxl",
+  "sha256": "1301b157200f27c6655f0a3a26cf1bdb3269759435501e4302ed77f49e316d8c",
+  "parts": 171,
+  "scripts": [
+    {
+      "path": "Workspace/Leaderboard",
+      "class": "Script",
+      "disabled": false,
+      "file": "01-Leaderboard.lua",
+      "sha256": "5936f15a31fc07b65b9169b497f9860a5b9817233913a3b1bc185ffc2d4dabbb"
+    },
+    {
+      "path": "Workspace/Regen/RegenMaster",
+      "class": "Script",
+      "disabled": false,
+      "file": "02-RegenMaster.lua",
+      "sha256": "fe351dce139ab8fdcdf35a9c06691e64883d101a1885fabe8d0be209b0bccc4f"
+    },
+    {
+      "path": "Workspace/wall/Go/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "03-Script.lua",
+      "sha256": "8d98daa6ffe37e44f81c7cab7d40f738178e05490d1bfb176f4f0c72c6f5f9ab"
+    },
+    {
+      "path": "Workspace/wall/Engine/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "04-Script.lua",
+      "sha256": "6c51516f87d1508525f65b304b55f5eab2d57e13d0c7c252655cd1c11d68eed9"
+    },
+    {
+      "path": "Workspace/wall/Go2/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "05-Script.lua",
+      "sha256": "8d98daa6ffe37e44f81c7cab7d40f738178e05490d1bfb176f4f0c72c6f5f9ab"
+    },
+    {
+      "path": "Workspace/Voice kill script",
+      "class": "Script",
+      "disabled": false,
+      "file": "06-Voice-kill-script.lua",
+      "sha256": "d7e737243df4c73989e5e82ae102fb15ab841b072249ce503723d5c56325aca6"
+    },
+    {
+      "path": "Workspace/teleporter1a/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "07-Script.lua",
+      "sha256": "36246cd70394d343269f7823aa45a5fe6643e884a3358be50b3f70d4f1916115"
+    },
+    {
+      "path": "Workspace/weapon button/weapon button",
+      "class": "Script",
+      "disabled": false,
+      "file": "08-weapon-button.lua",
+      "sha256": "0112dd13d40f3c38f774f7e9a7e8ce3cf3facd82e01f1598a7cfaa5baa331adc"
+    },
+    {
+      "path": "Workspace/teleporter1b/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "09-Script.lua",
+      "sha256": "e15fe77b49c0775014aea500f5bf332be5b506640c05bf74cc2dcbac3fbbb274"
+    },
+    {
+      "path": "Workspace/MessengerBrick/MessyAnger",
+      "class": "Script",
+      "disabled": false,
+      "file": "10-MessyAnger.lua",
+      "sha256": "78284f26f0b092180843e6291a324e90b01d678c3e87c920c3c806be0f22a62f"
+    },
+    {
+      "path": "Workspace/Hub/Leap",
+      "class": "Script",
+      "disabled": false,
+      "file": "11-Leap.lua",
+      "sha256": "ca04dfd2313e4d62755b9d47486afd96992db42e2b338670cf6490cbe28c29ef"
+    },
+    {
+      "path": "Workspace//leapto",
+      "class": "Script",
+      "disabled": false,
+      "file": "12--leapto.lua",
+      "sha256": "2347aacaf60341279b5a257719135f5d7def63af3abfcd10c12e07cdab4bdcc6"
+    },
+    {
+      "path": "Workspace/weapon button/weapon button",
+      "class": "Script",
+      "disabled": false,
+      "file": "13-weapon-button.lua",
+      "sha256": "eeb52d6e0e84d11d918227bd6fdec97128c082e183bd09fe2cb462e8ca45c456"
+    },
+    {
+      "path": "Workspace/weapon button/DoorScript2",
+      "class": "Script",
+      "disabled": false,
+      "file": "14-DoorScript2.lua",
+      "sha256": "a285bdb7f022bef8efc8480b0b01f9f1fff4d5a47401f987c3be6260dfa179ee"
+    },
+    {
+      "path": "Workspace/Regen/RegenMaster",
+      "class": "Script",
+      "disabled": false,
+      "file": "15-RegenMaster.lua",
+      "sha256": "aafe08dbe95bd1c5043785b6d2e44334180c7b587c734839aa0622aaf58f3f7f"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "16-Script.lua",
+      "sha256": "e9436774fe7ad70c66b3a97bb22702f9053f7a65e72d7ddeba959fcd68a6b2f4"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "17-Script.lua",
+      "sha256": "c9d115410b1b09644b99da14f9cd88dc80e6b639ece99642bf0a568d91c7d95c"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "18-Script.lua",
+      "sha256": "0634069afba484b7174436263dde67f0f7cba56e34477f454fa44d7d36800cf3"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "19-Script.lua",
+      "sha256": "6a0fb915cb585f4202be6b0b899e216183eadb8cd08b8ec247d49707829ca574"
+    },
+    {
+      "path": "Workspace/Jail/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "20-Script.lua",
+      "sha256": "0883261ce713ed128b939eda1963be7d2515e4a5fcdf0f5268f833b7489593f1"
+    },
+    {
+      "path": "Workspace/Button Door/DoorScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "21-DoorScript.lua",
+      "sha256": "d2a77a9cefc8c2564d8762d2c8702d32630ac814a0bc0d24707ae4051ca8b356"
+    },
+    {
+      "path": "Workspace/Lava/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "22-Script.lua",
+      "sha256": "6c51516f87d1508525f65b304b55f5eab2d57e13d0c7c252655cd1c11d68eed9"
+    },
+    {
+      "path": "Workspace/Lava/Delete",
+      "class": "Script",
+      "disabled": false,
+      "file": "23-Delete.lua",
+      "sha256": "730d89f20a0b1716db444225385461c0dc678f62d7fe6d6b79ceb794c65094b6"
+    },
+    {
+      "path": "Workspace/Mesh Changer/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "24-Script.lua",
+      "sha256": "d3b59cc5ce7773968d070cd32a47184e2ae43e9537026a62f24b7aaa223ac267"
+    },
+    {
+      "path": "Workspace/Mesh Changer/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "25-Script.lua",
+      "sha256": "d3b59cc5ce7773968d070cd32a47184e2ae43e9537026a62f24b7aaa223ac267"
+    },
+    {
+      "path": "Workspace/Mesh Changer/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "26-Script.lua",
+      "sha256": "d3b59cc5ce7773968d070cd32a47184e2ae43e9537026a62f24b7aaa223ac267"
+    },
+    {
+      "path": "Workspace/NZDoor/DoorScript2",
+      "class": "Script",
+      "disabled": false,
+      "file": "27-DoorScript2.lua",
+      "sha256": "6ae21b899294bbf5af564bbc39d31833547483477b5d1abee00d6609303e1ce5"
+    },
+    {
+      "path": "Workspace/end teleport/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "28-Script.lua",
+      "sha256": "e509f8bf33200c6900c4f765c70c4745f43252c95c2f1d2815b511e67d7932af"
+    },
+    {
+      "path": "Workspace/Button Door/DoorScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "29-DoorScript.lua",
+      "sha256": "2a0a9b4b07e5d14c8d7d83282c8bf0d6f228630ef3027dcd9f8446cf09747783"
+    },
+    {
+      "path": "Workspace/Button Door/DoorScript2",
+      "class": "Script",
+      "disabled": false,
+      "file": "30-DoorScript2.lua",
+      "sha256": "1bbac82e7f0cefb9463074be5f9f95bf60464217dc65764cb0596bf22e8e2cdc"
+    },
+    {
+      "path": "Workspace/Ban Script v3",
+      "class": "Script",
+      "disabled": false,
+      "file": "31-Ban-Script-v3.lua",
+      "sha256": "7017e2018cffc12337d7cb7ad33ca0cd6985f64c55d763948404bb182d15075c"
+    },
+    {
+      "path": "Workspace/non-admin maker/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "32-Script.lua",
+      "sha256": "0a8f8a50baf9beca58c990594d9a6310ca548d09dfda762ec846d084f8c80fc0"
+    },
+    {
+      "path": "Workspace/funjail/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "33-Script.lua",
+      "sha256": "a94c2af4cd5aef61e8dbc2ac33e97fdc84c00271e642e3dc2d2d2f4cf6082d41"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "34-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "35-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "36-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "37-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "38-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "39-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "40-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "41-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "42-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "43-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "44-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "45-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "46-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/admin maker/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "47-Script.lua",
+      "sha256": "e65410fb38826b8b5d19d392234d9c669441c913b5cb37bbc86e40feff802921"
+    },
+    {
+      "path": "Workspace/admin maker/MessyAnger",
+      "class": "Script",
+      "disabled": false,
+      "file": "48-MessyAnger.lua",
+      "sha256": "d9867d036224d26541f2f2c8f0a66f097cdeb2a58054b16683cc16001d4fac66"
+    },
+    {
+      "path": "Workspace/teleporter1b/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "49-Script.lua",
+      "sha256": "36246cd70394d343269f7823aa45a5fe6643e884a3358be50b3f70d4f1916115"
+    },
+    {
+      "path": "Workspace/teleporter1b/NameScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "50-NameScript.lua",
+      "sha256": "86b19b7481f4798b7fd493df50f1d0487d1a08552d6307397f80425c32ab0e07"
+    },
+    {
+      "path": "Workspace/Name Giver/NameScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "51-NameScript.lua",
+      "sha256": "b5ef546f1480825250cfeb62f173941d2c74fbeb155396b722e815f2db64c51d"
+    },
+    {
+      "path": "Workspace/NZDoor/DoorScript2",
+      "class": "Script",
+      "disabled": false,
+      "file": "52-DoorScript2.lua",
+      "sha256": "6b0ee812ef387c94fed694d08b9609c577df9c80bfde1f0fc9cd919abc532c72"
+    },
+    {
+      "path": "Workspace/weapon button/weapon button",
+      "class": "Script",
+      "disabled": false,
+      "file": "53-weapon-button.lua",
+      "sha256": "052c6adc8eded8ba46d6f333ccd221d5b6861db1b633ef12b7ba0c372099f5d8"
+    },
+    {
+      "path": "Workspace/weapon button/DoorScript2",
+      "class": "Script",
+      "disabled": false,
+      "file": "54-DoorScript2.lua",
+      "sha256": "9efbf54631e973e24511adff25df4c28622e5df0d375c46268c4eb72fe9857c0"
+    },
+    {
+      "path": "Workspace/nz room tele/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "55-Script.lua",
+      "sha256": "7a46e291ba8530e92925091dd832970a12bf793fd87f615c54aba8ca87595945"
+    },
+    {
+      "path": "Workspace/Button Door/DoorScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "56-DoorScript.lua",
+      "sha256": "6e1b2875577abc25c5455680463361b63bb100f3b6544e58ad5f0b3228a61eb0"
+    },
+    {
+      "path": "Workspace/Button Door/DoorScript4",
+      "class": "Script",
+      "disabled": false,
+      "file": "57-DoorScript4.lua",
+      "sha256": "3bc6f60eef25e69721da64e7730690e3d8721152293636613f48bc7089a9ff0a"
+    },
+    {
+      "path": "Workspace/Button Door/DoorScript2",
+      "class": "Script",
+      "disabled": false,
+      "file": "58-DoorScript2.lua",
+      "sha256": "c3bbe289e51bea776b9c2a36af890e457a1786a31db2bf41d9c471016e3aff88"
+    },
+    {
+      "path": "Workspace/Button Door/DoorScript3",
+      "class": "Script",
+      "disabled": false,
+      "file": "59-DoorScript3.lua",
+      "sha256": "f9e275645f5425335ff776dddc867556e27c99a23c021924bfa9120aef49d772"
+    },
+    {
+      "path": "Workspace/Commands",
+      "class": "Script",
+      "disabled": false,
+      "file": "60-Commands.lua",
+      "sha256": "5ec0e24d85b9b01c506d688d9acc3f118b40360557d705c70b3990f333146197"
+    },
+    {
+      "path": "Workspace/Brick/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "61-Script.lua",
+      "sha256": "d313ed453d6ba2309a961a159b8749b59386ab65e32dcadac04518ae9e7f47de"
+    },
+    {
+      "path": "Workspace/End Of The World Brick/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "62-Script.lua",
+      "sha256": "f7ed7344b7e130219c906f19fe08dc85b0175ab0b93b7cc45c3462d29afa88f8"
+    },
+    {
+      "path": "Workspace/End Of The World Brick/Script2",
+      "class": "Script",
+      "disabled": false,
+      "file": "63-Script2.lua",
+      "sha256": "8ea2df6f1d543e64090730acf6681573f79e11e65ad486a6efd0219ce10ed7de"
+    },
+    {
+      "path": "Workspace/End Of The World Brick/Script3",
+      "class": "Script",
+      "disabled": false,
+      "file": "64-Script3.lua",
+      "sha256": "522ca40177e4179c0cdc9db42ebe12091f8d2ed34a632873f0f4619ad84790ac"
+    },
+    {
+      "path": "Workspace/Brick/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "65-Script.lua",
+      "sha256": "f3f4912d809db35835c988b50617c47cbc4d6c4930428bcc4445ba7702370563"
+    },
+    {
+      "path": "Workspace/Smooth Block Model/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "66-Script.lua",
+      "sha256": "edb7b5b7a1526a7c5bf005870d705218449411796329a972f964ff0de9e58037"
+    },
+    {
+      "path": "Workspace/Mesh Changer/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "67-Script.lua",
+      "sha256": "d3b59cc5ce7773968d070cd32a47184e2ae43e9537026a62f24b7aaa223ac267"
+    },
+    {
+      "path": "Workspace/Mesh Changer/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "68-Script.lua",
+      "sha256": "d3b59cc5ce7773968d070cd32a47184e2ae43e9537026a62f24b7aaa223ac267"
+    },
+    {
+      "path": "StarterPack/Accept Fate/Reset",
+      "class": "Script",
+      "disabled": false,
+      "file": "69-Reset.lua",
+      "sha256": "6f572f8a88fe83bd1464f5d3c91b7c822235c6f3a41acf92458182eb8bb83e86"
+    },
+    {
+      "path": "Lighting/DeadlyPoke/SwordScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "70-SwordScript.lua",
+      "sha256": "7d780fb0012669527aa595c2379fc2834175cd2c5bfbc2df7354c051be45edee"
+    },
+    {
+      "path": "Lighting/DeadlyBlade/SwordScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "71-SwordScript.lua",
+      "sha256": "7d780fb0012669527aa595c2379fc2834175cd2c5bfbc2df7354c051be45edee"
+    },
+    {
+      "path": "Lighting/DeadlyBlade2/SwordScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "72-SwordScript.lua",
+      "sha256": "7d780fb0012669527aa595c2379fc2834175cd2c5bfbc2df7354c051be45edee"
+    },
+    {
+      "path": "Lighting/BanGun/Brick/BrickScript",
+      "class": "Script",
+      "disabled": true,
+      "file": "73-BrickScript.lua",
+      "sha256": "e21c64f6f4d7ed9173cb483764fb7e5608e7cb417b31a2efc55e3cd4e593d2ad"
+    },
+    {
+      "path": "Lighting/BanGun/Slingshot",
+      "class": "Script",
+      "disabled": false,
+      "file": "74-Slingshot.lua",
+      "sha256": "b8a56940198f0a0db76475d3ae87d6c4f585285986069cda259e3ff7a7379ed9"
+    },
+    {
+      "path": "Lighting/DeadlyBlade3/SwordScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "75-SwordScript.lua",
+      "sha256": "7d780fb0012669527aa595c2379fc2834175cd2c5bfbc2df7354c051be45edee"
+    },
+    {
+      "path": "Lighting/PowerHammer/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "76-Local-Gui.lua",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "Lighting/PowerHammer/HammerScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "77-HammerScript.lua",
+      "sha256": "fd000bba494204e4621451d06f525466e5e200871645e278c1eaf5a1e72ae8dc"
+    }
+  ],
+  "tools": [
+    {
+      "name": "Accept Fate",
+      "class": "HopperBin",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<token name=\"BinType\">0</token>\n\t\t\t\t<string name=\"Name\">Accept Fate</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "DeadlyPoke",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>-0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">DeadlyPoke</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "DeadlyBlade",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>5</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>-0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">DeadlyBlade</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "DeadlyBlade2",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>-0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">DeadlyBlade2</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "BanGun",
+      "class": "HopperBin",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<token name=\"BinType\">0</token>\n\t\t\t\t<string name=\"Name\">BanGun</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "HoverTool",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">HoverTool</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "Hover",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">Hover</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "HoverRun",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">HoverRun</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "HoverTool2",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">HoverTool2</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "HoverRun2",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">HoverRun2</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "DeadlyBlade3",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>-7</Z>\n\t\t\t\t\t<R00>-1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>-0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>-0</R21>\n\t\t\t\t\t<R22>-1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">DeadlyBlade3</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "PowerHammer",
+      "class": "Tool",
+      "icon": null,
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>-1.29999995</Y>\n\t\t\t\t\t<Z>0</Z>\n\t\t\t\t\t<R00>1</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>-0</R02>\n\t\t\t\t\t<R10>-0</R10>\n\t\t\t\t\t<R11>1</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>0</R21>\n\t\t\t\t\t<R22>1</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">PowerHammer</string>\n\t\t\t\t<Content name=\"TextureId\"><null /></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    }
+  ],
+  "note": "Lua is preserved verbatim after XML decoding; browser behavior is implemented in multiplayer-server/place-behaviors.js and combat.js.",
+  "author": "NintendoZACHERY",
+  "archiveDate": "2008-01-07",
+  "archiveRepository": "MisoNotSoupx/Old-Roblox-Place-Archive",
+  "archiveTree": "b817aef0eaf77d3382acacdc8f22537e54c76822",
+  "archivePath": "Created by Users/NintendoZACHERY/Be Crushed by a Speeding Wall!/Versions/#5 (January 7th 2008).rbxl",
+  "sourceUrl": "https://github.com/MisoNotSoupx/Old-Roblox-Place-Archive/blob/b817aef0eaf77d3382acacdc8f22537e54c76822/Created%20by%20Users/NintendoZACHERY/Be%20Crushed%20by%20a%20Speeding%20Wall%21/Versions/%235%20%28January%207th%202008%29.rbxl",
+  "runtimeTools": []
+}

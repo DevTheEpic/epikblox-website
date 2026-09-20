@@ -74,7 +74,7 @@ export class Combat {
       this.event('sword',{id:player.id,p:origin,lunge,attack:player.attack});
       const reach=lunge?8:6;
       for(const other of this.players.values()) {
-        if(other===player||other.dead)continue;
+        if(other===player||other.dead||!this.place.classic.canDamage(other))continue;
         const target=add(point(other.actor.body),[0,3,0]),delta=sub(target,origin),d=length(delta);
         if(d>reach+1||d<.001)continue;
         const horizontal=Math.hypot(delta[0],delta[2]);
@@ -83,7 +83,7 @@ export class Combat {
         if(Math.abs(delta[1])>4)continue;
         const hit=this.physics.ray(vec(origin),vec(unit(delta)),d,player.actor,c=>!!c.userData?.map);
         if(hit&&hit.timeOfImpact<d-.3)continue;
-        this.damage(other,lunge?30:10,player.id,mul(aim,lunge?22:8));
+        this.damage(other,lunge?(this.physics.map.gameId==='fencing'?35:30):10,player.id,mul(aim,lunge?22:8));
       }
       return;
     }

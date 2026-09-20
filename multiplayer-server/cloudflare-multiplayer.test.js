@@ -89,11 +89,16 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
     const moonWorld=await waitFor(moon,m=>m.type==='world'&&m.players.some(p=>p.ack===20));
     assert.equal(moonWorld.players.length,1);assert.equal(moonWorld.players[0].equipped,0);
     assert(!first.messages.some(m=>m.player?.id==='DoomPlayer'||m.id==='DoomPlayer'));
+    for(const game of ['fencing','midnight-sword-fight','speeding-wall']){
+      const client=await connect('NewPlayer'+game,game);assert.equal(client.welcome.gameId,game);assert.equal(client.welcome.players.length,1);
+      client.socket.send(JSON.stringify({type:'input',frames:[{n:1,x:1,z:0,j:false}]}));
+      await waitFor(client,m=>m.type==='world'&&m.players.some(p=>p.ack===1));
+    }
     const health=await (await fetch(base+'/health')).json();
-    assert.deepEqual(health.games.map(g=>g.id),['crossroads','doomspire','moon-falling']);
+    assert.deepEqual(health.games.map(g=>g.id),['crossroads','doomspire','moon-falling','fencing','midnight-sword-fight','speeding-wall']);
     assert.equal(health.accounts,'cloudflare');
     assert.equal(health.website,origin);
-    assert.equal(health.players,4);
+    assert.equal(health.players,7);
     const page=await fetch(base+'/games?from=render',{redirect:'manual'});
     assert.equal(page.status,302);
     assert.equal(page.headers.get('location'),origin+'/games?from=render');

@@ -3,9 +3,11 @@ import {TOOL_GRIPS} from './weapon-grips.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export async function createCombatView({scene,physics,listener,getActor,environment}) {
+  const allowedTools=new Set(physics.map.tools||[1,2,3,4]);
   const loader=new GLTFLoader(),textures=new T.TextureLoader();
   const configs=[['rocketlauncher','rocketlaunchertex.png',.75],['sword','SwordTexture.png',1],['slingshot','SlingshotTexture.png',.5]];
-  const weapons=await Promise.all(configs.map(async ([name,file,scale])=>{
+  const weapons=await Promise.all(configs.map(async ([name,file,scale],index)=>{
+    if(!allowedTools.has(index+1))return new T.Group();
     const [gltf,map]=await Promise.all([loader.loadAsync('/assets/2008/'+name+'.glb'),textures.loadAsync('/assets/2008/'+file)]);
     map.colorSpace=T.SRGBColorSpace;
     const mesh=gltf.scene.children[0];
@@ -21,6 +23,7 @@ export async function createCombatView({scene,physics,listener,getActor,environm
     envMap:environment,reflectivity:superballModel.reflectance});
   const ball=new T.Mesh(ballGeometry,ballMaterial);ball.name=superballModel.name;ball.castShadow=true;ball.receiveShadow=true;weapons.push(ball);
   for(const [name,file] of [['timebomb','bombtex.png'],['PaintballGun','PaintballGunTex128.png'],['trowel','TrowelTexture.png']]) {
+    if(!allowedTools.has(weapons.length+1)){weapons.push(new T.Group());continue;}
     const response=await fetch('/assets/2008/'+name+'.json');
     if(!response.ok)throw new Error('Could not load '+name);
     const data=await response.json(),geometry=new T.BufferGeometry();
@@ -36,7 +39,8 @@ export async function createCombatView({scene,physics,listener,getActor,environm
   function ballColor(color){if(!ballMaterials.has(color)){const m=ballMaterial.clone();m.color.set(color);ballMaterials.set(color,m);}return ballMaterials.get(color);}
   const sounds={};
   const audioFiles={rocket:'RocketWhoosh.wav',explosion:'collide.wav',pellet:'SlingshotFire.wav',boing:superballModel.sound,slash:'swordslash.wav',lunge:'swordlunge.wav',equip:'unsheath.wav',death:'uuhhh.wav',paint:'paintball.wav',build:'bass.wav',tick:'clickfast.wav',moon:'Rocket-shot.wav'};
-  await Promise.allSettled(Object.entries(audioFiles).map(async ([key,file])=>{
+  const soundSlots={rocket:[1],explosion:[1,5],pellet:[3],boing:[4],slash:[2],lunge:[2],equip:[2],paint:[6],build:[7],tick:[5]};
+  await Promise.allSettled(Object.entries(audioFiles).filter(([key])=>key==='death'||key==='moon'&&physics.map.gameId==='moon-falling'||soundSlots[key]?.some(slot=>allowedTools.has(slot))).map(async ([key,file])=>{
     const response=await fetch('/assets/2008/'+file);if(!response.ok)return;
     sounds[key]=await listener.context.decodeAudioData(await response.arrayBuffer());
   }));

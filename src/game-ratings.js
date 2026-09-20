@@ -1,4 +1,5 @@
-const games=new Set(['crossroads','doomspire','moon-falling']);
+import {GAMES} from '../epikblox-blank/public/game-definitions.js';
+const games=new Set(Object.keys(GAMES));
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 let indexed=false;
 
@@ -19,7 +20,7 @@ async function readVote(request) {
 }
 
 export async function handleGameRatings(request,env,getSignedInUser,useDatabase) {
-  const url=new URL(request.url),match=url.pathname.match(/^\/api\/games\/([a-z]+)\/rating\/?$/);
+  const url=new URL(request.url),match=url.pathname.match(/^\/api\/games\/([a-z0-9-]+)\/rating\/?$/);
   if(!match||!games.has(match[1]))return json({error:'Game not found.'},404);
   if(!['GET','POST'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
   let vote;

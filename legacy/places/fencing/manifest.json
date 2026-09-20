@@ -1,0 +1,101 @@
+{
+  "title": "Fencing",
+  "sourceFile": "fencing.rbxl",
+  "sha256": "7fe6000a156813db34543126b0f4055a59ec3c11b66dda87dd46f93e7c75a95b",
+  "parts": 115,
+  "scripts": [
+    {
+      "path": "Workspace/Button/Script",
+      "class": "Script",
+      "disabled": false,
+      "file": "01-Script.lua",
+      "sha256": "d32d6d6b91d074f2455c17d6c2d2868dedfb66b9e89a174d5ab7cc5d61c2be57"
+    },
+    {
+      "path": "Workspace/LinkedLeaderboard",
+      "class": "Script",
+      "disabled": false,
+      "file": "02-LinkedLeaderboard.lua",
+      "sha256": "b7bc70f112bba470cc1514605674f181913babb306525fdb7573de208b0eaf0a"
+    },
+    {
+      "path": "Workspace/Ban Script 5",
+      "class": "Script",
+      "disabled": false,
+      "file": "03-Ban-Script-5.lua",
+      "sha256": "c92f3dbf20d52d8970482ffe30233eea14c214877c5329b39ef16a0fcfc4369e"
+    },
+    {
+      "path": "StarterPack/LinkedSword2/SwordScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "04-SwordScript.lua",
+      "sha256": "4914e1c2b18e8a4468817f8a7e712460e0411601600fb31ff65bc1764c278f3c"
+    },
+    {
+      "path": "StarterPack/LinkedSword2/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "05-Local-Gui.lua",
+      "sha256": "2116fe91bf9da5a3a8fe9313681a7947ccb50e731a5f373e0c9ca1c930721685"
+    },
+    {
+      "path": "Lighting/LinkedSword/SwordScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "06-SwordScript.lua",
+      "sha256": "456af723eca4110fd3d7510e83d50f75690677d61ece96bf7ec6ee82884bcfa9"
+    },
+    {
+      "path": "Lighting/LinkedSword/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "07-Local-Gui.lua",
+      "sha256": "2116fe91bf9da5a3a8fe9313681a7947ccb50e731a5f373e0c9ca1c930721685"
+    },
+    {
+      "path": "Lighting/LinkedSword2/SwordScript",
+      "class": "Script",
+      "disabled": false,
+      "file": "08-SwordScript.lua",
+      "sha256": "4f69f86d32dc381c4d09ad316ea8db46a0d0bfd099a871e5fe39d004295ee7e9"
+    },
+    {
+      "path": "Lighting/LinkedSword2/Local Gui",
+      "class": "LocalScript",
+      "disabled": false,
+      "file": "09-Local-Gui.lua",
+      "sha256": "2116fe91bf9da5a3a8fe9313681a7947ccb50e731a5f373e0c9ca1c930721685"
+    }
+  ],
+  "tools": [
+    {
+      "name": "LinkedSword2",
+      "class": "Tool",
+      "icon": "rbxasset://Textures\\Sword128.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>-1.5</Z>\n\t\t\t\t\t<R00>0</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>1</R02>\n\t\t\t\t\t<R10>1</R10>\n\t\t\t\t\t<R11>0</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>1</R21>\n\t\t\t\t\t<R22>0</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">LinkedSword2</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Sword128.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "LinkedSword",
+      "class": "Tool",
+      "icon": "rbxasset://Textures\\Sword128.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>-1.5</Z>\n\t\t\t\t\t<R00>0</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>1</R02>\n\t\t\t\t\t<R10>1</R10>\n\t\t\t\t\t<R11>0</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>1</R21>\n\t\t\t\t\t<R22>0</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">LinkedSword</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Sword128.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    },
+    {
+      "name": "LinkedSword2",
+      "class": "Tool",
+      "icon": "rbxasset://Textures\\Sword128.png",
+      "properties": "<Properties>\n\t\t\t\t<int name=\"ActivationState\">0</int>\n\t\t\t\t<int name=\"BackendToolState\">1</int>\n\t\t\t\t<bool name=\"Enabled\">true</bool>\n\t\t\t\t<CoordinateFrame name=\"Grip\">\n\t\t\t\t\t<X>0</X>\n\t\t\t\t\t<Y>0</Y>\n\t\t\t\t\t<Z>-1.5</Z>\n\t\t\t\t\t<R00>0</R00>\n\t\t\t\t\t<R01>0</R01>\n\t\t\t\t\t<R02>1</R02>\n\t\t\t\t\t<R10>1</R10>\n\t\t\t\t\t<R11>0</R11>\n\t\t\t\t\t<R12>0</R12>\n\t\t\t\t\t<R20>0</R20>\n\t\t\t\t\t<R21>1</R21>\n\t\t\t\t\t<R22>0</R22>\n\t\t\t\t</CoordinateFrame>\n\t\t\t\t<string name=\"Name\">LinkedSword2</string>\n\t\t\t\t<Content name=\"TextureId\"><url>rbxasset://Textures\\Sword128.png</url></Content>\n\t\t\t\t<bool name=\"archivable\">true</bool>\n\t\t\t</Properties>\n\t\t\t"
+    }
+  ],
+  "note": "Lua is preserved verbatim after XML decoding; browser behavior is implemented in multiplayer-server/place-behaviors.js and combat.js.",
+  "author": "Stickmasterluke",
+  "archiveDate": "2008",
+  "archiveRepository": "MisoNotSoupx/Old-Roblox-Place-Archive",
+  "archiveTree": "b817aef0eaf77d3382acacdc8f22537e54c76822",
+  "archivePath": "Created by Users/Stickmasterluke/Fencing/Versions/#1 (2008 version).rbxl",
+  "sourceUrl": "https://github.com/MisoNotSoupx/Old-Roblox-Place-Archive/blob/b817aef0eaf77d3382acacdc8f22537e54c76822/Created%20by%20Users/Stickmasterluke/Fencing/Versions/%231%20%282008%20version%29.rbxl",
+  "runtimeTools": [
+    2
+  ]
+}

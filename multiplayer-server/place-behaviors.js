@@ -1,13 +1,16 @@
+import {Classic2008} from './classic-2008-behaviors.js';
 // Browser/server equivalents of the preserved scripts in legacy/places.
 export class PlaceBehaviors {
   constructor(combat) {
     this.combat=combat;this.physics=combat.physics;this.map=this.physics.map;
+    this.classic=new Classic2008(combat);
     this.id=this.map.gameId;this.spire=this.map.parts.flatMap((p,i)=>p.group?.startsWith('DoomSpire')?[i]:[]);
     this.moon=this.map.parts.findIndex(p=>p.behavior==='moon');
     this.spirePeriod=this.id==='doomspire'?92:222;
     this.spireHidden=false;this.moonHidden=false;this.moonCycle=-1;this.lastImpact=-1;
   }
   hint() {
+    if(this.classic.enabled)return this.classic.hint();
     const time=this.physics.time;
     if(this.id==='moon-falling') {
       if(time%202>=200)return 'Regenerating Moon…';
@@ -22,6 +25,7 @@ export class PlaceBehaviors {
     return '';
   }
   tick() {
+    this.classic.tick();
     if(!['doomspire','moon-falling'].includes(this.id))return;
     const time=this.physics.time,partWorld=this.physics.parts;
     const hidden=time%this.spirePeriod>=this.spirePeriod-2;

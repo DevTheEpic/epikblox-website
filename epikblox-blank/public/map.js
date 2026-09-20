@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createMapVisibility} from './map-visibility.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -184,11 +185,16 @@ export async function addMap(scene,map) {
     for(const {mesh,instance} of instances.get(id)||[])mesh.setMatrixAt(instance,transform);
     const mesh=dynamic.get(id);if(mesh){mesh.position.copy(item.position);mesh.quaternion.copy(item.rotation);}
   }
+  const visibility=createMapVisibility(map,(id,visible)=>{
+    for(const {mesh,instance} of instances.get(id)||[])mesh.setVisibleAt(instance,visible&&!moving.get(id)?.hidden);
+  });
   return {
     meshes,
+    visibility,
     apply(states,instant=false) {
       for(const state of states||[]) {
         const part=map.parts[state.id];if(!part)continue;
+        visibility.invalidate(state.id);
         if(state.definition&&state.id>=originalLength&&dynamic.get(state.id)?.userData.definition!==JSON.stringify(state.definition)) {
           const previous=dynamic.get(state.id);
           if(previous){previous.removeFromParent();previous.geometry.dispose();previous.material.dispose();}
@@ -219,15 +225,17 @@ export async function addMap(scene,map) {
         }
       }
     },
-    update(dt) {
+    update(dt,camera) {
       const alpha=1-Math.exp(-25*dt);
       for(const [id,item] of moving) {
         if(item.hidden)continue;
         if(item.position.distanceToSquared(item.p)<1e-8&&item.rotation.angleTo(item.q)<1e-5)continue;
         item.position.lerp(item.p,alpha);item.rotation.slerp(item.q,alpha);write(id,item);
       }
+      if(camera)visibility.update(camera.position);
     },
     reset() {
+      visibility.reset();
       for(const id of moving.keys())for(const {mesh,instance} of instances.get(id)||[]) {
         mesh.setMatrixAt(instance,bindMatrices[id]);mesh.setVisibleAt(instance,true);
         mesh.setColorAt(instance,new T.Color(map.parts[id].color));

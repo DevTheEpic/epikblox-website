@@ -25,7 +25,7 @@ const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState==
 await R.init();
 
 const rooms=new Map();
-for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json']]) {
+for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json'],['speeding-wall','./maps/speeding-wall.json']]) {
   const map=JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'));
   map.gameId=id;
   const room={id,map,players:new Map()};
@@ -163,7 +163,7 @@ const server=http.createServer((request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:room.players.size,tools:room.map.tools||[1,2,3,4]})),
-          release:'classic-places-v1'
+          release:'classic-2008-movement-v2'
         }
       : {error:'Not found'}
   ));

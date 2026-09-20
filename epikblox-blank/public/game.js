@@ -1,20 +1,21 @@
-import {GAMES,gameById} from './game-definitions.js';
+import {createRenderQuality} from './render-quality.js';
+import {GAMES,gameById} from './game-definitions.js?v=2';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=4';
-import {createCombatView} from './combat-view.js?v=4';
-import {createWorldColors} from './world-colors.js?v=1';
+import {createCombatView} from './combat-view.js?v=5';
+import {createWorldColors} from './world-colors.js?v=2?v=1';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=9';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=10';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=9';
+import {addMap} from './map.js?v=10';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=1';
 import {createBustusOverride} from './bustus-override.js?v=3';
 
@@ -155,7 +156,7 @@ async function main() {
   const sun=new T.DirectionalLight(daylight>0?0xffffff:0xc9dcff,T.MathUtils.lerp(.25,1.65,daylight));
   sun.position.copy(lightDirection).multiplyScalar(142);
   sun.castShadow=true;
-  const shadowResolution=Math.min(4096,renderer.capabilities.maxTextureSize);
+  const shadowResolution=Math.min(2048,renderer.capabilities.maxTextureSize);
   sun.shadow.mapSize.set(shadowResolution,shadowResolution);
   sun.shadow.bias=-0.00008;
   sun.shadow.normalBias=0.025;
@@ -932,6 +933,7 @@ async function main() {
   let previous=performance.now();
   let safeChat=null;
 
+  const quality=createRenderQuality(renderer);
   function frame(now) {
     const dt=Math.min(
       Math.max((now-previous)/1000,0),0.1
@@ -944,6 +946,7 @@ async function main() {
       return;
     }
 
+    quality.sample(dt);
     remaining+=dt;
     stickInput.copy(input);
 
@@ -1137,7 +1140,7 @@ async function main() {
     sun.position.copy(shadowAnchor).add(shadowOffset);
     sun.target.position.copy(shadowAnchor);
 
-    mapView.update(dt);
+    mapView.update(dt,camera);
     combatView.update(dt);
     safeChat?.update();
     classicSky?.update(sunlightDirection);

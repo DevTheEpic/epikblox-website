@@ -2,7 +2,8 @@ export function createWorldColors(saturation=1.3,brightness=1.25) {
   const configured=new WeakSet();
   const amount={value:saturation};
   const exposure={value:Math.max(.001,brightness)};
-  return scene=>scene.traverse(object=>{
+  const watched=new WeakSet();
+  function configure(object) {
     const materials=Array.isArray(object.material)?object.material:[object.material];
     for(const material of materials) {
       if(!material||configured.has(material)||material.isShaderMaterial)continue;
@@ -25,5 +26,16 @@ export function createWorldColors(saturation=1.3,brightness=1.25) {
       material.customProgramCacheKey=()=>key+'|epik-world-colors-1';
       material.needsUpdate=true;
     }
-  });
+  }
+  function watch(object) {
+    if(watched.has(object))return;
+    watched.add(object);configure(object);
+    object.addEventListener('childadded',event=>watch(event.child));
+    if(object.isMesh||object.isLine||object.isPoints||object.isSprite) {
+      const original=object.onBeforeRender;
+      object.onBeforeRender=function(...args){configure(this);original.apply(this,args);};
+    }
+    for(const child of object.children)watch(child);
+  }
+  return watch;
 }

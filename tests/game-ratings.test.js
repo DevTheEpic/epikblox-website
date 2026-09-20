@@ -38,3 +38,9 @@ test('database failures return a recoverable response without claiming a saved v
   const db=memoryDatabase();db.failWrite=()=>{throw new Error('fixture database failure');};
   const result=await call(db,{vote:1});assert.equal(result.status,503);assert.match((await result.json()).error,/could not/);
 });
+
+test('all published game IDs, including hyphenated names, support ratings',async()=>{
+ const db=memoryDatabase();for(const game of ['moon-falling','midnight-sword-fight','speeding-wall','fencing']){
+  const response=await call(db,{game,vote:1});assert.equal(response.status,200,game);assert.equal((await response.json()).gameId,game);
+ }
+});

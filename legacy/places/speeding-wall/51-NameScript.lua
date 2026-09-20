@@ -1,0 +1,12 @@
+--	~~~NZ~~~
+
+function onTouch(part) 
+
+local human = part.Parent:findFirstChild("Humanoid") 
+if (human == nil) then return end 
+
+human.Parent.Name= "~~~NZ~~~" --Change ~~~NZ~~~ to whatever name u want
+
+end 
+
+script.Parent.Touched:connect(onTouch) 
