@@ -1,5 +1,6 @@
 const badges = new Map([
-  ['gnarpy', {src: '/assets/badges/gnarpy.png', title: 'Gnarpy'}]
+  ['gnarpy', {src: '/assets/badges/gnarpy.png', title: 'Gnarpy'}],
+  ['bustus', {src: '/assets/badges/bustus.png', title: 'Bustus'}]
 ]);
 
 export function badgeFor(username) {
