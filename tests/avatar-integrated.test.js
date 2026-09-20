@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import * as T from '../multiplayer-server/node_modules/three/build/three.module.js';
-import {GLTFLoader} from '../multiplayer-server/node_modules/three/examples/jsm/loaders/GLTFLoader.js';
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createAvatarSurfaces,withAvatarDetails} from '../epikblox-blank/public/avatar-surfaces.js';
 import {createWorldColors} from '../epikblox-blank/public/world-colors.js';
 
