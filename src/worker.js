@@ -1,8 +1,9 @@
+import {handleGameActivity} from './game-activity.js';
 import {activeBan,permissionsFor,isOwner,bannedResponse,banPage,adminPage,handleAdmin,handleModerationStatus} from './moderation.js';
 import {materialIds,canChooseMaterial,materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import { MongoClient } from "mongodb";
 import { handleForums } from "./forums.js";
-import { handleGameRatings } from "./game-ratings.js";
+import { handleGameRatings,handleRatingSummaries } from "./game-ratings.js";
 import {createPlayer,ensurePlayerIds,handlePlayers} from "./players.js";
 import { handleMultiplayerTicket } from "./multiplayer.js";
 import { handlePageRequest } from "./not-found.js";
@@ -596,6 +597,8 @@ const worker = {
         return await handleLogout(request, env);
       }
 
+      if(path==='/api/games/live')return handleGameActivity(request,env);
+      if(path==='/api/games/ratings')return handleRatingSummaries(request,env,useDatabase);
       if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
       if(/^\/banned(?:\/|\/index.html)?$/.test(path)) {
         const user=await getSignedInUser(request,env);

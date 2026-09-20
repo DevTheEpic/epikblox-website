@@ -1,3 +1,5 @@
+import {watchGameActivity,ratingFace} from '/game-activity.js?v=1';
+const stopActivity=watchGameActivity();addEventListener('pagehide',stopActivity,{once:true});
 const panel=document.getElementById('game-rating'),game=panel.dataset.game;
 const like=document.getElementById('like'),dislike=document.getElementById('dislike'),remove=document.getElementById('remove-vote'),retry=document.getElementById('rating-retry'),status=document.getElementById('rating-status');
 let busy=false,loaded=false,canVote=false;
@@ -10,7 +12,7 @@ function show(data){
   like.setAttribute('aria-pressed',String(data.myVote===1));dislike.setAttribute('aria-pressed',String(data.myVote===-1));remove.hidden=!data.myVote;
   document.getElementById('rating-login').hidden=canVote;
   const faces=document.getElementById('rating-faces');faces.replaceChildren();
-  if(data.score!==null)for(let i=0;i<10;i++){const image=new Image(20,20);image.src='/assets/classic-site/'+(i<data.score?'rating-happy.gif':'rating-neutral.gif');image.alt='';faces.append(image);}
+  const image=new Image(20,20);image.src='/assets/classic-site/rating-'+ratingFace(data.score)+'.gif';image.alt='';faces.append(image);
   retry.hidden=true;
 }
 async function request(vote){

@@ -52,3 +52,15 @@ export async function handleGameRatings(request,env,getSignedInUser,useDatabase)
     });
   }catch(error){console.error('Game rating request failed:',error.name);return json({error:'Ratings could not load or save. Please try again.'},503);}
 }
+
+export async function handleRatingSummaries(request,env,useDatabase) {
+  if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
+  try{return await useDatabase(env,async database=>{
+    const rows=await database.collection('game_ratings').aggregate([
+      {$match:{gameId:{$in:[...games]},vote:{$in:[1,-1]}}},
+      {$group:{_id:'$gameId',likes:{$sum:{$cond:[{$eq:['$vote',1]},1,0]}},dislikes:{$sum:{$cond:[{$eq:['$vote',-1]},1,0]}}}}
+    ]).toArray();
+    const byId=new Map(rows.map(row=>[row._id,row]));
+    return json({games:[...games].map(id=>{const {likes=0,dislikes=0}=byId.get(id)||{};return {id,score:ratingScore(likes,dislikes),total:likes+dislikes};})});
+  });}catch{return json({error:'Ratings are temporarily unavailable.'},503);}
+}

@@ -28,6 +28,10 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
   });
   const clients=[];
   const base='http://127.0.0.1:'+port;
+  let activityReader,activityText='';
+  async function activityUntil(predicate){
+    for(;;){const boundary=activityText.indexOf('\n\n');if(boundary>=0){const frame=activityText.slice(0,boundary);activityText=activityText.slice(boundary+2);if(frame.startsWith('data: ')){const data=JSON.parse(frame.slice(6));if(predicate(data))return data;}continue;}const chunk=await activityReader.read();if(chunk.done)throw new Error('Activity ended early');activityText+=new TextDecoder().decode(chunk.value);}
+  }
 
   async function connect(id,game='crossroads') {
     // Use the production Cloudflare ticket handler with fixture identities.
@@ -76,8 +80,10 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
       child.once('exit',code=>{clearTimeout(timer);reject(new Error('Server exited: '+code));});
     });
 
+    const activityResponse=await fetch(base+'/activity');assert.equal(activityResponse.headers.get('Content-Type'),'text/event-stream; charset=utf-8');activityReader=activityResponse.body.getReader();await activityUntil(data=>data.games.every(game=>game.players===0));
     const first=await connect('FixturePlayerOne');
     const second=await connect('FixturePlayerTwo');
+    await activityUntil(data=>data.games.find(game=>game.id==='crossroads').players===2);
     assert.deepEqual(second.welcome.players.map(player=>player.id).sort(),['FixturePlayerOne','FixturePlayerTwo']);
     await waitFor(first,message=>message.type==='join'&&message.player.id==='FixturePlayerTwo');
 
@@ -119,9 +125,13 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
     assert.equal((await fetch(base+'/internal/moderation',{method:'POST',headers,body})).status,204);
     assert.equal((await closed)[0],4003);
     await waitFor(second,message=>message.type==='leave'&&message.id==='FixturePlayerOne');
+    await activityUntil(data=>data.games.find(game=>game.id==='crossroads').players===1);
+    second.socket.close();await once(second.socket,'close');
+    await activityUntil(data=>data.games.find(game=>game.id==='crossroads').players===0);
     await assert.rejects(()=>connect('FixturePlayerOne'),/Connection closed: 4003/);
     assert.equal((await fetch(base+'/internal/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body})).status,403);
   } finally {
+    await activityReader?.cancel();
     for(const {socket} of clients)socket.terminate();
     child.kill('SIGTERM');
     await once(child,'exit');

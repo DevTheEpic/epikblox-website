@@ -1,3 +1,4 @@
+import {createPlayerActivity} from './player-activity.js';
 import {createModerationGate} from './moderation-gate.js';
 import {verifyModerationRequest} from './moderation-auth.js';
 import {takeInput,acknowledgeInput} from './input-timeline.js';
@@ -136,12 +137,15 @@ function publicPlayer(player) {
   };
 }
 
+const activity=createPlayerActivity({gameIds:[...rooms.keys()],players,isOpen:socket=>socket.readyState===WebSocket.OPEN});
 const moderation=createModerationGate({origin,secret,players,onRemove(player,reason){
   players.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
   player.room.broadcast({type:'leave',id:player.id});
+  activity.publish();
   player.socket.close(reason==='banned'?4003:reason==='revoked'?4004:1013,reason==='banned'?'Account banned':reason==='revoked'?'Removed by an administrator':'Account status unavailable');
 }});
 const server=http.createServer(async(request,response)=>{
+  if(request.url==='/activity'&&request.method==='GET'){activity.subscribe(response);return;}
   if(request.url==='/internal/moderation'&&request.method==='POST') {
     try {
       let body='';for await(const chunk of request){body+=chunk.toString();if(body.length>8192)throw new Error();}
@@ -181,7 +185,7 @@ const server=http.createServer(async(request,response)=>{
           accounts:'cloudflare',
           website:origin,
           map:'Crossroads',
-          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:room.players.size,tools:room.map.tools||[1,2,3,4]})),
+          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
           release:'connection-recovery-v4',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
@@ -293,6 +297,7 @@ wss.on('connection',(socket,requirePortable)=>{
         player.moderationChecked=Date.now();
         players.set(player.id,player);
         room.players.set(player.id,player);
+        activity.publish();
         clearTimeout(timeout);
 
         send(socket,{
@@ -368,6 +373,7 @@ wss.on('connection',(socket,requirePortable)=>{
       player.queue=[];player.held={x:0,z:0,j:false};player.lastInput=0;
       physics.input(player.actor,player.held);
       broadcast({type:'leave',id:player.id});
+      activity.publish();
     }
   });
 });
@@ -427,6 +433,7 @@ const tick=setInterval(()=>{
   }
 },8);
 
+const activityTimer=setInterval(()=>activity.publish(true),15000);
 const moderationTimer=setInterval(()=>moderation.refresh(),5000);
 
 const heartbeat=setInterval(()=>{
@@ -451,6 +458,7 @@ process.on('SIGTERM',()=>{
   clearInterval(tick);
   clearInterval(heartbeat);
   clearInterval(moderationTimer);
+  clearInterval(activityTimer);activity.close();
 
   for(const socket of wss.clients) {
     socket.close(1012,'Server restarting');

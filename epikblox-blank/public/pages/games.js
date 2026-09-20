@@ -1,3 +1,4 @@
+import {watchGameActivity,renderRating} from '/game-activity.js?v=1';
 import {browse} from '/pages/classic-browse.js';
 const cards=[...document.querySelectorAll('#game-list .Game')];
 const modes={Featured:'Featured Games',Name:'Games A–Z'};
@@ -10,3 +11,11 @@ browse({m:modes,c:{all:'All Games',battle:'Battle',explore:'Exploration'}},state
   document.getElementById('game-count').textContent=total+' '+(total===1?'game':'games');
   document.getElementById('empty').hidden=total>0;
 });
+
+const stopActivity=watchGameActivity();addEventListener('pagehide',stopActivity,{once:true});
+async function ratings(){
+  const nodes=[...document.querySelectorAll('[data-rating-summary]')];
+  try{const response=await fetch('/api/games/ratings',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error();const data=await response.json();const byId=new Map(data.games.map(game=>[game.id,game]));for(const node of nodes){const rating=byId.get(node.dataset.ratingSummary);if(rating)renderRating(node,rating.score);else node.textContent='Rating unavailable';}}
+  catch{for(const node of nodes)node.textContent='Rating unavailable';}
+}
+ratings();

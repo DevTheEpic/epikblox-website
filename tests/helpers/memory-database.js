@@ -16,7 +16,7 @@ function matches(row,query){return Object.entries(query).every(([key,want])=>{
   return want===null?raw==null:got===scalar(want);
 });}
 function project(row,p){if(!p)return clone(row);const result={};for(const [k,v] of Object.entries(p))if(v&&at(row,k)!==undefined)set(result,k,at(row,k));if(p._id!==0)result._id=clone(row._id);return result;}
-function expression(row,value){if(typeof value==='string'&&value.startsWith('$'))return at(row,value.slice(1));if(value?.$ifNull){const [a,b]=value.$ifNull;return expression(row,a)??expression(row,b);}return value;}
+function expression(row,value){if(value?.$eq)return scalar(expression(row,value.$eq[0]))===scalar(expression(row,value.$eq[1]));if(value?.$cond){const [condition,yes,no]=value.$cond;return expression(row,condition)?expression(row,yes):expression(row,no);}if(typeof value==='string'&&value.startsWith('$'))return at(row,value.slice(1));if(value?.$ifNull){const [a,b]=value.$ifNull;return expression(row,a)??expression(row,b);}return value;}
 const duplicate=()=>Object.assign(new Error('Duplicate key'),{code:11000});
 export function memoryDatabase(seed={}){
   let committed=clone(seed),tail=Promise.resolve();
