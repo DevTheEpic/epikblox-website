@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikBlox – Register</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <div id="shared-header"></div>
+
+  <main class="site-main">
+    <div class="auth-layout">
+      <section class="panel">
+        <h1 class="panel-title">Register</h1>
+
+        <div class="panel-body">
+          <p id="message" class="status error" role="alert"></p>
+
+          <form class="auth-form" action="/signup" method="post">
+            <label for="characterName">Character name</label>
+            <input id="characterName" name="characterName" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required>
+
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+
+            <label for="alphaKey">Alpha key</label>
+            <input id="alphaKey" name="alphaKey" autocomplete="off" required>
+
+            <button class="yellow" type="submit">Sign up</button>
+          </form>
+
+          <p style="margin-top:15px">
+            <a href="/login">Already have an account? Login!</a>
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Welcome to EpikBlox!</h2>
+        <p>Customize your character, explore classic brick worlds, and meet other players.</p>
+        <img class="auth-picture" src="/img/Buildings.png" width="480" height="270" alt="Buildings on EpikBlox">
+        <div class="actions">
+          <a href="/about">About EpikBlox</a>
+          <a href="/parents">Information for parents</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/news">News</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year></span>
+  </footer>
+
+  <script src="/shared-header.js" defer></script>
+  <script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/auth.js"></script>
+</body>
+</html>

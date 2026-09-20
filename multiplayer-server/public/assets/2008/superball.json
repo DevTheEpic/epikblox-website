@@ -1,0 +1,17 @@
+{
+  "source": "legacy/crossroads/LinkedSuperball.rbxmx",
+  "name": "LinkedSuperball",
+  "shape": 0,
+  "size": [
+    2.0,
+    2.0,
+    2.0
+  ],
+  "brickColor": 21,
+  "color": "#c4281c",
+  "reflectance": 0.200000003,
+  "elasticity": 1.0,
+  "friction": 0.0,
+  "soundId": "http://www.roblox.com/asset/?id=12222124",
+  "sound": "SuperballBoing.wav"
+}

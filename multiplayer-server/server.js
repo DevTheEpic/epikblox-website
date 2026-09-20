@@ -1,0 +1,429 @@
+import {materialFor} from './avatar-materials.js';
+import http from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {createHmac,timingSafeEqual} from 'node:crypto';
+import {WebSocketServer,WebSocket} from 'ws';
+import R from '@dimforge/rapier3d-compat';
+import {Physics,STEP,VERSION} from './physics.js';
+import {handleSafeChat} from './safechat.js';
+import {Combat} from './combat.js';
+import {TOOL_GRIPS} from './weapon-grips.js';
+
+const secret=process.env.MULTIPLAYER_SECRET;
+const origin=new URL(process.env.WEBSITE_ORIGIN||
+  'https://epikblox-website.justusguy421.workers.dev').origin;
+
+if(!secret||secret.length<32) {
+  throw new Error('Set MULTIPLAYER_SECRET to at least 32 characters.');
+}
+
+const players=new Map();
+const usedTickets=new Map();
+const RECONNECT_GRACE=30000;
+const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN);
+
+await R.init();
+
+const map=JSON.parse(
+  await readFile(new URL('./map.json',import.meta.url),'utf8')
+);
+
+const physics=new Physics(R,map);
+const combat=new Combat(physics,players,broadcast);
+
+const parts=[
+  'head','torso','leftarm','rightarm','leftleg','rightleg'
+];
+
+function verify(token,requirePortable=false) {
+  if(typeof token!=='string'||token.length>2400) {
+    throw new Error();
+  }
+
+  const pieces=token.split('.');
+  if(pieces.length!==2)throw new Error();
+
+  const expected=createHmac('sha256',secret)
+    .update(pieces[0])
+    .digest();
+
+  const actual=Buffer.from(pieces[1],'base64url');
+
+  if(actual.length!==expected.length||
+     !timingSafeEqual(actual,expected)) {
+    throw new Error();
+  }
+
+  const data=JSON.parse(
+    Buffer.from(pieces[0],'base64url').toString()
+  );
+
+  const now=Math.floor(Date.now()/1000);
+
+  if(data.aud!=='epikblox-test'||
+     (requirePortable&&data.portable!==true)||
+     !Number.isFinite(data.exp)||
+     data.exp<=now||
+     data.exp>now+65||
+     !Number.isFinite(data.iat)||
+     data.iat>now+5||
+     typeof data.sub!=='string'||
+     !data.sub||
+     data.sub.length>100||
+     typeof data.name!=='string'||
+     !data.name||
+     data.name.length>40||
+     typeof data.jti!=='string'||
+     usedTickets.has(data.jti)) {
+    throw new Error();
+  }
+
+  const colors={};
+
+  for(const name of parts) {
+    if(!/^#[0-9a-f]{6}$/i.test(data.colors?.[name])) {
+      throw new Error();
+    }
+
+    colors[name]=data.colors[name];
+  }
+
+  usedTickets.set(data.jti,data.exp);
+
+  return {
+    id:data.sub,
+    name:data.name,
+    material:materialFor(data.name,data.material),
+    colors
+  };
+}
+
+function send(socket,message) {
+  if(socket.readyState!==WebSocket.OPEN)return;
+
+  if(socket.bufferedAmount>262144) {
+    socket.close(1013,'Connection too slow');
+    return;
+  }
+
+  socket.send(
+    typeof message==='string'?message:JSON.stringify(message)
+  );
+}
+
+function broadcast(message,except) {
+  const text=JSON.stringify(message);
+
+  for(const player of players.values()) {
+    if(player!==except)send(player.socket,text);
+  }
+}
+
+function publicPlayer(player) {
+  return {
+    id:player.id,
+    name:player.name,
+    colors:player.colors,
+    material:player.material,
+    ...combat.status(player),
+    ...physics.snapshot(player.actor)
+  };
+}
+
+const server=http.createServer((request,response)=>{
+  const healthy=request.url==='/health';
+  // The Cloudflare site owns accounts and pages; Render owns the live world.
+  if(!healthy&&['GET','HEAD'].includes(request.method)&&!request.url.startsWith('/api/')) {
+    const target=new URL(origin);
+    let requested;
+    try {requested=new URL(request.url,origin);}
+    catch {response.writeHead(400);response.end();return;}
+    target.pathname=requested.pathname;
+    target.search=requested.search;
+    response.writeHead(302,{'Location':target.href,'Cache-Control':'no-store'});
+    response.end();
+    return;
+  }
+
+  response.writeHead(healthy?200:404,{
+    'Content-Type':'application/json',
+    'Cache-Control':'no-store'
+  });
+
+  response.end(JSON.stringify(
+    healthy
+      ? {
+          ok:true,
+          players:connectedPlayers().length,
+          version:VERSION,
+          tools:TOOL_GRIPS.length,
+          portable:1,
+          accounts:'cloudflare',
+          website:origin,
+          map:'Crossroads'
+        }
+      : {error:'Not found'}
+  ));
+});
+server.requestTimeout=20000;
+server.headersTimeout=15000;
+server.keepAliveTimeout=5000;
+
+const wss=new WebSocketServer({
+  noServer:true,
+  maxPayload:4096,
+  perMessageDeflate:false
+});
+
+server.on('upgrade',(request,socket,head)=>{
+  const portable=request.headers['sec-websocket-protocol']?.split(',').map(value=>value.trim()).includes('epikblox-portable-v1');
+  if((request.headers.origin!==origin&&!portable)||
+     request.url!=='/'||
+     wss.clients.size>=64) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    return;
+  }
+
+  wss.handleUpgrade(request,socket,head,connection=>{
+    wss.emit('connection',connection,portable);
+  });
+});
+
+wss.on('connection',(socket,requirePortable)=>{
+  let player=null,count=0,period=Date.now();
+  socket.alive=true;
+
+  const timeout=setTimeout(()=>{
+    socket.close(1008,'Authentication required');
+  },8000);
+
+  socket.on('pong',()=>{
+    socket.alive=true;
+  });
+
+  socket.on('error',()=>{});
+
+  socket.on('message',(raw,binary)=>{
+    try {
+      const now=Date.now();
+
+      if(now-period>=1000) {
+        period=now;
+        count=0;
+      }
+
+      if(++count>60||binary) {
+        socket.close(1008,'Invalid traffic');
+        return;
+      }
+
+      const data=JSON.parse(raw.toString());
+
+      if(!player) {
+        if(data.type!=='join')throw new Error();
+
+        if(data.version!==VERSION) {
+          socket.close(4002,'Refresh the game for the new version');
+          return;
+        }
+
+        const identity=verify(data.token,requirePortable);
+        const previous=players.get(identity.id);
+
+        if(!previous&&players.size>=24) {
+          socket.close(1013,'Server full');
+          return;
+        }
+
+        if(previous) {
+          if(previous.socket!==socket&&previous.socket.readyState===WebSocket.OPEN)previous.socket.close(4001,'Account opened in another game');
+          player=previous;
+          Object.assign(player,identity);
+          player.socket=socket;
+          player.queue=[];player.held={x:0,z:0,j:false};
+          player.lastReceived=0;player.actor.ack=0;
+          player.lastInput=now;player.disconnectedUntil=0;
+        } else {
+          player={
+            ...identity,socket,actor:physics.add(identity.id),queue:[],
+            held:{x:0,z:0,j:false},lastReceived:0,lastInput:now,disconnectedUntil:0
+          };
+          combat.add(player);
+        }
+
+        players.set(player.id,player);
+        clearTimeout(timeout);
+
+        send(socket,{
+          type:'welcome',
+          version:VERSION,
+          id:player.id,
+          world:combat.snapshot(),
+          players:connectedPlayers().map(publicPlayer)
+        });
+
+        broadcast({
+          type:'join',
+          player:publicPlayer(player)
+        },player);
+
+        return;
+      }
+
+      if(players.get(player.id)!==player||player.socket!==socket)return;
+
+      player.lastInput=now;
+
+      if(data.type==='tool') {
+        combat.command(player,data);
+        return;
+      }
+
+      if(data.type==='safechat') {
+        handleSafeChat(player,data,broadcast);
+        return;
+      }
+
+      if(data.type!=='input'||
+         !Array.isArray(data.frames)||
+         data.frames.length<1||
+         data.frames.length>6)return;
+
+      for(const frame of data.frames) {
+        if(!Number.isSafeInteger(frame.n)||
+           frame.n<=player.lastReceived||
+           !Number.isFinite(frame.x)||
+           !Number.isFinite(frame.z)||
+           Math.abs(frame.x)>1.001||
+           Math.abs(frame.z)>1.001||
+           typeof frame.j!=='boolean') {
+          throw new Error();
+        }
+
+        player.lastReceived=frame.n;
+        player.queue.push(frame);
+      }
+
+      if(player.queue.length>12) {
+        const skipped=player.queue.splice(0,player.queue.length-6);
+        player.actor.ack=skipped[skipped.length-1].n;
+      }
+    } catch {
+      socket.close(1008,'Invalid message or login ticket');
+    }
+  });
+
+  socket.on('close',()=>{
+    clearTimeout(timeout);
+
+    if(player&&players.get(player.id)===player&&player.socket===socket) {
+      player.disconnectedUntil=Date.now()+RECONNECT_GRACE;
+      player.queue=[];player.held={x:0,z:0,j:false};player.lastInput=0;
+      physics.input(player.actor,player.held);
+      broadcast({type:'leave',id:player.id});
+    }
+  });
+});
+
+let previous=performance.now();
+let remaining=0;
+let ticks=0;
+let event=0;
+
+const tick=setInterval(()=>{
+  const now=performance.now();
+  remaining+=Math.min(0.1,(now-previous)/1000);
+  previous=now;
+
+  for(const [id,player] of players) {
+    if(player.disconnectedUntil&&Date.now()>=player.disconnectedUntil) {
+      players.delete(id);physics.remove(id);
+    }
+  }
+
+  while(remaining>=STEP) {
+    for(const player of players.values()) {
+      const frame=player.queue.shift();
+
+      if(frame) {
+        player.held={
+          x:frame.x,
+          z:frame.z,
+          j:false
+        };
+
+        player.actor.ack=frame.n;
+      }
+
+      physics.input(
+        player.actor,
+        frame||(
+          Date.now()-player.lastInput<150
+            ? player.held
+            : {x:0,z:0,j:false}
+        )
+      );
+    }
+
+    physics.step();
+    combat.tick();
+    remaining-=STEP;
+
+    for(const sound of physics.events) {
+      if(!['jump','fall'].includes(sound.name))continue;
+      broadcast({
+        type:'sound',
+        id:sound.id,
+        name:sound.name,
+        event:++event
+      });
+    }
+
+    if(++ticks%3===0) {
+      broadcast({
+        type:'world',
+        epoch:combat.epoch,
+        clockHour:combat.clockHour(),
+        parts:ticks%6===0?physics.parts.snapshot():[],
+        projectiles:ticks%6===0?[...combat.projectiles.values()].map(p=>combat.projectileState(p)):undefined,
+        players:connectedPlayers().map(publicPlayer)
+      });
+    }
+  }
+},8);
+
+const heartbeat=setInterval(()=>{
+  for(const socket of wss.clients) {
+    if(!socket.alive) {
+      socket.terminate();
+      continue;
+    }
+
+    socket.alive=false;
+    socket.ping();
+  }
+
+  const now=Math.floor(Date.now()/1000);
+
+  for(const [key,expires] of usedTickets) {
+    if(expires<=now)usedTickets.delete(key);
+  }
+},20000);
+
+process.on('SIGTERM',()=>{
+  clearInterval(tick);
+  clearInterval(heartbeat);
+
+  for(const socket of wss.clients) {
+    socket.close(1012,'Server restarting');
+  }
+
+  server.close();
+  setTimeout(()=>process.exit(0),5000).unref();
+});
+
+server.listen(
+  Number(process.env.PORT)||10000,
+  '0.0.0.0',
+  ()=>console.log('EpikBlox Crossroads multiplayer is ready.')
+);

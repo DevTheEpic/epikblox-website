@@ -1,0 +1,43 @@
+let sessionTask;
+
+export function getSession() {
+  sessionTask ||= fetch('/api/me',{
+    cache:'no-store',
+    signal:AbortSignal.timeout(15000)
+  }).then(async response => {
+    if (response.status === 401) return {loggedIn:false};
+    if (!response.ok) throw new Error('Your account could not load. Please refresh.');
+    return response.json();
+  }).catch(error => {
+    sessionTask = null;
+    throw error;
+  });
+  return sessionTask;
+}
+
+export async function requireUser() {
+  const user = await getSession();
+  if (!user.loggedIn) {
+    location.replace('/login');
+    return null;
+  }
+  return user;
+}
+
+export function dateText(value) {
+  if (!value) return 'Unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Unavailable' : new Intl.DateTimeFormat('en-US',{
+    month:'long',day:'numeric',year:'numeric',timeZone:'UTC'
+  }).format(date);
+}
+
+export function setNames(user) {
+  document.querySelectorAll('[data-username]').forEach(element => {
+    element.textContent = user.username;
+  });
+}
+
+document.querySelectorAll('[data-year]').forEach(element => {
+  element.textContent = new Date().getFullYear();
+});

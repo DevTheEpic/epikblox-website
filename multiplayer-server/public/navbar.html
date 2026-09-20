@@ -1,0 +1,36 @@
+<header id="site-header" class="site-header">
+  <div class="site-banner">
+    <div class="site-auth">
+      <span data-guest>
+        <a href="/login">Login</a> | <a href="/signup">Register</a>
+      </span>
+      <div data-member hidden>
+        Hello, <a href="/account" data-username>Player</a>!<br>
+        <form action="/logout" method="post">
+          <button type="submit">Log out</button>
+        </form>
+      </div>
+    </div>
+
+    <a class="site-logo-link" href="/home">
+      <img class="site-logo" src="/EpicBloxLogo.png" width="270" height="67" alt="EpikBlox">
+    </a>
+
+    <a class="site-play" href="/games">
+      <img src="/img/PlayNow.png" width="165" height="27" alt="Play Now">
+    </a>
+  </div>
+
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="/home">My EpikBlox</a>
+    <a href="/games">Games</a>
+    <a href="/catalog">Catalog</a>
+    <a href="/character">Character</a>
+    <a href="/members">Members</a>
+    <a href="/forums">Forums</a>
+    <a href="/news">News</a>
+    <a href="/parents">Parents</a>
+    <a href="/account">Account</a>
+  </nav>
+</header>
+

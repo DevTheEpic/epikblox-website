@@ -1,0 +1,104 @@
+import {materialFor} from '../avatar-materials.js';
+export async function handleMultiplayerTicket(request, env, getSignedInUser) {
+  const reply = (body, status = 200) => Response.json(body, {
+    status,
+    headers: {'Cache-Control': 'no-store'}
+  });
+
+  if (request.method !== 'POST') {
+    return reply({error: 'Use POST.'}, 405);
+  }
+
+  if (request.headers.get('Origin') !== new URL(request.url).origin) {
+    return reply({error: 'Invalid origin.'}, 403);
+  }
+
+  if (
+    !env.MULTIPLAYER_SECRET ||
+    env.MULTIPLAYER_SECRET.length < 32 ||
+    !env.MULTIPLAYER_URL
+  ) {
+    return reply({error: 'Multiplayer settings are missing on Render.'}, 503);
+  }
+
+  let server;
+
+  try {
+    server = new URL(env.MULTIPLAYER_URL);
+    if (server.protocol !== 'wss:') throw new Error();
+    server.pathname = '/';
+    server.search = '';
+    server.hash = '';
+  } catch {
+    return reply({error: 'MULTIPLAYER_URL must start with wss://.'}, 503);
+  }
+
+  const user = await getSignedInUser(request, env);
+
+  if (!user) {
+    return reply({error: 'Please log in again.'}, 401);
+  }
+
+  const defaults = {
+    head: '#f5cd30',
+    torso: '#0d69ac',
+    leftarm: '#f5cd30',
+    rightarm: '#f5cd30',
+    leftleg: '#4b974b',
+    rightleg: '#4b974b'
+  };
+
+  const colors = Object.fromEntries(
+    Object.entries(defaults).map(([name, fallback]) => {
+      const value = user.data?.bodyColors?.[name];
+
+      return [
+        name,
+        typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+          ? value
+          : fallback
+      ];
+    })
+  );
+
+  const now = Math.floor(Date.now() / 1000);
+
+  const payload = {
+    sub: String(user._id),
+    name: user.username,
+    material: materialFor(user.username,user.data?.avatarMaterial),
+    colors,
+    aud: 'epikblox-test',
+    iat: now,
+    exp: now + 60,
+    jti: crypto.randomUUID()
+  };
+  if(env.PORTABLE_CLIENT===true)payload.portable=true;
+
+  const encode = bytes => btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+
+  const encoder = new TextEncoder();
+  const body = encode(encoder.encode(JSON.stringify(payload)));
+
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(env.MULTIPLAYER_SECRET),
+    {name: 'HMAC', hash: 'SHA-256'},
+    false,
+    ['sign']
+  );
+
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    encoder.encode(body)
+  );
+
+  return reply({
+    token: body + '.' + encode(new Uint8Array(signature)),
+    server: server.href
+  });
+}

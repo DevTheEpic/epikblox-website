@@ -1,0 +1,129 @@
+/* Adapted from preserved 2008 AllCSS. Source and changes: legacy/classic-site/README.md. */
+.classic-page #CatalogContainer {font-family:Verdana,Sans-Serif;min-width:0;position:relative;}
+.classic-page #CatalogContainer h2 {font-family:Verdana,Sans-Serif;font-size:2.5em;font-weight:normal;line-height:1em;margin:0;padding:0;}
+.classic-page #CatalogContainer h4 {font-family:Verdana,Sans-Serif;font-size:1.3em;font-weight:normal;letter-spacing:.1em;line-height:1em;margin:15px 0;padding:0;}
+.classic-page #CatalogContainer ul {font-family:Verdana,Sans-Serif;list-style:none;margin:10px 0 30px 0;padding-left:0;}
+.classic-page #CatalogContainer ul li {margin-bottom:.5em;}
+.classic-page #CatalogContainer ul a {font-size:1.1em;}
+.classic-page #CatalogContainer .DisplayFilters {width:185px;}
+.classic-page #CatalogContainer .Assets {float:left;min-width:0;overflow:hidden;padding-bottom:10px;padding-left:0;padding-right:0;position:relative;width:710px;}
+.classic-page #CatalogContainer .SearchBar {background-color:#eee;border:solid 1px #bbb;height:30px;margin:-5px 0 5px 0;padding:0;text-align:center;}
+.classic-page #CatalogContainer .SearchBar .SearchBox,.classic-page #CatalogContainer .SearchBar .SearchButton {height:30px;margin:0;padding:0;}
+.classic-page #CatalogContainer .SearchBar .TextBox {border:solid 1px #000;height:19px;margin:2px 0 0 0;padding:2px 3px 0 3px;width:250px;}
+.classic-page #CatalogContainer .Assets .HeaderPager,.classic-page #CatalogContainer .Assets .FooterPager {padding:2px 0;text-align:right;}
+.classic-page #CatalogContainer .Assets .HeaderPager {margin-bottom:10px;}
+.classic-page #CatalogContainer .Assets .HeaderPager .Label,.classic-page #CatalogContainer .Assets .FooterPager .Label {font-size:1em;vertical-align:middle;}
+.classic-page #CatalogContainer .Asset {margin:-1px 0 15px -1px;vertical-align:top;width:122px;}
+.classic-page #CatalogContainer .Asset .AssetThumbnail {border:solid 1px #000;height:120px;text-align:center;width:120px;}
+.classic-page #CatalogContainer .Asset .AssetDetails {font-family:Verdana,Sans-Serif;overflow:hidden;padding:2px 0 6px 0;width:120px;}
+.classic-page #CatalogContainer .AssetName a {font-size:.9em;font-weight:bold;line-height:1.5em;vertical-align:top;}
+.classic-page #CatalogContainer .Label,.classic-page #CatalogContainer .Detail,.classic-page #CatalogContainer .DetailHighlighted,.classic-page #CatalogContainer .PriceInRobux,.classic-page #CatalogContainer .PriceInTickets {font-size:.8em;}
+.classic-page #CatalogContainer .PriceInRobux {color:Green;font-weight:bold;}
+.classic-page #CatalogContainer .PriceInTickets {color:#fbb117;font-weight:bold;}
+.classic-page #CatalogContainer .AssetsDisplaySet {float:left;font-family:Comic Sans MS,Arial,Sans-Serif;font-size:1.5em;}
+.classic-page #GamesContainer {font-family:Verdana,Sans-Serif;}
+.classic-page #GamesContainer h2 {font-family:Verdana,Sans-Serif;font-size:2.5em;font-weight:normal;line-height:1em;margin:0;padding:0;}
+.classic-page #GamesContainer h4 {font-family:Verdana,Sans-Serif;font-size:1.3em;font-weight:normal;letter-spacing:.1em;line-height:1em;margin:15px 0;padding:0;}
+.classic-page #GamesContainer ul {font-family:Verdana,Sans-Serif;list-style:none;margin:10px 0 30px 0;padding-left:0;}
+.classic-page #GamesContainer ul li {font-family:Verdana,Sans-Serif;margin-bottom:.5em;}
+.classic-page #GamesContainer ul a {font-size:1.1em;}
+.classic-page #GamesContainer .DisplayFilters {width:175px;}
+.classic-page #GamesContainer #Games {float:left;padding-bottom:10px;padding-left:0;padding-right:0;width:560px;}
+.classic-page #GamesContainer .Ads_WideSkyscraper {border:solid 1px #000;float:right;text-align:right;width:160px;}
+.classic-page #GamesContainer #Games .HeaderPager,.classic-page #GamesContainer #Games .FooterPager {margin:0 24px 0 0;padding:2px 0;text-align:right;}
+.classic-page #GamesContainer #Games .HeaderPager {margin-bottom:10px;}
+.classic-page #GamesContainer #Games .HeaderPager .Label,.classic-page #GamesContainer #Games .FooterPager .Label {font-size:1em;vertical-align:middle;}
+.classic-page #GamesContainer .Game {margin:0 10px 15px 10px;vertical-align:top;width:162px;}
+.classic-page #GamesContainer .Game .GameThumbnail {border:solid 1px #000;width:160px;height:100px;text-align:center;}
+.classic-page #GamesContainer .Game .GameDetails {font-family:Verdana,Sans-Serif;overflow:hidden;padding:2px 0 6px 0;width:152px;}
+.classic-page #GamesContainer .GameName a {font-size:.9em;font-weight:bold;line-height:1.5em;vertical-align:top;}
+.classic-page #GamesContainer .Label,.classic-page #GamesContainer .Detail,.classic-page #GamesContainer .DetailHighlighted {font-size:.8em;}
+.classic-page #GamesContainer .DetailHighlighted {color:Red;font-weight:bold;}
+.classic-page #GamesContainer .GamesDisplaySet {float:left;font-family:Comic Sans MS,Arial,Sans-Serif;font-size:1.5em;}
+.classic-page #ItemContainer h2 {background-color:#ccc;border-bottom:solid 1px #555;color:#333;font-family:Comic Sans MS,Sans-Serif;font-size:x-large;margin:0;text-align:center;}
+.classic-page #ItemContainer h3 {font-size:1.5em;font-weight:normal;letter-spacing:.15em;line-height:1em;margin:0 0 .5em 0;padding:0;}
+.classic-page #ItemContainer #Item {background-color:#eee;border:solid 1px #555;color:#555;float:left;font-family:Verdana,Sans-Serif;width:725px;}
+.classic-page #ItemContainer #Details {margin:10px;}
+.classic-page #ItemContainer #Thumbnail,.classic-page #ItemContainer #Thumbnail_Place {border:solid 1px #555;float:left;padding:0;text-align:left;min-width:0;position:relative;}
+.classic-page #ItemContainer #Thumbnail {height:250px;width:250px;}
+.classic-page #ItemContainer #Thumbnail_Place {height:230px;width:420px;}
+.classic-page #ItemContainer #Actions {width:240px;}
+.classic-page #ItemContainer #Actions_Place {width:410px;}
+.classic-page #ItemContainer #Actions,.classic-page #ItemContainer #Actions_Place {background-color:#fff;border-bottom:dashed 1px #555;border-left:dashed 1px #555;border-right:dashed 1px #555;clear:left;float:left;padding:5px;text-align:center;min-width:0;position:relative;}
+.classic-page #ItemContainer #Summary {background-color:#fff;border:dashed 1px #555;display:inline;float:right;padding:7px;width:255px;}
+.classic-page #ItemContainer #Summary #Creator {clear:left;}
+.classic-page #ItemContainer #Summary #Description {border:solid 1px #555;font:normal 1em/normal Verdana,sans-serif;max-height:136px;line-height:1.7em;padding:4px;overflow:auto;text-align:left;width:249px;}
+/* EpikBlox integration: responsive layout, accessible forms, and current routes. */
+.classic-page { font-size:12px; line-height:1.5; }
+.classic-page h1 { font:normal 30px/1.1 Verdana,Arial,sans-serif; margin:0 0 18px; }
+.classic-page .classic-columns { display:grid; grid-template-columns:175px minmax(0,1fr); gap:20px; }
+.classic-page .SearchBar { display:flex; flex-wrap:wrap; gap:7px; align-items:center; justify-content:center; background:#eee; border:1px solid #bbb; padding:5px 8px; margin:0 0 16px; }
+.classic-page #CatalogContainer .SearchBar { height:auto; margin:0 0 16px; padding:5px 8px; }
+.classic-page .SearchBar label { margin:0; font-size:11px; }
+.classic-page .SearchBar .TextBox,.classic-page #CatalogContainer .SearchBar .TextBox { width:250px; height:26px; margin:0; padding:3px 5px; border:1px solid #000; }
+.classic-page .SearchBar button { padding:2px 12px; min-height:26px; }
+.classic-page .DisplayFilters h4 { font-size:16px; margin:18px 0 10px; }
+.classic-page .DisplayFilters li { position:relative; padding-left:13px; }
+.classic-page .DisplayFilters a[aria-current=true] { font-weight:bold; }
+.classic-page .DisplayFilters a[aria-current=true]::before { content:''; position:absolute; left:0; top:5px; width:10px; height:10px; background:url('/img/games_bullet.png') left center/contain no-repeat; }
+.classic-page #CatalogContainer .DisplayFilters,.classic-page #GamesContainer .DisplayFilters { width:auto; }
+.classic-page #CatalogContainer .Assets,.classic-page #GamesContainer #Games { float:none; width:auto; min-width:0; }
+.classic-page .classic-results-header { display:flex; align-items:start; justify-content:space-between; gap:10px; padding:0 0 12px; border-bottom:1px solid #ddd; }
+.classic-page #CatalogContainer h2.AssetsDisplaySet,.classic-page #GamesContainer h2.GamesDisplaySet { float:none; font:normal 18px/1.4 'Comic Sans MS',Arial,sans-serif; margin:0; }
+.classic-page .HeaderPager { font-size:11px; color:#555; white-space:nowrap; }
+.classic-page .NoResults { padding:45px 16px; margin:0; text-align:center; color:#555; }
+.classic-page #catalog:empty { display:none; }
+.classic-page .classic-game-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; padding:18px 0; }
+.classic-page #GamesContainer .Game { width:auto; margin:0; min-width:0; }
+.classic-page #GamesContainer .GameThumbnail { display:block; width:100%; height:auto; aspect-ratio:8/5; overflow:hidden; border:1px solid #000; }
+.classic-page .GameThumbnail img { width:100%; height:100%; object-fit:cover; display:block; }
+.classic-page img.place-logo { object-fit:contain; padding:12px; background:#e3eaf3; }
+.classic-page #GamesContainer .GameDetails { width:auto; padding:5px 0; }
+.classic-page #GamesContainer .GameName { margin:0 0 5px; font-size:13px; }
+.classic-page .GameDetails p { margin:4px 0; font-size:11px; }
+.classic-page #GamesContainer .Label,.classic-page #GamesContainer .Detail { font-size:11px; }
+.classic-breadcrumb { margin-bottom:12px; font-size:11px; }
+.classic-page #ItemContainer { display:grid; grid-template-columns:minmax(0,1fr) 145px; gap:18px; }
+.classic-page #ItemContainer #Item { float:none; width:auto; }
+.classic-page #ItemContainer h1 { background:#ccc; border-bottom:1px solid #555; margin:0; padding:8px; color:#333; text-align:center; font:normal 24px/1.3 'Comic Sans MS',Arial,sans-serif; }
+.classic-page #ItemContainer #Details { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:12px; margin:12px; }
+.classic-page #ItemContainer #Thumbnail_Place { float:none; width:100%; height:auto; aspect-ratio:21/13; background:#fff; }
+.classic-page #Thumbnail_Place img { width:100%; height:100%; display:block; object-fit:cover; }
+.classic-page #Thumbnail_Place img.place-logo { object-fit:contain; padding:28px; }
+.classic-page #ItemContainer #Actions_Place { float:none; width:100%; padding:12px; }
+.classic-page #Actions_Place p { margin:7px 0 0; font-size:10px; }
+.classic-play { display:block; background:#008000; border:2px outset #60ae4d; padding:9px 14px; color:white; font:bold 20px/1.2 'Comic Sans MS',Arial,sans-serif; text-align:center; }
+.classic-play:hover { background:#087309; text-decoration:none; }
+.classic-page #ItemContainer #Summary { float:none; display:block; width:auto; padding:10px; }
+.classic-page #ItemContainer #Summary h2 { background:none; border:0; font:bold 15px Verdana,Arial,sans-serif; text-align:left; margin:0 0 12px; }
+.classic-page #Summary dl { margin:0 0 16px; }
+.classic-page #Summary dt { font-weight:bold; font-size:11px; }
+.classic-page #Summary dd { margin:0 0 8px; font-size:11px; }
+.classic-page #ItemContainer #Summary h3 { font-size:14px; letter-spacing:0; }
+.classic-page #ItemContainer #Summary #Description { border:0; padding:0; margin:0; width:auto; max-height:none; font-size:11px; }
+.place-sidebar h2,.classic-controls h2,.game-rating h2 { font:normal 18px 'Comic Sans MS',Arial,sans-serif; margin:0 0 10px; }
+.classic-controls,.game-rating { max-width:736px; margin:18px 0; border:1px solid #bbb; padding:14px; background:#fafafa; }
+.classic-controls p:last-child { margin:0; }
+.ParentsContainer { padding:5px 10px; }.ParentsContainer h1 { margin-bottom:22px; }
+.parents-columns { display:grid; grid-template-columns:1fr 1fr; gap:36px; }
+.ParentsSection { display:flex; align-items:center; gap:18px; min-height:152px; margin:0 0 18px; }
+.ParentsSection .SectionIcon { flex:0 0 110px; }.ParentsSection img { display:block; width:110px; height:115px; object-fit:contain; }
+.ParentsSection h2 { font:normal 19px/1.2 'Comic Sans MS',Verdana,sans-serif; margin:0 0 10px; }.ParentsSection p { font-size:12px; margin:0; }
+.parent-article { display:grid; grid-template-columns:110px minmax(0,1fr); gap:30px; max-width:780px; margin:25px auto; }
+.parent-article > img { width:110px; height:115px; object-fit:contain; }.parent-article p { line-height:1.8; }.parent-intro { font-size:15px; color:#555; }
+.rating-summary { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:12px; }.rating-summary strong { font:bold 23px 'Comic Sans MS',Arial,sans-serif; }
+.rating-faces { display:flex; gap:3px; flex-wrap:wrap; }.rating-faces img { width:20px; height:20px; image-rendering:pixelated; }
+.vote-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }.vote-actions button { display:inline-flex; gap:6px; align-items:center; }.vote-actions img { width:20px; height:20px; image-rendering:pixelated; }
+.vote-actions button[aria-pressed=true] { background:#d9ead3; border:2px solid #397132; padding:5px 12px; color:#173d12; }.vote-actions #dislike[aria-pressed=true] { background:#f7d6d6; border-color:#9b3838; color:#731c1c; }
+.rating-help { margin:10px 0 0; color:#666; font-size:10px; }
+@media(max-width:740px) {
+ .classic-page .classic-columns { grid-template-columns:145px minmax(0,1fr); gap:15px; }.classic-page .classic-game-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .classic-page #ItemContainer { grid-template-columns:1fr; }.place-sidebar { display:flex; align-items:baseline; flex-wrap:wrap; gap:12px; }
+ .parents-columns { gap:20px; }.ParentsSection { gap:12px; }.ParentsSection .SectionIcon { flex-basis:80px; }.ParentsSection img { width:80px; height:90px; }
+}
+@media(max-width:520px) {
+ .classic-page .classic-columns { grid-template-columns:1fr; }.classic-page .DisplayFilters ul { display:flex; flex-wrap:wrap; gap:8px 14px; margin:8px 0 18px !important; }
+ .classic-page .SearchBar .TextBox,.classic-page #CatalogContainer .SearchBar .TextBox { flex:1; min-width:90px; width:140px; }
+ .classic-page #ItemContainer #Details,.parents-columns { grid-template-columns:1fr; }.ParentsSection { min-height:125px; }.ParentsSection .SectionIcon { flex-basis:110px; }.ParentsSection img { width:110px; height:115px; }
+ .parent-article { grid-template-columns:1fr; gap:15px; }.classic-page .classic-results-header { flex-wrap:wrap; }
+}

@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ObjectId} from 'mongodb';
+import {ensurePlayerIds,createPlayer,handlePlayers} from '../src/players.js';
+import {handleForums} from '../src/forums.js';
+import worker from '../src/worker.js';
+import {memoryDatabase} from './helpers/memory-database.js';
+const origin='https://epikblox.test';
+const oid=n=>new ObjectId(n.toString(16).padStart(24,'0'));
+const user=(n,name='Player'+n)=>({_id:oid(n),username:name,usernameKey:name.toLowerCase(),createdAt:new Date(2020,0,n),password:{hash:'PRIVATE_HASH'},data:{bobux:123,joinedAt:new Date(2020,0,n),isAlphaUser:true}});
+function harness(db,signedIn=true){const auth=async()=>signedIn?db.rows.users[0]:null;const useDatabase=async(_,callback)=>callback(db);return async(path,body,requestOrigin=origin)=>{
+  const request=new Request(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const response=await (path.startsWith('/api/forums')?handleForums:handlePlayers)(request,{},auth,useDatabase);
+  return {status:response.status,data:await response.json()};
+};}
+
+test('player numbers follow join order, preserve references, survive reruns, and serialize signups',async()=>{
+  const original=[user(3),user(1),user(2)];const db=memoryDatabase({users:original,sessions:[{userId:oid(2)}]});
+  await Promise.all([ensurePlayerIds(db),ensurePlayerIds(db)]);
+  for(const row of db.rows.users)assert.equal(row.playerId,Number.parseInt(String(row._id),16));
+  assert.equal(String(db.rows.sessions[0].userId),String(oid(2)));
+  assert.deepEqual(db.rows.users.map(({playerId,...rest})=>rest),original);
+  await Promise.all(Array.from({length:8},(_,n)=>createPlayer(db,user(4+n))));
+  assert.deepEqual(db.rows.users.map(row=>row.playerId).sort((a,b)=>a-b),Array.from({length:11},(_,n)=>n+1));
+  await ensurePlayerIds(db);assert.equal(db.rows.counters[0].value,11);
+  await assert.rejects(()=>createPlayer(db,user(30,'Player1')),error=>error.code===11000);
+  assert.equal(db.rows.counters[0].value,11,'duplicate username must roll back its allocation');
+  await createPlayer(db,user(30,'NextPlayer'));assert.equal(db.rows.users.at(-1).playerId,12);
+  assert.ok(db.indexes.some(index=>index.options.unique&&index.spec.playerId===1));
+});
+
+test('an interrupted backfill rolls back all user assignments and recovers',async()=>{
+  const db=memoryDatabase({users:[user(2),user(1),user(3)]});let count=0;
+  db.failWrite=(name,update)=>{if(name==='users'&&update.$set?.playerId&&++count===2)throw new Error('Interrupted fixture transaction');};
+  await assert.rejects(()=>ensurePlayerIds(db),/Interrupted/);
+  assert.ok(db.rows.users.every(row=>row.playerId===undefined));assert.equal(db.rows.counters[0].value,0);
+  db.failWrite=null;await ensurePlayerIds(db);assert.equal(db.rows.users[0].playerId,2);
+});
+
+test('member search, sort, pagination and profiles expose only public player information',async()=>{
+  const db=memoryDatabase({users:Array.from({length:29},(_,i)=>user(i+1))});const api=harness(db);
+  const first=await api('/api/members');assert.equal(first.status,200);assert.equal(first.data.members.length,24);assert.equal(first.data.total,29);
+  const second=await api('/api/members?after='+first.data.nextCursor);assert.deepEqual(second.data.members.map(m=>m.playerId),[25,26,27,28,29]);
+  const newest=await api('/api/members?sort=newest');assert.equal(newest.data.members[0].playerId,29);
+  const search=await api('/api/members?q=player2&sort=name');assert.equal(search.data.total,11);assert.equal(search.data.members[0].username,'Player2');
+  const profile=await api('/api/users/1');assert.equal(profile.status,200);assert.equal(profile.data.player.playerId,1);
+  assert.equal(profile.data.stats.replies,0);assert.ok(!JSON.stringify(profile.data).includes('PRIVATE_HASH'));assert.ok(!JSON.stringify(profile.data).includes('bobux'));
+  assert.equal((await api('/api/users/999')).status,404);assert.equal((await api('/api/members?q=%5B')).status,400);
+  assert.equal((await harness(db,false)('/api/users/1')).status,401);
+});
+
+test('legacy topics appear in General, new topics use validated sections and linked authors',async()=>{
+  const db=memoryDatabase({users:[user(1)],forum_topics:[{_id:oid(50),authorId:oid(1),title:'Old topic',body:'Kept intact',createdAt:new Date()}]});const api=harness(db);
+  const index=await api('/api/forums?section=general');assert.equal(index.status,200);assert.equal(index.data.topics[0].section,'general');assert.equal(index.data.topics[0].author.playerId,1);
+  const created=await api('/api/forums',{title:'My creation',body:'A new tower',section:'creations'});assert.equal(created.status,201);
+  const creations=await api('/api/forums?section=creations');assert.equal(creations.data.topics.length,1);assert.equal(creations.data.sections.find(s=>s.id==='general').topics,1);
+  assert.equal((await api('/api/forums',{title:'Bad section',body:'Test',section:'admin'})).status,400);
+  assert.equal((await api('/api/forums',{title:'Fake author',body:'Test',authorId:'other'})).status,400);
+  assert.equal((await api('/api/forums',{title:'Cross-site',body:'Test'},'https://other.test')).status,403);
+  assert.equal((await harness(db,false)('/api/forums')).status,401);
+});
+
+test('a long topic opens at its real latest replies and pages backward without gaps',async()=>{
+  const topicId=oid(100);const db=memoryDatabase({users:[user(1)],forum_topics:[{_id:topicId,authorId:oid(1),title:'Long topic',body:'Start',section:'help',createdAt:new Date()}],
+    forum_posts:Array.from({length:47},(_,n)=>({_id:oid(101+n),topicId,authorId:oid(1),body:'Reply '+(n+1),createdAt:new Date(2020,1,n+1)}))});
+  const api=harness(db);let page=await api('/api/forums/'+topicId+'?tail=1');assert.equal(page.status,200);assert.equal(page.data.replyCount,47);
+  assert.equal(page.data.posts[0].body,'Reply 28');assert.equal(page.data.posts.at(-1).body,'Reply 47');
+  let all=page.data.posts;
+  while(page.data.previous){page=await api('/api/forums/'+topicId+'?before='+page.data.previous);all=[...page.data.posts,...all];}
+  assert.deepEqual(all.map(post=>post.body),Array.from({length:47},(_,n)=>'Reply '+(n+1)));
+  const reply=await api('/api/forums/'+topicId,{body:'Newest reply'});assert.equal(reply.status,201);
+  const latest=await api('/api/forums/'+topicId+'?tail=1');assert.equal(latest.data.posts.at(-1).body,'Newest reply');
+  assert.equal((await api('/api/forums/'+topicId,{body:'Too fast'})).status,429);
+});
+
+test('profile URLs serve the profile page and private APIs still require a session',async()=>{
+  let served;
+  const response=await worker.fetch(new Request(origin+'/users/12'),{ASSETS:{async fetch(request){served=new URL(request.url).pathname;return new Response('profile');}}});
+  assert.equal(response.status,200);assert.equal(served,'/users/');
+  for(const path of ['/api/users/12','/api/members'])assert.equal((await worker.fetch(new Request(origin+path),{})).status,401);
+});

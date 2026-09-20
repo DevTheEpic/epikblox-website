@@ -1,0 +1,47 @@
+{
+  "archive": "NOUNBLOX classic forum skin, preserved in a community repository",
+  "repository": "https://github.com/dfhgjkjuegeyef-hash/2007-Roblox/tree/cf00e73b2091afb0b5a60a1aa8484011688bbfbb",
+  "credits": [
+    "NolanWhy and 608: backend and frontend edits",
+    "Catzlol: original website owner",
+    "Original third-party assets remain subject to their owners rights."
+  ],
+  "note": "Community-preserved graphics; this is not a claim to original Roblox server source. The archive README permits adaptation with attribution, renamed branding, and public modifications.",
+  "files": [
+    {
+      "file": "forum_status.gif",
+      "source": "https://raw.githubusercontent.com/dfhgjkjuegeyef-hash/2007-Roblox/cf00e73b2091afb0b5a60a1aa8484011688bbfbb/forumsapi/skins/default/images/forum_status.gif",
+      "sha256": "7ffc43cbea7461944b3700d1b94d998556ba3fa17c2e7bbb461068fc6260985e"
+    },
+    {
+      "file": "topic.gif",
+      "source": "https://raw.githubusercontent.com/dfhgjkjuegeyef-hash/2007-Roblox/cf00e73b2091afb0b5a60a1aa8484011688bbfbb/forumsapi/skins/default/images/topic.gif",
+      "sha256": "64f9d80ecaa1eaac8b450756d6583408c82413b6075f7dd836e6221e2c4cb0ad"
+    },
+    {
+      "file": "icon_mini_profile.gif",
+      "source": "https://raw.githubusercontent.com/dfhgjkjuegeyef-hash/2007-Roblox/cf00e73b2091afb0b5a60a1aa8484011688bbfbb/forumsapi/skins/default/images/icon_mini_profile.gif",
+      "sha256": "1e370c61b29b4db3f528a26b6a8a6077b8816c4f4516bb74736c2a7b743f78c5"
+    },
+    {
+      "file": "icon_mini_search.gif",
+      "source": "https://raw.githubusercontent.com/dfhgjkjuegeyef-hash/2007-Roblox/cf00e73b2091afb0b5a60a1aa8484011688bbfbb/forumsapi/skins/default/images/icon_mini_search.gif",
+      "sha256": "fdd3c385b7588dde719db34d3a17c3f007c92ba3e82108730aa9be978a2fafdb"
+    },
+    {
+      "file": "forumHeaderBackground.gif",
+      "source": "https://raw.githubusercontent.com/dfhgjkjuegeyef-hash/2007-Roblox/cf00e73b2091afb0b5a60a1aa8484011688bbfbb/forumsapi/skins/default/images/forumHeaderBackground.gif",
+      "sha256": "e8c1fc3be9a89e8f0060a3acb05979982b896d49016180dd5dcf75e293568a54"
+    },
+    {
+      "file": "forumHeaderBackgroundAlternate.gif",
+      "source": "https://raw.githubusercontent.com/dfhgjkjuegeyef-hash/2007-Roblox/cf00e73b2091afb0b5a60a1aa8484011688bbfbb/forumsapi/skins/default/images/forumHeaderBackgroundAlternate.gif",
+      "sha256": "160ee633ae1e77086fe8f948a488595ac5dfae22c06138fb63e856301c36335d"
+    },
+    {
+      "file": "newtopic.gif",
+      "source": "https://raw.githubusercontent.com/dfhgjkjuegeyef-hash/2007-Roblox/cf00e73b2091afb0b5a60a1aa8484011688bbfbb/forumsapi/skins/default/images/newtopic.gif",
+      "sha256": "b276770cc261e0946a3c9419bc38ec4c8d534b22d57bb8ce85871477d8784d4d"
+    }
+  ]
+}

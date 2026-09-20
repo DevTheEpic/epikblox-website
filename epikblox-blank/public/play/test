@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>EpikBlox – Crossroads</title>
+  <link rel="icon" href="/Epic.ico">
+
+  <style>
+    body {
+      margin:0;
+      overflow:hidden;
+      background:#a7c9e5;
+      font-family:Arial,sans-serif;
+    }
+
+    canvas {
+      display:block;
+      width:100vw;
+      height:100dvh;
+      touch-action:none;
+    }
+
+    #leave {
+      position:fixed;
+      top:max(12px,env(safe-area-inset-top));
+      right:max(12px,env(safe-area-inset-right));
+      padding:12px 20px;
+      background:white;
+      color:black;
+      border:2px solid black;
+      text-decoration:none;
+      z-index:5;
+    }
+
+    #mobile-controls {
+      --size:160px!important;
+      --left:32px!important;
+      --right:30px!important;
+      --bottom:32px!important;
+    }
+
+    #mobile-controls #mobile-jump {
+      width:var(--size);
+      height:var(--size);
+    }
+
+    #epik-chat {
+      left:max(12px,env(safe-area-inset-left))!important;
+      top:max(12px,env(safe-area-inset-top))!important;
+      bottom:auto!important;
+    }
+
+    #epik-chat-menu {
+      top:50px!important;
+      bottom:auto!important;
+    }
+
+    #epik-chat-list {
+      max-height:min(45dvh,350px)!important;
+    }
+
+    #epik-chat-log {
+      top:64px!important;
+    }
+
+    body:has(#epik-chat-menu:not([hidden])) #epik-chat-log {
+      display:none;
+    }
+
+    @media(max-width:500px),(max-height:500px) {
+      #mobile-controls {
+        --size:120px!important;
+        --left:18px!important;
+        --right:18px!important;
+        --bottom:18px!important;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports":{
+        "three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <a id="leave" href="/games">Leave</a>
+  <script type="module" src="/game.js?v=11"></script>
+</body>
+</html>
+
+
+
+

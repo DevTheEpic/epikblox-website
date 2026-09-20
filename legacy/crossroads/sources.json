@@ -1,0 +1,245 @@
+{
+  "source": "User-provided Crossroads.rbxl",
+  "scripts": [
+    {
+      "path": "Workspace/TeamBeacon Red/Script",
+      "class": "Script",
+      "file": "00-Script.lua"
+    },
+    {
+      "path": "Workspace/TeamBeacon Blue/Script",
+      "class": "Script",
+      "file": "01-Script.lua"
+    },
+    {
+      "path": "Workspace/TeamBeacon Green/Script",
+      "class": "Script",
+      "file": "02-Script.lua"
+    },
+    {
+      "path": "Workspace/TeamBeacon Black/Script",
+      "class": "Script",
+      "file": "03-Script.lua"
+    },
+    {
+      "path": "Workspace/AndYetItMoves",
+      "class": "Script",
+      "file": "04-AndYetItMoves.lua"
+    },
+    {
+      "path": "Workspace/BattleArmorStand/BattleArmor/BattleArmorScript",
+      "class": "Script",
+      "file": "05-BattleArmorScript.lua"
+    },
+    {
+      "path": "Workspace/Teleporter/sign/SignScript",
+      "class": "Script",
+      "file": "06-SignScript.lua"
+    },
+    {
+      "path": "Workspace/Teleporter/TouchScript",
+      "class": "Script",
+      "file": "07-TouchScript.lua"
+    },
+    {
+      "path": "Workspace/Teleporter/TouchScript/TeleportScript",
+      "class": "LocalScript",
+      "file": "08-TeleportScript.lua"
+    },
+    {
+      "path": "Workspace/Teleporter/sign/SignScript",
+      "class": "Script",
+      "file": "09-SignScript.lua"
+    },
+    {
+      "path": "Workspace/Teleporter/TouchScript",
+      "class": "Script",
+      "file": "10-TouchScript.lua"
+    },
+    {
+      "path": "Workspace/Teleporter/TouchScript/TeleportScript",
+      "class": "LocalScript",
+      "file": "11-TeleportScript.lua"
+    },
+    {
+      "path": "Workspace/Regeneration/Regenerate Lost Temple",
+      "class": "Script",
+      "file": "12-Regenerate-Lost-Temple.lua"
+    },
+    {
+      "path": "Workspace/Regeneration/Regenerate Castle",
+      "class": "Script",
+      "file": "13-Regenerate-Castle.lua"
+    },
+    {
+      "path": "Workspace/Regeneration/Regenerate Ramp and Trees",
+      "class": "Script",
+      "file": "14-Regenerate-Ramp-and-Trees.lua"
+    },
+    {
+      "path": "Workspace/Regeneration/Regenerate Tower",
+      "class": "Script",
+      "file": "15-Regenerate-Tower.lua"
+    },
+    {
+      "path": "Workspace/Regeneration/Regenerate Hideout",
+      "class": "Script",
+      "file": "16-Regenerate-Hideout.lua"
+    },
+    {
+      "path": "Workspace/LeaderboardV3",
+      "class": "Script",
+      "file": "17-LeaderboardV3.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "18-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "19-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "20-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "21-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "22-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "23-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "24-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "25-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "26-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "27-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "28-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "29-Script.lua"
+    },
+    {
+      "path": "Workspace/Tower/PL3Trampoline/Bouncer/Script",
+      "class": "Script",
+      "file": "30-Script.lua"
+    },
+    {
+      "path": "StarterPack/LinkedSword/SwordScript",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014475"
+    },
+    {
+      "path": "StarterPack/LinkedSword/Local Gui",
+      "class": "LocalScript",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014476"
+    },
+    {
+      "path": "StarterPack/LinkedSlingshot/Local Gui",
+      "class": "LocalScript",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014650"
+    },
+    {
+      "path": "StarterPack/LinkedSlingshot/Slingshot",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014651"
+    },
+    {
+      "path": "StarterPack/LinkedSlingshot/PelletScript",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014652"
+    },
+    {
+      "path": "StarterPack/LinkedRocketLauncher/Server Launcher",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014654"
+    },
+    {
+      "path": "StarterPack/LinkedRocketLauncher/RocketScript",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014655"
+    },
+    {
+      "path": "StarterPack/LinkedRocketLauncher/Local Gui",
+      "class": "LocalScript",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014653"
+    },
+    {
+      "path": "StarterPack/LinkedTrowel/WallMaker",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014611"
+    },
+    {
+      "path": "StarterPack/LinkedTrowel/BrickCleanup",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014609"
+    },
+    {
+      "path": "StarterPack/LinkedTrowel/Local Gui",
+      "class": "LocalScript",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014610"
+    },
+    {
+      "path": "StarterPack/LinkedTimebomb/Local Gui",
+      "class": "LocalScript",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014617"
+    },
+    {
+      "path": "StarterPack/LinkedTimebomb/PlantBomb",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014618"
+    },
+    {
+      "path": "StarterPack/LinkedTimebomb/Bomb",
+      "class": "Script",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014616"
+    },
+    {
+      "path": "StarterPack/LinkedSuperball/Local Gui",
+      "class": "LocalScript",
+      "linkedSource": "http://www.roblox.com/asset/?id=1014631"
+    },
+    {
+      "path": "StarterPack/LinkedSuperball/CannonBall",
+      "class": "Script",
+      "file": "46-CannonBall.lua"
+    },
+    {
+      "path": "StarterPack/LinkedSuperball/CannonScript",
+      "class": "Script",
+      "file": "47-CannonScript.lua"
+    }
+  ]
+}

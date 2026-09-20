@@ -1,0 +1,65 @@
+import {playerColor} from './player-colors.js';
+
+export function createClassicHUD({equip,reset,resetInput}) {
+  const style=document.createElement('style');
+  style.textContent=`
+    @font-face{font-family:EpikFont;src:url('/font.ttf')}
+    #classic-hud{font-family:EpikFont,Arial,sans-serif;position:fixed;inset:0;pointer-events:none;z-index:8}
+    #classic-reset{position:absolute;right:126px;top:max(12px,env(safe-area-inset-top));padding:12px 16px;background:#eee;border:2px solid #333;color:#111;font:16px EpikFont,Arial;pointer-events:auto}
+    #player-list{position:absolute;right:max(12px,env(safe-area-inset-right));top:72px;width:190px;max-height:36dvh;overflow:auto;background:#7778;color:white;font-size:15px;pointer-events:auto}
+    #player-list table{border-collapse:collapse;width:100%;table-layout:fixed}#player-list th{background:#7779;color:white;font-weight:normal;text-align:right;font-size:12px}
+    #player-list th:first-child{text-align:left;width:65%}#player-list td{padding:3px 5px;text-align:right}#player-list td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:1px 1px #333}
+    #classic-health{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:125px;display:flex;align-items:center;flex-direction:column;gap:5px;color:#2222ed;font-size:18px}
+    #health-track{position:relative;width:11px;height:145px;background:#60606080;border:1px solid #9998}
+    #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;background:#71d400;transition:height .1s}
+    #classic-tools{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
+    #classic-tools button{position:relative;width:80px;height:80px;padding:0;background:#8887;border:2px solid transparent;cursor:pointer;color:white;font:12px EpikFont,Arial,sans-serif;touch-action:manipulation}
+    #classic-tools button[aria-pressed=true]{border-color:#f5f500;background:#777a}#classic-tools img{display:block;object-fit:contain;width:60px;height:56px;margin:auto;image-rendering:auto;pointer-events:none}
+    #classic-tools .key{position:absolute;bottom:2px;left:4px}#classic-tools .tool-name{display:block;font-size:11px}
+    #classic-hud[data-touch=true] #classic-health{bottom:320px;right:14px}#classic-hud[data-touch=true] #health-track{height:85px}
+    #classic-hud[data-touch=true] #classic-tools button{width:64px;height:66px}#classic-hud[data-touch=true] #classic-tools img{width:48px;height:43px}
+    @media(max-width:500px),(max-height:500px){#player-list{width:150px;font-size:12px}#classic-tools button{width:60px;height:62px}#classic-tools img{width:45px;height:42px}#classic-tools .tool-name{font-size:10px}#classic-health{font-size:14px}}
+    @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-tools{bottom:160px}}
+    @media(max-height:500px) and (min-width:501px){#classic-hud[data-touch=true] #classic-health{top:135px;bottom:auto;right:4px;font-size:12px}#classic-hud[data-touch=true] #health-track{height:50px}}
+    @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-tools{bottom:36px}}
+  `;
+  document.head.append(style);
+  const root=document.createElement('div');root.id='classic-hud';
+  root.dataset.touch=String(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches);
+  root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><nav id="classic-tools" aria-label="Tools"></nav><button id="classic-reset" type="button">Reset</button>`;
+  document.body.append(root);
+  const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
+  const names=['Rocket','Sword','Slingshot','Superball'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png'];
+  let selection=0,dead=false;
+  const resetButton=root.querySelector("#classic-reset");resetButton.addEventListener("click",()=>{if(!dead){resetInput();reset();}});
+  function choose(slot){if(dead)return;selection=selection===slot?0:slot;equip(selection);paint();}
+  names.forEach((name,i)=>{
+    const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
+    b.innerHTML=`<img alt="" src="/assets/2008/${icons[i]}"><span class="tool-name">${name}</span><span class="key">${i+1}</span>`;
+    let lastTouch=-Infinity;
+    b.addEventListener('pointerdown',e=>{
+      e.stopPropagation();
+      if(e.pointerType==='touch'||e.pointerType==='pen'){
+        e.preventDefault();lastTouch=performance.now();choose(i+1);
+      }
+    });
+    b.addEventListener('click',e=>{if(e.detail===0||performance.now()-lastTouch>700)choose(i+1);});tools.append(b);
+  });
+  function paint(){[...tools.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(selection===i+1));b.disabled=dead;});}
+  addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const key=Number(e.key);if(key>=1&&key<=4){e.preventDefault();choose(key);}});
+  let lastRoster='';
+  return {
+    get slot(){return selection;},
+    status(own){
+      if(!own)return;dead=!!own.dead;resetButton.disabled=dead;selection=own.equipped??selection;paint();
+      const amount=Math.max(0,own.health??100),max=own.maxHealth||100;
+      health.setAttribute('aria-valuenow',String(Math.round(amount)));health.setAttribute('aria-valuemax',String(max));
+      fill.style.height=(100*amount/max)+'%';fill.style.background=amount/max>.5?'#71d400':amount/max>.2?'#e7d000':'#ea2424';
+    },
+    players(players){
+      const roster=players.map(p=>[p.id,p.name,p.kos||0,p.wipeouts||0,p.nameColor||playerColor(p.name)]);const key=JSON.stringify(roster);if(key===lastRoster)return;lastRoster=key;
+      rows.replaceChildren();for(const [id,name,kos,wos,color] of roster){const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}tr.firstChild.style.color=color;rows.append(tr);}
+    },
+    destroy(){root.remove();style.remove();}
+  };
+}

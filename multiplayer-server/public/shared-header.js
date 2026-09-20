@@ -1,0 +1,46 @@
+(async () => {
+  const placeholder = document.getElementById('shared-header');
+  if (!placeholder) return;
+
+  try {
+    const response = await fetch('/navbar.html',{
+      cache:'no-store',
+      signal:AbortSignal.timeout(15000)
+    });
+
+    if (!response.ok) throw new Error('Navigation unavailable.');
+
+    const page = new DOMParser().parseFromString(
+      await response.text(),
+      'text/html'
+    );
+
+    const header = page.getElementById('site-header');
+    if (!header) throw new Error('Navigation unavailable.');
+
+    placeholder.replaceWith(header);
+
+    const path = location.pathname.replace(/\/+$/,'') || '/home';
+
+    header.querySelectorAll('.site-nav a').forEach(link => {
+      if (link.getAttribute('href') === path) {
+        link.setAttribute('aria-current','page');
+      }
+    });
+
+    const {getSession,setNames} = await import('/site.js');
+    const user = await getSession();
+
+    header.querySelector('[data-guest]').hidden = Boolean(user.loggedIn);
+    header.querySelector('[data-member]').hidden = !user.loggedIn;
+
+    if (user.loggedIn) setNames(user);
+  } catch {
+    if (placeholder.isConnected) {
+      const link = document.createElement('a');
+      link.href = '/home';
+      link.textContent = 'EpikBlox Home';
+      placeholder.replaceChildren(link);
+    }
+  }
+})();

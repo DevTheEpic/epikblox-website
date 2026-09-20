@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>EpikBlox</title>
+  <link rel="icon" href="/Epic.ico">
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #a7c9e5;
+      font-family: Arial, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+
+    #status {
+      position: fixed;
+      top: 15px;
+      left: 15px;
+      padding: 10px;
+      background: white;
+    }
+
+    #stick {
+      display: none;
+      position: fixed;
+      bottom: max(25px, env(safe-area-inset-bottom));
+      left: max(25px, env(safe-area-inset-left));
+      width: 120px;
+      height: 120px;
+      border: 2px solid #fff9;
+      border-radius: 50%;
+      background: #0003;
+      touch-action: none;
+      user-select: none;
+    }
+
+    #knob {
+      position: absolute;
+      left: 35px;
+      top: 35px;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #fffc;
+      pointer-events: none;
+    }
+
+    @media (any-pointer: coarse) {
+      #stick {
+        display: block;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+
+  <div id="status" role="status">Loading your character...</div>
+  <div id="stick" aria-label="Movement joystick">
+    <div id="knob"></div>
+  </div>
+
+  <script type="module">
+
+    const status = document.getElementById('status');
+
+    try {
+
+      const response = await fetch('/api/me', {
+        cache: 'no-store'
+      });
+
+      if (!response.ok) {
+        throw new Error('Could not load your account. Please refresh.');
+      }
+
+      const user = await response.json();
+
+      if (!user.loggedIn) {
+        location.replace('/login');
+
+      } else {
+
+        const [
+          T,
+          { FBXLoader },
+          { OrbitControls },
+          { DecalGeometry }
+        ] = await Promise.all([
+          import('three'),
+          import('three/addons/loaders/FBXLoader.js'),
+          import('three/addons/controls/OrbitControls.js'),
+          import('three/addons/geometries/DecalGeometry.js')
+        ]);
+
+        const scene = new T.Scene();
+
+        scene.background = new T.Color('#a7c9e5');
+
+        const renderer = new T.WebGLRenderer({
+          antialias: true
+        });
+
+        renderer.setPixelRatio(
+          Math.min(devicePixelRatio, 1.5)
+        );
+
+        document.body.prepend(renderer.domElement);
+
+        const camera = new T.PerspectiveCamera(
+          65,
+          1,
+          0.02,
+          500
+        );
+
+        const controls = new OrbitControls(
+          camera,
+          renderer.domElement
+        );
+
+        controls.enablePan = false;
+        controls.minDistance = 0.05;
+        controls.maxDistance = 160;
+        controls.minPolarAngle = 0.05;
+        controls.maxPolarAngle = Math.PI / 2;
+
+        controls.mouseButtons = {
+          LEFT: T.MOUSE.ROTATE,
+          MIDDLE: T.MOUSE.DOLLY,
+          RIGHT: T.MOUSE.ROTATE
+        };
+
+        controls.touches = {
+          ONE: T.TOUCH.ROTATE,
+          TWO: T.TOUCH.DOLLY_ROTATE
+        };
+
+        scene.add(
+          new T.HemisphereLight(
+            0xffffff,
+            0x777777,
+            2
+          )
+        );
+
+        const sun = new T.DirectionalLight(
+          0xffffff,
+          2
+        );
+
+        sun.position.set(20, 40, 25);
+        scene.add(sun);
+
+        const solids = [];
+
+        const plate = new T.Mesh(
+          new T.BoxGeometry(100, 2, 100),
+          new T.MeshStandardMaterial({
+            color: 0x4CAF50,
+            roughness: 1
+          })
+        );
+
+        plate.position.y = -1;
+
+        scene.add(plate);
+
+        solids.push(
+          new T.Box3().setFromObject(plate)
+        );
+
+        function addBlock(
+          x,
+          y,
+          z,
+          width,
+          height,
+          depth,
+          color,
+          collision = true
+        ) {
+
+          const block = new T.Mesh(
+            new T.BoxGeometry(
+              width,
+              height,
+              depth
+            ),
+            new T.MeshStandardMaterial({
+              color,
+              roughness: 1
+            })
+          );
+
+          block.position.set(
+            x,
+            y + height / 2,
+            z
+          );
+
+          scene.add(block);
+
+          if (collision) {
+            solids.push(
+              new T.Box3().setFromObject(block)
+            );
+          }
+
+          return block;
+        }
+
+        function addBuilding(
+          x,
+          z,
+          width,
+          height,
+          depth,
+          color
+        ) {
+
+          addBlock(
+            x,
+            0,
+            z,
+            width,
+            height,
+            depth,
+            color
+          );
+
+          addBlock(
+            x,
+            height,
+            z,
+            width + 0.4,
+            0.4,
+            depth + 0.4,
+            0x555555
+          );
+
+          addBlock(
+            x,
+            0,
+            z + depth / 2 + 0.08,
+            width * 0.25,
+            height * 0.45,
+            0.15,
+            0x333333,
+            false
+          );
+
+          const windowColor = 0x87CEEB;
+
+          addBlock(
+            x - width * 0.25,
+            height * 0.55,
+            z + depth / 2 + 0.08,
+            width * 0.18,
+            height * 0.18,
+            0.12,
+            windowColor,
+            false
+          );
+
+          addBlock(
+            x + width * 0.25,
+            height * 0.55,
+            z + depth / 2 + 0.08,
+            width * 0.18,
+            height * 0.18,
+            0.12,
+            windowColor,
+            false
+          );
+
+          if (height >= 12) {
+
+            addBlock(
+              x - width * 0.25,
+              height * 0.78,
+              z + depth / 2 + 0.08,
+              width * 0.18,
+              height * 0.14,
+              0.12,
+              windowColor,
+              false
+            );
+
+            addBlock(
+              x + width * 0.25,
+              height * 0.78,
+              z + depth / 2 + 0.08,
+              width * 0.18,
+              height * 0.14,
+              0.12,
+              windowColor,
+              false
+            );
+          }
+        }
+
+        addBuilding(
+          -18,
+          -15,
+          10,
+          12,
+          10,
+          0xD9D9D9
+        );
+
+        addBuilding(
+          18,
+          -15,
+          12,
+          18,
+          10,
+          0xC8C8C8
+        );
+
+        addBuilding(
+          -18,
+          15,
+          9,
+          9,
+          9,
+          0xE6D28A
+        );
+
+        addBuilding(
+          18,
+          15,
+          14,
+          14,
+          12,
+          0xB5C7D3
+        );
+
+        addBlock(
+          -5,
+          0,
+          -8,
+          3,
+          3,
+          3,
+          0xFFAA00
+        );
+
+        addBlock(
+          5,
+          0,
+          -8,
+          2,
+          2,
+          2,
+          0xCC6633
+        );
+
+        addBlock(
+          -8,
+          0,
+          7,
+          4,
+          2,
+          4,
+          0x8844CC
+        );
+
+        addBlock(
+          8,
+          0,
+          7,
+          3,
+          5,
+          3,
+          0x4488CC
+        );
+
+        addBlock(
+          0,
+          0,
+          0,
+          14,
+          0.5,
+          10,
+          0x777777
+        );
+
+        addBlock(
+          0,
+          0.02,
+          -25,
+          70,
+          0.1,
+          6,
+          0x333333,
+          false
+        );
+
+        addBlock(
+          -25,
+          0.02,
+          0,
+          6,
+          0.1,
+          70,
+          0x333333,
+          false
+        );
+
+        for (let x = -30; x <= 30; x += 6) {
+
+          addBlock(
+            x,
+            0.13,
+            -25,
+            3,
+            0.05,
+            0.25,
+            0xFFFFFF,
+            false
+          );
+        }
+
+        for (let z = -30; z <= 30; z += 6) {
+
+          addBlock(
+            -25,
+            0.13,
+            z,
+            0.25,
+            0.05,
+            3,
+            0xFFFFFF,
+            false
+          );
+        }
+
+        const player = new T.Group();
+
+        scene.add(player);
+
+        const file = await fetch(
+          '/src/Avatar.fbx'
+        );
+
+        if (
+          !file.ok ||
+          file.headers
+            .get('content-type')
+            ?.includes('text/html')
+        ) {
+          throw new Error(
+            'Avatar.fbx could not load.'
+          );
+        }
+
+        const model = new FBXLoader().parse(
+          await file.arrayBuffer(),
+          '/src/'
+        );
+
+        const colors = {
+          head: '#f5cd30',
+          torso: '#0d69ac',
+          leftarm: '#f5cd30',
+          rightarm: '#f5cd30',
+          leftleg: '#4b974b',
+          rightleg: '#4b974b',
+          ...user.data?.bodyColors
+        };
+
+        let head;
+
+        model.traverse(part => {
+
+          if (part.isLight) {
+            part.visible = false;
+          }
+
+          if (!part.isMesh) {
+            return;
+          }
+
+          const name =
+            part.name
+              .toLowerCase()
+              .replace(/[^a-z]/g, '');
+
+          part.material =
+            new T.MeshStandardMaterial({
+              color: colors[name] || '#aaaaaa',
+              roughness: 1
+            });
+
+          if (name === 'head') {
+            head = part;
+          }
+        });
+
+        if (!head) {
+          throw new Error(
+            'The avatar has no Head mesh.'
+          );
+        }
+
+        const bounds =
+          new T.Box3().setFromObject(model);
+
+        model.scale.multiplyScalar(
+          6 / bounds.getSize(
+            new T.Vector3()
+          ).y
+        );
+
+        bounds.setFromObject(model);
+
+        const center =
+          bounds.getCenter(
+            new T.Vector3()
+          );
+
+        model.position.sub(
+          new T.Vector3(
+            center.x,
+            bounds.min.y,
+            center.z
+          )
+        );
+
+        player.add(model);
+
+        player.updateMatrixWorld(true);
+
+        const headBox =
+          new T.Box3().setFromObject(head);
+
+        const headPoint =
+          headBox.getCenter(
+            new T.Vector3()
+          );
+
+        const headSize =
+          headBox.getSize(
+            new T.Vector3()
+          );
+
+        const face =
+          await new T.TextureLoader()
+            .loadAsync('/src/Face.webp');
+
+        face.colorSpace =
+          T.SRGBColorSpace;
+
+        player.add(
+          new T.Mesh(
+            new DecalGeometry(
+              head,
+              new T.Vector3(
+                headPoint.x,
+                headPoint.y,
+                headBox.max.z
+              ),
+              new T.Euler(),
+              new T.Vector3(
+                headSize.x * 0.45,
+                headSize.y * 0.9,
+                headSize.z * 0.5
+              )
+            ),
+            new T.MeshBasicMaterial({
+              map: face,
+              transparent: true,
+              depthWrite: false,
+              polygonOffset: true,
+              polygonOffsetFactor: -2
+            })
+          )
+        );
+
+        const torso =
+          model.getObjectByName('Torso');
+
+        const shirtLogo =
+          await new T.TextureLoader()
+            .loadAsync('/src/Logo.png')
+            .catch(() => {
+              throw new Error(
+                'Logo.png could not load.'
+              );
+            });
+
+        shirtLogo.colorSpace =
+          T.SRGBColorSpace;
+
+        torso.updateWorldMatrix(
+          true,
+          false
+        );
+
+        const torsoBox =
+          new T.Box3().setFromObject(torso);
+
+        const torsoSize =
+          torsoBox.getSize(
+            new T.Vector3()
+          );
+
+        const logoRatio =
+          shirtLogo.image.width /
+          shirtLogo.image.height;
+
+        const logoHeight =
+          Math.min(
+            torsoSize.x * 0.52 / logoRatio,
+            torsoSize.y * 0.25
+          );
+
+        const logoWidth =
+          logoHeight * logoRatio;
+
+        const logoPoint =
+          new T.Vector3(
+            torsoBox.max.x -
+              torsoSize.x * 0.08 -
+              logoWidth / 2,
+
+            torsoBox.max.y -
+              torsoSize.y * 0.10 -
+              logoHeight / 2,
+
+            torsoBox.max.z
+          );
+
+        const logoGeometry =
+          new DecalGeometry(
+            torso,
+            logoPoint,
+            new T.Euler(),
+            new T.Vector3(
+              logoWidth,
+              logoHeight,
+              torsoSize.z * 0.2
+            )
+          );
+
+        logoGeometry.applyMatrix4(
+          torso.matrixWorld
+            .clone()
+            .invert()
+        );
+
+        const torsoLogo =
+          new T.Mesh(
+            logoGeometry,
+            new T.MeshBasicMaterial({
+              map: shirtLogo,
+              transparent: true,
+              depthWrite: false,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2
+            })
+          );
+
+        torso.add(torsoLogo);
+
+        const size =
+          bounds
+            .setFromObject(player)
+            .getSize(
+              new T.Vector3()
+            );
+
+        const radius =
+          Math.hypot(size.x, size.z) / 2;
+
+        const low =
+          new T.Vector3(
+            -radius,
+            0,
+            -radius
+          );
+
+        const high =
+          new T.Vector3(
+            radius,
+            size.y,
+            radius
+          );
+
+        const hitbox =
+          new T.Box3();
+
+        const velocity =
+          new T.Vector3();
+
+        const keys =
+          new Set();
+
+        const input =
+          new T.Vector2();
+
+        const stick =
+          document.getElementById('stick');
+
+        const knob =
+          document.getElementById('knob');
+
+        let pointer = null;
+
+        if (navigator.maxTouchPoints > 0) {
+          stick.style.display = 'block';
+        }
+
+        function resetInput() {
+
+          keys.clear();
+
+          input.set(0, 0);
+
+          if (
+            pointer !== null &&
+            stick.hasPointerCapture(pointer)
+          ) {
+            stick.releasePointerCapture(
+              pointer
+            );
+          }
+
+          pointer = null;
+
+          knob.style.transform = '';
+        }
+
+        function drag(event) {
+
+          if (event.pointerId !== pointer) {
+            return;
+          }
+
+          const r =
+            stick.getBoundingClientRect();
+
+          input.set(
+            (event.clientX -
+              r.left -
+              r.width / 2) / 40,
+
+            (event.clientY -
+              r.top -
+              r.height / 2) / 40
+          ).clampLength(0, 1);
+
+          knob.style.transform =
+            `translate(${input.x * 40}px, ${input.y * 40}px)`;
+        }
+
+        stick.onpointerdown = event => {
+
+          if (pointer !== null) {
+            return;
+          }
+
+          pointer = event.pointerId;
+
+          stick.setPointerCapture(
+            pointer
+          );
+
+          drag(event);
+        };
+
+        stick.onpointermove = drag;
+
+        stick.onpointerup =
+        stick.onpointercancel =
+        stick.onlostpointercapture =
+          event => {
+
+            if (event.pointerId === pointer) {
+              resetInput();
+            }
+          };
+
+        addEventListener(
+          'keydown',
+          event => {
+
+            if (
+              /^Key[WASD]$/.test(
+                event.code
+              )
+            ) {
+
+              event.preventDefault();
+
+              keys.add(event.code);
+            }
+          }
+        );
+
+        addEventListener(
+          'keyup',
+          event =>
+            keys.delete(event.code)
+        );
+
+        addEventListener(
+          'blur',
+          resetInput
+        );
+
+        document.addEventListener(
+          'visibilitychange',
+          resetInput
+        );
+
+        function move(axis, amount) {
+
+          if (!amount) {
+            return;
+          }
+
+          player.position[axis] += amount;
+
+          for (const box of solids) {
+
+            hitbox.min
+              .copy(player.position)
+              .add(low);
+
+            hitbox.max
+              .copy(player.position)
+              .add(high);
+
+            if (
+              !['x', 'y', 'z'].every(
+                a =>
+                  hitbox.max[a] >
+                    box.min[a] + 0.000001 &&
+                  hitbox.min[a] <
+                    box.max[a] - 0.000001
+              )
+            ) {
+              continue;
+            }
+
+            player.position[axis] =
+              amount > 0
+                ? box.min[axis] - high[axis]
+                : box.max[axis] - low[axis];
+
+            velocity[axis] = 0;
+          }
+        }
+
+        controls.target.copy(headPoint);
+
+        camera.position.copy(
+          headPoint
+        ).add(
+          new T.Vector3(
+            0,
+            4,
+            -14
+          )
+        );
+
+        controls.update();
+
+        function resize() {
+
+          renderer.setSize(
+            innerWidth,
+            innerHeight
+          );
+
+          camera.aspect =
+            innerWidth / innerHeight;
+
+          camera.updateProjectionMatrix();
+        }
+
+        addEventListener(
+          'resize',
+          resize
+        );
+
+        resize();
+
+        const direction =
+          new T.Vector3();
+
+        const target =
+          new T.Vector3();
+
+        let previous =
+          performance.now();
+
+        let remaining = 0;
+
+        status.hidden = true;
+
+        renderer.setAnimationLoop(
+          now => {
+
+            remaining += Math.min(
+              (now - previous) / 1000,
+              0.05
+            );
+
+            previous = now;
+
+            const x =
+              Number(keys.has('KeyD')) -
+              Number(keys.has('KeyA')) +
+              input.x;
+
+            const z =
+              Number(keys.has('KeyS')) -
+              Number(keys.has('KeyW')) +
+              input.y;
+
+            const angle =
+              controls.getAzimuthalAngle();
+
+            direction.set(
+              x * Math.cos(angle) +
+                z * Math.sin(angle),
+
+              0,
+
+              -x * Math.sin(angle) +
+                z * Math.cos(angle)
+            );
+
+            direction.clampLength(0, 1);
+
+            if (
+              direction.lengthSq() >
+              0.001
+            ) {
+
+              player.rotation.y =
+                Math.atan2(
+                  direction.x,
+                  direction.z
+                );
+            }
+
+            while (
+              remaining >= 1 / 120
+            ) {
+
+              velocity.x =
+                direction.x * 12;
+
+              velocity.z =
+                direction.z * 12;
+
+              velocity.y =
+                Math.max(
+                  velocity.y - 40 / 120,
+                  -50
+                );
+
+              move(
+                'x',
+                velocity.x / 120
+              );
+
+              move(
+                'z',
+                velocity.z / 120
+              );
+
+              move(
+                'y',
+                velocity.y / 120
+              );
+
+              if (
+                player.position.y < -40
+              ) {
+
+                player.position.set(
+                  0,
+                  0,
+                  0
+                );
+
+                velocity.set(
+                  0,
+                  0,
+                  0
+                );
+              }
+
+              remaining -= 1 / 120;
+            }
+
+            target.copy(headPoint);
+
+            player.localToWorld(
+              target
+            );
+
+            camera.position.add(
+              target
+                .clone()
+                .sub(controls.target)
+            );
+
+            controls.target.copy(
+              target
+            );
+
+            controls.update();
+
+            player.visible =
+              controls.getDistance() >
+              0.7;
+
+            renderer.render(
+              scene,
+              camera
+            );
+          }
+        );
+      }
+
+    } catch (error) {
+
+      status.hidden = false;
+
+      status.textContent =
+        error.message ||
+        'The game could not load. Refresh to try again.';
+    }
+
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "client": "November 26, 2008 (0.5.34.1)",
+  "archive": "https://archive.roblonium.com/Client/Windows/RobloxApp/2008/11.2008/November%2026%20%280.5.34.1%29/version-05e5113378c344b1/content/sky/",
+  "files": [
+    {
+      "file": "sun.jpg",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2008/11.2008/November%2026%20%280.5.34.1%29/version-05e5113378c344b1/content/sky/sun.jpg",
+      "bytes": 3372,
+      "sha256": "073d96e544302b211c2d661a97af60791a09fbb25cbf9533d4e797feb4b611b3"
+    },
+    {
+      "file": "sun-rays.jpg",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2008/11.2008/November%2026%20%280.5.34.1%29/version-05e5113378c344b1/content/sky/sun-rays.jpg",
+      "bytes": 4579,
+      "sha256": "fd22fd6a188569fd2f68f808443a502c2685ba2c2b44456d1069ee8f59972c45"
+    },
+    {
+      "file": "moon.jpg",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2008/11.2008/November%2026%20%280.5.34.1%29/version-05e5113378c344b1/content/sky/moon.jpg",
+      "bytes": 7394,
+      "sha256": "eb0ca1b1693fc7751882c1effb5905f413dfb89d3e5af31053baaf425774f121"
+    },
+    {
+      "file": "moon-alpha.jpg",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2008/11.2008/November%2026%20%280.5.34.1%29/version-05e5113378c344b1/content/sky/moon-alpha.jpg",
+      "bytes": 4920,
+      "sha256": "b96c1a66662a4268e0e59e0deeae3031008a4090d12f4cbeb5eb38ba8448738e"
+    },
+    {
+      "file": "lensflare.jpg",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2008/11.2008/November%2026%20%280.5.34.1%29/version-05e5113378c344b1/content/sky/lensflare.jpg",
+      "bytes": 8437,
+      "sha256": "83cfb50574cbd40af8a3bb0d9c78e2d6261387fbf5e4265d02eece4d9df45349"
+    }
+  ]
+}

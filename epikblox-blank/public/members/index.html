@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikBlox – Members</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/community.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <div id="shared-header"></div>
+
+  <main class="site-main community-page">
+    <div class="community-heading"><div><h1>EpikBlox Members</h1><p class="muted">Meet the builders and players of our community.</p></div><span id="member-count" class="member-badge"></span></div>
+    <form id="member-filters" class="member-filters">
+      <div><label for="member-search">Find a player</label><input id="member-search" type="search" maxlength="20" pattern="[A-Za-z0-9_]*" placeholder="Username starts with…" autocomplete="off"></div>
+      <div><label for="member-sort">Sort by</label><select id="member-sort"><option value="oldest">Player ID: first to newest</option><option value="newest">Player ID: newest first</option><option value="name">Username: A–Z</option></select></div>
+      <button class="yellow" type="submit">Search</button><button id="clear-search" type="button">Clear</button>
+    </form>
+    <p id="status" class="status" role="status">Loading members...</p>
+    <div id="members" class="member-grid" aria-busy="true"></div>
+    <button id="more" class="list-more" type="button" hidden>Load more members</button>
+  </main>
+
+  <footer class="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/news">News</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year></span>
+  </footer>
+
+  <script src="/shared-header.js" defer></script>
+  <script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/members.js"></script>
+</body>
+</html>

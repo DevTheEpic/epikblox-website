@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Player Profile – EpikBlox</title><link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/community.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <div id="shared-header"></div>
+  <main class="site-main community-page">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/members">Members</a><span>›</span><span>Player Profile</span></nav>
+    <p id="profile-status" class="status" role="status">Loading player profile…</p>
+    <div id="profile" hidden>
+      <div class="community-heading"><h1 id="player-name"></h1><span id="player-number" class="member-badge"></span></div>
+      <div class="profile-layout">
+        <section class="community-panel profile-character" aria-labelledby="character-heading"><h2 class="community-bar" id="character-heading">Character</h2><img id="profile-avatar" width="210" height="300" alt="Player character"></section>
+        <section class="community-panel" aria-labelledby="info-heading"><h2 class="community-bar" id="info-heading">Player Information</h2><div class="profile-details">
+          <dl><dt>Joined EpikBlox</dt><dd id="joined"></dd><dt>Membership</dt><dd id="membership"></dd></dl>
+          <h3>Forum Activity</h3><div class="profile-stats"><div><strong id="topic-total">0</strong><span>Topics</span></div><div><strong id="reply-total">0</strong><span>Replies</span></div><div><strong id="post-total">0</strong><span>Total posts</span></div></div>
+          <a class="button" href="/forums">Visit the Forums</a>
+        </div></section>
+      </div>
+      <section class="community-panel profile-recent" aria-labelledby="recent-heading"><h2 id="recent-heading" class="community-bar">Recent Topics</h2><ul id="recent-topics" class="recent-topics"></ul><p id="no-topics" class="empty-state" hidden>This player has not created any topics yet.</p></section>
+    </div>
+  </main>
+  <script src="/shared-header.js" defer></script><script type="module" src="/site.js"></script><script type="module" src="/pages/profile.js"></script>
+</body>
+</html>

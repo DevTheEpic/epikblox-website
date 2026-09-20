@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {randomBytes} from 'node:crypto';
+import {WebSocket} from 'ws';
+import {VERSION} from './physics.js';
+import {handleMultiplayerTicket} from '../src/multiplayer.js';
+
+test('Cloudflare tickets join the same Render world and synchronize two players', async () => {
+  const origin='https://epikblox-website.justusguy421.workers.dev';
+  const secret=randomBytes(40).toString('hex');
+  const port=3267;
+  const child=spawn(process.execPath,['server.js'],{
+    cwd:new URL('.',import.meta.url),
+    env:{...process.env,PORT:String(port),MULTIPLAYER_SECRET:secret,
+      WEBSITE_ORIGIN:origin+'/',PUBLIC_ORIGIN:'https://epikblox-website.onrender.com',MONGODB_URI:''},
+    stdio:['ignore','pipe','pipe']
+  });
+  const clients=[];
+  const base='http://127.0.0.1:'+port;
+
+  async function connect(id) {
+    // Use the production Cloudflare ticket handler with fixture identities.
+    const response=await handleMultiplayerTicket(
+      new Request(origin+'/api/multiplayer-ticket',{method:'POST',headers:{Origin:origin}}),
+      {MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},
+      async()=>({_id:id,username:id,data:{}})
+    );
+    assert.equal(response.status,200);
+    const {token}=await response.json();
+    const socket=new WebSocket(base.replace('http:','ws:')+'/',{headers:{Origin:origin}});
+    const messages=[];
+    const client={socket,messages};
+    clients.push(client);
+    socket.on('message',raw=>messages.push(JSON.parse(raw)));
+    await once(socket,'open',{signal:AbortSignal.timeout(5000)});
+    socket.send(JSON.stringify({type:'join',version:VERSION,token}));
+    client.welcome=await waitFor(client,message=>message.type==='welcome');
+    return client;
+  }
+
+  function waitFor(client,predicate) {
+    const seen=client.messages.find(predicate);
+    if(seen)return Promise.resolve(seen);
+    return new Promise((resolve,reject)=>{
+      const finish=(error,value)=>{
+        clearTimeout(timer);
+        client.socket.off('message',receive);
+        client.socket.off('close',closed);
+        error?reject(error):resolve(value);
+      };
+      const receive=raw=>{const value=JSON.parse(raw);if(predicate(value))finish(null,value);};
+      const closed=code=>finish(new Error('Connection closed: '+code));
+      const timer=setTimeout(()=>finish(new Error('Multiplayer message timed out')),5000);
+      client.socket.on('message',receive);
+      client.socket.on('close',closed);
+    });
+  }
+
+  try {
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('Server startup timed out')),10000);
+      child.stdout.on('data',data=>{
+        if(String(data).includes('is ready')){clearTimeout(timer);resolve();}
+      });
+      child.once('exit',code=>{clearTimeout(timer);reject(new Error('Server exited: '+code));});
+    });
+
+    const first=await connect('FixturePlayerOne');
+    const second=await connect('FixturePlayerTwo');
+    assert.deepEqual(second.welcome.players.map(player=>player.id).sort(),['FixturePlayerOne','FixturePlayerTwo']);
+    await waitFor(first,message=>message.type==='join'&&message.player.id==='FixturePlayerTwo');
+
+    first.socket.send(JSON.stringify({type:'input',frames:[{n:1,x:1,z:0,j:false}]}));
+    const world=await waitFor(second,message=>message.type==='world'&&
+      message.players.some(player=>player.id==='FixturePlayerOne'&&player.ack===1));
+    assert.equal(world.players.length,2);
+
+    const health=await (await fetch(base+'/health')).json();
+    assert.equal(health.accounts,'cloudflare');
+    assert.equal(health.website,origin);
+    assert.equal(health.players,2);
+    const page=await fetch(base+'/games?from=render',{redirect:'manual'});
+    assert.equal(page.status,302);
+    assert.equal(page.headers.get('location'),origin+'/games?from=render');
+
+    first.socket.close();
+    await waitFor(second,message=>message.type==='leave'&&message.id==='FixturePlayerOne');
+  } finally {
+    for(const {socket} of clients)socket.terminate();
+    child.kill('SIGTERM');
+    await once(child,'exit');
+  }
+});

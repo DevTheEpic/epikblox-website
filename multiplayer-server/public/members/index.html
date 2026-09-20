@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikBlox – Members</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="/shared-footer.css">
+  <script src="/browser-compat.js"></script>
+</head>
+<body>
+  <div id="shared-header"></div>
+
+  <main class="site-main">
+    <h1>Browse Members</h1>
+    <p>Meet the people of EpikBlox.</p>
+
+    <div id="members" class="member-grid" aria-busy="true"></div>
+    <p id="status" class="status" role="status">Loading members...</p>
+    <button id="more" type="button" hidden>Load more</button>
+  </main>
+
+  <footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/news">News</a>
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer>
+
+  <script src="/shared-header.js" defer></script>
+  <script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/members.js"></script>
+</body>
+</html>

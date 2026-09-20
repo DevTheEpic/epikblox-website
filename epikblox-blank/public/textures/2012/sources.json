@@ -1,0 +1,42 @@
+{
+  "archive": "Roblonium Roblox Archive",
+  "client": "November 14, 2012 (0.79.0.712), version-dae27a273ec947e2",
+  "files": [
+    {
+      "name": "WoodFallback.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2012/11.2012/November%2014%20%280.79.0.712%29/version-dae27a273ec947e2/content/textures/WoodFallback.png",
+      "bytes": 335476,
+      "sha256": "f0a5357d9cd6067f2ff5ccd49e2a01fd1ded2a5abf4832f06d47c33d93e1eafa"
+    },
+    {
+      "name": "SlateTileMono.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2012/11.2012/November%2014%20%280.79.0.712%29/version-dae27a273ec947e2/content/textures/SlateTileMono.png",
+      "bytes": 200344,
+      "sha256": "f6380c7fc72c32120696bf8771f2e7db72f1befcdad812b5b8fbe74f823de474"
+    },
+    {
+      "name": "ConcreteFallback.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2012/11.2012/November%2014%20%280.79.0.712%29/version-dae27a273ec947e2/content/textures/ConcreteFallback.png",
+      "bytes": 290417,
+      "sha256": "8dcb5a60689e432e690f6d07658c838bad60b264f1772f3d865007fde183807f"
+    },
+    {
+      "name": "AluminumFallback.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2012/11.2012/November%2014%20%280.79.0.712%29/version-dae27a273ec947e2/content/textures/AluminumFallback.png",
+      "bytes": 401838,
+      "sha256": "4d51fc7119d2e7e134a4c6517c316eafab5e5c6096582870b6d2548cd9903e86"
+    },
+    {
+      "name": "IceFallback.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2012/11.2012/November%2014%20%280.79.0.712%29/version-dae27a273ec947e2/content/textures/IceFallback.png",
+      "bytes": 356599,
+      "sha256": "d841ce3ab563fcb451ec47db3a2ee385a9fd2d07276e5b83e8137759d5aebc66"
+    },
+    {
+      "name": "Grass_Texture_gray.jpg",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2012/11.2012/November%2014%20%280.79.0.712%29/version-dae27a273ec947e2/content/textures/Grass_Texture_gray.jpg",
+      "bytes": 170800,
+      "sha256": "722f623c4824a985c63ca185b56fa8cd603478ccad4c7d1cd58c9fdc155c318c"
+    }
+  ]
+}

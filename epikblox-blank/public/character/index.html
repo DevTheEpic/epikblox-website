@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikBlox – Character</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <div id="shared-header"></div>
+
+  <main class="site-main">
+    <h1>Customize Character</h1>
+    <p id="status" class="status" role="status">Loading your saved colors...</p>
+
+    <div id="character-content" class="character-layout" hidden>
+      <section class="panel">
+        <h2 class="panel-title">Your Character</h2>
+        <img id="avatar" class="character-preview" width="280" height="400" alt="Your character preview">
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Body Colors</h2>
+
+        <form id="colors-form" class="panel-body">
+          <fieldset id="color-fields">
+            <div id="colors"></div>
+            <button id="save" type="submit" class="yellow">Save Character</button>
+          </fieldset>
+
+          <p id="save-status" class="status" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/news">News</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year></span>
+  </footer>
+
+  <script src="/shared-header.js" defer></script>
+  <script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/character.js"></script>
+</body>
+</html>

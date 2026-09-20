@@ -1,0 +1,53 @@
+const games=new Set(['crossroads','buildings']);
+const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+let indexed=false;
+
+export function ratingScore(likes,dislikes) {
+  const total=likes+dislikes;
+  return total?Math.ceil(10*likes/total):null;
+}
+
+async function readVote(request) {
+  if(request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')return null;
+  const reader=request.body?.getReader();if(!reader)return null;
+  let size=0,text='';const decoder=new TextDecoder();
+  try {
+    while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>128){await reader.cancel();return null;}text+=decoder.decode(value,{stream:true});}
+    const value=JSON.parse(text+decoder.decode());
+    return value&&Object.keys(value).length===1&&Object.hasOwn(value,'vote')&&[1,-1,0].includes(value.vote)?value:null;
+  }catch{return null;}finally{reader.releaseLock();}
+}
+
+export async function handleGameRatings(request,env,getSignedInUser,useDatabase) {
+  const url=new URL(request.url),match=url.pathname.match(/^\/api\/games\/([a-z]+)\/rating\/?$/);
+  if(!match||!games.has(match[1]))return json({error:'Game not found.'},404);
+  if(!['GET','POST'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
+  let vote;
+  if(request.method==='POST'){
+    if(request.headers.get('Origin')!==url.origin)return json({error:'Forbidden.'},403);
+    vote=await readVote(request);
+    if(!vote)return json({error:'Choose Like, Dislike, or Remove vote.'},400);
+  }
+  try {
+    const user=await getSignedInUser(request,env);
+    if(request.method==='POST'&&!user)return json({error:'Please log in to rate this game.'},401);
+    return await useDatabase(env,async database=>{
+      const ratings=database.collection('game_ratings');
+      if(!indexed){await ratings.createIndex({gameId:1,vote:1},{name:'game_rating_totals'});indexed=true;}
+      const gameId=match[1],key=user?gameId+':'+String(user._id):null;
+      if(vote){
+        const update={$set:{gameId,vote:vote.vote,updatedAt:new Date()}};
+        // MongoDB's unique _id makes one record per game/account. A retry or
+        // changing Like to Dislike updates the same vote instead of adding one.
+        try{await ratings.updateOne({_id:key},update,{upsert:true});}
+        catch(error){if(error.code!==11000)throw error;await ratings.updateOne({_id:key},update);}
+      }
+      const [totals,own]=await Promise.all([
+        ratings.aggregate([{$match:{gameId,vote:{$in:[1,-1]}}},{$group:{_id:'$vote',count:{$sum:1}}}]).toArray(),
+        key?ratings.findOne({_id:key},{projection:{vote:1}}):null
+      ]);
+      const likes=totals.find(row=>row._id===1)?.count||0,dislikes=totals.find(row=>row._id===-1)?.count||0;
+      return json({gameId,likes,dislikes,total:likes+dislikes,score:ratingScore(likes,dislikes),myVote:own?.vote||0,canVote:Boolean(user)});
+    });
+  }catch(error){console.error('Game rating request failed:',error.name);return json({error:'Ratings could not load or save. Please try again.'},503);}
+}

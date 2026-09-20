@@ -1,0 +1,19 @@
+{
+  "name": "epikblox-multiplayer",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.0",
+    "mongodb": "7.6.0",
+    "three": "0.180.0",
+    "ws": "8.21.3"
+  }
+}

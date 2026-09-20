@@ -1,0 +1,53 @@
+{
+  "source": "https://github.com/MaximumADHD/Roblox-2008-Client",
+  "rights": "Original Roblox assets remain subject to their owners\u2019 rights. No additional license is granted by this manifest.",
+  "files": [
+    "swordslash.wav",
+    "Chat_ovr.png",
+    "SlingshotTexture.png",
+    "Chat_ds.png",
+    "Sword128.png",
+    "Chat_dn.png",
+    "uuhhh.wav",
+    "Shoulder_fired_rocket.wav",
+    "Slingshot.png",
+    "HopperPanel.png",
+    "swordlunge.wav",
+    "Rocket_shot.wav",
+    "GunCursor.png",
+    "SwordTexture.png",
+    "GunWaitCursor.png",
+    "Rubber_band_sling_shot.wav",
+    "Launching_rocket.wav",
+    "rocketlaunchertex.png",
+    "Rocket.png",
+    "unsheath.wav",
+    "Chat.png",
+    "collide.wav",
+    "RocketWhoosh.wav",
+    "SlingshotFire.wav",
+    "Superball.png",
+    "SuperballBoing.wav"
+  ],
+  "meshes": {
+    "conversion": "Legacy version 1.00 to glTF 2.0; positions halved according to the legacy format; normals and UVs retained.",
+    "files": [
+      "rocketlauncher.glb",
+      "sword.glb",
+      "slingshot.glb"
+    ]
+  },
+  "audioConversions": {
+    "SlingshotFire.wav": "Rubber band sling shot.wav, Microsoft ADPCM to PCM16; original sample rate and channel count retained.",
+    "RocketWhoosh.wav": "Rocket whoosh 01.wav, PCM16 mono 22050 Hz; loop used by the archived Rocket.rbxm."
+  },
+  "superball": {
+    "model": "Extracted original StarterPack/LinkedSuperball from user-provided Crossroads.rbxl; primitive Ball, 2x2x2 studs, red held handle, reflectance 0.2. No custom mesh was present.",
+    "archive": "legacy/crossroads/LinkedSuperball.rbxmx",
+    "runtime": "superball.json",
+    "sound": "Original content/sounds/Short spring sound.wav, unchanged PCM16 stereo at 22050 Hz. Used for both throw and bounce.",
+    "soundAssetId": 12222124,
+    "soundSHA256": "9dfd1ab1d2eece33a35428b8acfcb53863e9c3bca193bef125bed52fe214b153",
+    "referenceCommit": "ad46e1b34e183c583db727161bcec1cea815dfc3"
+  }
+}

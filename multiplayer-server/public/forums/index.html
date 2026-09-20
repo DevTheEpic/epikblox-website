@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikBlox – Forums</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="/shared-footer.css">
+  <script src="/browser-compat.js"></script>
+</head>
+<body>
+  <div id="shared-header"></div>
+
+  <main class="site-main">
+    <div class="forum-toolbar">
+      <a class="button" href="/forums/">Back to forums</a>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+
+    <h1 id="heading">Forums</h1>
+    <p id="notice" class="status" role="status">Loading...</p>
+    <p id="avatar-note" class="status" role="status"></p>
+
+    <div id="posts"></div>
+    <button id="more" type="button" hidden>Load more</button>
+
+    <form id="editor" hidden>
+      <h2 id="form-heading">Create a topic</h2>
+
+      <fieldset id="fields" disabled>
+        <div id="title-row">
+          <label for="title">Title</label>
+          <input id="title" minlength="3" maxlength="100" required>
+        </div>
+
+        <label for="body">Message</label>
+        <textarea id="body" maxlength="4000" required></textarea>
+
+        <button id="send" type="submit">Create topic</button>
+      </fieldset>
+    </form>
+  </main>
+
+  <footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/news">News</a>
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer>
+
+  <script src="/shared-header.js" defer></script>
+  <script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/forums.js"></script>
+</body>
+</html>

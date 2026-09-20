@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Games – EpikBlox</title><link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/classic-site.css">
+</head>
+<body class="">
+  <div id="shared-header"></div>
+  <main class="site-main classic-page">
+<div id="GamesContainer">
+  <form id="search" class="SearchBar" role="search"><label for="query">Search Games</label><input id="query" name="q" type="search" maxlength="100" class="TextBox"><button type="submit">Search</button></form>
+  <div class="classic-columns">
+    <aside class="DisplayFilters" aria-label="Game filters"><h1>Games</h1>
+      <h4>Browse</h4><ul><li><a data-filter="m" data-value="Featured" href="/games?m=Featured">Featured Games</a></li><li><a data-filter="m" data-value="Name" href="/games?m=Name">Alphabetical</a></li></ul>
+      <h4>Category</h4><ul><li><a data-filter="c" data-value="all" href="/games?c=all">All Games</a></li><li><a data-filter="c" data-value="battle" href="/games?c=battle">Battle</a></li><li><a data-filter="c" data-value="explore" href="/games?c=explore">Exploration</a></li></ul>
+      <h4>Your Character</h4><p><a href="/character">Change your look</a></p>
+    </aside>
+    <section id="Games" aria-labelledby="games-heading"><div class="classic-results-header"><h2 id="games-heading" class="GamesDisplaySet">Featured Games</h2><span id="game-count" class="HeaderPager">2 games</span></div>
+      <div id="game-list" class="classic-game-grid"><article class="Game" data-name="Crossroads" data-category="battle">
+      <a class="GameThumbnail" href="/games/crossroads"><img class="place-logo" src="/EpicBloxLogo.png" width="160" height="100" alt="Crossroads logo"></a>
+      <div class="GameDetails"><h3 class="GameName"><a href="/games/crossroads">Crossroads</a></h3>
+        <p><span class="Label">Type:</span> <span class="Detail">Battle & exploration</span></p><p class="Detail">A classic brick battlefield.</p>
+        <p><a href="/games/crossroads">View game</a> · <a href="/play/test/">Play</a></p>
+      </div></article><article class="Game" data-name="Buildings" data-category="explore">
+      <a class="GameThumbnail" href="/games/buildings"><img class="" src="/img/Buildings.png" width="160" height="100" alt="Buildings world"></a>
+      <div class="GameDetails"><h3 class="GameName"><a href="/games/buildings">Buildings</a></h3>
+        <p><span class="Label">Type:</span> <span class="Detail">Exploration</span></p><p class="Detail">Explore a colorful brick neighborhood.</p>
+        <p><a href="/games/buildings">View game</a> · <a href="/play/buildings/">Play</a></p>
+      </div></article></div>
+      <p id="empty" class="NoResults" role="status" hidden>No games match your search.</p>
+    </section>
+  </div>
+</div></main>
+  <script src="/shared-header.js" defer></script><script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/games.js"></script>
+</body>
+</html>

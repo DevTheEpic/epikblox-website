@@ -1,0 +1,317 @@
+/*
+Theme Name: Earth
+Theme URI: http://www.2yi.net
+Description: Simple two column wordpress theme by 2yi.net
+Version: 1.0
+Author: Your Index
+*/
+
+/************************************************************
+********* General Styles *******************************
+************************************************************/
+body.classic-news {
+padding: 0;
+margin: 0;
+background: #DFDBC3 url('/assets/classic-site/body-bg.gif') top center repeat-y;
+font-size: 1em;
+font-family: Verdana, Arial, 'Times New Roman';
+color: #000;
+}
+
+#journal {
+width: 792px;
+font-size: 0.8em;
+margin: auto;
+
+}
+
+* html #journal{
+padding-left: 1px;
+}
+
+#journal h2 {
+margin: 0;
+}
+
+#journal a {
+color: #39170B;
+}
+
+#journal a:hover {
+text-decoration: none;
+}
+
+#journal .clear {
+clear: both;
+}
+
+/************************************************************
+********* Header Styles *******************************
+************************************************************/
+
+#journal-header {
+background: #816852 url('/assets/classic-site/NewBlogBanner.png') top center no-repeat;
+height: 124px;
+text-align: center
+}
+
+#journal-header h1, #journal-header h2 {
+margin: 0;
+padding: 0;
+font-size: 1em;
+color: #39170B;
+}
+
+#journal-header h1 a {
+color: #39170B;
+font-size: 2em;
+text-decoration: none;
+display: block;
+padding: 3px 0 0 5px;
+}
+
+#journal-header h1 a:hover{
+color: #fff;
+font-size: 2em;
+text-decoration: none;
+display: block;
+padding: 3px 0 0 5px;
+}
+
+#journal-header h2 {
+padding: 5px 0 0 5px;
+}
+
+#journal-logo {
+	margin: 0;
+	width: 293px;
+	border: none;
+	padding: 5px 5px 5px 5px;
+}
+
+
+/************************************************************
+********* Content Styles *******************************
+************************************************************/
+
+#journal-content  {
+width: 502px;
+padding: 30px 30px;
+float: left;
+}
+
+#journal-content h2 {
+margin: 0;
+font-size: 1.3em;
+background: url('/assets/classic-site/icon.gif') 2px 14px no-repeat;
+color: #39170B;
+padding: 10px 0 0 20px;
+}
+
+#journal-content h2 a {
+text-decoration: none;
+}
+
+#journal-content h2 a:hover {
+text-decoration: none;
+color: #8F8759;
+}
+
+#journal-content h3 {
+font-size: 1em;
+}
+
+#journal-content .posted-by {
+float: right;
+display: block;
+padding: 15px 0 0 25px;
+font-size: 0.7em;
+font-weight: normal;
+width: 150px;
+}
+
+#journal-content .post-footer {
+font-size: 8pt;
+border-top: 1px solid #39170B;
+border-bottom: 1px solid #39170B;
+color: #777777;
+background: #D4CEAE;
+padding: 3px 10px 3px 10px;
+}
+
+#journal-content .post-footer a {
+font-size: 8pt;
+font-weight: normal;
+color: #777777;
+}
+
+#journal-content .post-footer a:hover {
+font-size: 8pt;
+font-weight: normal;
+color: #777777;
+text-decoration: underline;
+font-style: normal;
+}
+
+#journal-content .post-footer .meta {
+display: block;
+float: left;
+width: 370px;
+}
+
+#journal-content .post-footer .feedback {
+float: right;
+}
+
+#journal-content blockquote {
+background: #D4CEAE;
+padding: 1px 15px;
+border: 1px solid #39170B;
+border-width: 1px 1px 1px 5px;
+}
+
+#journal-content a img {
+float: left;
+padding: 1px;
+background: #fff;
+border: 2px solid #bbd17e;
+margin: 8px 12px 8px 0;
+}
+
+#journal-content a:hover img {
+border-color: #4a5f12;
+}
+
+#journal-content a {
+color: #39170B;
+font-weight: bold;
+text-decoration: none;
+}
+
+#journal-content a:hover {
+text-decoration: underline;
+}
+
+#journal-content a:visited {
+color: #39170B;
+}
+
+/************************************************************
+********* Sidebar Styles *********************************
+************************************************************/
+
+#journal-sidebar {
+float: left;
+width: 230px;
+margin-bottom: 85px;
+}
+
+#journal-sidebar h2 {
+background: #816852 url('/assets/classic-site/sidebar-h2.gif') center bottom no-repeat;
+text-align: right;
+font-size: 1.2em;
+padding: 4px 25px 5px 0;
+color: #39170B;
+margin: 10px 0;
+}
+
+#journal-sidebar ul {
+margin: 0;
+padding: 0;
+list-style: none;
+color: #102536;
+}
+
+#journal-sidebar li{
+list-style: none;
+}
+
+#journal-sidebar ul li{
+list-style: none;
+}
+
+#journal-sidebar ul ul li{
+
+background: url(/assets/classic-site/star.gif) 5px 5px no-repeat;
+padding-left: 16px;
+
+}
+
+#journal-sidebar ul li ul{
+padding: 0 0 0 20px;
+}
+
+#journal-sidebar ul li ul li a {
+color: #102536;
+text-decoration: none;
+}
+
+#journal-sidebar ul li ul li a:hover {
+color: #102536;
+text-decoration: underline;
+}
+
+#journal-sidebar ul li ul li ul {
+padding: 2px 0 2px 20px;
+}
+
+#news-search {
+padding: 0 20px 0 20px;
+}
+
+/************************************************************
+********* Footer Styles *********************************
+************************************************************/
+
+#journal-footer {
+clear: both;
+background: #816852 url('/assets/classic-site/footer.gif') repeat-x;
+font-size: 0.9em;
+height: 27px;
+}
+
+#journal-footer * {
+color: #fff;
+}
+
+#journal-footer p {
+float: left;
+margin: 0;
+padding: 6px 5px 0 5px;
+}
+
+#journal-footer p.rights-reserved {
+float: right;
+width: 215px;
+text-align: center;
+}
+
+
+/* EpikBlox additions: historical 792px journal with a responsive phone layout. */
+body.classic-news { font:13px/1.6 Verdana,Arial,sans-serif; }
+.classic-news .site-header,.classic-news .site-footer,.classic-news .site-main { width:min(792px,calc(100% - 20px)); }
+.classic-news .site-main { margin-top:12px; }.classic-news .site-footer { background:#dfdbc3; }
+#journal { width:100%; font-size:12px; background:#eeead9; color:#000; }
+#journal-header { height:auto; min-height:124px; padding:10px 15px 16px; }
+#journal-header > a { display:block; width:267px; max-width:100%; margin:0 auto; }
+#journal-header img { object-fit:contain; display:block; width:267px; height:67px; }
+#journal #journal-header h1 { font:bold 22px/1.3 Verdana,Arial,sans-serif; margin:7px 0 0; }
+.journal-columns { display:grid; grid-template-columns:minmax(0,562px) 230px; }
+#journal-content { float:none; width:auto; padding:22px 28px; min-width:0; }
+#journal .journal-post { display:block; border:0; background:none; margin:0 0 30px; }
+#journal-content h2 { font-size:17px; padding:10px 0 0 20px; line-height:1.4; }
+#journal-content .posted-by { float:none; display:block; padding:0; width:auto; font-size:10px; color:#5d503e; }
+#journal .storycontent { padding:16px 0 4px; }#journal .storycontent p { line-height:1.75; }
+#journal-content .post-footer,#journal-content .post-footer a { font-size:10px; color:#504c43; }
+#journal-sidebar { float:none; width:auto; padding-top:12px; margin-bottom:30px; }
+#journal-sidebar ul { padding:0 18px; }#journal-sidebar li { background:url('/assets/classic-site/star.gif') left 7px no-repeat; padding:1px 0 6px 14px; }
+#journal-sidebar a { font-size:11px; color:#102536; }#journal-sidebar h2 { font-size:15px; margin:10px 0; min-height:27px; }
+#news-search { padding:0 18px; }#news-search label { font-size:10px; }#news-search input { width:100%; padding:4px; }#news-search button { margin-top:6px; padding:2px 9px; font-size:11px; }
+#journal-footer { height:auto; min-height:27px; padding:6px 12px; font-size:10px; color:#fff; }
+@media(max-width:620px) {
+ .journal-columns { grid-template-columns:1fr; }#journal-content { padding:20px; }
+ #journal-sidebar { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 10px 20px; margin:0; }
+ #journal-sidebar h2 { text-align:left; padding-left:15px; background-size:100% 27px; }#journal-sidebar section:first-child { grid-column:1/-1; }
+ #news-search { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }#news-search label { width:100%; }#news-search input { width:auto; flex:1; }#news-search button { margin:0; }
+ #journal #journal-header h1 { font-size:18px; }
+}

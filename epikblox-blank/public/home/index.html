@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikBlox – My EpikBlox</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+  <div id="shared-header"></div>
+
+  <main class="site-main">
+    <p id="status" class="status" role="status">Loading your EpikBlox...</p>
+
+    <div id="home-content" hidden>
+      <h1 class="welcome">
+        Hello, <span data-username>Player</span>!
+      </h1>
+
+      <div class="splash">
+        <aside class="panel">
+          <h2 class="panel-title">Your EpikBlox</h2>
+
+          <div class="avatar-frame">
+            <img id="avatar" width="145" height="210" alt="Your character">
+          </div>
+
+          <nav class="panel-body side-links" aria-label="Your account">
+            <a href="/character">Change Character</a>
+            <a href="/account">My Account</a>
+            <a href="/members">Browse Members</a>
+            <a href="/forums">Visit Forums</a>
+          </nav>
+        </aside>
+
+        <section class="panel glance">
+          <h2>EpikBlox Virtual Playworld</h2>
+          <h3>EpikBlox is Free!</h3>
+
+          <div class="glance-grid">
+            <div>
+              <div class="feature">
+                <img src="/img/BuildIcon.png" width="49" height="51" alt="">
+                <div>
+                  <h3>Make your character your own</h3>
+                  <p>Choose your colors and bring your character into the game.</p>
+                </div>
+              </div>
+
+              <div class="feature">
+                <img src="/img/FriendsIcon.png" width="49" height="51" alt="">
+                <div>
+                  <h3>Meet other players</h3>
+                  <p>Browse members, talk in the forums, and play together.</p>
+                </div>
+              </div>
+
+              <div class="feature">
+                <img src="/img/BattleIcon.png" width="49" height="51" alt="">
+                <div>
+                  <h3>Explore classic places</h3>
+                  <p>Visit Crossroads and Buildings. Find your favorite place to hang out!</p>
+                </div>
+              </div>
+            </div>
+
+            <figure class="showcase">
+              <iframe
+                src="https://www.youtube-nocookie.com/embed/Pwl_1n_purY"
+                title="Build Your Own Game"
+                width="400" height="225"
+                style="display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid #000"
+                loading="lazy"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen></iframe>
+              <figcaption>
+                <a href="/games" class="button yellow">FREE – Play EpikBlox!</a>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel places">
+        <div class="places-label">
+          <h2>Cool Places</h2>
+          <p>Check out some places on EpikBlox!</p>
+        </div>
+
+        <div class="places-grid">
+          <a class="place" href="/play/test/">
+            <img src="/EpicBloxLogo.png" class="logo-thumbnail" width="190" height="107" alt="Crossroads">
+            Crossroads
+          </a>
+
+          <a class="place" href="/play/buildings/">
+            <img src="/img/Buildings.png" width="190" height="107" alt="Buildings">
+            Buildings
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/news">News</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year></span>
+  </footer>
+
+  <script src="/shared-header.js" defer></script>
+  <script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/home.js"></script>
+</body>
+</html>
+
