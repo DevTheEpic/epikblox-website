@@ -1,3 +1,5 @@
+import {createServer} from 'node:http';
+import {signModerationRequest,verifyModerationRequest} from './moderation-auth.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -8,8 +10,15 @@ import {VERSION} from './physics.js';
 import {handleMultiplayerTicket} from '../src/multiplayer.js';
 
 test('Cloudflare tickets join the same Render world and synchronize two players', async () => {
-  const origin='https://epikblox-website.justusguy421.workers.dev';
   const secret=randomBytes(40).toString('hex');
+  const banned=new Set();
+  const accounts=createServer(async(request,response)=>{
+    let body='';for await(const chunk of request)body+=chunk;
+    if(request.url!=='/api/internal/moderation'||!await verifyModerationRequest(secret,body,new Headers(request.headers),'status')){response.writeHead(403);response.end();return;}
+    const {ids}=JSON.parse(body);response.setHeader('Content-Type','application/json');response.end(JSON.stringify({accounts:ids.map(id=>({id,banned:banned.has(id),version:0}))}));
+  });
+  accounts.listen(0,'127.0.0.1');await once(accounts,'listening');
+  const origin='http://127.0.0.1:'+accounts.address().port;
   const port=3267;
   const child=spawn(process.execPath,['server.js'],{
     cwd:new URL('.',import.meta.url),
@@ -103,11 +112,19 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
     assert.equal(page.status,302);
     assert.equal(page.headers.get('location'),origin+'/games?from=render');
 
-    first.socket.close();
+    const closed=once(first.socket,'close');
+    banned.add('FixturePlayerOne');
+    const body=JSON.stringify({ids:['FixturePlayerOne'],banned:true});
+    const headers=await signModerationRequest(secret,body,'invalidate');
+    assert.equal((await fetch(base+'/internal/moderation',{method:'POST',headers,body})).status,204);
+    assert.equal((await closed)[0],4003);
     await waitFor(second,message=>message.type==='leave'&&message.id==='FixturePlayerOne');
+    await assert.rejects(()=>connect('FixturePlayerOne'),/Connection closed: 4003/);
+    assert.equal((await fetch(base+'/internal/moderation',{method:'POST',headers:{'Content-Type':'application/json'},body})).status,403);
   } finally {
     for(const {socket} of clients)socket.terminate();
     child.kill('SIGTERM');
     await once(child,'exit');
+    accounts.closeAllConnections();await new Promise(resolve=>accounts.close(resolve));
   }
 });

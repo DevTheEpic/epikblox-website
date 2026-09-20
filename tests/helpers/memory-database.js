@@ -10,7 +10,7 @@ function matches(row,query){return Object.entries(query).every(([key,want])=>{
     const value=scalar(v);
     if(op==='$gt')return got>value;if(op==='$lt')return got<value;if(op==='$lte')return got<=value;
     if(op==='$exists')return (raw!==undefined)===v;if(op==='$type')return typeof raw===v;
-    if(op==='$regex')return new RegExp(v).test(raw);if(op==='$in')return v.some(x=>got===scalar(x));
+    if(op==='$regex')return new RegExp(v).test(raw);if(op==='$in')return v.some(x=>Array.isArray(raw)?raw.some(item=>scalar(item)===scalar(x)):got===scalar(x));
     throw new Error('Unsupported fixture operation '+op);
   });
   return want===null?raw==null:got===scalar(want);
@@ -50,6 +50,7 @@ export function memoryDatabase(seed={}){
           check(row,rows(options));if(!existed)rows(options).push(row);return {matchedCount:existed?1:0};
         },
         async findOneAndUpdate(query,update,options={}){await collection.updateOne(query,update,options);return collection.findOne(query,options);},
+        async deleteOne(query={}){const documents=rows(),index=documents.findIndex(row=>matches(row,query));if(index<0)return {deletedCount:0};documents.splice(index,1);return {deletedCount:1};},
         async countDocuments(query={}){return rows().filter(row=>matches(row,query)).length;},
         aggregate(pipeline){let result=clone(rows());for(const stage of pipeline){
           if(stage.$match)result=result.filter(row=>matches(row,stage.$match));

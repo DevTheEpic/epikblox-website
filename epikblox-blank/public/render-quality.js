@@ -1,6 +1,4 @@
-// Start at full viewport resolution. Only sustained slow frames lower it,
-// with a smaller floor so busy maps never turn into a half-resolution blur.
-export function createRenderQuality(renderer,{initial=1,min=.8,max=1,onResize=()=>{}}={}) {
+export function createRenderQuality(renderer,{initial=.95,min=.75,max=.95,onResize=()=>{}}={}) {
  let scale=initial,elapsed=0,samples=0,slow=0,fast=0,cooldown=5;
  const apply=()=>renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,2)*scale);
  apply();

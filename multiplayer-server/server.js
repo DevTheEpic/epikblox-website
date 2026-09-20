@@ -1,3 +1,6 @@
+import {createModerationGate} from './moderation-gate.js';
+import {verifyModerationRequest} from './moderation-auth.js';
+import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -100,6 +103,7 @@ function verify(token,requirePortable=false) {
 
   return {
     id:data.sub,
+    authVersion:Number.isSafeInteger(data.authVersion)?data.authVersion:0,
     gameId:data.gameId||'crossroads',
     name:data.name,
     material:materialFor(data.name,data.material),
@@ -131,7 +135,21 @@ function publicPlayer(player) {
   };
 }
 
-const server=http.createServer((request,response)=>{
+const moderation=createModerationGate({origin,secret,players,onRemove(player,reason){
+  players.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
+  player.room.broadcast({type:'leave',id:player.id});
+  player.socket.close(reason==='banned'?4003:reason==='revoked'?4004:1013,reason==='banned'?'Account banned':reason==='revoked'?'Removed by an administrator':'Account status unavailable');
+}});
+const server=http.createServer(async(request,response)=>{
+  if(request.url==='/internal/moderation'&&request.method==='POST') {
+    try {
+      let body='';for await(const chunk of request){body+=chunk.toString();if(body.length>8192)throw new Error();}
+      const data=JSON.parse(body);
+      if(!await verifyModerationRequest(secret,JSON.stringify(data),new Headers(request.headers),'invalidate')||!Array.isArray(data.ids)||data.ids.length>64)throw new Error();
+      moderation.invalidate(data.ids,data.banned===true);response.writeHead(204);response.end();
+    }catch{response.writeHead(403);response.end();}
+    return;
+  }
   const healthy=request.url==='/health';
   // The Cloudflare site owns accounts and pages; Render owns the live world.
   if(!healthy&&['GET','HEAD'].includes(request.method)&&!request.url.startsWith('/api/')) {
@@ -163,7 +181,7 @@ const server=http.createServer((request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:room.players.size,tools:room.map.tools||[1,2,3,4]})),
-          release:'classic-2008-movement-v2'
+          release:'movement-moderation-v3'
         }
       : {error:'Not found'}
   ));
@@ -193,7 +211,7 @@ server.on('upgrade',(request,socket,head)=>{
 });
 
 wss.on('connection',(socket,requirePortable)=>{
-  let player=null,room=null,physics=null,combat=null,broadcast=null,count=0,period=Date.now();
+  let player=null,room=null,physics=null,combat=null,broadcast=null,count=0,period=Date.now(),authenticating=false;
   socket.alive=true;
 
   const timeout=setTimeout(()=>{
@@ -206,7 +224,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
   socket.on('error',()=>{});
 
-  socket.on('message',(raw,binary)=>{
+  socket.on('message',async(raw,binary)=>{
     try {
       const now=Date.now();
 
@@ -223,6 +241,7 @@ wss.on('connection',(socket,requirePortable)=>{
       const data=JSON.parse(raw.toString());
 
       if(!player) {
+        if(authenticating)return;
         if(data.type!=='join')throw new Error();
 
         if(data.version!==VERSION&&data.version!==8) {
@@ -231,6 +250,12 @@ wss.on('connection',(socket,requirePortable)=>{
         }
 
         const identity=verify(data.token,requirePortable);
+        authenticating=true;
+        let rejected;
+        try{rejected=await moderation.join(identity);}catch{socket.close(1013,'Account status unavailable');return;}
+        if(socket.readyState!==WebSocket.OPEN)return;
+        if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
+
         room=rooms.get(identity.gameId);
         ({physics,combat,broadcast}=room);
         if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
@@ -253,7 +278,7 @@ wss.on('connection',(socket,requirePortable)=>{
           Object.assign(player,identity);
           player.socket=socket;
           player.queue=[];player.held={x:0,z:0,j:false};
-          player.lastReceived=0;player.actor.ack=0;
+          player.lastReceived=0;player.actor.ack=0;player.actor.ackPosition=null;
           player.lastInput=now;player.disconnectedUntil=0;
         } else {
           player={
@@ -263,6 +288,7 @@ wss.on('connection',(socket,requirePortable)=>{
           combat.add(player);
         }
 
+        player.moderationChecked=Date.now();
         players.set(player.id,player);
         room.players.set(player.id,player);
         clearTimeout(timeout);
@@ -318,9 +344,11 @@ wss.on('connection',(socket,requirePortable)=>{
         player.queue.push(frame);
       }
 
-      if(player.queue.length>12) {
-        const skipped=player.queue.splice(0,player.queue.length-6);
-        player.actor.ack=skipped[skipped.length-1].n;
+      if(player.queue.length>36) {
+        player.queue.length=0;
+        player.actor.ack=player.lastReceived;
+        player.actor.ackPosition=null;
+        player.actor.revision++;
       }
     } catch {
       socket.close(1008,'Invalid message or login ticket');
@@ -362,29 +390,11 @@ const tick=setInterval(()=>{
     if(!room.players.size)continue;
     const {physics,combat,broadcast}=room;
     for(const player of room.players.values()) {
-      const frame=player.queue.shift();
-
-      if(frame) {
-        player.held={
-          x:frame.x,
-          z:frame.z,
-          j:false
-        };
-
-        player.actor.ack=frame.n;
-      }
-
-      physics.input(
-        player.actor,
-        frame||(
-          Date.now()-player.lastInput<150
-            ? player.held
-            : {x:0,z:0,j:false}
-        )
-      );
+      physics.input(player.actor,takeInput(player,Date.now()));
     }
 
     physics.step();
+    for(const player of room.players.values())acknowledgeInput(player);
     combat.tick();
 
     for(const sound of physics.events) {
@@ -412,6 +422,8 @@ const tick=setInterval(()=>{
   }
 },8);
 
+const moderationTimer=setInterval(()=>moderation.refresh(),5000);
+
 const heartbeat=setInterval(()=>{
   for(const socket of wss.clients) {
     if(!socket.alive) {
@@ -433,6 +445,7 @@ const heartbeat=setInterval(()=>{
 process.on('SIGTERM',()=>{
   clearInterval(tick);
   clearInterval(heartbeat);
+  clearInterval(moderationTimer);
 
   for(const socket of wss.clients) {
     socket.close(1012,'Server restarting');

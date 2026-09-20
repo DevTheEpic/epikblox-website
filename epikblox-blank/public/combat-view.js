@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {TOOL_GRIPS} from './weapon-grips.js?v=3';
+import {TOOL_GRIPS} from './weapon-grips.js?v=4';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export async function createCombatView({scene,physics,listener,getActor,environment}) {

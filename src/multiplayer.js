@@ -1,3 +1,4 @@
+import {activeBan,bannedResponse} from './moderation.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import {gameById} from '../epikblox-blank/public/game-definitions.js';
 export async function handleMultiplayerTicket(request, env, getSignedInUser) {
@@ -40,6 +41,8 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser) {
     return reply({error: 'Please log in again.'}, 401);
   }
 
+  if(activeBan(user))return bannedResponse(user);
+
   const gameId=new URL(request.url).searchParams.get('game')||'crossroads';
   if(!gameById(gameId))return reply({error:'Game not found.'},404);
 
@@ -69,6 +72,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser) {
 
   const payload = {
     sub: String(user._id),
+    authVersion: user.moderation?.authVersion||0,
     name: user.username,
     material: materialFor(user.username,user.data?.avatarMaterial),
     colors,

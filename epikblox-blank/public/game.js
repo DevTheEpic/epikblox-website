@@ -1,4 +1,4 @@
-import {createRenderQuality} from './render-quality.js?v=2';
+import {createRenderQuality} from './render-quality.js?v=3';
 import {GAMES,gameById} from './game-definitions.js?v=2';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
@@ -7,15 +7,15 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,zoomDistance,createCrosshair} from '
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=4';
-import {createCombatView} from './combat-view.js?v=5';
-import {createWorldColors} from './world-colors.js?v=2?v=1';
+import {createCombatView} from './combat-view.js?v=6';
+import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=10';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=11';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=11';
+import {addMap} from './map.js?v=12';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
 import {createBustusOverride} from './bustus-override.js?v=4';
 
@@ -29,6 +29,7 @@ async function main() {
   hint.style.cssText='position:fixed;top:0;left:22%;right:22%;text-align:center;background:#0008;color:#fff;font:14px Arial;padding:5px;pointer-events:none;z-index:10;display:none';
   document.body.append(hint);
   const response=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(response.status===403){const denial=await response.json();if(denial.banned){location.replace('/banned');return;}}
   if(!response.ok)throw new Error('Could not load your account.');
 
   const user=await response.json();
@@ -640,6 +641,7 @@ async function main() {
       visualOffset.set(0,0,0);
       history.clear();
       revision=data.revision;
+      pending=[];
       return;
     }
 
@@ -647,7 +649,7 @@ async function main() {
     if(!predicted)return;
 
     const correction=new T.Vector3()
-      .fromArray(data.p)
+      .fromArray(data.ackPosition||data.p)
       .sub(predicted);
 
     if(correction.length()>0.03) {
@@ -696,6 +698,7 @@ async function main() {
       });
 
       const ticket=await response.json();
+      if(ticket.banned){stopped=true;location.replace('/banned');return;}
 
       if(response.status===401) {
         location.replace('/login');
@@ -819,7 +822,8 @@ async function main() {
 
         for(const id of [...remotes.keys()])removeRemote(id);
 
-        if(event.code===4001) {
+        if(event.code===4003){stopped=true;location.replace('/banned');return;}
+        if(event.code===4001||event.code===4004) {
           stopped=true;
           loading?.fail(event.reason||'The server rejected this connection. Please sign in again.');
           console.warn(event.reason);
@@ -981,7 +985,7 @@ async function main() {
        socket?.readyState===WebSocket.OPEN&&
        now-lastSent>=45&&
        pending.length) {
-      if(pending.length>18)pending.splice(0,pending.length-6);
+
       if(socket.bufferedAmount<=65536) {
         while(pending.length) {
           socket.send(JSON.stringify({

@@ -5,6 +5,7 @@ export function getSession() {
     cache:'no-store',
     signal:AbortSignal.timeout(15000)
   }).then(async response => {
+    if(response.status===403){const data=await response.json();if(data.banned){location.replace('/banned');throw new Error('Account banned.');}}
     if (response.status === 401) return {loggedIn:false};
     if (!response.ok) throw new Error('Your account could not load. Please refresh.');
     return response.json();

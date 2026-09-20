@@ -1,3 +1,4 @@
+import {activeBan,permissionsFor,isOwner,bannedResponse,banPage,adminPage,handleAdmin,handleModerationStatus} from './moderation.js';
 import {materialIds,canChooseMaterial,materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import { MongoClient } from "mongodb";
 import { handleForums } from "./forums.js";
@@ -185,6 +186,7 @@ function safeLogError(error) {
 }
 
 async function useDatabase(env, callback) {
+  if(typeof env.USE_DATABASE==='function')return env.USE_DATABASE(callback);
   if (!env.MONGODB_URI) {
     throw new Error("MONGODB_URI secret is missing");
   }
@@ -332,11 +334,16 @@ async function handleLogin(request, env) {
 
     const token = await createSession(database, user._id);
 
-    return redirect("/", createSessionCookie(token));
+    return redirect(activeBan(user)?"/banned":"/", createSessionCookie(token));
   });
 }
 
-async function getSignedInUser(request, env) {
+const signedInRequests=new WeakMap();
+function getSignedInUser(request,env) {
+  if(!signedInRequests.has(request))signedInRequests.set(request,loadSignedInUser(request,env));
+  return signedInRequests.get(request);
+}
+async function loadSignedInUser(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
 
   if (!token) return null;
@@ -357,6 +364,7 @@ async function getSignedInUser(request, env) {
         projection: {
           username: 1,
           playerId: 1,
+          moderation: 1,
           data: 1
         }
       }
@@ -381,6 +389,8 @@ async function handleCurrentUser(request, env) {
 
   return json({
     loggedIn: true,
+    admin: permissionsFor(user).length>0,
+    owner: isOwner(user),
     playerId: user.playerId,
     username: user.username,
     data: user.data
@@ -585,6 +595,19 @@ const worker = {
       if (path === "/logout" && request.method === "POST") {
         return await handleLogout(request, env);
       }
+
+      if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
+      if(/^\/banned(?:\/|\/index.html)?$/.test(path)) {
+        const user=await getSignedInUser(request,env);
+        return user?banPage(user):redirect('/login');
+      }
+      if(path.startsWith('/api/')||/^\/(?:play|admin)(?:\/|$)/.test(path)||
+         readCookie(request,SESSION_COOKIE)&&(['GET','HEAD'].includes(request.method))&&(!/\.[a-z0-9]+$/i.test(path)||/\.html$/i.test(path))) {
+        const user=await getSignedInUser(request,env);
+        if(activeBan(user))return path.startsWith('/api/')?bannedResponse(user):redirect('/banned');
+      }
+      if(/^\/admin(?:\/|\/index.html)?$/.test(path))return adminPage(await getSignedInUser(request,env));
+      if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase);
 
       if (path === "/api/multiplayer-ticket") {
         return await handleMultiplayerTicket(request, env, getSignedInUser);

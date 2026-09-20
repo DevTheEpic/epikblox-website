@@ -201,6 +201,7 @@ export class Physics {
     a.velocity={x:0,y:0,z:0};
     a.speed=0;
     a.state='Idle';
+    a.ackPosition=null;
 
     this.world.propagateModifiedBodyPositionsToColliders();
   }
@@ -234,9 +235,21 @@ export class Physics {
     c.disableAutostep();
     if(snap)c.enableSnapToGround(0.18);
     else c.disableSnapToGround();
-    c.computeColliderMovement(a.collider,desired,undefined,undefined,
-      other=>!other.userData?.cosmetic&&other.parent()?.handle!==a.body.handle);
+    const p=a.body.translation();
+    const horizontal=Math.hypot(desired.x,desired.z)>1e-7;
+    const floor=horizontal&&desired.y<=0&&desired.y>=-.08?
+      this.ray({x:p.x,y:p.y+.08,z:p.z},{x:0,y:-1,z:0},.2,a,c=>!!c.userData?.map):null;
+    const flat=floor&&floor.normal.y>.99999&&floor.timeOfImpact>=.08&&floor.timeOfImpact<.18;
+    c.computeColliderMovement(a.collider,flat?{x:desired.x,y:0,z:desired.z}:desired,undefined,undefined,
+      other=>!other.userData?.cosmetic&&other.parent()?.handle!==a.body.handle&&(!flat||other.handle!==floor.collider.handle));
     const m=c.computedMovement();
+    let grounded=c.computedGrounded();
+    if(flat) {
+      const end=this.ray({x:p.x+m.x,y:p.y+.08,z:p.z+m.z},{x:0,y:-1,z:0},.2,a,c=>!!c.userData?.map);
+      if(end&&end.normal.y>.99999&&end.timeOfImpact>=.08) {
+        m.y=.08-end.timeOfImpact+SKIN;grounded=true;
+      } else {m.y=Math.min(m.y,desired.y);grounded=false;}
+    }
     const obstacles=[];
     for(let i=0;i<c.numComputedCollisions();i++) {
       const hit=c.computedCollision(i);
@@ -248,7 +261,7 @@ export class Physics {
         }
       }
     }
-    return {x:m.x,y:m.y,z:m.z,grounded:c.computedGrounded(),obstacles};
+    return {x:m.x,y:m.y,z:m.z,grounded,obstacles};
   }
 
   translate(a,p) {
@@ -346,7 +359,9 @@ export class Physics {
   }
 
   support(a) {
-    // Test the capsule itself: foot rays miss the ground on steep inclines.
+    const p=a.body.translation();
+    const floor=this.ray({x:p.x,y:p.y+.08,z:p.z},{x:0,y:-1,z:0},.2,a,c=>!!c.userData?.map);
+    if(floor&&floor.normal.y>.99999&&floor.timeOfImpact>=.08&&floor.timeOfImpact<.18)return true;
     const hit=this.sweep(a,{x:0,y:-.1,z:0});
     return hit.grounded&&hit.y>-.095;
   }
@@ -441,6 +456,7 @@ export class Physics {
       state:a.state,
       speed:a.speed,
       ack:a.ack,
+      ackPosition:a.ackPosition||null,
       revision:a.revision,
       grounded:a.grounded
     };

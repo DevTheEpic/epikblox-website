@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createMapVisibility} from '../epikblox-blank/public/map-visibility.js';
 import {createRenderQuality} from '../epikblox-blank/public/render-quality.js';
 import {createWorldColors} from '../epikblox-blank/public/world-colors.js';
-import * as T from '../multiplayer-server/node_modules/three/build/three.module.js';
+import * as T from 'three';
 const part=(p,s,alpha=1,q=[0,0,0,1])=>({p,s,q,shape:1,solid:true,alpha});
 test('only fully occluded cells are hidden; camera motion and destroyed walls reveal them',()=>{
  const parts=[part([0,0,12],[40,40,2]),part([0,0,32],[2,2,2]),part([70,0,32],[2,2,2])],visible=new Map();
@@ -22,9 +22,9 @@ test('transparent walls, partially exposed parts and moving parts remain visible
 });
 test('adaptive resolution backs off under sustained load and stays bounded',()=>{
  const changes=[],q=createRenderQuality({setPixelRatio:value=>changes.push(value)});
- assert.equal(changes[0],1);
- for(let i=0;i<1800;i++)q.sample(1/25);assert.equal(q.scale,.8);assert(changes.length<8);
- for(let i=0;i<6000;i++)q.sample(1/60);assert.equal(q.scale,1);
+ assert.equal(changes[0],.95);
+ for(let i=0;i<1800;i++)q.sample(1/25);assert.equal(q.scale,.75);assert(changes.length<8);
+ for(let i=0;i<6000;i++)q.sample(1/60);assert.equal(q.scale,.95);
 });
 test('material configuration handles added nested meshes and replacement materials without rescanning the scene',()=>{
  const scene=new T.Scene(),update=createWorldColors();update(scene);

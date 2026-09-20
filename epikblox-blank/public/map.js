@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createMapVisibility} from './map-visibility.js';
+import {createMapVisibility} from './map-visibility.js?v=2';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 

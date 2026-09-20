@@ -34,7 +34,7 @@ export function createMapVisibility(map,setVisible) {
   for(let k=0;k<3;k++){cell.lo[k]=Math.min(cell.lo[k],b.lo[k]-.15);cell.hi[k]=Math.max(cell.hi[k],b.hi[k]+.15);}
   const dimensions=p.s.slice().sort((a,b)=>b-a);
   if(p.shape===1&&(p.visualShape??1)===1&&!p.visualSize&&!p.visualPosition&&p.alpha===1&&p.solid&&!p.behavior&&dimensions[0]*dimensions[1]>=100&&dimensions[2]>=.5){
-   occluders.push({id,p:p.p,half:p.s.map(x=>x/2-.12),inverse:[-p.q[0],-p.q[1],-p.q[2],p.q[3]],area:dimensions[0]*dimensions[1]});
+   occluders.push({id,p:p.p,half:p.s.map(x=>x/2-.12),inverse:[-p.q[0],-p.q[1],-p.q[2],p.q[3]],area:dimensions[0]*dimensions[1],cells:new WeakMap()});
   }
  });
  const list=[...cells.values()];
@@ -50,8 +50,11 @@ export function createMapVisibility(map,setVisible) {
    let visible=true;
    const near=eye.every((v,k)=>v>=cell.lo[k]-4&&v<=cell.hi[k]+4);
    if(!near&&!cell.ids.some(id=>changed.has(id)))for(const {box,from} of boxes){
-    if(cell.ids.includes(box.id)||!blocks(from,local(cell.center,box),box.half))continue;
-    if(cell.corners.every(corner=>blocks(from,local(corner,box),box.half))){visible=false;break;}
+    if(cell.ids.includes(box.id))continue;
+    let relative=box.cells.get(cell);
+    if(!relative){relative={center:local(cell.center,box),corners:cell.corners.map(corner=>local(corner,box))};box.cells.set(cell,relative);}
+    if(!blocks(from,relative.center,box.half))continue;
+    if(relative.corners.every(corner=>blocks(from,corner,box.half))){visible=false;break;}
    }
    if(!visible)hidden+=cell.ids.length;
    if(visible!==cell.visible){cell.visible=visible;for(const id of cell.ids)setVisible(id,visible);}
