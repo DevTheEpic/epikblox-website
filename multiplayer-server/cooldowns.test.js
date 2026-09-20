@@ -1,15 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {noCooldown} from './cooldowns.js';
+import {cooldownFor} from './cooldowns.js';
 
 test('Gnarpy has no cooldown in Doomspire regardless of capitalization',()=>{
-  assert.equal(noCooldown('doomspire','Gnarpy'),true);
-  assert.equal(noCooldown('doomspire','  GNARPY '),true);
+  assert.equal(cooldownFor('doomspire','Gnarpy',6),0);
+  assert.equal(cooldownFor('doomspire','  GNARPY ',.25),0);
+});
+test('Vizarrd and ClassicIsBetter wait at most half a second in Doomspire',()=>{
+  for (const name of ['Vizarrd','vizarrd','ClassicIsBetter','CLASSICISBETTER']) {
+    assert.equal(cooldownFor('doomspire',name,6),.5);
+    assert.equal(cooldownFor('doomspire',name,3),.5);
+    assert.equal(cooldownFor('doomspire',name,.5),.5);
+    assert.equal(cooldownFor('doomspire',name,.45),.45);
+    assert.equal(cooldownFor('doomspire',name,.25),.25);
+  }
 });
 test('other players and other games keep their cooldowns',()=>{
-  assert.equal(noCooldown('doomspire','Gnarpy2'),false);
-  assert.equal(noCooldown('doomspire','Bustus'),false);
-  assert.equal(noCooldown('fencing','Gnarpy'),false);
-  assert.equal(noCooldown('doomspire',null),false);
-  assert.equal(noCooldown('constructor','Gnarpy'),false);
+  assert.equal(cooldownFor('doomspire','Gnarpy2',3),3);
+  assert.equal(cooldownFor('doomspire','Bustus',6),6);
+  assert.equal(cooldownFor('fencing','Gnarpy',3),3);
+  assert.equal(cooldownFor('fencing','Vizarrd',6),6);
+  assert.equal(cooldownFor('doomspire',null,3),3);
+  assert.equal(cooldownFor('constructor','Gnarpy',3),3);
 });

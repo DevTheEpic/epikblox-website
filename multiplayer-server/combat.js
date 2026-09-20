@@ -3,7 +3,7 @@ import {STEP} from './physics.js';
 import {choosePlayerColor} from './player-colors.js';
 import {PlaceBehaviors} from './place-behaviors.js';
 import {useBuildingTool,paintColor} from './building-tools.js';
-import {noCooldown} from './cooldowns.js';
+import {cooldownFor} from './cooldowns.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -27,7 +27,7 @@ export class Combat {
 
   event(op,data={}) {this.broadcast({type:'combat',op,event:++this.serial,...data});}
 
-  cooldown(player,seconds) {return noCooldown(this.physics.map.gameId,player.name)?0:seconds;}
+  cooldown(player,seconds) {return cooldownFor(this.physics.map.gameId,player.name,seconds);}
 
   add(player) {
     player.nameColor=choosePlayerColor(player.name,new Set([...this.players.values()].map(p=>p.nameColor)));
