@@ -3,6 +3,7 @@ const badges = new Map([
   ['bustus', {src: '/assets/badges/bustus.png', title: 'Bustus'}],
   ['classicisbetter', {src: '/assets/badges/classicisbetter.webp', title: 'ClassicIsBetter'}],
   ['vizarrd', {src: '/assets/badges/vizarrd.png', title: 'Vizarrd'}]
+  ['bob', {src: '/assets/badges/Bob.gif', title: 'Bob'}]
 ]);
 
 export function badgeFor(username) {
