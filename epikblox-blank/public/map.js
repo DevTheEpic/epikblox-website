@@ -3,7 +3,7 @@ import {createMapVisibility} from './map-visibility.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-export async function addMap(scene,map) {
+export async function addMap(scene,map,onProgress=()=>{}) {
   const image=await new T.ImageLoader()
     .loadAsync('/img/Surfaces.png');
 
@@ -87,6 +87,7 @@ export async function addMap(scene,map) {
 
   for(const [id,part] of map.parts.entries()) {
     partId=id;
+    if(id%64===0){onProgress(id);await new Promise(resolve=>requestAnimationFrame(resolve));}
     if(part.alpha<=0)continue;
 
     const shape=part.visualShape??part.shape;
@@ -143,6 +144,7 @@ export async function addMap(scene,map) {
     }
   }
 
+  onProgress(map.parts.length);
   const bindMatrices=map.parts.map(part=>new T.Matrix4().compose(
     new T.Vector3().fromArray(part.p),new T.Quaternion().fromArray(part.q),new T.Vector3(1,1,1)
   ));

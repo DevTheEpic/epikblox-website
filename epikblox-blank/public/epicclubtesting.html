@@ -1,85 +1,33 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <link rel="icon" href="/epic.ico">
-    <link rel="stylesheet" href="/site.css">
-  </head>
-  <header id="site-header" class="site-header">
-  <div class="site-banner">
-    <div class="site-auth">
-      <span data-guest>
-        <a href="/login">Login</a> | <a href="/signup">Register</a>
-      </span>
-      <div data-member hidden>
-        Hello, <a href="/account" data-username>Player</a>!<br>
-        <form action="/logout" method="post">
-          <button type="submit">Log out</button>
-        </form>
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikClub – EpikBlox</title><link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/epikclub.css">
+</head>
+<body>
+  <div id="shared-header"></div>
+  <main class="site-main">
+    <h1 id="epikclub-unavailable">Unavailable</h1>
+    <div id="BuildersClubContainer" aria-label="EpikClub membership preview — unavailable">
+      <div id="JoinBuildersClubNow"><img id="ctl00_cphRoblox_HeaderImage" src="/assets/epikclub/JoinBuildersClubNow.png" width="898" height="43" alt="Join Builders Club Now!"></div>
+      <div id="MembershipOptions" aria-disabled="true">
+        <div id="OneMonth"><div class="BuildersClubButton"><img src="/assets/epikclub/BuyBCMonthly.png" alt="Monthly membership — unavailable"></div><div class="Label">Get Monthly</div></div>
+        <div id="SixMonths"><div class="BuildersClubButton"><img src="/assets/epikclub/BuyBC6Months.png" alt="Six-month membership — unavailable"></div><div class="Label">Get 6 Months</div></div>
+        <div id="TwelveMonths"><div class="BuildersClubButton"><img src="/assets/epikclub/BuyBC12Months.png" alt="Twelve-month membership — unavailable"></div><div class="Label">Get 12 Months</div></div>
+      </div>
+      <div id="WhyJoin">
+        <h2>Why Join Builders Club?</h2>
+        <ul id="MembershipBenefits">
+          <li id="Benefit_MultiplePlaces">Create up to 10 places on a single account</li>
+          <li id="Benefit_RobuxAllowance">Earn a daily income of 15 ROBUX</li>
+          <li id="Benefit_SellContent">Sell your creations to others in the Catalog</li>
+          <li id="Benefit_SuppressAds">Never see any outside ads</li>
+          <li id="Benefit_ExclusiveHat">Receive the exclusive Builders Club construction hard hat</li>
+        </ul>
       </div>
     </div>
-
-    <div class="site-brand">
-      <a class="site-logo-link" href="/home">
-        <img class="site-logo" src="/EpicBloxLogo.png" width="270" height="67" alt="EpikBlox">
-      </a>
-      <a class="site-play" href="/games">
-        <img src="/img/PlayNow.png" width="165" height="27" alt="Play Now">
-      </a>
-    </div>
-  </div>
-  <nav class="site-nav" aria-label="Main navigation">
-    <a href="/home">My EpikBlox</a>
-    <a href="/games">Games</a>
-    <a href="/catalog">Catalog</a>
-    <a href="/character">Character</a>
-    <a href="/members">Members</a>
-    <a href="/forums">Forums</a>
-    <a href="/news">News</a>
-    <a href="/parents">Parents</a>
-    <a href="/account">Account</a>
-    <a href="/epikclub">EpikClub</a>
-  </nav>
-  </header>
-  <body>
-  <header class="epicclubpanel">
-    <center><h3>EpicClub</h3></center>
-    <style>
-      .epicclubpanel {
-        background-color: #777;
-        border: 1px solid black;
-        height: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: black
-        
-      }
-    </style>
-  </header>
-  <header class="mainpanel">
-    <center><p>EpicClub Is not Available Right now</p></center>
-    <style>
-    .mainpanel {
-      background-color: white;
-      border: 1px solid black;
-      height: 400px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    </style>
-  </header>
-  <footer class="site-footer" id="site-footer">
-  <nav aria-label="Footer">
-    <a href="/about">About EpikBlox</a>
-    <a href="/parents">Parents</a>
-    <a href="/news">News</a>
-    <a href="/terms">Terms of Service</a>
-    <a href="/privacy">Privacy Policy</a>
-  </nav>
-  &copy; EpikBlox Corporation <span data-year>2026</span>
-</footer>
-
-  </body>
+  </main>
+  <script src="/shared-header.js" defer></script><script type="module" src="/site.js"></script>
+</body>
 </html>

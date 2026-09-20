@@ -6,6 +6,8 @@
   <title>EpikBlox – Midnight Sword Fight</title>
   <link rel="icon" href="/Epic.ico">
 
+  <link rel="stylesheet" href="/classic-loading.css?v=1">
+  <script src="/classic-loading.js?v=1" defer></script>
   <style>
     body {
       margin:0;
@@ -88,8 +90,17 @@
   </script>
 </head>
 <body data-game="midnight-sword-fight">
+  <section id="classic-loading" aria-label="Joining game" aria-busy="true">
+    <a id="classic-loading-exit" href="/games/">Cancel</a>
+    <div id="classic-loading-panel">
+      <h1 id="classic-loading-message" role="status" aria-live="polite">Connecting to the game...</h1>
+      <p id="classic-loading-count">Bricks: 0   Connectors: 0</p>
+      <p id="classic-loading-help" hidden></p>
+      <div id="classic-loading-actions" hidden><button id="classic-loading-retry" type="button">Retry</button> <a href="/games/">Back to Games</a></div>
+    </div>
+  </section>
   <a id="leave" href="/games">Leave</a>
-  <script type="module" src="/game.js?v=14"></script>
+  <script type="module" src="/join-game.js?v=1"></script>
 </body>
 </html>
 

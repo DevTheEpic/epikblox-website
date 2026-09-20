@@ -1,4 +1,4 @@
-import {createRenderQuality} from './render-quality.js';
+import {createRenderQuality} from './render-quality.js?v=2';
 import {GAMES,gameById} from './game-definitions.js?v=2';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
@@ -12,21 +12,23 @@ import {createWorldColors} from './world-colors.js?v=2?v=1';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=10';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=10';
-import {createAvatarSurfaces} from './avatar-surfaces.js?v=1';
-import {createBustusOverride} from './bustus-override.js?v=3';
+import {addMap} from './map.js?v=11';
+import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
+import {createBustusOverride} from './bustus-override.js?v=4';
+
+const loading=window.epikLoading;
 
 async function main() {
+  loading?.stage('Connecting to the game...');
   const gameId=document.body.dataset.game||'crossroads';
   const game=gameById(gameId);if(!game)throw new Error('Game not found.');
   const hint=document.createElement('div');hint.id='place-hint';hint.setAttribute('role','status');
   hint.style.cssText='position:fixed;top:0;left:22%;right:22%;text-align:center;background:#0008;color:#fff;font:14px Arial;padding:5px;pointer-events:none;z-index:10;display:none';
   document.body.append(hint);
-  const response=await fetch('/api/me',{cache:'no-store'});
+  const response=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw new Error('Could not load your account.');
 
   const user=await response.json();
@@ -42,7 +44,7 @@ async function main() {
   const updateWorldColors=createWorldColors(1.3);
 
   const renderer=new T.WebGLRenderer({antialias:false});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1)*0.85);
+  const quality=createRenderQuality(renderer);
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NoToneMapping;
   renderer.shadowMap.enabled=true;
@@ -123,6 +125,7 @@ async function main() {
   controls.addEventListener('change',syncCrosshair);
 
   function resize() {
+    quality.refresh();
     renderer.setSize(innerWidth,innerHeight);
     camera.aspect=innerWidth/innerHeight;
     camera.updateProjectionMatrix();
@@ -186,14 +189,12 @@ async function main() {
     });
   }
 
-  const [avatarFile,face,logo,skyImage]=await Promise.all([
+  loading?.stage('Loading character...');
+  const [avatarFile,skyImage]=await Promise.all([
     new GLTFLoader().loadAsync('/src/Avatar-2008.glb'),
-    new T.TextureLoader().loadAsync('/src/Face.webp'),
-    new T.TextureLoader().loadAsync('/src/Logo.png'),
     new T.ImageLoader().loadAsync('/src/Plain%20Sky.png')
   ]);
 
-  face.colorSpace=logo.colorSpace=T.SRGBColorSpace;
 
   const skySize=Math.round(skyImage.width/4);
   const middle=Math.floor((skyImage.height-skySize)/2);
@@ -233,13 +234,14 @@ async function main() {
     .catch(error=>console.warn(error.message));
 
   async function loadJSON(url) {
-    const response=await fetch(url);
+    const response=await fetch(url,{signal:AbortSignal.timeout(30000)});
     if(!response.ok)throw new Error('Could not load '+url);
     return response.json();
   }
 
+  loading?.stage('Loading the game...');
   const mapData=await loadJSON(game.map);
-  const mapView=await addMap(scene,mapData);
+  const mapView=await addMap(scene,mapData,count=>loading?.count(count));
 
   const defaults={
     head:'#f5cd30',
@@ -304,70 +306,7 @@ async function main() {
     const spawnShield=createSpawnShield(model,parts);
     const headBox=new T.Box3().setFromObject(parts.head);
     const headPoint=headBox.getCenter(new T.Vector3());
-    const headSize=headBox.getSize(new T.Vector3());
 
-    function sticker(part,texture,point,size,boneName) {
-      const geometry=new DecalGeometry(
-        part,point,new T.Euler(),size
-      );
-
-      const parent=model.getObjectByName(boneName)||root;
-      geometry.applyMatrix4(parent.matrixWorld.clone().invert());
-
-      const material=new T.MeshPhongMaterial({
-        map:texture,
-        color:0xffffff,
-        specular:0x222222,
-        shininess:20,
-        transparent:true,
-        depthWrite:false,
-        polygonOffset:true,
-        polygonOffsetFactor:-2,
-        polygonOffsetUnits:-2
-      });
-
-      const mesh=new T.Mesh(geometry,material);
-      mesh.receiveShadow=true;
-      parent.add(mesh);
-
-      ownedGeometry.push(geometry);
-      ownedMaterials.push(material);
-    }
-
-    sticker(
-      parts.head,
-      face,
-      new T.Vector3(headPoint.x,headPoint.y,headBox.max.z),
-      new T.Vector3(
-        headSize.x*0.45,
-        headSize.y*0.9,
-        headSize.z*0.5
-      ),
-      'Neck'
-    );
-
-    const torsoBox=new T.Box3().setFromObject(parts.torso);
-    const torsoSize=torsoBox.getSize(new T.Vector3());
-    const ratio=logo.image.width/logo.image.height;
-
-    const height=Math.min(
-      torsoSize.x*0.52/ratio,
-      torsoSize.y*0.25
-    );
-
-    const width=height*ratio;
-
-    sticker(
-      parts.torso,
-      logo,
-      new T.Vector3(
-        torsoBox.max.x-torsoSize.x*0.08-width/2,
-        torsoBox.max.y-torsoSize.y*0.1-height/2,
-        torsoBox.max.z
-      ),
-      new T.Vector3(width,height,torsoSize.z*0.2),
-      'TorsoJoint'
-    );
     addAvatarSurfaces(model, parts, ownedGeometry, ownedMaterials);
     bustusOverride.apply(root,parts,profile.name,profile.material).catch(error=>console.warn(error.message));
     const mixer=new T.AnimationMixer(model);
@@ -511,6 +450,7 @@ async function main() {
     if(!sound.isPlaying)sound.play();
   }
 
+  loading?.stage('Building the world...');
   const {default:R}=await import(
     'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.0/+esm'
   );
@@ -745,6 +685,7 @@ async function main() {
   async function connect() {
     if(stopped||connecting||socket?.readyState===WebSocket.OPEN||socket?.readyState===WebSocket.CONNECTING)return;
     connecting=true;
+    loading?.stage(attempts?'Reconnecting to the game...':'Connecting to the server...');
 
     try {
       const response=await fetch('/api/multiplayer-ticket?game='+encodeURIComponent(gameId),{
@@ -783,6 +724,7 @@ async function main() {
       );
 
       connection.onopen=()=>{
+        loading?.stage('The server is ready. Joining the game...');
         connection.send(JSON.stringify({
           type:'join',
           version:VERSION,
@@ -798,6 +740,8 @@ async function main() {
 
           if(data.type==='welcome') {
             if(data.version!==VERSION||data.gameId&&data.gameId!==gameId) {
+              stopped=true;
+              loading?.fail('The game and server versions do not match. Refresh to load the latest update.');
               connection.close(4002,'Update both game and server');
               return;
             }
@@ -814,9 +758,12 @@ async function main() {
 
             worldState(data.world||{},true);
             const own=data.players.find(p=>p.id===selfId);
-            if(own)reconcile(own,true);
+            if(!own){stopped=true;loading?.fail('The server did not send your character. Please retry.');connection.close(4002,'Missing character');return;}
+            reconcile(own,true);
 
             for(const p of data.players)receivePlayer(p,now);
+            resetInput();
+            requestAnimationFrame(()=>requestAnimationFrame(()=>{if(joined)loading?.ready();}));
           } else if(data.type==='world') {
             worldState(data);
             const seen=new Set();
@@ -874,16 +821,19 @@ async function main() {
 
         if(event.code===4001) {
           stopped=true;
+          loading?.fail(event.reason||'The server rejected this connection. Please sign in again.');
           console.warn(event.reason);
           return;
         }
 
+        if(!stopped)loading?.stage('Connection lost. Reconnecting...');
         retry();
       };
 
       connection.onerror=()=>connection.close();
     } catch(error) {
       console.warn(error.message);
+      loading?.stage('Could not reach the server. Retrying...');
       retry();
     } finally {connecting=false;}
   }
@@ -942,7 +892,6 @@ async function main() {
   let previous=performance.now();
   let safeChat=null;
 
-  const quality=createRenderQuality(renderer);
   function frame(now) {
     const dt=Math.min(
       Math.max((now-previous)/1000,0),0.1
@@ -1190,12 +1139,12 @@ async function main() {
     })
     .catch(console.error);
 
+  loading?.stage('Preparing the game...');
   await warmRenderer(renderer,scene,skyScene,camera,mapView,combatView,updateWorldColors);
   previous=performance.now();remaining=0;
   renderer.setAnimationLoop(frame);
+  loading?.world();
   connect();
 }
 
-main().catch(error=>{console.error(error);const notice=document.createElement('p');notice.textContent='The game could not start: '+error.message;notice.style.cssText='position:fixed;top:65px;left:12px;right:12px;background:white;color:#a00;padding:16px;z-index:30';document.body.append(notice);});
-
-
+main().catch(error=>{console.error(error);loading?.fail(error.message||'The game could not start. Please retry.');});

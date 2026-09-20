@@ -10,6 +10,7 @@
     "mongodb": "7.6.0"
   },
   "devDependencies": {
+    "three": "^0.180.0",
     "wrangler": "4.129.0"
   }
 }

@@ -1,25 +1,24 @@
 import * as T from 'three';
-import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 
 let textureTask;
-const finished = new WeakSet();
+const layouts = new WeakMap();
 
 async function loadTextures() {
-  const image = await new T.ImageLoader().loadAsync('/img/Surfaces.png');
-
+  const loader = new T.TextureLoader();
+  const [image,face,logo] = await Promise.all([
+    new T.ImageLoader().loadAsync('/img/Surfaces.png'),
+    loader.loadAsync('/src/Face.webp'),
+    loader.loadAsync('/src/Logo.png')
+  ]);
   if (image.height !== image.width * 8 || image.width % 2) {
     throw new Error('Surfaces.png must use the 64x512 strip layout.');
   }
-
-  return [0, 4].map(row => {
-    const side = image.width / 2;
-    const canvas = document.createElement('canvas');
+  face.colorSpace = logo.colorSpace = T.SRGBColorSpace;
+  face.anisotropy = logo.anisotropy = 4;
+  const tiles = [0,4].map(row => {
+    const side = image.width / 2, canvas = document.createElement('canvas');
     canvas.width = canvas.height = side;
-
-    canvas.getContext('2d').drawImage(
-      image, 0, row * side, side, side, 0, 0, side, side
-    );
-
+    canvas.getContext('2d').drawImage(image,0,row*side,side,side,0,0,side,side);
     const texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.NoColorSpace;
     texture.wrapS = texture.wrapT = T.RepeatWrapping;
@@ -28,130 +27,108 @@ async function loadTextures() {
     texture.anisotropy = 4;
     return texture;
   });
+  return {stud:tiles[0],inlet:tiles[1],face,logo};
 }
 
-function jointFor(part) {
-  if (!part.isSkinnedMesh) return part;
-
-  const {skinIndex, skinWeight} = part.geometry.attributes;
-  const totals = new Float64Array(part.skeleton.bones.length);
-
-  for (let i = 0; i < skinIndex.count; i++) {
-    for (let j = 0; j < 4; j++) {
-      totals[skinIndex.getComponent(i, j)] += skinWeight.getComponent(i, j);
-    }
+// Rest-pose coordinates belong to the body's own vertices, so skinning also
+// moves its surface details. No extra mesh, depth offset, or transparency pass.
+export function prepareAvatarGeometry(part) {
+  part.updateWorldMatrix(true,false);
+  if (part.isSkinnedMesh) part.skeleton.update();
+  const geometry = part.geometry.clone();
+  const positions = geometry.attributes.position, normals = geometry.attributes.normal;
+  const points = new Float32Array(positions.count*3);
+  const directions = new Float32Array(positions.count*3);
+  const bounds = new T.Box3(), point = new T.Vector3(), normal = new T.Vector3();
+  const normalMatrix = new T.Matrix3().getNormalMatrix(part.matrixWorld);
+  for (let i=0;i<positions.count;i++) {
+    part.getVertexPosition(i,point).applyMatrix4(part.matrixWorld);
+    bounds.expandByPoint(point);point.toArray(points,i*3);
+    normal.fromBufferAttribute(normals,i).applyNormalMatrix(normalMatrix).toArray(directions,i*3);
   }
-
-  let best = 0;
-
-  for (let i = 1; i < totals.length; i++) {
-    if (totals[i] > totals[best]) best = i;
+  const size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3());
+  for (let i=0;i<positions.count;i++) {
+    for (let axis=0;axis<3;axis++) points[i*3+axis]=(points[i*3+axis]-center.getComponent(axis))/Math.max(size.getComponent(axis),.0001);
   }
+  geometry.setAttribute('epikBodyPosition',new T.BufferAttribute(points,3));
+  geometry.setAttribute('epikBodyNormal',new T.BufferAttribute(directions,3));
+  return {geometry,size};
+}
 
-  return part.skeleton.bones[best];
+function decorate(material,{name,size,textures}) {
+  const original = material.onBeforeCompile, key = material.customProgramCacheKey();
+  const ratio = textures.logo.image.width/textures.logo.image.height;
+  const logoHeight = Math.min(size.x*.52/ratio,size.y*.25);
+  const logoWidth = logoHeight*ratio;
+  material.onBeforeCompile = function(shader,renderer) {
+    original.call(this,shader,renderer);
+    Object.assign(shader.uniforms,{
+      epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
+      epikFace:{value:textures.face},epikLogo:{value:textures.logo},
+      epikBodyKind:{value:name==='head'?1:name==='torso'?2:0},
+      epikLogoSize:{value:new T.Vector2(logoWidth/size.x,logoHeight/size.y)}
+    });
+    shader.vertexShader = `attribute vec3 epikBodyPosition;
+attribute vec3 epikBodyNormal;
+varying vec3 vEpikBodyPosition;
+varying vec3 vEpikBodyNormal;
+`+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+vEpikBodyPosition = epikBodyPosition;
+vEpikBodyNormal = epikBodyNormal;`);
+    shader.fragmentShader = `uniform sampler2D epikStud;
+uniform sampler2D epikInlet;
+uniform sampler2D epikFace;
+uniform sampler2D epikLogo;
+uniform float epikBodyKind;
+uniform vec2 epikLogoSize;
+varying vec3 vEpikBodyPosition;
+varying vec3 vEpikBodyNormal;
+`+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+vec3 ep = vEpikBodyPosition;
+vec3 en = normalize(vEpikBodyNormal);
+if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
+  vec2 suv = vec2(ep.x + 0.5, ep.z * -sign(en.y) + 0.5);
+  bool isHead = epikBodyKind == 1.0;
+  bool drawSurface = !isHead || (en.y < 0.0 && abs(ep.x) < 0.275 && abs(ep.z) < 0.275);
+  if (isHead) suv = (suv - 0.5) / 0.55 + 0.5;
+  if (epikBodyKind == 2.0) suv.x *= 2.0;
+  if (drawSurface) diffuseColor.rgb *= 2.0 * (en.y > 0.0 ? texture2D(epikStud,suv).rgb : texture2D(epikInlet,suv).rgb);
+}
+if (en.z > 0.5 && ep.z > 0.25) {
+  vec2 fuv = ep.xy / vec2(0.45,0.9) + 0.5;
+  vec2 luv = (ep.xy - vec2(0.42-epikLogoSize.x,0.4-epikLogoSize.y)) / epikLogoSize;
+  vec4 ink = vec4(0.0);
+  if (epikBodyKind == 1.0 && all(greaterThanEqual(fuv,vec2(0.0))) && all(lessThanEqual(fuv,vec2(1.0)))) ink = texture2D(epikFace,fuv);
+  if (epikBodyKind == 2.0 && all(greaterThanEqual(luv,vec2(0.0))) && all(lessThanEqual(luv,vec2(1.0)))) ink = texture2D(epikLogo,luv);
+  diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
+}`);
+  };
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-2';
+  material.needsUpdate = true;
+  return material;
+}
+
+// Material choices must retain the same integrated face/logo/surfaces.
+export function withAvatarDetails(part,material) {
+  const layout = layouts.get(part);
+  const copy = material.clone();
+  copy.onBeforeCompile = material.onBeforeCompile;
+  copy.customProgramCacheKey = material.customProgramCacheKey;
+  return layout ? decorate(copy,layout) : copy;
 }
 
 export async function createAvatarSurfaces() {
-  textureTask ||= loadTextures().catch(error => {
-    textureTask = null;
-    throw error;
-  });
-
-  const [stud, inlet] = await textureTask;
-
-  return function addAvatarSurfaces(model, parts, geometries = [], materials = []) {
-    if (finished.has(model)) return;
-    model.updateWorldMatrix(true, true);
-
-    for (const name of ['torso', 'leftarm', 'rightarm', 'leftleg', 'rightleg', 'head']) {
+  textureTask ||= loadTextures().catch(error => {textureTask=null;throw error;});
+  const textures = await textureTask;
+  return function addAvatarSurfaces(model,parts,geometries=[]) {
+    model.updateWorldMatrix(true,true);
+    for (const name of ['head','torso','leftarm','rightarm','leftleg','rightleg']) {
       const part = parts[name];
-      if (!part) continue;
-
-      const parent = jointFor(part);
-      const box = new T.Box3().setFromObject(part);
-      const size = box.getSize(new T.Vector3());
-      const center = box.getCenter(new T.Vector3());
-      const base = Array.isArray(part.material) ? part.material[0] : part.material;
-      const count = name === 'torso' ? 2 : 1;
-      const headTile = Math.min(size.x, size.z) * 0.55;
-      const inverse = parent.matrixWorld.clone().invert();
-
-      for (const top of name === 'head' ? [false] : [true, false]) {
-        const direction = top ? 1 : -1;
-        const position = center.clone();
-        position.y = top ? box.max.y : box.min.y;
-
-        const geometry = new DecalGeometry(
-          part,
-          position,
-          new T.Euler(-direction * Math.PI / 2, 0, 0),
-          new T.Vector3(
-            name === 'head' ? headTile : size.x,
-            name === 'head' ? headTile : size.z,
-            Math.min(size.y * 0.12, size.z * 0.2)
-          )
-        );
-
-        const normals = geometry.getAttribute('normal');
-        const indices = [];
-
-        for (let i = 0; i < normals.count; i += 3) {
-          const facing = (
-            normals.getY(i) +
-            normals.getY(i + 1) +
-            normals.getY(i + 2)
-          ) / 3;
-
-          if (facing * direction > 0.5) {
-            indices.push(i, i + 1, i + 2);
-          }
-        }
-
-        geometry.setIndex(indices);
-
-        const uv = geometry.getAttribute('uv');
-
-        for (let i = 0; i < uv.count; i++) {
-          uv.setX(i, uv.getX(i) * count);
-        }
-
-        geometry.applyMatrix4(inverse);
-
-        const material = new T.MeshPhongMaterial({
-          map: top ? stud : inlet,
-          specular: base.specular || 0x222222,
-          shininess: base.shininess ?? 18,
-          opacity: base.opacity,
-          transparent: base.transparent,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1
-        });
-
-        material.color = base.color;
-
-        material.onBeforeCompile = shader => {
-          shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <map_fragment>',
-            '#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb *= 2.0;\n#endif'
-          );
-        };
-
-        material.customProgramCacheKey = () => 'epik-avatar-surfaces-1';
-
-        const mesh = new T.Mesh(geometry, material);
-        mesh.name = name + (top ? '_studs' : '_inlets');
-        mesh.castShadow = false;
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-
-        parent.add(mesh);
-        geometries.push(geometry);
-        materials.push(material);
-      }
+      if (!part || layouts.has(part)) continue;
+      const {geometry,size} = prepareAvatarGeometry(part);
+      part.geometry = geometry;geometries.push(geometry);
+      const layout = {name,size,textures};layouts.set(part,layout);
+      decorate(part.material,layout);
     }
-
-    finished.add(model);
   };
 }

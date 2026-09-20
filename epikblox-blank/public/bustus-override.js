@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {withAvatarDetails} from './avatar-surfaces.js?v=2';
 import {DDSLoader} from 'three/addons/loaders/DDSLoader.js';
 import {materialChoices,materialFor} from './avatar-materials.js?v=1';
 
@@ -145,10 +146,11 @@ export async function createBustusOverride() {
     revisions.set(root,(revisions.get(root) || 0)+1);
     const state = saved.get(root);
     if (!state) return;
-    for (const [mesh,geometry,original,replacement] of state.bodies) {
+    for (const [mesh,geometry,original,replacement,bodyMaterial] of state.bodies) {
       mesh.geometry = geometry;
       mesh.material = original;
       replacement.dispose();
+      if(bodyMaterial!==original)bodyMaterial.dispose();
     }
     for (const [mesh,visible] of state.hidden) mesh.visible = visible;
     saved.delete(root);
@@ -173,9 +175,10 @@ export async function createBustusOverride() {
     try {
       for (const mesh of bodies) {
         const geometry = tiledGeometry(mesh);
-        state.bodies.push([mesh,mesh.geometry,mesh.material,geometry]);
+        const bodyMaterial=withAvatarDetails(mesh,material);
+        state.bodies.push([mesh,mesh.geometry,mesh.material,geometry,bodyMaterial]);
         mesh.geometry = geometry;
-        mesh.material = material;
+        mesh.material = bodyMaterial;
       }
       root.traverse(mesh => {
         if (!mesh.isMesh || bodySet.has(mesh) || mesh.userData.gameTool) return;

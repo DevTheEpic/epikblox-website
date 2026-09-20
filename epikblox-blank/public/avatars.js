@@ -56,10 +56,9 @@ const unavailableImage = svg(
 );
 
 async function prepare() {
-  const [T,{FBXLoader},{DecalGeometry}] = await Promise.all([
+  const [T,{FBXLoader}] = await Promise.all([
     import('three'),
-    import('three/addons/loaders/FBXLoader.js'),
-    import('three/addons/geometries/DecalGeometry.js')
+    import('three/addons/loaders/FBXLoader.js')
   ]);
 
   const response = await fetch('/src/Avatar.fbx',{
@@ -119,77 +118,11 @@ async function prepare() {
   light.position.set(-3,5,8);
   scene.add(light);
 
-  await Promise.all([
-    ['head','/src/Face.webp'],
-    ['torso','/src/Logo.png']
-  ].map(async ([name,url]) => {
-    let texture;
-
-    try {
-      const file = await fetch(url,{
-        signal:AbortSignal.timeout(12000)
-      });
-
-      if (!file.ok) return;
-
-      const bitmap = await createImageBitmap(await file.blob());
-      const canvas = document.createElement('canvas');
-
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      canvas.getContext('2d').drawImage(bitmap,0,0);
-      bitmap.close();
-
-      texture = new T.CanvasTexture(canvas);
-    } catch {
-      return;
-    }
-
-    texture.colorSpace = T.SRGBColorSpace;
-
-    const box = new T.Box3().setFromObject(parts[name]);
-    const size = box.getSize(new T.Vector3());
-    const point = box.getCenter(new T.Vector3());
-
-    point.z = box.max.z;
-
-    let width = size.x*.45;
-    let height = size.y*.9;
-
-    if (name === 'torso') {
-      const ratio = texture.image.width/texture.image.height;
-
-      height = Math.min(size.x*.52/ratio,size.y*.25);
-      width = height*ratio;
-
-      point.x = box.max.x-size.x*.08-width/2;
-      point.y = box.max.y-size.y*.1-height/2;
-    }
-
-    const geometry = new DecalGeometry(
-      parts[name],
-      point,
-      new T.Euler(),
-      new T.Vector3(width,height,size.z*.3)
-    );
-
-    const material = new T.MeshPhongMaterial({
-      map:texture,
-      transparent:true,
-      depthWrite:false,
-      shininess:10,
-      polygonOffset:true,
-      polygonOffsetFactor:-2,
-      polygonOffsetUnits:-2
-    });
-
-    scene.add(new T.Mesh(geometry,material));
-  }));
-  const {createAvatarSurfaces} = await import('/avatar-surfaces.js?v=1');
+  const {createAvatarSurfaces} = await import('/avatar-surfaces.js?v=2');
   const addAvatarSurfaces = await createAvatarSurfaces();
   addAvatarSurfaces(model,parts);
 
-  const {createBustusOverride} = await import('/bustus-override.js?v=2');
+  const {createBustusOverride} = await import('/bustus-override.js?v=4');
   const bustusOverride = await createBustusOverride();
   const camera = new T.OrthographicCamera(-2.8,2.8,4,-4,.1,100);
   camera.position.set(-6,4,15);

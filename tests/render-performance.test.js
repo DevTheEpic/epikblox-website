@@ -22,8 +22,9 @@ test('transparent walls, partially exposed parts and moving parts remain visible
 });
 test('adaptive resolution backs off under sustained load and stays bounded',()=>{
  const changes=[],q=createRenderQuality({setPixelRatio:value=>changes.push(value)});
- for(let i=0;i<1800;i++)q.sample(1/25);assert.equal(q.scale,.5);assert(changes.length<8);
- for(let i=0;i<6000;i++)q.sample(1/60);assert(q.scale<=.95&&q.scale>.5);
+ assert.equal(changes[0],1);
+ for(let i=0;i<1800;i++)q.sample(1/25);assert.equal(q.scale,.8);assert(changes.length<8);
+ for(let i=0;i<6000;i++)q.sample(1/60);assert.equal(q.scale,1);
 });
 test('material configuration handles added nested meshes and replacement materials without rescanning the scene',()=>{
  const scene=new T.Scene(),update=createWorldColors();update(scene);
