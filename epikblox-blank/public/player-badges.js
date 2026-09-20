@@ -2,7 +2,7 @@ const badges = new Map([
   ['gnarpy', {src: '/assets/badges/gnarpy.png', title: 'Gnarpy'}],
   ['bustus', {src: '/assets/badges/bustus.png', title: 'Bustus'}],
   ['classicisbetter', {src: '/assets/badges/classicisbetter.webp', title: 'ClassicIsBetter'}],
-  ['vizarrd', {src: '/assets/badges/vizarrd.png', title: 'Vizarrd'}]
+  ['vizarrd', {src: '/assets/badges/vizarrd.png', title: 'Vizarrd'}],
   ['bob', {src: '/assets/badges/Bob.gif', title: 'Bob'}]
 ]);
 
