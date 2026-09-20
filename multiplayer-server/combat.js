@@ -3,7 +3,7 @@ import {STEP} from './physics.js';
 import {choosePlayerColor} from './player-colors.js';
 import {PlaceBehaviors} from './place-behaviors.js';
 import {useBuildingTool,paintColor} from './building-tools.js';
-import {cooldownFor} from './cooldowns.js';
+import {cooldownFor,cooldownScaleOf,COOLDOWN_FLOOR} from './cooldowns.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -33,7 +33,7 @@ export class Combat {
 
   #commitUse(player,slot,requested,lunge=false) {
     const state=this.#usage(player);
-    const minimum=lunge?1:minimumUseDelay[slot-1];
+    const minimum=Math.max(COOLDOWN_FLOOR,(lunge?1:minimumUseDelay[slot-1])*cooldownScaleOf(player));
     state.ready[slot]=this.time+Math.max(minimum,Number.isFinite(requested)?requested:minimum);
     if(slot===2){state.swordAt=this.time;state.swordAction=lunge?'lunge':'slash';}
     // Retained for compatibility only. This field is never the authority for firing.
@@ -52,7 +52,7 @@ export class Combat {
 
   event(op,data={}) {this.broadcast({type:'combat',op,event:++this.serial,...data});}
 
-  cooldown(player,seconds) {return cooldownFor(this.physics.map.gameId,player.name,seconds);}
+  cooldown(player,seconds) {return cooldownFor(this.physics.map.gameId,player.name,seconds)*cooldownScaleOf(player);}
 
   add(player) {
     player.nameColor=choosePlayerColor(player.name,new Set([...this.players.values()].map(p=>p.nameColor)));

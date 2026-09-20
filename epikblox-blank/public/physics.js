@@ -5,12 +5,16 @@ export const STEP=1/60;
 export const VERSION=10;
 export const MAX_STEP_HEIGHT=3.515206;
 export const WALK_SPEED=16;
+export const FLY_SPEED=48;
+export const FLY_VERTICAL=40;
 
 const DT=STEP/2;
 const GRAVITY=196.2;
 const RADIUS=0.85;
 const SKIN=0.035;
 const STEP_SPEED=20;
+const LAUNCH_GROUND_DECAY=5;
+const LAUNCH_AIR_DECAY=0.35;
 const MAX_SLOPE=Math.PI/3+0.001;
 const WALKABLE_NORMAL=Math.cos(MAX_SLOPE);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -161,7 +165,9 @@ export class Physics {
       ack:0,
       revision:0,
       velocity:{x:0,y:0,z:0},
-      input:{x:0,z:0,j:false}
+      fly:false,
+      launch:{x:0,z:0},
+      input:{x:0,z:0,j:false,u:false,d:false}
     };
 
     collider.userData={player:id};
@@ -202,8 +208,20 @@ export class Physics {
     a.speed=0;
     a.state='Idle';
     a.ackPosition=null;
+    a.launch={x:0,z:0};
 
     this.world.propagateModifiedBodyPositionsToColliders();
+  }
+
+  launch(a,{x=0,y=0,z=0}) {
+    a.launch={x,z};
+    a.vy=y;
+    a.grounded=false;
+    a.groundTime=0;
+    a.lastGround=-100;
+    a.stepTarget=null;
+    a.climbing=false;
+    a.climbCooldown=this.time+0.35;
   }
 
   proxy(id,p,q) {
@@ -216,7 +234,7 @@ export class Physics {
     const z=Number.isFinite(input.z)?input.z:0;
     const length=Math.max(1,Math.hypot(x,z));
 
-    a.input={x:x/length,z:z/length,j:!!input.j};
+    a.input={x:x/length,z:z/length,j:!!input.j,u:!!input.u,d:!!input.d};
 
     if(input.j)a.jumpUntil=this.time+0.12;
   }
@@ -403,21 +421,28 @@ export class Physics {
         const support=wasGrounded&&!a.stepTarget&&this.support(a);
         a.groundTime=support?a.groundTime+DT:0;
         if(support)a.lastGround=this.time;
-        const ladder=this.ladder(a);
+        const ladder=a.fly?null:this.ladder(a);
         a.climbing=!!ladder;
-        if(a.jumpUntil>this.time&&this.time>=a.jumpCooldown&&
+        if(!a.fly&&a.jumpUntil>this.time&&this.time>=a.jumpCooldown&&
           (ladder||a.groundTime>=DT*2||this.time-a.lastGround<.06&&!wasGrounded)) {
           a.vy=50;a.stepTarget=null;a.grounded=false;a.groundTime=0;
           a.climbing=false;a.climbCooldown=this.time+.35;
           a.lastGround=-100;a.jumpUntil=0;a.jumpCooldown=this.time+.2;
           this.events.push({id:a.id,name:'jump'});
         }
-        a.vy=a.climbing?Math.hypot(input.x,input.z)*9:
+        a.vy=a.fly?(input.u?FLY_VERTICAL:0)-(input.d?FLY_VERTICAL:0):
+          a.climbing?Math.hypot(input.x,input.z)*9:
           a.stepTarget?0:Math.max(-180,a.vy-GRAVITY*DT);
         const beforeY=a.vy;
-        const m=this.move(a,{x:input.x*WALK_SPEED*DT,y:a.vy*DT,z:input.z*WALK_SPEED*DT},
-          wasGrounded&&a.vy<=0&&!a.climbing);
+        const speed=a.fly?FLY_SPEED:WALK_SPEED;
+        const launch=a.launch;
+        const m=this.move(a,{x:(input.x*speed+launch.x)*DT,y:a.vy*DT,z:(input.z*speed+launch.z)*DT},
+          wasGrounded&&a.vy<=0&&!a.climbing&&!a.fly);
         a.grounded=m.grounded&&beforeY<=0;
+        const decay=Math.exp(-(a.grounded?LAUNCH_GROUND_DECAY:LAUNCH_AIR_DECAY)*DT);
+        launch.x*=decay;
+        launch.z*=decay;
+        if(Math.hypot(launch.x,launch.z)<0.5){launch.x=0;launch.z=0;}
         if(a.grounded) a.vy=0;
         else if(beforeY>0&&m.y<beforeY*DT-.001&&!a.climbing)a.vy=0;
         if(a.grounded&&!wasGrounded&&beforeY<-65)this.events.push({id:a.id,name:'fall'});
@@ -458,7 +483,9 @@ export class Physics {
       ack:a.ack,
       ackPosition:a.ackPosition||null,
       revision:a.revision,
-      grounded:a.grounded
+      grounded:a.grounded,
+      fly:!!a.fly,
+      l:[a.launch.x,a.launch.z]
     };
   }
 

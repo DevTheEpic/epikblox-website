@@ -3,6 +3,8 @@ import {createModerationGate} from './moderation-gate.js';
 import {verifyModerationRequest} from './moderation-auth.js';
 import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
+import {isAdminName} from './admin-access.js';
+import {createAdminCommands} from './admin-commands.js';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHmac,timingSafeEqual} from 'node:crypto';
@@ -24,6 +26,7 @@ if(!secret||secret.length<32) {
 const players=new Map();
 const connectionClosures={};
 const usedTickets=new Map();
+const cooldownScales=new Map();
 const RECONNECT_GRACE=30000;
 const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN);
 
@@ -139,11 +142,18 @@ function publicPlayer(player) {
 
 const activity=createPlayerActivity({gameIds:[...rooms.keys()],players,isOpen:socket=>socket.readyState===WebSocket.OPEN});
 const moderation=createModerationGate({origin,secret,players,onRemove(player,reason){
-  players.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
+  players.delete(player.id);cooldownScales.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
   player.room.broadcast({type:'leave',id:player.id});
   activity.publish();
   player.socket.close(reason==='banned'?4003:reason==='revoked'?4004:1013,reason==='banned'?'Account banned':reason==='revoked'?'Removed by an administrator':'Account status unavailable');
 }});
+const adminCommand=createAdminCommands({
+  players,
+  cooldownScales,
+  send,
+  isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
+  log:console.log
+});
 const server=http.createServer(async(request,response)=>{
   if(request.url==='/activity'&&request.method==='GET'){activity.subscribe(response);return;}
   if(request.url==='/internal/moderation'&&request.method==='POST') {
@@ -295,6 +305,7 @@ wss.on('connection',(socket,requirePortable)=>{
         }
 
         player.moderationChecked=Date.now();
+        if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
         players.set(player.id,player);
         room.players.set(player.id,player);
         activity.publish();
@@ -305,6 +316,7 @@ wss.on('connection',(socket,requirePortable)=>{
           gameId:room.id,
           version:data.version,
           id:player.id,
+          admin:isAdminName(player.name),
           world:combat.snapshot(),
           players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
         });
@@ -320,6 +332,11 @@ wss.on('connection',(socket,requirePortable)=>{
       if(players.get(player.id)!==player||player.socket!==socket)return;
 
       player.lastInput=now;
+
+      if(data.type==='admin') {
+        adminCommand(player,data);
+        return;
+      }
 
       if(data.type==='tool') {
         combat.command(player,data);
@@ -390,7 +407,7 @@ const tick=setInterval(()=>{
 
   for(const [id,player] of players) {
     if(player.disconnectedUntil&&Date.now()>=player.disconnectedUntil) {
-      players.delete(id);player.room.players.delete(id);player.room.physics.remove(id);
+      players.delete(id);cooldownScales.delete(id);player.room.players.delete(id);player.room.physics.remove(id);
     }
   }
 

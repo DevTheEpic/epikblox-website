@@ -13,11 +13,12 @@ import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=11';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=12';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=12';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
 import {createBustusOverride} from './bustus-override.js?v=4';
+import {createAdminPanel} from './admin-panel.js?v=1';
 
 const loading=window.epikLoading;
 
@@ -510,6 +511,7 @@ async function main() {
   let lastSent=0;
   let revision=0;
   let pending=[];
+  let adminPanel=null;
 
   const combatView=await createCombatView({scene,physics,listener,environment:sky,getActor:id=>id===selfId?local:remotes.get(id)});
   let worldEpoch=0,clockHour=14;
@@ -623,12 +625,18 @@ async function main() {
 
   function reconcile(data,force=false) {
     updateStatus(local,data);
+    adminPanel?.flying(data.fly===true);
     if(force||data.revision!==revision) {
       const previous=player.position.clone();
 
       physics.place(mine,data.p,data.q);
       physics.setDead(mine,!!data.dead);
       if(Number.isFinite(data.v?.[1]))mine.vy=data.v[1];
+      mine.fly=data.fly===true;
+      mine.launch={
+        x:Number.isFinite(data.l?.[0])?data.l[0]:0,
+        z:Number.isFinite(data.l?.[1])?data.l[1]:0
+      };
       oldPosition.fromArray(data.p);
       oldRotation.fromArray(data.q);
       player.position.fromArray(data.p);
@@ -753,6 +761,14 @@ async function main() {
             clearTimeout(deadline);
             selfId=data.id;
             joined=true;
+            if(data.admin===true&&!adminPanel) {
+              adminPanel=createAdminPanel({send:message=>{
+                if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
+              }});
+            } else if(data.admin!==true&&adminPanel) {
+              adminPanel.destroy();
+              adminPanel=null;
+            }
             attempts=0;
             sequence=0;
             pending=[];
@@ -794,6 +810,8 @@ async function main() {
             } else if(data.op==='launch'&&data.id===selfId) {
               mine.vy=data.vy;mine.grounded=false;mine.lastGround=-100;mine.stepTarget=null;
             } else combatView.message(data);
+          } else if(data.type==='admin') {
+            adminPanel?.message(data);
           } else if(data.type==='join') {
             receivePlayer(data.player,now);
           } else if(data.type==='leave') {
@@ -848,7 +866,7 @@ async function main() {
   function disconnect() {
     stopped=true;
     joined=false;
-    removeTapControls();removeRightDragCamera();extras.destroy();
+    removeTapControls();removeRightDragCamera();extras.destroy();adminPanel?.destroy();adminPanel=null;
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 
@@ -960,7 +978,9 @@ async function main() {
         n:++sequence,
         x:direction.x,
         z:direction.z,
-        j:mobile.takeJump()||jumpRequested
+        j:mobile.takeJump()||jumpRequested,
+        u:adminPanel?.keys.up===true,
+        d:adminPanel?.keys.down===true
       };
 
       jumpRequested=false;
