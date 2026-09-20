@@ -1,4 +1,5 @@
 import {playerColor} from './player-colors.js';
+import {badgeFor} from './player-badges.js';
 
 export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}) {
   const style=document.createElement('style');
@@ -9,6 +10,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     #player-list{position:absolute;right:max(12px,env(safe-area-inset-right));top:72px;width:190px;max-height:36dvh;overflow:auto;background:#7778;color:white;font-size:15px;pointer-events:auto}
     #player-list table{border-collapse:collapse;width:100%;table-layout:fixed}#player-list th{background:#7779;color:white;font-weight:normal;text-align:right;font-size:12px}
     #player-list th:first-child{text-align:left;width:65%}#player-list td{padding:3px 5px;text-align:right}#player-list td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:1px 1px #333}
+    #player-list .player-badge{width:18px;height:18px;margin:-5px 0 -5px 5px;vertical-align:middle}
     #classic-health{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:125px;display:flex;align-items:center;flex-direction:column;gap:5px;color:#2222ed;font-size:18px}
     #health-track{position:relative;width:11px;height:145px;background:#60606080;border:1px solid #9998}
     #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;background:#71d400;transition:height .1s}
@@ -59,7 +61,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     },
     players(players){
       const roster=players.map(p=>[p.id,p.name,p.kos||0,p.wipeouts||0,p.nameColor||playerColor(p.name)]);const key=JSON.stringify(roster);if(key===lastRoster)return;lastRoster=key;
-      rows.replaceChildren();for(const [id,name,kos,wos,color] of roster){const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}tr.firstChild.style.color=color;rows.append(tr);}
+      rows.replaceChildren();for(const [id,name,kos,wos,color] of roster){const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}tr.firstChild.style.color=color;const badge=badgeFor(name);if(badge){const icon=document.createElement('img');icon.className='player-badge';icon.src=badge.src;icon.alt='';icon.title=badge.title;tr.firstChild.append(icon);}rows.append(tr);}
     },
     destroy(){root.remove();style.remove();}
   };
