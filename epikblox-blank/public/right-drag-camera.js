@@ -1,6 +1,6 @@
 import {Spherical,Vector3} from 'three';
 
-export function attachRightDragCamera(canvas,camera,controls) {
+export function attachRightDragCamera(canvas,camera,controls,{isFirstPerson=()=>false,lookScale=0.6}={}) {
   const controller=new AbortController();
   const options={capture:true,signal:controller.signal};
   const doc=canvas.ownerDocument,view=doc.defaultView;
@@ -13,7 +13,7 @@ export function attachRightDragCamera(canvas,camera,controls) {
     held=false;
     if(pointerId!==null&&canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);
     pointerId=null;
-    if(doc.pointerLockElement===canvas)doc.exitPointerLock();
+    if(doc.pointerLockElement===canvas&&!isFirstPerson())doc.exitPointerLock();
     controls.dispatchEvent({type:'end'});
   }
 
@@ -26,18 +26,28 @@ export function attachRightDragCamera(canvas,camera,controls) {
     try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
   },options);
 
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='mouse'||event.button===2||!controls.enabled||!isFirstPerson())return;
+    if(doc.pointerLockElement!==canvas)try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
+  },options);
+
   function move(event) {
-    if(!held)return;
-    if(!(event.buttons&2))return;
     const locked=doc.pointerLockElement===canvas;
+    if(!held&&!locked)return;
+    const firstPerson=isFirstPerson();
+    if(held) {
+      if(!(event.buttons&2))return;
+    } else if(!firstPerson)return;
     const dx=locked?event.movementX:event.clientX-lastX;
     const dy=locked?event.movementY:event.clientY-lastY;
     lastX=event.clientX;lastY=event.clientY;
     if(!controls.enableRotate)return;
     orbit.setFromVector3(offset.copy(camera.position).sub(controls.target));
-    const speed=2*Math.PI*controls.rotateSpeed/Math.max(1,canvas.clientHeight);
+    const speed=2*Math.PI*controls.rotateSpeed*(firstPerson?lookScale:1)/Math.max(1,canvas.clientHeight);
+    const minPhi=firstPerson?Math.max(controls.minPolarAngle,0.09):controls.minPolarAngle;
+    const maxPhi=firstPerson?Math.min(controls.maxPolarAngle,Math.PI-0.09):controls.maxPolarAngle;
     orbit.theta-=dx*speed;
-    orbit.phi=Math.max(controls.minPolarAngle,Math.min(controls.maxPolarAngle,orbit.phi-dy*speed));
+    orbit.phi=Math.max(minPhi,Math.min(maxPhi,orbit.phi-dy*speed));
     orbit.makeSafe();
     camera.position.copy(controls.target).add(offset.setFromSpherical(orbit));
     controls.update();
@@ -62,11 +72,14 @@ export function attachRightDragCamera(canvas,camera,controls) {
   doc.addEventListener('pointerlockchange',()=>{
     const locked=doc.pointerLockElement===canvas;
     lockSource=null;
-    if(locked&&!held)doc.exitPointerLock();
+    if(locked&&!held&&!isFirstPerson())doc.exitPointerLock();
     else if(hadLock&&!locked)stop();
     hadLock=locked&&held;
   },options);
   canvas.addEventListener('contextmenu',event=>event.preventDefault(),options);
 
-  return ()=>{stop();controller.abort();};
+  const onChange=()=>{if(!held&&doc.pointerLockElement===canvas&&!isFirstPerson())doc.exitPointerLock();};
+  controls.addEventListener('change',onChange);
+
+  return ()=>{stop();controller.abort();controls.removeEventListener('change',onChange);};
 }

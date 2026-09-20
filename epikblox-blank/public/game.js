@@ -2,7 +2,8 @@ import {createRenderQuality} from './render-quality.js';
 import {GAMES,gameById} from './game-definitions.js?v=2';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
-import {attachRightDragCamera} from './right-drag-camera.js?v=1';
+import {attachRightDragCamera} from './right-drag-camera.js?v=2';
+import {FIRST_PERSON_DISTANCE,isFirstPerson,zoomDistance,createCrosshair} from './first-person.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=4';
@@ -86,8 +87,8 @@ async function main() {
 
     wheelOffset.copy(camera.position).sub(controls.target);
 
-    const distance=T.MathUtils.clamp(
-      wheelOffset.length()*factor,
+    const distance=zoomDistance(
+      wheelOffset.length(),factor,
       controls.minDistance,
       controls.maxDistance
     );
@@ -113,7 +114,13 @@ async function main() {
   canvas.addEventListener('lostpointercapture',stopDrag);
   canvas.addEventListener('contextmenu',event=>event.preventDefault());
   addEventListener('blur',stopDrag);
-  const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls);
+  const inFirstPerson=()=>isFirstPerson(camera,controls);
+  const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:inFirstPerson});
+  const crosshair=createCrosshair();
+  const lockedFirstPerson=()=>document.pointerLockElement===canvas&&inFirstPerson();
+  const syncCrosshair=()=>{crosshair.hidden=!lockedFirstPerson();};
+  document.addEventListener('pointerlockchange',syncCrosshair);
+  controls.addEventListener('change',syncCrosshair);
 
   function resize() {
     renderer.setSize(innerWidth,innerHeight);
@@ -576,7 +583,8 @@ async function main() {
   controls.addEventListener('end',cursor);
   function fire(event) {
     if(local.dead||!joined)return;
-    aimPoint.set((event.clientX/innerWidth)*2-1,1-(event.clientY/innerHeight)*2);
+    if(lockedFirstPerson())aimPoint.set(0,0);
+    else aimPoint.set((event.clientX/innerWidth)*2-1,1-(event.clientY/innerHeight)*2);
     aimRay.setFromCamera(aimPoint,camera);
     const hit=physics.ray(aimRay.ray.origin,aimRay.ray.direction,500,mine,c=>!c.isSensor());
     const target=aimRay.ray.at(hit?hit.timeOfImpact:400,new T.Vector3());
@@ -883,7 +891,8 @@ async function main() {
   function disconnect() {
     stopped=true;
     joined=false;
-    removeTapControls();removeRightDragCamera();extras.destroy();combatView.reset();
+    removeTapControls();removeRightDragCamera();extras.destroy();
+    document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 
     if(socket)socket.close();
@@ -1119,7 +1128,7 @@ async function main() {
     }
 
     camera.updateMatrixWorld();
-    player.visible=!local.dead&&camera.position.distanceTo(target)>0.7;
+    player.visible=!local.dead&&camera.position.distanceTo(target)>FIRST_PERSON_DISTANCE;
 
     clockHour=mapData.clockHour??(clockHour+dt/6)%24;
     sunlightDirection.copy(classicSunDirection(clockHour));
