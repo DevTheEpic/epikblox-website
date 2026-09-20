@@ -7,10 +7,10 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     @font-face{font-family:EpikFont;src:url('/font.ttf')}
     #classic-hud{font-family:EpikFont,Arial,sans-serif;position:fixed;inset:0;pointer-events:none;z-index:8}
     #classic-reset{position:absolute;right:126px;top:max(12px,env(safe-area-inset-top));padding:12px 16px;background:#eee;border:2px solid #333;color:#111;font:16px EpikFont,Arial;pointer-events:auto}
-    #player-list{position:absolute;right:max(12px,env(safe-area-inset-right));top:72px;width:190px;max-height:36dvh;overflow:auto;background:#7778;color:white;font-size:15px;pointer-events:auto}
+    #player-list{position:absolute;right:max(12px,env(safe-area-inset-right));top:72px;width:205px;max-height:36dvh;overflow:auto;background:#7778;color:white;font-size:15px;pointer-events:auto}
     #player-list table{border-collapse:collapse;width:100%;table-layout:fixed}#player-list th{background:#7779;color:white;font-weight:normal;text-align:right;font-size:12px}
     #player-list th:first-child{text-align:left;width:65%}#player-list td{padding:3px 5px;text-align:right}#player-list td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:1px 1px #333}
-    #player-list .player-badge{width:18px;height:18px;margin:-5px 0 -5px 5px;vertical-align:middle}
+    #player-list .player-cell{display:flex;align-items:center;min-width:0}#player-list .player-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#player-list .player-badge{flex:none;width:18px;height:18px;margin:-4px 0 -4px 5px}
     #classic-health{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:125px;display:flex;align-items:center;flex-direction:column;gap:5px;color:#2222ed;font-size:18px}
     #health-track{position:relative;width:11px;height:145px;background:#60606080;border:1px solid #9998}
     #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;background:#71d400;transition:height .1s}
@@ -20,7 +20,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     #classic-tools .key{position:absolute;bottom:2px;left:4px}#classic-tools .tool-name{display:block;font-size:11px}
     #classic-hud[data-touch=true] #classic-health{bottom:320px;right:14px}#classic-hud[data-touch=true] #health-track{height:85px}
     #classic-hud[data-touch=true] #classic-tools button{width:64px;height:66px}#classic-hud[data-touch=true] #classic-tools img{width:48px;height:43px}
-    @media(max-width:500px),(max-height:500px){#player-list{width:150px;font-size:12px}#classic-tools button{width:60px;height:62px}#classic-tools img{width:45px;height:42px}#classic-tools .tool-name{font-size:10px}#classic-health{font-size:14px}}
+    @media(max-width:500px),(max-height:500px){#player-list{width:175px;font-size:12px}#classic-tools button{width:60px;height:62px}#classic-tools img{width:45px;height:42px}#classic-tools .tool-name{font-size:10px}#classic-health{font-size:14px}}
     @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-tools{bottom:160px}}
     @media(max-height:500px) and (min-width:501px){#classic-hud[data-touch=true] #classic-health{top:135px;bottom:auto;right:4px;font-size:12px}#classic-hud[data-touch=true] #health-track{height:50px}}
     @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-tools{bottom:36px}}
@@ -61,7 +61,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     },
     players(players){
       const roster=players.map(p=>[p.id,p.name,p.kos||0,p.wipeouts||0,p.nameColor||playerColor(p.name)]);const key=JSON.stringify(roster);if(key===lastRoster)return;lastRoster=key;
-      rows.replaceChildren();for(const [id,name,kos,wos,color] of roster){const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}tr.firstChild.style.color=color;const badge=badgeFor(name);if(badge){const icon=document.createElement('img');icon.className='player-badge';icon.src=badge.src;icon.alt='';icon.title=badge.title;tr.firstChild.append(icon);}rows.append(tr);}
+      rows.replaceChildren();for(const [id,name,kos,wos,color] of roster){const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}const cell=tr.firstChild;cell.style.color=color;const badge=badgeFor(name);if(badge){const box=document.createElement('div');box.className='player-cell';const label=document.createElement('span');label.className='player-name';label.textContent=name;const icon=document.createElement('img');icon.className='player-badge';icon.src=badge.src;icon.alt='';icon.title=badge.title;box.append(label,icon);cell.replaceChildren(box);}rows.append(tr);}
     },
     destroy(){root.remove();style.remove();}
   };
