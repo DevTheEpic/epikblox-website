@@ -1,0 +1,230 @@
+package com.epikblox.android;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.Locale;
+
+/** Two independently installable editions. No JavaScript bridge or device permissions. */
+public final class MainActivity extends Activity {
+    private static final String LIVE_HOST = "epikblox-website.justusguy421.workers.dev";
+    private static final String LOCAL_HOST = "appassets.androidplatform.net";
+    private WebView web;
+    private ProgressBar progress;
+    private LinearLayout failure;
+    private LinearLayout root;
+    private boolean offline;
+    private boolean brokenRenderer;
+    private String lastPage;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        offline = getPackageName().endsWith(".offline");
+        lastPage = "https://" + (offline ? LOCAL_HOST : LIVE_HOST) + "/";
+        getWindow().setStatusBarColor(Color.rgb(43, 96, 156));
+        getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        root.addView(progress, new LinearLayout.LayoutParams(-1, 6));
+        setContentView(root);
+        makeFailurePanel();
+        createWebView();
+        PackageInfo provider = WebView.getCurrentWebViewPackage();
+        int version = 0;
+        try { version = Integer.parseInt(provider.versionName.split("\\.")[0]); }
+        catch (Exception ignored) { }
+        if (version > 0 && version < 111) {
+            new AlertDialog.Builder(this).setTitle("Update Android System WebView")
+                .setMessage("EpikBlox needs a newer Android System WebView to run its games. Update it and Chrome in the Play Store, then reopen EpikBlox.")
+                .setPositiveButton("Update", (d, w) -> openExternal(Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")))
+                .setNegativeButton("Close", (d, w) -> finish()).show();
+            return;
+        }
+        if (state != null && web.restoreState(state) != null) return;
+        web.loadUrl(lastPage);
+    }
+
+    private void createWebView() {
+        brokenRenderer = false;
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(167, 201, 229));
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setTextZoom(100);
+        CookieManager.getInstance().setAcceptCookie(!offline);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onProgressChanged(WebView view, int value) {
+                progress.setProgress(value);
+                progress.setVisibility(value < 100 ? View.VISIBLE : View.GONE);
+            }
+        });
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (isAppPage(uri)) return false;
+                if (request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme())) openExternal(uri);
+                return true;
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (!offline) return null;
+                Uri uri = request.getUrl();
+                if (!isAppPage(uri) || !"GET".equals(request.getMethod())) return denied(403);
+                String path = uri.getPath();
+                if (path == null || "/".equals(path)) path = "/index.html";
+                if (path.contains("..") || path.contains("\\") || path.indexOf('\0') >= 0) return denied(403);
+                try {
+                    return new WebResourceResponse(mime(path), "UTF-8", 200, "OK",
+                        Collections.singletonMap("Cache-Control", "no-cache"), getAssets().open("www" + path));
+                } catch (IOException missing) { return denied(404); }
+            }
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                if (!isAppPage(Uri.parse(url))) return;
+                lastPage = url;
+                failure.setVisibility(View.GONE);
+                view.setVisibility(View.VISIBLE);
+                boolean playing = Uri.parse(url).getPath().startsWith("/play");
+                setRequestedOrientation(playing ? ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_USER);
+                if (playing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) showFailure();
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                root.removeView(view);
+                view.destroy();
+                web = null;
+                brokenRenderer = true;
+                showFailure();
+                return true;
+            }
+        });
+        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private boolean isAppPage(Uri uri) {
+        return "https".equals(uri.getScheme()) && (offline ? LOCAL_HOST : LIVE_HOST).equals(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443) && uri.getUserInfo() == null;
+    }
+    private static WebResourceResponse denied(int code) {
+        return new WebResourceResponse("text/plain", "UTF-8", code, code == 404 ? "Not Found" : "Forbidden",
+            Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+    private static String mime(String name) {
+        name = name.toLowerCase(Locale.ROOT);
+        if (name.endsWith(".html")) return "text/html";
+        if (name.endsWith(".js")) return "application/javascript";
+        if (name.endsWith(".css")) return "text/css";
+        if (name.endsWith(".json")) return "application/json";
+        if (name.endsWith(".wasm")) return "application/wasm";
+        if (name.endsWith(".glb")) return "model/gltf-binary";
+        if (name.endsWith(".png")) return "image/png";
+        if (name.endsWith(".webp")) return "image/webp";
+        if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
+        if (name.endsWith(".gif")) return "image/gif";
+        if (name.endsWith(".wav")) return "audio/wav";
+        if (name.endsWith(".mp3")) return "audio/mpeg";
+        if (name.endsWith(".ogg")) return "audio/ogg";
+        if (name.endsWith(".ttf")) return "font/ttf";
+        return "application/octet-stream";
+    }
+    private void makeFailurePanel() {
+        failure = new LinearLayout(this);
+        failure.setOrientation(LinearLayout.VERTICAL);
+        failure.setGravity(android.view.Gravity.CENTER);
+        failure.setPadding(32, 32, 32, 32);
+        TextView message = new TextView(this);
+        message.setText("EpikBlox could not open.\n" + (offline ? "Tap Retry to reopen the game." : "Check your internet connection, then tap Retry."));
+        message.setTextColor(Color.BLACK);
+        message.setTextSize(20);
+        failure.addView(message);
+        Button retry = new Button(this);
+        retry.setText("Retry");
+        retry.setOnClickListener(v -> {
+            if (brokenRenderer || web == null) createWebView();
+            web.loadUrl(lastPage);
+        });
+        failure.addView(retry);
+        Button home = new Button(this);
+        home.setText("Games");
+        home.setOnClickListener(v -> {
+            if (brokenRenderer || web == null) createWebView();
+            web.loadUrl("https://" + (offline ? LOCAL_HOST + "/" : LIVE_HOST + "/games/"));
+        });
+        failure.addView(home);
+        failure.setVisibility(View.GONE);
+        root.addView(failure, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+    private void showFailure() {
+        progress.setVisibility(View.GONE);
+        if (web != null) web.setVisibility(View.GONE);
+        failure.setVisibility(View.VISIBLE);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+    private void openExternal(Uri uri) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+        catch (android.content.ActivityNotFoundException ignored) { }
+    }
+    @Override public void onBackPressed() {
+        if (web != null && Uri.parse(lastPage).getPath().startsWith("/play")) {
+            new AlertDialog.Builder(this).setTitle("Leave this game?")
+                .setPositiveButton("Leave", (d, w) -> web.loadUrl("https://" + (offline ? LOCAL_HOST + "/" : LIVE_HOST + "/games/")))
+                .setNegativeButton("Keep playing", null).show();
+        } else if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (web != null) web.saveState(state);
+    }
+    @Override protected void onPause() {
+        if (web != null) web.onPause();
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+    }
+    @Override protected void onDestroy() {
+        if (web != null) { root.removeView(web); web.destroy(); web = null; }
+        super.onDestroy();
+    }
+}

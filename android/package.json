@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:offline": "node ../scripts/copy-assets.mjs && python3 prepare-offline.py && node bundle-offline.mjs",
+    "build": "python3 build-apks.py",
+    "verify:offline": "node verify-offline.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.0",
+    "esbuild": "0.25.12",
+    "three": "0.180.0"
+  }
+}
