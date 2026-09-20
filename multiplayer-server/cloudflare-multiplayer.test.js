@@ -92,11 +92,27 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
       message.players.some(player=>player.id==='FixturePlayerOne'&&player.ack===1));
     assert.equal(world.players.length,2);
 
+    first.socket.send(JSON.stringify({type:'chat',text:'Hello friends!',name:'Bustus',id:'forged',admin:true}));
+    const chat=await waitFor(second,message=>message.type==='chat');
+    assert.deepEqual(chat,{type:'chat',id:'FixturePlayerOne',name:'FixturePlayerOne',text:'Hello friends!'});
+    await waitFor(first,message=>message.type==='chat');
+    first.socket.send(JSON.stringify({type:'chat',text:'Too soon'}));
+    assert.match((await waitFor(first,message=>message.type==='chat-error')).message,/Wait/);
+    second.socket.send(JSON.stringify({type:'chat',text:'%66uck',filtered:true}));
+    assert.match((await waitFor(second,message=>message.type==='chat-error')).message,/forum filter/);
+    second.socket.send(JSON.stringify({type:'input',frames:[{n:2,x:0,z:0,j:false}]}));
+    await waitFor(first,message=>message.type==='world'&&message.players.some(p=>p.id==='FixturePlayerTwo'&&p.ack===2));
+    assert.equal(first.messages.filter(message=>message.type==='chat-error').length,1,'filter errors stay with the sender');
+    assert.equal(second.messages.filter(message=>message.type==='chat').length,1,'blocked and throttled text never broadcasts');
+
     const doom=await connect('Gnarpy','doomspire');
     const moon=await connect('MoonPlayer','moon-falling');
     assert.equal(doom.welcome.gameId,'doomspire');assert.equal(moon.welcome.gameId,'moon-falling');
     assert.deepEqual(doom.welcome.players.map(p=>p.id),['Gnarpy']);
     assert.deepEqual(moon.welcome.players.map(p=>p.id),['MoonPlayer']);
+    moon.socket.send(JSON.stringify({type:'chat',text:'Hello from the moon'}));
+    await waitFor(moon,message=>message.type==='chat');
+    assert(!first.messages.some(message=>message.type==='chat'&&message.id==='MoonPlayer'),'chat stays inside its game');
     doom.socket.send(JSON.stringify({type:'tool',op:'equip',slot:5}));
     await waitFor(doom,m=>m.type==='combat'&&m.op==='equip'&&m.slot===5);
     for(let i=0;i<8;i++)doom.socket.send(JSON.stringify({type:'tool',op:'use',aim:[0,0,1],cooldown:0,nextUse:0,admin:true}));

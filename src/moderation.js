@@ -1,4 +1,5 @@
 import {ObjectId} from 'mongodb';
+import {renderAdminPage} from './admin-page.js';
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 
 export const OWNER_PLAYER_ID=4;
@@ -16,7 +17,10 @@ export function permissionsFor(user) {
 }
 export const bannedResponse=user=>reply({code:'ACCOUNT_BANNED',banned:true,error:'This account is banned.',ban:publicBan(activeBan(user))},403);
 const publicBan=ban=>ban?{reason:ban.reason,note:ban.note,issuedAt:ban.issuedAt,expiresAt:ban.expiresAt}:null;
-const publicUser=user=>({playerId:user.playerId,username:user.username,owner:isOwner(user),permissions:permissionsFor(user),ban:publicBan(activeBan(user))});
+const publicUser=user=>({playerId:user.playerId,username:user.username,owner:isOwner(user),permissions:isOwner(user)?[...PERMISSIONS]:PERMISSIONS.filter(p=>user.moderation?.permissions?.includes(p)),ban:publicBan(activeBan(user))});
+const activeBansFilter=(now=new Date())=>({'moderation.ban':{$ne:null},$or:[
+  {'moderation.ban.expiresAt':null},{'moderation.ban.expiresAt':{$gt:now}}
+]});
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
 const document=(title,body,script='')=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - EpikBlox</title><link rel="stylesheet" href="/moderation.css"></head><body><main>'+body+'</main>'+script+'</body></html>';
 export function banPage(user) {
@@ -27,7 +31,7 @@ export function banPage(user) {
 }
 export function adminPage(user) {
   if(!permissionsFor(user).length)return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});
-  return new Response(document('Administration','<p><a href="/home">EpikBlox Home</a></p><h1>Administration</h1><p id="identity"></p><p id="status" role="status" aria-live="polite">Loading...</p><section><h2>Find an account</h2><form id="search"><label for="query">Exact username or player number</label><input id="query" maxlength="20" required autocomplete="off"><button>Find account</button></form><div id="account" hidden><h3 id="account-name"></h3><p id="account-state"></p><form id="ban-form" hidden><label for="reason">Reason shown in the ban letter</label><input id="reason" maxlength="160" required><label for="note">Moderator note</label><textarea id="note" maxlength="1000" rows="4"></textarea><label for="duration">Ban length</label><select id="duration"><option value="3600">1 hour</option><option value="86400">1 day</option><option value="259200">3 days</option><option value="604800">7 days</option><option value="1209600">14 days</option><option value="2592000">30 days</option><option value="0">Permanent</option></select><button>Ban account</button></form><div class="actions"><button id="unban" hidden>Remove ban</button><button id="kick" hidden>Remove from current game</button></div><form id="permissions-form" hidden><h3>Admin permissions</h3><p>Grant only the actions this administrator needs. Leave every box unchecked to remove access.</p><div id="permission-options"></div><button>Save permissions</button></form></div></section><section id="staff-section" hidden><h2>Administrators</h2><ul id="staff"></ul></section><section id="history-section" hidden><h2>Recent moderation</h2><button id="refresh-history">Refresh history</button><ol id="history"></ol></section>','<script type="module" src="/admin.js?v=1"></script>'),{headers});
+  return new Response(renderAdminPage(user),{headers});
 }
 async function readJSON(request,max=8192) {
   if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')throw new Error('Expected JSON.');
@@ -67,6 +71,24 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
   if(request.method==='GET') {
     if(url.pathname==='/api/admin/me')return reply({username:user.username,owner:isOwner(user),permissions});
     return useDatabase(env,async db=>{
+      if(url.pathname==='/api/admin/summary') {
+        const now=new Date(),today=new Date(now);today.setUTCHours(0,0,0,0);
+        const [totalUsers,activeBans,actionsToday]=await Promise.all([
+          db.collection('users').countDocuments({}),
+          db.collection('users').countDocuments(activeBansFilter(now)),
+          permissions.includes('history')?db.collection('moderation_log').countDocuments({createdAt:{$gte:today}}):null
+        ]);
+        return reply({totalUsers,activeBans,actionsToday,asOf:now});
+      }
+      if(url.pathname==='/api/admin/bans'&&permissions.some(p=>['ban','unban','history'].includes(p))) {
+        const now=new Date(),filter=activeBansFilter(now);
+        const [users,total]=await Promise.all([
+          db.collection('users').find(filter,{projection:{username:1,playerId:1,moderation:1}})
+            .sort({'moderation.ban.issuedAt':-1}).limit(25).toArray(),
+          db.collection('users').countDocuments(filter)
+        ]);
+        return reply({users:users.map(publicUser),total});
+      }
       if(url.pathname==='/api/admin/users') {
         const q=(url.searchParams.get('q')||'').trim();
         if(!/^[A-Za-z0-9_]{1,20}$/.test(q))return reply({error:'Enter an exact username or player number.'},400);

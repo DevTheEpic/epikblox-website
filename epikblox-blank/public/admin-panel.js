@@ -50,7 +50,7 @@ export function createAdminPanel({send}) {
 
   const flyButton=pressable('Fly: off',()=>send({op:'fly'}));
   const list=make('div',{id:'admin-players'});
-  const scale=make('input',{type:'number',min:'0.1',max:'10',step:'0.05',value:'1'});
+  const scale=make('input',{type:'number',min:'1',max:'10',step:'0.05',value:'1'});
   scale.setAttribute('aria-label','Cooldown multiplier');
 
   const self=()=>roster.find(entry=>entry.self)||null;
@@ -69,8 +69,8 @@ export function createAdminPanel({send}) {
 
   function readScale() {
     const value=Number(scale.value);
-    if(scale.value.trim()===''||!Number.isFinite(value)||value<0.1||value>10) {
-      setStatus('Use a multiplier from 0.1 to 10.',false);
+    if(scale.value.trim()===''||!Number.isFinite(value)||value<1||value>10) {
+      setStatus('Use a multiplier from 1 to 10.',false);
       return null;
     }
     return value;
@@ -89,7 +89,7 @@ export function createAdminPanel({send}) {
     pressable('Fling',()=>act('fling'))
   ];
 
-  const presets=[0.5,1,2,4].map(value=>pressable(value+'x',()=>{scale.value=String(value);}));
+  const presets=[1,2,4,8].map(value=>pressable(value+'x',()=>{scale.value=String(value);}));
 
   const panel=make('section',{id:'admin-panel',hidden:true},
     make('header',{},make('h2',{textContent:'Admin'}),pressable('Close',()=>toggle(false))),
@@ -103,7 +103,7 @@ export function createAdminPanel({send}) {
       make('div',{className:'row'},
         pressable('Set for player',()=>setCooldown(false)),
         pressable('Set for everyone',()=>setCooldown(true))),
-      make('small',{textContent:'Works in every game. 0.5 is twice as fast, 2 is twice as slow, 1 resets.'})),
+      make('small',{textContent:'Works in every game. 1 resets, 2 is twice as slow.'})),
     status);
 
   const toggleButton=pressable('Admin',()=>toggle());

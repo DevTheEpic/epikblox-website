@@ -27,10 +27,10 @@ function arena(name,scale) {
   };
 }
 
-test('a cooldown multiplier speeds up and slows down every projectile weapon',()=>{
-  for(const scale of [0.5,2,10]) {
+test('cooldown multipliers preserve normal minimums and permit slower weapons',()=>{
+  for(const scale of [0,0.1,0.5,1,2,10]) {
     for(const [slot,delay] of delays) {
-      const a=arena('Fixture',scale),expected=Math.max(0.05,delay*scale);
+      const a=arena('Fixture',scale),expected=delay*Math.max(1,scale);
       try {
         a.equip(slot);
         a.combat.command(a.player,use);
@@ -65,7 +65,7 @@ test('even the smallest multiplier cannot fire twice in one frame',()=>{
       a.equip(1);
       for(let i=0;i<100;i++)a.combat.command(a.player,use);
       assert.equal(a.shots().length,1,String(scale));
-      assert.ok(a.combat.status(a.player).reload>=0.29,String(scale));
+      assert.equal(a.combat.status(a.player).reload,3,String(scale));
     } finally {a.physics.dispose();}
   }
 });

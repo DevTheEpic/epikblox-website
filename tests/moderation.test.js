@@ -3,13 +3,30 @@ import assert from 'node:assert/strict';
 import {ObjectId} from 'mongodb';
 import {createHash,pbkdf2Sync} from 'node:crypto';
 import worker from '../src/worker.js';
-import {handleAdmin,activeBan,permissionsFor,banPage} from '../src/moderation.js';
+import {handleAdmin,activeBan,permissionsFor,banPage,adminPage} from '../src/moderation.js';
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 import {createModerationGate} from '../multiplayer-server/moderation-gate.js';
 import {memoryDatabase} from './helpers/memory-database.js';
 const origin='https://epikblox.test',secret='moderation-test-secret-at-least-32-characters';
 const user=(id,name,moderation={})=>({_id:new ObjectId(id.toString(16).padStart(24,'0')),playerId:id,username:name,usernameKey:name.toLowerCase(),moderation});
 function fixture(){const db=memoryDatabase({users:[user(4,'Bustus'),user(5,'Moderator'),user(6,'Player'),user(7,'Other')]});let actor=4;const notify=[];return {db,notify,set actor(value){actor=value;},async api(path,body,from=origin){const request=new Request(origin+'/api/admin/'+path,{method:body?'POST':'GET',headers:{Origin:from,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const response=await handleAdmin(request,{MULTIPLAYER_SECRET:secret},async()=>db.rows.users.find(u=>u.playerId===actor),async(_,cb)=>cb(db),async(...args)=>notify.push(args));return {status:response.status,data:await response.json()};}};}
+test('dashboard summaries and ban lists count active bans and preserve permission boundaries',async()=>{
+ const f=fixture();
+ await f.api('action',{action:'ban',playerId:6,reason:'Test',duration:0});
+ await f.api('action',{action:'ban',playerId:7,reason:'Expired',duration:3600});f.db.rows.users.find(u=>u.playerId===7).moderation.ban.expiresAt=new Date(Date.now()-1000);
+ const summary=await f.api('summary');assert.equal(summary.data.totalUsers,4);assert.equal(summary.data.activeBans,1);assert.equal(summary.data.actionsToday,2);
+ const bans=await f.api('bans');assert.equal(bans.data.total,1);assert.deepEqual(bans.data.users.map(u=>u.playerId),[6]);
+ assert.equal((await f.api('users?q=6')).data.user.ban.reason,'Test','moderators can still inspect a hidden account');
+ await f.api('action',{action:'permissions',playerId:5,permissions:['kick']});f.actor=5;
+ assert.equal((await f.api('summary')).data.actionsToday,null);assert.equal((await f.api('bans')).status,404);assert.equal((await f.api('staff')).status,404);
+ f.actor=7;for(const endpoint of ['summary','bans','staff','history'])assert.equal((await f.api(endpoint)).status,404);
+});
+test('admin layout includes shared navigation, useful tools and strict access checks',async()=>{
+ assert.equal(adminPage(user(6,'Player')).status,404);
+ const page=adminPage(user(4,'Bustus')),html=await page.text();
+ for(const item of ['shared-header','/site.css','/admin.css','bans-section','history-search','permission-options','Preview the ban letter'])assert(html.includes(item),item);
+ assert.equal(page.headers.get('Cache-Control'),'no-store');assert.match(page.headers.get('Content-Security-Policy'),/script-src 'self'/);
+});
 test('only existing Bustus owns admin management; grants and every action are checked server-side',async()=>{
  const f=fixture();f.actor=6;assert.equal((await f.api('me')).status,404);f.actor=4;
  assert.equal((await f.api('action',{action:'permissions',playerId:5,permissions:['ban']})).status,200);

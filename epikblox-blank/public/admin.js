@@ -1,33 +1,175 @@
+import {GAMES} from '/game-definitions.js?v=2';
 const $=id=>document.getElementById(id);
-let me,target,busy=false;
-const status=(message,error=false)=>{$('status').textContent=message;$('status').className=error?'error':'';};
+const labels={ban:'Ban accounts',unban:'Remove bans',kick:'Remove from game',history:'View history'};
+const descriptions={ban:'Suspend game access',unban:'Restore account access',kick:'End the current session',history:'Read the moderation log'};
+const actionLabels={ban:'Ban',unban:'Unban',kick:'Game removal',permissions:'Permissions'};
+const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
+const date=value=>value?new Date(value).toLocaleString():'Permanent';
+let me,target,busy=false,searchRevision=0,records=[],source=null,retry=null,disposed=false,refreshing=false;
+const status=(message,error=false)=>{$('status').textContent=message;$('status').className='admin-notice'+(error?' error':message?' success':'');};
 async function api(path,body){
  const response=await fetch('/api/admin/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},cache:'no-store',signal:AbortSignal.timeout(15000),...(body?{body:JSON.stringify(body)}:{})});
  const data=await response.json();if(data.banned){location.replace('/banned');throw new Error('Account banned.');}if(!response.ok)throw new Error(data.error||'Request failed.');return data;
 }
-async function history(){if(!me.permissions.includes('history'))return;const {records}=await api('history');$('history').replaceChildren(...records.map(row=>{const li=document.createElement('li');li.textContent=new Date(row.createdAt).toLocaleString()+' — '+row.actorName+': '+row.action+' — '+row.targetName+(row.reason?' — '+row.reason:'')+(row.permissions?' ('+row.permissions.join(', ')+')':'');return li;}));}
-async function staff(){if(!me.owner)return;const data=await api('staff');$('staff').replaceChildren(...data.staff.map(user=>{const li=document.createElement('li');li.textContent=user.username+' (#'+user.playerId+') — '+(user.owner?'Owner':user.permissions.join(', ')||'Suspended');return li;}));}
-function show(user){
- target=user;$('account').hidden=false;$('account-name').textContent=user.username+' (#'+user.playerId+')';
- $('account-state').textContent=user.ban?'Banned: '+user.ban.reason+(user.ban.expiresAt?' — until '+new Date(user.ban.expiresAt).toLocaleString():' — permanent'):'Account active';
- const protectedAccount=user.owner||user.username===me.username||!me.owner&&user.permissions.length>0;
- $('ban-form').hidden=protectedAccount||!me.permissions.includes('ban');$('unban').hidden=protectedAccount||!user.ban||!me.permissions.includes('unban');$('kick').hidden=protectedAccount||!!user.ban||!me.permissions.includes('kick');$('permissions-form').hidden=!me.owner||protectedAccount;
+function setBusy(value){
+ busy=value;
+ document.querySelectorAll('#admin-main button,#admin-main input,#admin-main textarea,#admin-main select').forEach(node=>node.disabled=value);
+}
+function tags(permissions){return permissions.map(value=>make('span','',labels[value]||value));}
+function manageButton(user){
+ const button=make('button','','Manage');button.type='button';button.setAttribute('aria-label','Manage '+user.username);
+ button.addEventListener('click',()=>{if(!busy){$('query').value=user.username;findAccount(user.playerId);$('accounts-section').scrollIntoView({behavior:'smooth',block:'start'});}});
+ return button;
+}
+async function summary(){
+ const data=await api('summary');
+ $('metric-users').textContent=data.totalUsers.toLocaleString();$('metric-bans').textContent=data.activeBans.toLocaleString();
+ $('metric-actions').textContent=data.actionsToday===null?'—':data.actionsToday.toLocaleString();
+ $('actions-caption').textContent=data.actionsToday===null?'History permission required':'Moderation activity · UTC';
+}
+async function bans(){
+ if($('bans-section').hidden)return;
+ const data=await api('bans');
+ $('bans-count').textContent=data.total+' active';
+ $('bans-message').textContent=data.total?'Showing '+data.users.length+' of '+data.total+' active bans.':'No active bans.';
+ $('bans').replaceChildren(...data.users.map(user=>{
+  const row=make('tr'),name=make('td'),reason=make('td','',user.ban.reason),until=make('td','',date(user.ban.expiresAt)),action=make('td');
+  name.append(make('strong','',user.username),make('small','','Player #'+user.playerId));action.append(manageButton(user));
+  row.append(name,reason,until,action);return row;
+ }));
+}
+async function staff(){
+ if(!me.owner)return;
+ const data=await api('staff');$('staff-count').textContent=data.staff.length+' listed';
+ $('staff').replaceChildren(...data.staff.map(user=>{
+  const li=make('li'),heading=make('div','staff-heading'),identity=make('div');
+  identity.append(make('strong','',user.username),make('small','','Player #'+user.playerId));
+  const badge=make('span','admin-badge '+(user.ban?'badge-banned':user.owner?'badge-owner':'badge-admin'),user.ban?'Banned':user.owner?'Owner':'Admin');
+  heading.append(identity,badge);const permissions=make('div','permission-tags');permissions.append(...tags(user.permissions));
+  if(!user.permissions.length)permissions.append(make('span','','Access suspended'));
+  li.append(heading,permissions);if(!user.owner)li.append(manageButton(user));return li;
+ }));
+}
+function renderHistory(){
+ const query=$('history-search').value.trim().toLowerCase(),filter=$('history-action').value;
+ const filtered=records.filter(row=>(!filter||row.action===filter)&&(!query||[row.actorName,row.targetName,row.reason,row.note].join(' ').toLowerCase().includes(query)));
+ $('history-count').textContent=filtered.length+' shown from the latest '+records.length+' actions (up to 50).';
+ $('history').replaceChildren(...filtered.map(row=>{
+  const li=make('li'),stamp=make('div','history-stamp'),body=make('div','history-body');
+  stamp.append(make('span','admin-badge '+(row.action==='ban'?'badge-banned':row.action==='unban'?'badge-active':'badge-admin'),actionLabels[row.action]||row.action));
+  const time=make('time','',date(row.createdAt));time.dateTime=new Date(row.createdAt).toISOString();stamp.append(time);
+  const title=make('p');title.append(make('strong','',row.actorName),' → ',make('strong','',row.targetName));body.append(title);
+  if(row.reason)body.append(make('p','',row.reason));if(row.note)body.append(make('p','admin-help',row.note));
+  if(row.action==='ban')body.append(make('p','admin-help','Ends: '+date(row.expiresAt)));
+  if(row.permissions)body.append(make('p','admin-help',row.permissions.length?row.permissions.map(p=>labels[p]||p).join(' · '):'Administrator access removed'));
+  li.append(stamp,body);return li;
+ }));
+ if(!filtered.length){const li=make('li','history-empty',records.length?'No actions match these filters.':'No moderation actions yet.');$('history').append(li);}
+}
+async function history(){
+ if(!me.permissions.includes('history'))return;
+ records=(await api('history')).records;renderHistory();
+}
+function preview(){
+ $('preview-name').textContent='Hello, '+(target?.username||'Player')+'.';
+ $('preview-reason').textContent='Reason: '+($('reason').value.trim()||'Enter a reason above.');
+ $('preview-note').textContent=$('note').value.trim()||'No additional note.';
+ $('preview-duration').textContent='Account access: '+(Number($('duration').value)?'Suspended for '+$('duration').selectedOptions[0].textContent.toLowerCase()+'.':'Permanently banned.');
+ $('note-count').textContent=$('note').value.length+' / 1000';
+}
+function show(user,{resetForms=true}={}){
+ target=user;$('account-empty').hidden=true;$('account').hidden=false;$('account-name').textContent=user.username;$('account-number').textContent='Player #'+user.playerId;
+ const badge=$('account-badge');badge.textContent=user.ban?'Banned':user.owner?'Owner':user.permissions.length?'Administrator':'Active';
+ badge.className='admin-badge '+(user.ban?'badge-banned':user.owner?'badge-owner':user.permissions.length?'badge-admin':'badge-active');
+ $('account-state').textContent=user.ban?'Game access is blocked. This player is hidden from Members and public profiles.':'This account can access EpikBlox.';
+ const self=user.username.toLowerCase()===me.username.toLowerCase();
+ const protectedAccount=user.owner||self||!me.owner&&user.permissions.length>0;
+ $('account-protected').hidden=!protectedAccount;
+ $('account-protected').textContent=user.owner?'The owner account is protected.':self?'You cannot moderate your own account.':'Only Bustus can moderate administrators.';
+ $('ban-form').hidden=protectedAccount||!me.permissions.includes('ban');$('unban').hidden=protectedAccount||!user.ban||!me.permissions.includes('unban');
+ $('kick').hidden=protectedAccount||!!user.ban||!me.permissions.includes('kick');$('permissions-form').hidden=!me.owner||protectedAccount;
+ $('profile-link').href='/users/'+user.playerId;$('profile-link').hidden=!!user.ban;
+ $('account-history').hidden=!me.permissions.includes('history');
+ $('ban-details').hidden=!user.ban;
+ if(user.ban){$('current-ban-reason').textContent=user.ban.reason;$('current-ban-note').textContent=user.ban.note||'No additional note.';$('current-ban-until').textContent=date(user.ban.expiresAt);}
+ if(resetForms){$('ban-form').reset();$('permissions-form').reset();}
  for(const input of $('permission-options').querySelectorAll('input'))input.checked=user.permissions.includes(input.value);
+ preview();
 }
-async function action(action,extra={}){
+async function findAccount(query){
+ if(busy)return;const revision=++searchRevision;
+ status('Finding account…');target=null;$('account').hidden=true;$('account-empty').hidden=true;
+ try{
+  const data=await api('users?q='+encodeURIComponent(query));
+  if(revision!==searchRevision)return;
+  show(data.user);status('');
+ }catch(error){if(revision===searchRevision){$('account-empty').hidden=false;status(error.message,true);}}
+}
+async function refresh(){
+ if(refreshing)return;refreshing=true;$('refresh-dashboard').disabled=true;$('updated').textContent='Refreshing…';
+ const tasks=[['Overview',summary,'metric-users'],['Active bans',bans,'bans-message'],['Administrators',staff,'staff-message'],['History',history,'history-count']];
+ const results=await Promise.allSettled(tasks.map(async([name,load])=>{await load();return name;}));
+ const failures=[];results.forEach((result,i)=>{if(result.status==='rejected'){failures.push(tasks[i][0]);if(i)$(tasks[i][2]).textContent=result.reason.message;}});
+ $('updated').textContent=(failures.length?'Some panels could not refresh · ':'Updated ')+new Date().toLocaleTimeString();
+ refreshing=false;$('refresh-dashboard').disabled=busy;
+ return failures;
+}
+async function action(kind,extra={}){
  if(busy||!target)return;
- const chosen=target.playerId;
- if(!confirm(action==='ban'?'Ban '+target.username+' and block game access?':action==='permissions'?'Save admin permissions for '+target.username+'?':action==='unban'?'Remove the ban for '+target.username+'?':'Remove '+target.username+' from their current game?'))return;
- busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);status('Saving...');
- try{await api('action',{action,playerId:chosen,...extra});show((await api('users?q='+chosen)).user);await Promise.all([history(),staff()]);status('Saved.');}
- catch(error){status(error.message,true);}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}
+ const chosen={playerId:target.playerId,username:target.username};
+ const question=kind==='ban'?'Ban '+chosen.username+' for '+$('duration').selectedOptions[0].textContent.toLowerCase()+'?\nReason: '+extra.reason:kind==='permissions'?'Save administrator permissions for '+chosen.username+'?':kind==='unban'?'Remove the ban for '+chosen.username+'?':'Remove '+chosen.username+' from their current game?';
+ if(!confirm(question))return;
+ setBusy(true);++searchRevision;status('Saving…');
+ try{
+  await api('action',{action:kind,playerId:chosen.playerId,...extra});
+  const result=await Promise.allSettled([api('users?q='+chosen.playerId),refresh()]);
+  if(result[0].status==='fulfilled')show(result[0].value.user);
+  else {$('account').hidden=true;target=null;}
+  status(result[0].status==='rejected'?'Action saved. Search for the account again to refresh its details.':'Saved changes for '+chosen.username+'.');
+ }catch(error){status(error.message,true);}finally{setBusy(false);$('refresh-dashboard').disabled=refreshing;}
 }
-$('search').addEventListener('submit',async event=>{event.preventDefault();if(busy)return;status('Finding account...');target=null;$('account').hidden=true;try{show((await api('users?q='+encodeURIComponent($('query').value.trim()))).user);status('');}catch(error){status(error.message,true);}});
-$('ban-form').addEventListener('submit',event=>{event.preventDefault();action('ban',{reason:$('reason').value,note:$('note').value,duration:Number($('duration').value)});});
+function stopLive(){clearTimeout(retry);retry=null;source?.close();source=null;}
+function connectLive(){
+ if(source||disposed||document.hidden)return;
+ source=new EventSource('/api/games/live');const current=source;
+ current.onmessage=event=>{
+  if(source!==current)return;
+  try{
+   const data=JSON.parse(event.data);if(!Array.isArray(data.games))throw new Error();
+   const counts=new Map(data.games.filter(game=>Object.hasOwn(GAMES,game.id)&&Number.isSafeInteger(game.players)&&game.players>=0).map(game=>[game.id,game.players]));
+   if(Object.keys(GAMES).some(id=>!counts.has(id)))throw new Error();
+   $('metric-online').textContent=[...counts.values()].reduce((sum,n)=>sum+n,0).toLocaleString();
+   $('live-state').textContent='Live across all six games';$('live-badge').textContent='Live';$('live-badge').className='admin-badge badge-active';
+   $('live-games').replaceChildren(...Object.entries(GAMES).map(([id,game])=>{const li=make('li'),link=make('a','',game.name);link.href='/games/'+id+'/';li.append(link,make('strong','',String(counts.get(id))));return li;}));
+  }catch{liveUnavailable();}
+ };
+ current.onerror=()=>{if(source!==current)return;liveUnavailable();stopLive();if(!disposed&&!document.hidden)retry=setTimeout(connectLive,3000);};
+}
+function liveUnavailable(){
+ $('metric-online').textContent='—';$('live-state').textContent='Live player counts unavailable';$('live-badge').textContent='Reconnecting';$('live-badge').className='admin-badge';
+ $('live-games').replaceChildren(make('li','','Reconnecting to game activity…'));
+}
+$('search').addEventListener('submit',event=>{event.preventDefault();findAccount($('query').value.trim());});
+$('ban-form').addEventListener('submit',event=>{event.preventDefault();action('ban',{reason:$('reason').value.trim(),note:$('note').value.trim(),duration:Number($('duration').value)});});
 $('permissions-form').addEventListener('submit',event=>{event.preventDefault();action('permissions',{permissions:[...$('permission-options').querySelectorAll('input:checked')].map(input=>input.value)});});
-$('unban').onclick=()=>action('unban');$('kick').onclick=()=>action('kick');$('refresh-history').onclick=()=>history().catch(error=>status(error.message,true));
+$('unban').onclick=()=>action('unban');$('kick').onclick=()=>action('kick');
+$('reason-preset').onchange=()=>{if($('reason-preset').value)$('reason').value=$('reason-preset').value;preview();};
+for(const id of ['reason','note','duration'])$(id).addEventListener('input',preview);
+for(const id of ['history-search','history-action'])$(id).addEventListener('input',renderHistory);
+$('account-history').onclick=()=>{$('history-search').value=target?.username||'';$('history-action').value='';renderHistory();$('history-section').scrollIntoView({behavior:'smooth'});};
+$('refresh-history').onclick=async()=>{if(busy)return;$('refresh-history').disabled=true;try{await history();}catch(error){status(error.message,true);}finally{$('refresh-history').disabled=busy;}};
+$('refresh-dashboard').onclick=async()=>{if(!busy){const failures=await refresh();status(failures?.length?'Could not refresh: '+failures.join(', '):'Dashboard refreshed.',!!failures?.length);}};
+document.addEventListener('visibilitychange',()=>document.hidden?stopLive():me&&connectLive());
+addEventListener('pagehide',()=>{disposed=true;stopLive();});
 try{
- me=await api('me');$('identity').textContent='Signed in as '+me.username+(me.owner?' — Owner':'');
- for(const [value,label] of [['ban','Ban accounts'],['unban','Remove bans'],['kick','Remove players from a game'],['history','View moderation history']]){const input=document.createElement('input');input.type='checkbox';input.value=value;const row=document.createElement('label');row.append(input,label);$('permission-options').append(row);}
- $('staff-section').hidden=!me.owner;$('history-section').hidden=!me.permissions.includes('history');await Promise.all([staff(),history()]);status('');
-}catch(error){status(error.message,true);$('search').hidden=true;}
+ me=await api('me');$('identity').textContent='Signed in as '+me.username+' · '+(me.owner?'Owner':'Moderator');
+ $('role-label').textContent=me.owner?'Owner access':'Moderator access';$('my-permissions').append(...tags(me.permissions));
+ $('access-help').textContent=me.owner?'You can manage administrators and their permissions.':'Your assigned permissions are shown above. Only Bustus can change administrator access.';
+ for(const [value,label] of Object.entries(labels)){
+  const input=make('input');input.type='checkbox';input.value=value;const row=make('label'),text=make('span','',label);text.append(make('small','',descriptions[value]));row.append(input,text);$('permission-options').append(row);
+ }
+ for(const name of ['staff-section','staff-link'])$(name).hidden=!me.owner;
+ for(const name of ['history-section','history-link'])$(name).hidden=!me.permissions.includes('history');
+ for(const name of ['bans-section','bans-link'])$(name).hidden=!me.permissions.some(p=>['ban','unban','history'].includes(p));
+ setBusy(false);connectLive();const failures=await refresh();status(failures?.length?'Some dashboard panels could not load. You can refresh to try again.':'',!!failures?.length);
+}catch(error){status(error.message,true);setBusy(true);}

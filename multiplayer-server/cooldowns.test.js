@@ -34,6 +34,7 @@ test('all projectile weapons enforce minimums despite zero metadata, overrides a
     try {
       TOOL_GRIPS[slot-1].cooldown=0;
       a.combat.cooldown=()=>0;
+      a.player.cooldownScale=0.1;
       a.equip(slot);a.combat.command(a.player,use);
       assert.equal(a.shots().length,1);
       for(let i=0;i<100;i++){

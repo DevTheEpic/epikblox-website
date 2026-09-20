@@ -69,6 +69,10 @@ export async function createPlayer(database,document) {
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const validId=value=>/^[1-9][0-9]{0,14}$/.test(value)&&Number.isSafeInteger(Number(value));
+export const publicMemberFilter=(now=new Date())=>({$or:[
+  {'moderation.ban':null},
+  {'moderation.ban.expiresAt':{$lte:now}}
+]});
 
 export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
   if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
@@ -88,7 +92,7 @@ export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
     await ensurePlayerIds(database);
     const users=database.collection('users');
     if(match) {
-      const user=await users.findOne({playerId:Number(match[1])},{projection:publicProjection});
+      const user=await users.findOne({...publicMemberFilter(),playerId:Number(match[1])},{projection:publicProjection});
       if(!user)return reply({error:'Player not found.'},404);
       const [topics,replies,recent]=await Promise.all([
         database.collection('forum_topics').countDocuments({authorId:user._id}),
@@ -99,7 +103,7 @@ export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
       return reply({player:publicPlayer(user),stats:{topics,replies},
         recentTopics:recent.map(t=>({id:String(t._id),title:filteredForumText(t.title),createdAt:t.createdAt,section:t.section||'general'}))});
     }
-    const filter=search?{usernameKey:{$regex:'^'+search.toLowerCase()}}:{};
+    const filter={...publicMemberFilter(),...(search?{usernameKey:{$regex:'^'+search.toLowerCase()}}:{})};
     const pageFilter={...filter};
     const direction=order==='newest'?-1:1;
     const field=order==='name'?'usernameKey':'playerId';

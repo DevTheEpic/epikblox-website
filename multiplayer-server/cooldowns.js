@@ -2,7 +2,7 @@
 export function cooldownFor(_gameId, _username, seconds) {
   return seconds;
 }
-export const COOLDOWN_SCALE_MIN = 0.1;
+export const COOLDOWN_SCALE_MIN = 1;
 export const COOLDOWN_SCALE_MAX = 10;
 export const COOLDOWN_FLOOR = 0.05;
 export function cooldownScaleOf(player) {

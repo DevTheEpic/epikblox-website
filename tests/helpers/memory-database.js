@@ -8,7 +8,9 @@ function matches(row,query){return Object.entries(query).every(([key,want])=>{
   const raw=at(row,key),got=scalar(raw);
   if(want&&typeof want==='object'&&!(want instanceof ObjectId)&&!(want instanceof Date))return Object.entries(want).every(([op,v])=>{
     const value=scalar(v);
-    if(op==='$gt')return got>value;if(op==='$lt')return got<value;if(op==='$lte')return got<=value;
+    if(['$gt','$gte','$lt','$lte'].includes(op)&&v instanceof Date&&!(raw instanceof Date))return false;
+    if(op==='$gt')return got>value;if(op==='$gte')return got>=value;if(op==='$lt')return got<value;if(op==='$lte')return got<=value;
+    if(op==='$ne')return v===null?raw!=null:got!==value;
     if(op==='$exists')return (raw!==undefined)===v;if(op==='$type')return typeof raw===v;
     if(op==='$regex')return new RegExp(v).test(raw);if(op==='$in')return v.some(x=>Array.isArray(raw)?raw.some(item=>scalar(item)===scalar(x)):got===scalar(x));
     throw new Error('Unsupported fixture operation '+op);

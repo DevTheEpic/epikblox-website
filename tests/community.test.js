@@ -74,10 +74,37 @@ test('a long topic opens at its real latest replies and pages backward without g
 });
 
 test('profile URLs serve the profile page and private APIs still require a session',async()=>{
-  let served;
-  const response=await worker.fetch(new Request(origin+'/users/12'),{ASSETS:{async fetch(request){served=new URL(request.url).pathname;return new Response('profile');}}});
+  let served;const db=memoryDatabase({users:[{...user(12),playerId:12}]});
+  const response=await worker.fetch(new Request(origin+'/users/12'),{USE_DATABASE:cb=>cb(db),ASSETS:{async fetch(request){served=new URL(request.url).pathname;return new Response('profile');}}});
   assert.equal(response.status,200);assert.equal(served,'/users/');
   for(const path of ['/api/users/12'])assert.equal((await worker.fetch(new Request(origin+path),{})).status,401);
+});
+
+test('active bans disappear from member search, counts and profiles, while expired bans stay visible',async()=>{
+ const db=memoryDatabase({users:Array.from({length:30},(_,i)=>({...user(i+1),playerId:i+1}))});
+ const ban=expiresAt=>({reason:'Fixture ban',note:'Private moderator note',issuedAt:new Date(),expiresAt});
+ db.rows.users[1].moderation={ban:ban(null)};
+ db.rows.users[2].moderation={ban:ban(new Date(Date.now()+60000))};
+ db.rows.users[3].moderation={ban:ban(new Date(Date.now()-1000))};
+ const api=harness(db);
+ for(const sort of ['oldest','newest','name']){
+  const first=await api('/api/members?sort='+sort);assert.equal(first.data.total,28);assert.equal(first.data.members.length,24);
+  const second=await api('/api/members?sort='+sort+'&after='+first.data.nextCursor);
+  const ids=[...first.data.members,...second.data.members].map(p=>p.playerId);
+  assert.equal(ids.length,28);assert(!ids.includes(2));assert(!ids.includes(3));assert(ids.includes(4));
+ }
+ const search=await api('/api/members?q=player2');assert.equal(search.data.total,10);assert(!search.data.members.some(p=>p.playerId===2));
+ for(const id of [2,3])assert.equal((await api('/api/users/'+id)).status,404);
+ assert.equal((await api('/api/users/4')).status,200);
+ const env={USE_DATABASE:cb=>cb(db),ASSETS:{fetch:()=>new Response('profile')}};
+ for(const method of ['GET','HEAD'])for(const id of [2,3,999]){
+  const response=await worker.fetch(new Request(origin+'/users/'+id+'/',{method}),env);
+  assert.equal(response.headers.get('Location'),'/404');assert.equal(response.headers.get('Cache-Control'),'no-store');
+ }
+ assert.equal((await worker.fetch(new Request(origin+'/404'),env)).status,404);
+ db.rows.users[1].moderation.ban=null;
+ assert.equal((await api('/api/users/2')).status,200);
+ assert.equal((await worker.fetch(new Request(origin+'/users/2'),env)).status,200);
 });
 
 test('guests can read forum sections and members; all posting is filtered and authenticated',async()=>{

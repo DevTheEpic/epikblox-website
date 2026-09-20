@@ -21,6 +21,6 @@ async function load(){
       item.append(link,time(topic.createdAt));$('recent-topics').append(item);
     }
     $('no-topics').hidden=Boolean(recentTopics.length);$('profile').hidden=false;$('profile-status').textContent='';
-  }catch(error){$('profile-status').textContent=error.message;}
+  }catch(error){if(error.status===404){location.replace('/404');return;}$('profile-status').textContent=error.message;}
 }
 load();

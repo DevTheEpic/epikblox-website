@@ -12,6 +12,7 @@ import {WebSocketServer,WebSocket} from 'ws';
 import R from '@dimforge/rapier3d-compat';
 import {Physics,STEP,VERSION} from './physics.js';
 import {handleSafeChat} from './safechat.js';
+import {handleChat} from './chat.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
 
@@ -196,7 +197,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'server-timing-v5',
+          release:'classic-chat-v6',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -345,6 +346,11 @@ wss.on('connection',(socket,requirePortable)=>{
 
       if(data.type==='safechat') {
         handleSafeChat(player,data,broadcast);
+        return;
+      }
+
+      if(data.type==='chat') {
+        handleChat(player,data,broadcast,message=>send(socket,message));
         return;
       }
 

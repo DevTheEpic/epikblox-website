@@ -19,7 +19,7 @@ export async function api(path,body,signal) {
     ...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   if(response.status===401){location.replace('/login');throw new Error('Please log in.');}
   const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||'Could not load this page. Please try again.');
+  if(!response.ok)throw Object.assign(new Error(data.error||'Could not load this page. Please try again.'),{status:response.status});
   return data;
 }
 export function time(value) {

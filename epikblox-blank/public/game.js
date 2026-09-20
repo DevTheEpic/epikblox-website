@@ -18,7 +18,7 @@ import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=12';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
 import {createBustusOverride} from './bustus-override.js?v=4';
-import {createAdminPanel} from './admin-panel.js?v=1';
+import {createAdminPanel} from './admin-panel.js?v=2';
 
 const loading=window.epikLoading;
 
@@ -470,6 +470,7 @@ async function main() {
   const stickInput=new T.Vector2();
   const direction=new T.Vector3();
 
+  let adminPanel=null;
   let jumpRequested=false;
   let walkTarget=null,walkBlocked=0,reloadUntil=0;
 
@@ -477,6 +478,7 @@ async function main() {
 
   function resetInput() {
     keys.clear();
+    if(adminPanel){adminPanel.keys.up=false;adminPanel.keys.down=false;}
     walkTarget=null;
     input.set(0,0);
     jumpRequested=false;
@@ -511,7 +513,6 @@ async function main() {
   let lastSent=0;
   let revision=0;
   let pending=[];
-  let adminPanel=null;
 
   const combatView=await createCombatView({scene,physics,listener,environment:sky,getActor:id=>id===selfId?local:remotes.get(id)});
   let worldEpoch=0,clockHour=14;
@@ -1153,7 +1154,7 @@ async function main() {
     }
   });
 
-  import('/safechat.js?v=5')
+  import('/safechat.js?v=6')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

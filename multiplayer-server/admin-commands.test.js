@@ -156,8 +156,8 @@ test('fling uses the direction the administrator faces when standing on the targ
 
 test('cooldown multipliers apply to players in any game and are remembered by account',()=>{
   const s=setup();
-  s.run(s.admin,{op:'cooldown',target:s.distant.id,scale:0.5});
-  assert.equal(s.distant.cooldownScale,0.5);assert.equal(s.cooldownScales.get(s.distant.id),0.5);
+  s.run(s.admin,{op:'cooldown',target:s.distant.id,scale:1.5});
+  assert.equal(s.distant.cooldownScale,1.5);assert.equal(s.cooldownScales.get(s.distant.id),1.5);
   s.run(s.admin,{op:'cooldown',target:s.friend.id,scale:2.345});
   assert.equal(s.friend.cooldownScale,2.35);
   s.run(s.admin,{op:'cooldown',target:s.friend.id,scale:1});
@@ -167,7 +167,7 @@ test('cooldown multipliers apply to players in any game and are remembered by ac
 
 test('cooldown changes reject bad values and never apply to the administrator',()=>{
   const s=setup();
-  for(const scale of [0,0.09,10.01,-1,NaN,Infinity,'2',true,null,undefined,[2],{}]) {
+  for(const scale of [0,0.09,0.1,0.5,0.99,10.01,-1,NaN,Infinity,'2',true,null,undefined,[2],{}]) {
     s.run(s.admin,{op:'cooldown',target:s.friend.id,scale});
     assert.equal(s.last(s.admin).ok,false,String(scale));
   }
@@ -199,6 +199,7 @@ test('cooldown multipliers are clamped and default to 1',()=>{
   assert.equal(cooldownScaleOf({cooldownScale:NaN}),1);
   assert.equal(cooldownScaleOf({cooldownScale:'2'}),1);
   assert.equal(cooldownScaleOf({cooldownScale:50}),10);
-  assert.equal(cooldownScaleOf({cooldownScale:-3}),0.1);
+  assert.equal(cooldownScaleOf({cooldownScale:-3}),1);
+  assert.equal(cooldownScaleOf({cooldownScale:0.5}),1);
   assert.equal(cooldownScaleOf({cooldownScale:2}),2);
 });

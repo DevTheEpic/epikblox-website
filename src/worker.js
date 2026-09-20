@@ -4,7 +4,7 @@ import {materialIds,canChooseMaterial,materialFor} from '../epikblox-blank/publi
 import { MongoClient } from "mongodb";
 import { handleForums } from "./forums.js";
 import { handleGameRatings,handleRatingSummaries } from "./game-ratings.js";
-import {createPlayer,ensurePlayerIds,handlePlayers} from "./players.js";
+import {createPlayer,ensurePlayerIds,handlePlayers,publicMemberFilter} from "./players.js";
 import { handleMultiplayerTicket } from "./multiplayer.js";
 import { handlePageRequest } from "./not-found.js";
 import { handlePortableRequest } from "./portable-api.js";
@@ -653,7 +653,14 @@ const worker = {
 }
 
 if (/^\/users\/[1-9][0-9]{0,14}\/?$/.test(path) && ["GET","HEAD"].includes(request.method)) {
-  return await env.ASSETS.fetch(new Request(new URL("/users/", url), request));
+  const playerId=Number(path.split('/')[2]);
+  const visible=await useDatabase(env,db=>db.collection('users').findOne(
+    {...publicMemberFilter(),playerId},{projection:{_id:1}}
+  ));
+  if(!visible)return redirect('/404');
+  const page=await env.ASSETS.fetch(new Request(new URL("/users/", url), request));
+  const responseHeaders=new Headers(page.headers);responseHeaders.set('Cache-Control','no-store');
+  return new Response(request.method==='HEAD'?null:page.body,{status:page.status,headers:responseHeaders});
 }
 return await handlePageRequest(request, env);
     } catch (error) {

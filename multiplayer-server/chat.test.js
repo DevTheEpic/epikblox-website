@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {handleChat} from './chat.js';
+import {handleSafeChat} from './safechat.js';
+import {forumTextAllowed} from './forum-filter.js';
+import {forumTextAllowed as forumFilter} from '../src/forum-filter.js';
+
+const phrase=JSON.parse(readFileSync(new URL('./safechat.json',import.meta.url),'utf8'))[0].id;
+const player=()=>({id:'player-1',name:'FixturePlayer'});
+test('typed chat uses the exact forum filter and trusted player identity',()=>{
+ assert.equal(forumTextAllowed,forumFilter);
+ const messages=[];
+ assert.equal(handleChat(player(),{type:'chat',text:'  Hello   friends!\nこんにちは  ',id:'owner',name:'Bustus',admin:true},m=>messages.push(m)),true);
+ assert.deepEqual(messages,[{type:'chat',id:'player-1',name:'FixturePlayer',text:'Hello friends! こんにちは'}]);
+});
+test('filtered and invalid messages are returned only to the sender',()=>{
+ for(const text of ['f u c k','%66uck','ＦＵＣＫ','fu\u200bck','sh1t','k i l l y o u r s e l f','',123,'a'.repeat(161)]){
+  const messages=[],errors=[];
+  assert.equal(handleChat(player(),{type:'chat',text,admin:true,filtered:true},m=>messages.push(m),m=>errors.push(m)),false,String(text));
+  assert.equal(messages.length,0);assert.equal(errors.length,1);assert.equal(errors[0].type,'chat-error');
+ }
+ assert.equal(handleChat(null,{type:'chat',text:'Hello'},()=>assert.fail()),false);
+ assert.equal(handleChat(player(),{type:'other',text:'Hello'},()=>assert.fail()),false);
+});
+test('typed chat and safechat share a private spam limit, including blocked attempts',t=>{
+ let now=1000;t.mock.method(Date,'now',()=>now);
+ const user=player(),sent=[],errors=[];
+ assert(handleChat(user,{type:'chat',text:'Hello'},m=>sent.push(m)));
+ user.lastSafeChat=0;user.lastChat=0;
+ assert.equal(handleSafeChat(user,{type:'safechat',phrase},m=>sent.push(m)),false);
+ assert.equal(handleChat(user,{type:'chat',text:'Again'},m=>sent.push(m),m=>errors.push(m)),false);
+ now+=1500;assert(handleSafeChat(user,{type:'safechat',phrase},m=>sent.push(m)));
+ assert.equal(handleChat(user,{type:'chat',text:'Again'},m=>sent.push(m)),false);
+ now+=1500;assert.equal(handleChat(user,{type:'chat',text:'fuck'},m=>sent.push(m)),false);
+ assert.equal(handleSafeChat(user,{type:'safechat',phrase},m=>sent.push(m)),false);
+ now+=1500;assert(handleChat(user,{type:'chat',text:'Good game!'},m=>sent.push(m)));
+ assert.equal(sent.length,3);assert.match(errors[0].message,/Wait/);
+});
+test('invalid safechat phrases cannot enter the chat stream',()=>{
+ const user=player();assert.equal(handleSafeChat(user,{type:'safechat',phrase:'arbitrary message'},()=>assert.fail()),false);
+ assert(handleChat(user,{type:'chat',text:'Ready'},()=>{}));
+});

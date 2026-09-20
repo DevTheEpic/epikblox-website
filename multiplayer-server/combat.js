@@ -3,7 +3,7 @@ import {STEP} from './physics.js';
 import {choosePlayerColor} from './player-colors.js';
 import {PlaceBehaviors} from './place-behaviors.js';
 import {useBuildingTool,paintColor} from './building-tools.js';
-import {cooldownFor,cooldownScaleOf,COOLDOWN_FLOOR} from './cooldowns.js';
+import {cooldownFor,cooldownScaleOf} from './cooldowns.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -33,7 +33,8 @@ export class Combat {
 
   #commitUse(player,slot,requested,lunge=false) {
     const state=this.#usage(player);
-    const minimum=Math.max(COOLDOWN_FLOOR,(lunge?1:minimumUseDelay[slot-1])*cooldownScaleOf(player));
+    const base=lunge?1:minimumUseDelay[slot-1],scale=cooldownScaleOf(player);
+    const minimum=base*Math.max(1,Number.isFinite(scale)?scale:1);
     state.ready[slot]=this.time+Math.max(minimum,Number.isFinite(requested)?requested:minimum);
     if(slot===2){state.swordAt=this.time;state.swordAction=lunge?'lunge':'slash';}
     // Retained for compatibility only. This field is never the authority for firing.

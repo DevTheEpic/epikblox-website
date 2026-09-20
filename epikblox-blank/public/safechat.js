@@ -28,6 +28,16 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     #epik-chat #epik-chat-toggle:active{background-image:url('/assets/2008/Chat_dn.png')}
     #epik-chat-menu{position:absolute;left:0;bottom:50px;width:310px;max-width:calc(100vw - 32px);background:#eee;border:2px solid #222;box-shadow:3px 3px #0004}
     #epik-chat-menu[hidden]{display:none}
+    #epik-chat [hidden]{display:none!important}
+    #epik-chat-tabs{display:flex;padding:5px 5px 0;gap:5px}
+    #epik-chat-tabs button{flex:1}
+    #epik-chat-tabs button[aria-selected="true"]{background:#c4ddf1;font-weight:bold;border-bottom-color:#2472ad}
+    #epik-chat-compose{padding:9px}
+    #epik-chat-compose label{display:block;font-size:14px;margin-bottom:6px}
+    #epik-chat-input{box-sizing:border-box;width:100%;resize:none;min-height:70px;max-height:25dvh;font:16px Arial,sans-serif;padding:7px;border:2px inset #ccc}
+    #epik-chat-compose-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px}
+    #epik-chat-compose-footer small{font-size:12px;color:#444}
+    #epik-chat-submit{min-width:78px}
     #epik-chat-heading{display:flex;align-items:center;gap:10px;padding:6px;background:#74a8d3;color:#fff}
     #epik-chat-title{flex:1;font-weight:bold}
     #epik-chat-list{max-height:min(45dvh,350px);overflow:auto;overscroll-behavior:contain;padding:5px}
@@ -57,20 +67,15 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const root = element('div',document.body);
   root.id = 'epik-chat';
   if (navigator.maxTouchPoints > 0) root.style.bottom = '165px';
-  const toggle = button(root,'Safe Chat',() => {
-    resetInput();
-    menu.hidden = !menu.hidden;
-    toggle.setAttribute('aria-expanded',String(!menu.hidden));
-    if (!menu.hidden) show();
-  });
+  const toggle = button(root,'Chat',() => menu.hidden ? open(mode) : close());
   toggle.id = 'epik-chat-toggle';
-  toggle.setAttribute('aria-label','Safe Chat');
+  toggle.setAttribute('aria-label','Chat and Safe Chat');
   toggle.textContent='';
   toggle.setAttribute('aria-controls','epik-chat-menu');
   toggle.setAttribute('aria-expanded','false');
   const menu = element('section',root);
   menu.id = 'epik-chat-menu';
-  menu.setAttribute('aria-label','Epikblox safe chat');
+  menu.setAttribute('aria-label','Epikblox chat');
   menu.hidden = true;
   const heading = element('div',menu);
   heading.id = 'epik-chat-heading';
@@ -78,26 +83,53 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   back.setAttribute('aria-label','Back');
   const title = element('span',heading);
   title.id = 'epik-chat-title';
-  button(heading,'×',close).setAttribute('aria-label','Close safe chat');
+  button(heading,'×',close).setAttribute('aria-label','Close chat');
+  const tabs=element('div',menu);tabs.id='epik-chat-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Chat mode');
+  const typedTab=button(tabs,'Chat',()=>open('typed'));
+  const safeTab=button(tabs,'Safe Chat',()=>open('safe'));
+  for(const [tab,id,panel] of [[typedTab,'epik-chat-typed-tab','epik-chat-compose'],[safeTab,'epik-chat-safe-tab','epik-chat-list']]){
+    tab.id=id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls',panel);
+  }
+  tabs.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();const next=event.key==='Home'?'typed':event.key==='End'?'safe':mode==='typed'?'safe':'typed';open(next,false);(next==='typed'?typedTab:safeTab).focus();}},options);
+  const compose=element('form',menu);compose.id='epik-chat-compose';compose.setAttribute('role','tabpanel');compose.setAttribute('aria-labelledby',typedTab.id);
+  const label=element('label',compose,'Say something');label.htmlFor='epik-chat-input';
+  const input=element('textarea',compose);input.id='epik-chat-input';input.maxLength=160;input.rows=2;input.placeholder='Press Enter to send';input.setAttribute('aria-describedby','epik-chat-status');
+  const composeFooter=element('div',compose);composeFooter.id='epik-chat-compose-footer';
+  const counter=element('small',composeFooter,'0 / 160');
+  const submit=element('button',composeFooter,'Send');submit.id='epik-chat-submit';submit.type='submit';
+  compose.addEventListener('submit',event=>{event.preventDefault();sendText();},options);
+  input.addEventListener('input',()=>{counter.textContent=input.value.length+' / 160';updateAvailability();},options);
+  input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendText();}},options);
   const list = element('div',menu);
   list.id = 'epik-chat-list';
+  list.setAttribute('role','tabpanel');list.setAttribute('aria-labelledby',safeTab.id);
   const status = element('small',menu);
   status.id = 'epik-chat-status';
+  status.setAttribute('role','status');
   const log = element('div',document.body);
   log.id = 'epik-chat-log';
   log.setAttribute('role','log');
   log.setAttribute('aria-live','polite');
   const trail = [], bubbles = new Map(), entries = [];
   const point = camera.position.clone();
-  let socket = null, cooldown = 0, disposed = false;
+  let socket = null, cooldown = 0, disposed = false, mode='typed', notice='', noticeUntil=0, pending=null;
+  function open(next,focus=true){
+    resetInput();
+    if(document.pointerLockElement)document.exitPointerLock?.();
+    mode=next;menu.hidden=false;toggle.setAttribute('aria-expanded','true');show();
+    if(focus&&mode==='typed')input.focus();
+  }
   function close() {
     menu.hidden = true;
     toggle.setAttribute('aria-expanded','false');
   }
   function show() {
     const node = trail.at(-1);
-    title.textContent = node?.text || 'Epikblox';
+    title.textContent = mode==='typed'?'Epikblox Chat':node?.text || 'Safe Chat';
+    back.hidden=mode!=='safe';
     back.disabled = !node;
+    compose.hidden=mode!=='typed';list.hidden=mode!=='safe';
+    for(const [tab,selected] of [[typedTab,mode==='typed'],[safeTab,mode==='safe']]){tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;}
     list.replaceChildren();
     for (const entry of node?.children || tree) {
       const row = element('div',list);
@@ -112,14 +144,25 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     updateAvailability();
   }
   function updateAvailability() {
-    const connected = getSocket()?.readyState === 1;
-    const waiting = performance.now() < cooldown;
-    status.textContent = !connected ? 'Join multiplayer to chat.' : waiting ? 'Wait a moment…' : 'Click a phrase to send it. › opens more choices.';
+    const now=performance.now(),connected = getSocket()?.readyState === 1;
+    if(pending&&now>=pending.until){pending=null;notice='Message not confirmed. You can try again.';noticeUntil=now+5000;}
+    const waiting = now < cooldown || !!pending;
+    status.textContent = !connected ? 'Join multiplayer to chat.' : now<noticeUntil ? notice : waiting ? 'Wait a moment…' : mode==='typed'?'Uses the same filter as the forums. Enter sends your message.':'Click a phrase to send it. › opens more choices.';
+    submit.disabled=!connected||waiting||!input.value.trim();
     list.querySelectorAll('.epik-chat-send').forEach(b => { b.disabled = !connected || waiting; });
+  }
+  function sendText(){
+    const connection=getSocket(),raw=input.value;
+    if(!raw.trim()||raw.length>160||pending||connection?.readyState!==1||performance.now()<cooldown)return;
+    if(connection.bufferedAmount>65536){notice='Connection is busy. Try again in a moment.';noticeUntil=performance.now()+4000;updateAvailability();return;}
+    try{
+      connection.send(JSON.stringify({type:'chat',text:raw}));
+      pending={raw,until:performance.now()+10000};cooldown=performance.now()+1500;noticeUntil=0;updateAvailability();
+    }catch{notice='Message could not send. Try again.';noticeUntil=performance.now()+4000;updateAvailability();}
   }
   function send(phrase) {
     const connection = getSocket();
-    if (!phrases.has(phrase) || connection?.readyState !== 1 || performance.now() < cooldown || connection.bufferedAmount > 65536) return;
+    if (!phrases.has(phrase) || pending || connection?.readyState !== 1 || performance.now() < cooldown || connection.bufferedAmount > 65536) return;
     try {
       connection.send(JSON.stringify({type:'safechat',phrase}));
       cooldown = performance.now()+1500;
@@ -130,8 +173,17 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     if (event.currentTarget !== socket) return;
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
-    if (data?.type !== 'safechat' || !phrases.has(data.phrase) || typeof data.id !== 'string' || typeof data.name !== 'string' || data.name.length > 40 || !getActor(data.id)) return;
-    const now = performance.now(), text = phrases.get(data.phrase);
+    if(data?.type==='chat-error'){
+      if(typeof data.message==='string'&&data.message.length<=200){pending=null;notice=data.message;noticeUntil=performance.now()+6000;updateAvailability();}
+      return;
+    }
+    const text=data?.type==='safechat'?phrases.get(data.phrase):data?.type==='chat'?data.text:null;
+    if(typeof text!=='string'||!text.length||text.length>160||typeof data.id!=='string'||typeof data.name!=='string'||data.name.length>40||!getActor(data.id))return;
+    if(data.type==='chat'&&data.id===getSelfId()){
+      if(pending&&input.value===pending.raw){input.value='';counter.textContent='0 / 160';}
+      pending=null;noticeUntil=0;updateAvailability();
+    }
+    const now = performance.now();
     let bubble = bubbles.get(data.id);
     if (!bubble) {
       if (bubbles.size >= 24) {
@@ -157,6 +209,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     if (connection !== socket) {
       socket?.removeEventListener('message',receive);
       socket = connection;
+      pending=null;
       socket?.addEventListener('message',receive);
       for (const bubble of bubbles.values()) bubble.element.remove();
       bubbles.clear();
@@ -185,6 +238,12 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     event.stopPropagation();
     if (event.key === 'Escape') { close(); toggle.focus(); }
   },options);
+  root.addEventListener('keyup',event=>event.stopPropagation(),options);
+  document.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||!['Enter','/'].includes(event.key))return;
+    if(root.contains(event.target)||event.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+    event.preventDefault();event.stopPropagation();open('typed');
+  },{...options,capture:true});
   document.addEventListener('pointerdown',event => { if (!root.contains(event.target)) close(); },options);
   function dispose() {
     if (disposed) return;
@@ -199,4 +258,3 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   update();
   return {update,dispose};
 }
-
