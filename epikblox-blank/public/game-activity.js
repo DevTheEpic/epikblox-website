@@ -1,9 +1,10 @@
 export function watchGameActivity({document:page=document,EventSource:Source=EventSource}={}) {
   const elements=[...page.querySelectorAll('[data-player-count]')];if(!elements.length)return ()=>{};
-  let source=null;
+  let source=null,retry=null,stopped=false;
   const unavailable=()=>{for(const node of elements)node.textContent='Player count unavailable';};
   function connect(){
-    if(source||page.hidden)return;
+    if(source||page.hidden||stopped)return;
+    retry=null;
     source=new Source('/api/games/live');
     source.onmessage=event=>{
       try{
@@ -12,11 +13,11 @@ export function watchGameActivity({document:page=document,EventSource:Source=Eve
         for(const node of elements){const count=counts.get(node.dataset.playerCount);node.textContent=count===undefined?'Player count unavailable':count+' active '+(count===1?'player':'players');}
       }catch{unavailable();}
     };
-    source.onerror=unavailable;
+    source.onerror=()=>{unavailable();pause();if(!page.hidden&&!stopped)retry=setTimeout(connect,3000);};
   }
-  function pause(){source?.close();source=null;}
+  function pause(){clearTimeout(retry);retry=null;source?.close();source=null;}
   const visibility=()=>page.hidden?pause():connect();page.addEventListener('visibilitychange',visibility);connect();
-  return ()=>{pause();page.removeEventListener('visibilitychange',visibility);};
+  return ()=>{stopped=true;pause();page.removeEventListener('visibilitychange',visibility);};
 }
 export function ratingFace(score){return score===null?'neutral':score>=7?'happy':score>=4?'neutral':'sad';}
 export function renderRating(node,score,{document:page=document}={}) {

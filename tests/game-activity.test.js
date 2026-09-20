@@ -21,6 +21,7 @@ test('browser updates every count, shows unavailable on failure, and reconnects 
  const page={hidden:false,querySelectorAll:()=>nodes,addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:type=>listeners.delete(type)};
  class Source{constructor(url){assert.equal(url,'/api/games/live');sources.push(this);}close(){this.closed=true;}}
  const stop=watchGameActivity({document:page,EventSource:Source});sources[0].onmessage({data:JSON.stringify({games:[{id:'crossroads',players:1},{id:'doomspire',players:4}]})});assert.equal(nodes[0].textContent,'1 active player');assert.equal(nodes[1].textContent,'4 active players');
+ sources[0].onmessage({data:JSON.stringify({games:[{id:'crossroads',players:0},{id:'doomspire',players:0}]})});assert.equal(nodes[0].textContent,'0 active players');assert.equal(nodes[1].textContent,'0 active players');
  sources[0].onerror();assert.equal(nodes[0].textContent,'Player count unavailable');page.hidden=true;listeners.get('visibilitychange')();assert(sources[0].closed);page.hidden=false;listeners.get('visibilitychange')();assert.equal(sources.length,2);stop();assert(sources[1].closed);assert.equal(listeners.size,0);
 });
 test('one classic face accompanies each rating, including unrated and zero',()=>{
@@ -30,7 +31,7 @@ test('one classic face accompanies each rating, including unrated and zero',()=>
 });
 test('worker forwards activity as a stream and leaves it alive after response headers',async()=>{
  let controller,signal;const stream=new ReadableStream({start(value){controller=value;}});
- const response=await handleGameActivity(new Request('https://site.test/api/games/live'),{MULTIPLAYER_URL:'wss://game.test/?ignored=yes'},async(url,options)=>{assert.equal(String(url),'https://game.test/activity');signal=options.signal;return new Response(stream,{headers:{'Content-Type':'text/event-stream'}});});
+ const response=await handleGameActivity(new Request('https://site.test/api/games/live'),{MULTIPLAYER_URL:'wss://game.test/?ignored=yes'},async(url,options)=>{assert.equal(String(url),'https://game.test/activity');assert.equal(options.redirect,'manual');signal=options.signal;return new Response(stream,{headers:{'Content-Type':'text/event-stream'}});});
  const reader=response.body.getReader();controller.enqueue(new TextEncoder().encode('data: {"games":[]}\n\n'));assert.equal(new TextDecoder().decode((await reader.read()).value),'data: {"games":[]}\n\n');assert.equal(signal.aborted,false);await reader.cancel();
  const failed=await handleGameActivity(new Request('https://site.test/api/games/live'),{MULTIPLAYER_URL:'wss://game.test'},async()=>new Response('bad',{status:503}));assert.equal(failed.status,503);
 });

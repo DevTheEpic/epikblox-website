@@ -42,7 +42,7 @@ export async function notifyModeration(env,id,action) {
     url.protocol='https:';url.pathname='/internal/moderation';url.search='';url.hash='';
     const body=JSON.stringify({ids:[String(id)],banned:action==='ban'});
     const signed=await signModerationRequest(env.MULTIPLAYER_SECRET,body,'invalidate');
-    const result=await fetch(url,{method:'POST',headers:signed,body,redirect:'error',signal:AbortSignal.timeout(4000)});
+    const result=await fetch(url,{method:'POST',headers:signed,body,redirect:'manual',signal:AbortSignal.timeout(4000)});
     return result.ok;
   }catch{return false;}
 }
