@@ -60,5 +60,5 @@ test('game gate rejects stale pre-ban tickets and removes connected banned playe
  const identity={id:'a',authVersion:0},players=new Map(),removed=[];let banned=false,version=0,clock=20000,fail=false;
  const gate=createModerationGate({origin,secret,players,now:()=>clock,onRemove:(p,reason)=>removed.push(reason),fetchStatus:async()=>{if(fail)throw new Error('offline');return Response.json({accounts:[{id:'a',banned,version}]});}});
  assert.equal(await gate.join(identity),null);players.set('a',{...identity,moderationChecked:clock});banned=true;assert.equal(await gate.join(identity),'banned');await gate.refresh();assert.deepEqual(removed,['banned']);banned=false;version=1;assert.equal(await gate.join(identity),'revoked');
- fail=true;clock+=13000;await assert.rejects(()=>gate.join(identity));await gate.refresh();assert.equal(removed.at(-1),'unavailable');
+ fail=true;clock+=13000;const previousRemovals=removed.length;await gate.refresh();assert.equal(removed.length,previousRemovals);clock+=60000;await assert.rejects(()=>gate.join(identity));await gate.refresh();assert.equal(removed.at(-1),'unavailable');
 });

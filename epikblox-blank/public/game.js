@@ -684,6 +684,7 @@ async function main() {
     },wait);
   }
 
+  const recentDisconnects=[];
   async function connect() {
     if(stopped||connecting||socket?.readyState===WebSocket.OPEN||socket?.readyState===WebSocket.CONNECTING)return;
     connecting=true;
@@ -723,7 +724,7 @@ async function main() {
       socket=connection;
 
       const deadline=setTimeout(
-        ()=>connection.close(),12000
+        ()=>connection.close(4005,'Joining timed out. Please retry.'),25000
       );
 
       connection.onopen=()=>{
@@ -823,9 +824,11 @@ async function main() {
         for(const id of [...remotes.keys()])removeRemote(id);
 
         if(event.code===4003){stopped=true;location.replace('/banned');return;}
-        if(event.code===4001||event.code===4004) {
+        const closedAt=performance.now();recentDisconnects.push(closedAt);
+        while(recentDisconnects[0]<closedAt-60000)recentDisconnects.shift();
+        if([1008,4001,4002,4004,4005].includes(event.code)||recentDisconnects.length>=4) {
           stopped=true;
-          loading?.fail(event.reason||'The server rejected this connection. Please sign in again.');
+          loading?.fail(event.reason||'The connection keeps dropping. Please retry in a moment.');
           console.warn(event.reason);
           return;
         }

@@ -21,6 +21,7 @@ if(!secret||secret.length<32) {
 }
 
 const players=new Map();
+const connectionClosures={};
 const usedTickets=new Map();
 const RECONNECT_GRACE=30000;
 const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN);
@@ -181,7 +182,8 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:room.players.size,tools:room.map.tools||[1,2,3,4]})),
-          release:'movement-moderation-v3'
+          release:'connection-recovery-v4',
+          connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
   ));
@@ -216,7 +218,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
   const timeout=setTimeout(()=>{
     socket.close(1008,'Authentication required');
-  },8000);
+  },20000);
 
   socket.on('pong',()=>{
     socket.alive=true;
@@ -355,7 +357,10 @@ wss.on('connection',(socket,requirePortable)=>{
     }
   });
 
-  socket.on('close',()=>{
+  socket.on('close',(code,reason)=>{
+    const known=['Account status unavailable','Invalid traffic','Authentication required','Invalid message or login ticket','Connection too slow','Account banned','Login ticket revoked','Removed by an administrator','Refresh the game for the new version','Server full','Account opened in another game','Server restarting'];
+    const label=code+':'+(known.includes(String(reason))?String(reason):'other');
+    connectionClosures[label]=(connectionClosures[label]||0)+1;
     clearTimeout(timeout);
 
     if(player&&players.get(player.id)===player&&player.socket===socket) {
