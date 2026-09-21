@@ -111,11 +111,12 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   log.setAttribute('role','log');
   log.setAttribute('aria-live','polite');
   const placeLog = () => {
-    if (menu.hidden) log.style.removeProperty('--epik-chat-menu-bottom');
-    else log.style.setProperty('--epik-chat-menu-bottom',Math.round(menu.getBoundingClientRect().bottom)+'px');
+    if (menu.hidden) log.style.removeProperty('--epik-chat-log-bottom');
+    else log.style.setProperty('--epik-chat-log-bottom',Math.round(innerHeight-menu.getBoundingClientRect().top+8)+'px');
   };
   const menuObserver = new ResizeObserver(placeLog);
   menuObserver.observe(menu);
+  addEventListener('resize',placeLog,options);
   const trail = [], bubbles = new Map(), entries = [];
   const point = camera.position.clone();
   let socket = null, cooldown = 0, disposed = false, mode='typed', notice='', noticeUntil=0, pending=null;

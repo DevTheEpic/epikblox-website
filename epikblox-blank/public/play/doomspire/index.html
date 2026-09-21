@@ -54,7 +54,7 @@
     }
 
     #epik-chat-menu {
-      top:150px!important;
+      top:200px!important;
       bottom:auto!important;
     }
 
@@ -63,7 +63,22 @@
     }
 
     #epik-chat-log {
-      top:calc(var(--epik-chat-menu-bottom,56px) + 8px)!important;
+      top:64px!important;
+      bottom:var(--epik-chat-log-bottom,auto)!important;
+      display:flex;
+      flex-direction:column;
+      justify-content:flex-end;
+      overflow:hidden;
+    }
+
+    @media(max-height:600px) {
+      #epik-chat-menu {
+        top:50px!important;
+      }
+
+      body:has(#epik-chat-menu:not([hidden])) #epik-chat-log {
+        display:none;
+      }
     }
 
     @media(max-width:500px),(max-height:500px) {
