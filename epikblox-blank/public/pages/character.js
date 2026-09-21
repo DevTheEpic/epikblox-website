@@ -40,6 +40,8 @@ try {
       if (part == 'face') {
         select.add(new Option('Smile', 'Smile'));
         select.add(new Option('Frown', 'Frown'));
+
+        select.value = colors.face || 'Smile';
       }
       else {
       for (const [name,value] of Object.entries(palette)) {
@@ -48,6 +50,7 @@ try {
 
       select.value = colors[part];
       select.style.borderLeftColor = colors[part];
+      }
 
       select.addEventListener('change',() => {
         colors[part] = select.value;
@@ -58,7 +61,6 @@ try {
 
       label.append(select);
       document.getElementById('colors').append(label);
-    }
     }
 
     if (materialEnabled) {
