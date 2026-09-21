@@ -72,6 +72,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser) {
 
   const payload = {
     sub: String(user._id),
+    playerId: Number.isSafeInteger(user.playerId)?user.playerId:0,
     authVersion: user.moderation?.authVersion||0,
     name: user.username,
     material: materialFor(user.username,user.data?.avatarMaterial),

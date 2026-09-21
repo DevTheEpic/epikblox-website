@@ -13,6 +13,7 @@ import R from '@dimforge/rapier3d-compat';
 import {Physics,STEP,VERSION} from './physics.js';
 import {handleSafeChat} from './safechat.js';
 import {handleChat} from './chat.js';
+import {createFrameSync} from './frame-sync.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
 
@@ -109,6 +110,7 @@ function verify(token,requirePortable=false) {
 
   return {
     id:data.sub,
+    playerId:Number.isSafeInteger(data.playerId)?data.playerId:0,
     authVersion:Number.isSafeInteger(data.authVersion)?data.authVersion:0,
     gameId:data.gameId||'crossroads',
     name:data.name,
@@ -141,8 +143,10 @@ function publicPlayer(player) {
   };
 }
 
+const frameSync=createFrameSync({send});
 const activity=createPlayerActivity({gameIds:[...rooms.keys()],players,isOpen:socket=>socket.readyState===WebSocket.OPEN});
 const moderation=createModerationGate({origin,secret,players,onRemove(player,reason){
+  frameSync.detach(player,player.socket);
   players.delete(player.id);cooldownScales.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
   player.room.broadcast({type:'leave',id:player.id});
   activity.publish();
@@ -197,7 +201,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'classic-chat-v6',
+          release:'sampling-v7',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -278,6 +282,7 @@ wss.on('connection',(socket,requirePortable)=>{
         if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
         let previous=players.get(identity.id);
         if(previous&&previous.room!==room) {
+          frameSync.detach(previous,previous.socket);
           previous.socket.close(4001,'Account opened in another game');
           previous.room.broadcast({type:'leave',id:previous.id});
           previous.room.players.delete(previous.id);previous.room.physics.remove(previous.id);
@@ -290,6 +295,7 @@ wss.on('connection',(socket,requirePortable)=>{
         }
 
         if(previous) {
+          frameSync.detach(previous,previous.socket);
           if(previous.socket!==socket&&previous.socket.readyState===WebSocket.OPEN)previous.socket.close(4001,'Account opened in another game');
           player=previous;
           Object.assign(player,identity);
@@ -306,6 +312,7 @@ wss.on('connection',(socket,requirePortable)=>{
         }
 
         player.moderationChecked=Date.now();
+        frameSync.register(player);
         if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
         players.set(player.id,player);
         room.players.set(player.id,player);
@@ -318,6 +325,7 @@ wss.on('connection',(socket,requirePortable)=>{
           version:data.version,
           id:player.id,
           admin:isAdminName(player.name),
+          sampling:frameSync.eligible(player),
           world:combat.snapshot(),
           players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
         });
@@ -333,6 +341,9 @@ wss.on('connection',(socket,requirePortable)=>{
       if(players.get(player.id)!==player||player.socket!==socket)return;
 
       player.lastInput=now;
+
+      if(data.type==='sample'){frameSync.handle(player,data);return;}
+      if(frameSync.locked(player)&&data.type!=='input')return;
 
       if(data.type==='admin') {
         adminCommand(player,data);
@@ -371,7 +382,7 @@ wss.on('connection',(socket,requirePortable)=>{
         }
 
         player.lastReceived=frame.n;
-        player.queue.push(frame);
+        player.queue.push(frameSync.locked(player)?{n:frame.n,x:0,z:0,j:false,u:false,d:false}:frame);
       }
 
       if(player.queue.length>36) {
@@ -386,6 +397,7 @@ wss.on('connection',(socket,requirePortable)=>{
   });
 
   socket.on('close',(code,reason)=>{
+    if(player)frameSync.detach(player,socket);
     const known=['Account status unavailable','Invalid traffic','Authentication required','Invalid message or login ticket','Connection too slow','Account banned','Login ticket revoked','Removed by an administrator','Refresh the game for the new version','Server full','Account opened in another game','Server restarting'];
     const label=code+':'+(known.includes(String(reason))?String(reason):'other');
     connectionClosures[label]=(connectionClosures[label]||0)+1;
@@ -407,6 +419,7 @@ let ticks=0;
 let event=0;
 
 const tick=setInterval(()=>{
+  frameSync.tick();
   const now=performance.now();
   remaining+=Math.min(0.1,(now-previous)/1000);
   previous=now;

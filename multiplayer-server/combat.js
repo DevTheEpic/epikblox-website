@@ -78,7 +78,7 @@ export class Combat {
   }
 
   command(player,data) {
-    if(player.dead)return;
+    if(player.dead||player.actor.motionHold)return;
     if(data.op==='reset'){this.kill(player);return;}
     if(data.op==='equip') {
       if(Number.isInteger(data.slot)&&(data.slot===0||this.tools.includes(data.slot))&&this.time>=player.nextEquip) {
@@ -155,7 +155,7 @@ export class Combat {
   }
 
   kill(player,source=null,impulse=[0,0,0]) {
-    if(player.dead)return;
+    if(player.dead||player.actor.motionHold)return;
     player.dead=true;player.health=0;player.wipeouts++;
     player.respawnAt=this.time+5;
     const killer=this.players.get(source);

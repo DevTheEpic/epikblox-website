@@ -2,13 +2,14 @@ export async function handlePageRequest(request, env) {
   const url = new URL(request.url);
   const isRead = request.method === "GET" || request.method === "HEAD";
 
-  if (isRead && (url.pathname === "/404" || url.pathname === "/404/")) {
-    const page = await env.ASSETS.fetch(new Request(new URL("/404/", url), {
+  const code=/^\/(403|404)\/?$/.exec(url.pathname)?.[1];
+  if (isRead && code) {
+    const page = await env.ASSETS.fetch(new Request(new URL('/'+code+'/', url), {
       method: request.method
     }));
 
-    return new Response(request.method === "HEAD" ? null : page.ok ? page.body : "Page not found.", {
-      status: 404,
+    return new Response(request.method === "HEAD" ? null : page.ok ? page.body : code==='403'?'Access denied.':'Page not found.', {
+      status: Number(code),
       headers: {
         "Content-Type": "text/html; charset=UTF-8",
         "Cache-Control": "no-store"

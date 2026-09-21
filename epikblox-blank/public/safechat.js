@@ -1,5 +1,5 @@
 import {playerColor} from './player-colors.js';
-export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput}) {
+export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false}) {
   const response = await fetch('/safechat.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});
   if (!response.ok) throw new Error('Safe chat phrases could not load.');
   const tree = await response.json();
@@ -114,6 +114,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const point = camera.position.clone();
   let socket = null, cooldown = 0, disposed = false, mode='typed', notice='', noticeUntil=0, pending=null;
   function open(next,focus=true){
+    if(blocked())return;
     resetInput();
     if(document.pointerLockElement)document.exitPointerLock?.();
     mode=next;menu.hidden=false;toggle.setAttribute('aria-expanded','true');show();
@@ -152,6 +153,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     list.querySelectorAll('.epik-chat-send').forEach(b => { b.disabled = !connected || waiting; });
   }
   function sendText(){
+    if(blocked())return;
     const connection=getSocket(),raw=input.value;
     if(!raw.trim()||raw.length>160||pending||connection?.readyState!==1||performance.now()<cooldown)return;
     if(connection.bufferedAmount>65536){notice='Connection is busy. Try again in a moment.';noticeUntil=performance.now()+4000;updateAvailability();return;}
@@ -161,6 +163,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     }catch{notice='Message could not send. Try again.';noticeUntil=performance.now()+4000;updateAvailability();}
   }
   function send(phrase) {
+    if(blocked())return;
     const connection = getSocket();
     if (!phrases.has(phrase) || pending || connection?.readyState !== 1 || performance.now() < cooldown || connection.bufferedAmount > 65536) return;
     try {
@@ -170,6 +173,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     } catch { updateAvailability(); }
   }
   function receive(event) {
+    if(blocked())return;
     if (event.currentTarget !== socket) return;
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
