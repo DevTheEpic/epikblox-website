@@ -37,6 +37,11 @@ try {
       const select = document.createElement('select');
       select.name = part;
 
+      if (part == 'face') {
+        select.add(new Option('Smile', 'Smile'));
+        select.add(new Option('Frown', 'Frown'));
+      }
+      else {
       for (const [name,value] of Object.entries(palette)) {
         select.add(new Option(name,value));
       }
@@ -53,6 +58,7 @@ try {
 
       label.append(select);
       document.getElementById('colors').append(label);
+    }
     }
 
     if (materialEnabled) {
