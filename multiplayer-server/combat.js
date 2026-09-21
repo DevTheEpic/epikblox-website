@@ -4,6 +4,7 @@ import {choosePlayerColor} from './player-colors.js';
 import {PlaceBehaviors} from './place-behaviors.js';
 import {useBuildingTool,paintColor} from './building-tools.js';
 import {cooldownFor,cooldownScaleOf} from './cooldowns.js';
+import {BOOMBOX_SLOT,canUseBoombox,isSongId,boomboxStatus} from './boombox.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -62,12 +63,14 @@ export class Combat {
     player.protectedUntil=this.time+10;player.respawnAt=0;
     player.nextUse=Array(11).fill(0);player.lastSwing=-100;player.team=null;player.grabbed=null;player.paintColor=null;
     player.jumpPadAt=0;player.portalAt=0;player.nextEquip=0;
+    player.boombox=null;player.nextBoombox=0;
   }
 
   status(player) {
     return {nameColor:player.nameColor,health:player.health,maxHealth:player.maxHealth,kos:player.kos,wipeouts:player.wipeouts,
       equipped:player.equipped,attack:player.attack,attackName:player.attackName,paintColor:player.paintColor,
-      reload:Math.max(0,(this.#usage(player).ready[player.equipped]||0)-this.time),dead:player.dead,protected:this.time<player.protectedUntil,team:player.team};
+      reload:Math.max(0,(this.#usage(player).ready[player.equipped]||0)-this.time),dead:player.dead,protected:this.time<player.protectedUntil,team:player.team,
+      ...boomboxStatus(player,this.time)};
   }
 
   clockHour() {return this.physics.map.clockHour??(14+(this.clock()-this.startedAt)/6)%24;}
@@ -81,13 +84,16 @@ export class Combat {
     if(player.dead||player.actor.motionHold)return;
     if(data.op==='reset'){this.kill(player);return;}
     if(data.op==='equip') {
-      if(Number.isInteger(data.slot)&&(data.slot===0||this.tools.includes(data.slot))&&this.time>=player.nextEquip) {
+      const boomboxAllowed=data.slot===BOOMBOX_SLOT&&canUseBoombox(player.name);
+      if(Number.isInteger(data.slot)&&(data.slot===0||this.tools.includes(data.slot)||boomboxAllowed)&&this.time>=player.nextEquip) {
         player.equipped=data.slot;player.nextEquip=this.time+.1;
         player.grabbed=null;
+        if(!boomboxAllowed)player.boombox=null;
         this.event('equip',{id:player.id,slot:data.slot,p:point(player.actor.body)});
       }
       return;
     }
+    if(data.op==='boombox'){this.boombox(player,data);return;}
     if(data.op!=='use'||!player.equipped||!Array.isArray(data.aim)||data.aim.length!==3||
       !data.aim.every(Number.isFinite)||length(data.aim)<.5||length(data.aim)>1.5)return;
     const slot=player.equipped;
@@ -144,6 +150,14 @@ export class Combat {
     this.event('projectile',{projectile:this.projectileState(projectile)});
   }
 
+  boombox(player,data) {
+    if(player.equipped!==BOOMBOX_SLOT||!canUseBoombox(player.name)||this.time<player.nextBoombox)return;
+    player.nextBoombox=this.time+.25;
+    if(data.action==='stop'){player.boombox=null;return;}
+    if(data.action==='loop'){if(player.boombox&&typeof data.loop==='boolean')player.boombox.loop=data.loop;return;}
+    if(data.action==='play'&&isSongId(data.song))player.boombox={song:data.song,loop:data.loop!==false,startedAt:this.time,n:++this.serial};
+  }
+
   projectileState(p) {return {id:p.id,owner:p.owner,kind:p.kind,p:p.p,v:p.v,...(p.color?{color:p.color}:{})};}
 
   damage(player,amount,source,impulse=[0,0,0]) {
@@ -156,7 +170,7 @@ export class Combat {
 
   kill(player,source=null,impulse=[0,0,0]) {
     if(player.dead||player.actor.motionHold)return;
-    player.dead=true;player.health=0;player.wipeouts++;
+    player.dead=true;player.health=0;player.wipeouts++;player.boombox=null;
     player.respawnAt=this.time+5;
     const killer=this.players.get(source);
     if(killer&&killer!==player)killer.kos++;

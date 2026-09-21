@@ -6,7 +6,8 @@ import {attachRightDragCamera} from './right-drag-camera.js?v=2';
 import {FIRST_PERSON_DISTANCE,isFirstPerson,zoomDistance,createCrosshair} from './first-person.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=4';
+import {createClassicHUD} from './classic-hud.js?v=5';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=1';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
@@ -525,7 +526,7 @@ async function main() {
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
-  const cursor=()=>{canvas.style.cursor=local.equipped&&!local.dead?
+  const cursor=()=>{canvas.style.cursor=local.equipped&&local.equipped!==BOOMBOX_SLOT&&!local.dead?
     'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'default';};
   controls.addEventListener('end',cursor);
   function fire(event) {
@@ -535,7 +536,7 @@ async function main() {
     aimRay.setFromCamera(aimPoint,camera);
     const hit=physics.ray(aimRay.ray.origin,aimRay.ray.direction,500,mine,c=>!c.isSensor());
     const target=aimRay.ray.at(hit?hit.timeOfImpact:400,new T.Vector3());
-    if(!local.equipped){
+    if(!local.equipped||local.equipped===BOOMBOX_SLOT){
       if(hit&&hit.normal.y>.55){walkTarget=target;walkBlocked=0;extras.destination(target);}
       return;
     }
@@ -546,13 +547,15 @@ async function main() {
     const muzzle=local.root.worldToLocal(aimOrigin.clone()).toArray();
     sendTool({op:'use',aim:aimDirection.toArray(),muzzle,target:target.toArray()});
   }
-  const hud=createClassicHUD({allowedTools:game.tools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
+  const hasBoombox=canUseBoombox(user.username);
+  const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox});
+  const hud=createClassicHUD({allowedTools:hasBoombox?[...game.tools,BOOMBOX_SLOT]:game.tools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
   const removeTapControls=attachTapControls(canvas,fire);
   function updateStatus(actor,data) {
     if(actor.dead&&!data.dead){actor.action=null;actor.state='';}
     actor.dead=!!data.dead;actor.nameColor=data.nameColor;
     extras.status(actor,data);
-    actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);
+    actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);
     actor.root.visible=!actor.dead;
     if(actor.dead) {actor.toolAction?.stop();actor.action?.stop();footsteps(actor,'Idle',0);}
     if(!actor.dead&&data.attack&&data.attack!==actor.attackId)actor.swing(data.attackName,data.attack);
@@ -584,7 +587,7 @@ async function main() {
 
   function removeRemote(id) {
     const actor=remotes.get(id);
-    if(actor){extras.remove(actor);actor.dispose();}
+    if(actor){extras.remove(actor);boombox.remove(actor);actor.dispose();}
     remotes.delete(id);
     physics.remove(id);
     roster.delete(id);hud.players([...roster.values()]);
@@ -859,7 +862,7 @@ async function main() {
         joined=false;
         if(event.code===4006){stopped=true;sampling?.end();location.replace('/403');return;}
         sampling?.dispose();sampling=null;
-        roster.clear();hud.players([]);
+        roster.clear();hud.players([]);boombox.clear();
         pending=[];
         history.clear();
 
@@ -891,7 +894,7 @@ async function main() {
     stopped=true;
     joined=false;
     sampling?.dispose();sampling=null;
-    removeTapControls();removeRightDragCamera();extras.destroy();adminPanel?.destroy();adminPanel=null;
+    removeTapControls();removeRightDragCamera();extras.destroy();boombox.destroy();adminPanel?.destroy();adminPanel=null;
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 
@@ -1102,6 +1105,7 @@ async function main() {
       footsteps(actor,b.state,b.speed);
     }
 
+    boombox.update(dt);
     player.updateWorldMatrix(true,true);
     target.copy(local.headPoint);
     player.localToWorld(target);

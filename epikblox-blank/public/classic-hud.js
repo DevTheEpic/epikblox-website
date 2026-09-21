@@ -31,14 +31,14 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
   root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><nav id="classic-tools" aria-label="Tools"></nav><button id="classic-reset" type="button">Reset</button>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
-  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png'];
+  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png'];
   let selection=0,dead=false;
   const resetButton=root.querySelector("#classic-reset");resetButton.addEventListener("click",()=>{if(!dead){resetInput();reset();}});
   function choose(slot){if(dead)return;selection=selection===slot?0:slot;equip(selection);paint();}
   names.forEach((name,i)=>{
     if(!allowedTools.includes(i+1))return;
     const b=document.createElement('button');b.type='button';b.dataset.slot=String(i+1);b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
-    b.innerHTML=`<img alt="" src="/assets/2008/${icons[i]}"><span class="tool-name">${name}</span><span class="key">${(i+1)%10}</span>`;
+    b.innerHTML=`<img alt="" src="${icons[i].startsWith('/')?icons[i]:'/assets/2008/'+icons[i]}"><span class="tool-name">${name}</span><span class="key">${i===10?'B':(i+1)%10}</span>`;
     let lastTouch=-Infinity;
     b.addEventListener('pointerdown',e=>{
       e.stopPropagation();
@@ -49,7 +49,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     b.addEventListener('click',e=>{if(e.detail===0||performance.now()-lastTouch>700)choose(i+1);});tools.append(b);
   });
   function paint(){[...tools.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(selection===Number(b.dataset.slot)));b.disabled=dead;});}
-  addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const key=e.key==='0'?10:Number(e.key);if(allowedTools.includes(key)){e.preventDefault();choose(key);}});
+  addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const key=e.key==='0'?10:(e.key==='b'||e.key==='B')&&!e.ctrlKey&&!e.metaKey&&!e.altKey?11:Number(e.key);if(allowedTools.includes(key)){e.preventDefault();choose(key);}});
   let lastRoster='';
   return {
     get slot(){return selection;},
