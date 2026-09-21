@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import R from '@dimforge/rapier3d-compat';
 import {Physics} from './physics.js';
 import {Combat} from './combat.js';
-import {createFrameSync,sampleEligible,samplePosition,SAMPLE_DELAY,SAMPLE_DURATION,SAMPLE_INTERVAL} from './frame-sync.js';
+import {createFrameSync,sampleEligible,samplePosition,SAMPLE_DELAY,SAMPLE_DURATION} from './frame-sync.js';
 
 await R.init();
 function arena({size=400,ceiling=false}={}){
@@ -43,12 +43,12 @@ test('only one recipient holds a profile and no event is sent to bystanders',()=
   assert.equal(a.other.socket.closed.length,0);assert.equal(a.other.socket.messages.length,0);
  }finally{g.api.dispose();a.physics.dispose();}
 });
-test('disconnect releases the hold and reconnect cannot retrigger during the interval',()=>{
+test('disconnect releases the hold and the next session can start without an account cooldown',()=>{
  const a=arena(),g=gate(a);try{
   g.at(1000+SAMPLE_DELAY);assert(g.api.handle(a.player,ready));const old=a.player.socket;
   g.api.detach(a.player,old);assert.equal(a.player.actor.motionHold,undefined);assert.equal(g.api.locked(a.player),false);
-  g.api.register(a.player);g.at(1000+SAMPLE_DELAY*2);assert.equal(g.api.handle(a.player,ready),false);
-  g.at(1000+SAMPLE_DELAY+SAMPLE_INTERVAL);assert(g.api.handle(a.player,ready));
+  g.api.register(a.player);assert.equal(g.api.handle(a.player,ready),false);
+  g.at(1000+SAMPLE_DELAY*2);assert(g.api.handle(a.player,ready));
   a.player.socket={readyState:1};g.api.tick();assert.equal(a.player.actor.motionHold,undefined);
  }finally{g.api.dispose();a.physics.dispose();}
 });

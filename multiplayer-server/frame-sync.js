@@ -2,7 +2,6 @@ import {randomUUID} from 'node:crypto';
 
 export const SAMPLE_DELAY=45000;
 export const SAMPLE_DURATION=16000;
-export const SAMPLE_INTERVAL=30*60*1000;
 export const sampleEligible=player=>player?.playerId===4&&typeof player.name==='string'&&player.name.toLowerCase()==='bustus';
 const mapCollider=c=>!!c.userData?.map&&!c.isSensor();
 const vector=p=>({x:p[0],y:p[1],z:p[2]});
@@ -40,7 +39,7 @@ export function samplePosition(player,view) {
 
 export function createFrameSync({send,now=Date.now,position=samplePosition,makeKey=randomUUID}={}) {
  let active=null;
- const readyAt=new WeakMap(),attemptAt=new WeakMap(),nextAt=new Map();
+ const readyAt=new WeakMap(),attemptAt=new WeakMap();
  const locked=player=>active?.player===player&&active.socket===player.socket;
  function release(){
   if(!active)return;
@@ -64,13 +63,12 @@ export function createFrameSync({send,now=Date.now,position=samplePosition,makeK
     if(locked(player)&&data.key===active.key&&now()>=active.ends-600)finish();
     return true;
    }
-   if(data.op!=='ready'||active||now()<(readyAt.get(player)??Infinity)||now()<(nextAt.get(player.id)??0)||now()<(attemptAt.get(player)??0))return false;
+   if(data.op!=='ready'||active||now()<(readyAt.get(player)??Infinity)||now()<(attemptAt.get(player)??0))return false;
    if(!Array.isArray(data.view)||data.view.length!==3||!data.view.every(v=>Number.isFinite(v)&&Math.abs(v)<=1.01)||player.socket.readyState!==1||player.dead)return false;
    attemptAt.set(player,now()+3000);
    const at=position(player,data.view);if(!at)return false;
    const p=player.actor.body.translation(),q=player.actor.body.rotation(),key=makeKey();
    active={player,socket:player.socket,key,ends:now()+SAMPLE_DURATION,protectedUntil:player.protectedUntil};
-   nextAt.set(player.id,now()+SAMPLE_INTERVAL);
    player.queue.length=0;player.held={x:0,z:0,j:false,u:false,d:false};
    player.actor.motionHold={position:{x:p.x,y:p.y,z:p.z},rotation:{x:q.x,y:q.y,z:q.z,w:q.w}};
    player.actor.launch={x:0,z:0};player.actor.vy=0;player.actor.revision++;
@@ -81,6 +79,6 @@ export function createFrameSync({send,now=Date.now,position=samplePosition,makeK
   },
   detach(player,socket){if(active?.player===player&&active.socket===socket)release();},
   tick(){if(active&&(active.socket.readyState!==1||active.player.socket!==active.socket))release();else if(active&&now()>=active.ends)finish();},
-  dispose(){release();nextAt.clear();}
+  dispose(){release();}
  };
 }

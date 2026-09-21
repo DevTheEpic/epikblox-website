@@ -701,9 +701,10 @@ async function main() {
   async function prepareSampling(){
     if(sampling){sampling.arm();return;}
     if(samplingLoad)return;
-    samplingLoad=import('/render-sampling.js?v=1').then(({createRenderSampling})=>{
-      if(stopped)return;
-      sampling=createRenderSampling({scene,sky,camera,controls,renderer,listener,physics,mine,local,remotes,ambient,sun,resetInput,clearEffects:()=>combatView.reset(),
+    samplingLoad=import('/view-profile.js?v=1').then(async({createViewProfile,loadViewBasis,disposeViewBasis})=>{
+      const basis=await loadViewBasis();
+      if(stopped){disposeViewBasis(basis);return;}
+      sampling=createViewProfile({basis,scene,sky,camera,controls,renderer,listener,physics,mine,local,remotes,ambient,sun,resetInput,clearEffects:()=>combatView.reset(),
         connected:()=>joined&&socket?.readyState===WebSocket.OPEN,
         send:message=>{if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify(message));},
         finish:()=>{stopped=true;clearTimeout(reconnectTimer);socket?.close(4006,'Session ended');location.replace('/403');}
