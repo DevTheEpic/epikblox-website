@@ -25,7 +25,8 @@ try {
     const names = {
       head:'Head',torso:'Torso',
       leftarm:'Left arm',rightarm:'Right arm',
-      leftleg:'Left leg',rightleg:'Right leg'
+      leftleg:'Left leg',rightleg:'Right leg',
+      face:'Face'
     };
 
     for (const [part,name] of Object.entries(names)) {
