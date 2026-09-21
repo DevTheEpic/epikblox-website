@@ -45,7 +45,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     .epik-chat-row .epik-chat-send{flex:1;text-align:left;padding:7px 9px}
     .epik-chat-row .epik-chat-open{width:42px;flex:none}
     #epik-chat-status{display:block;padding:7px 9px;font-size:13px}
-    #epik-chat-log{position:fixed;top:14px;left:14px;max-width:min(330px,calc(100vw - 130px));z-index:15;pointer-events:none;font:15px EpikFont,Arial,sans-serif}
+    #epik-chat-log{position:fixed;top:60px;left:14px;max-width:min(330px,calc(100vw - 130px));z-index:15;pointer-events:none;font:15px EpikFont,Arial,sans-serif}
     #epik-chat-log div{background:#ffffffdc;margin-bottom:4px;padding:5px 8px;overflow-wrap:anywhere}
     .epik-chat-bubble{position:fixed;left:0;top:0;max-width:220px;padding:9px 13px;background:white;color:black;border:2px solid #333;border-radius:12px;font:16px Arial,sans-serif;text-align:center;overflow-wrap:anywhere;pointer-events:none;z-index:12;transform:translate(-50%,-100%)}
     .epik-chat-bubble:after{content:'';position:absolute;left:50%;bottom:-8px;width:12px;height:12px;background:white;border-right:2px solid #333;border-bottom:2px solid #333;transform:translateX(-50%) rotate(45deg)}
