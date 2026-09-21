@@ -2,32 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handlePageRequest} from '../src/not-found.js';
 import {handleMultiplayerTicket} from '../src/multiplayer.js';
-import {profilePhase,createProfileRig,createSurfaceProfile} from '../epikblox-blank/public/view-kernel.js';
+import {createProfileRig,createProfileVisibility} from '../epikblox-blank/public/view-kernel.js';
 import {readFile} from 'node:fs/promises';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Lensflare} from 'three/addons/objects/Lensflare.js';
-import {Box3,Vector3,Scene,Mesh,BoxGeometry,MeshBasicMaterial} from 'three';
-test('basis joints remain finite while limbs grow independently in different directions',async()=>{
+import {Box3,Vector3,PerspectiveCamera,Group} from 'three';
+
+test('the basis keeps its original proportions and releases its resources once',async()=>{
  const bytes=await readFile(new URL('../epikblox-blank/public/assets/runtime/volume-set.glb',import.meta.url));
  const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
- const rig=createProfileRig(scene),meshes=[];scene.traverse(o=>{if(o.isMesh)meshes.push(o);});
- const measure=t=>{rig.update(t);for(const mesh of meshes)mesh.computeBoundingBox();return new Box3().setFromObject(rig.root).getSize(new Vector3());};
- const original=measure(0),middle=measure(11),final=measure(13.9);
- assert.equal(profilePhase(0).turn,0);assert.equal(profilePhase(6.5).turn,1);
- assert.equal(profilePhase(7).dark,1);assert.equal(profilePhase(8).stretch,0);
- assert.equal(profilePhase(14).black,0);assert.equal(profilePhase(14.35).black,1);
- assert(final.y>original.y*5);assert(final.x>original.x*8);assert(middle.y>original.y*2);
- const left=scene.getObjectByName('Bone023'),right=scene.getObjectByName('Bone034');assert(!left.quaternion.equals(right.quaternion));
- for(let t=8.8;t<14;t+=.08){const size=measure(t);assert(size.toArray().every(n=>Number.isFinite(n)&&n>0&&n<500));}
- assert(measure(0).distanceTo(original)<1e-5,'poses are absolute and return exactly to their rest state');
- rig.dispose();
+ const rig=createProfileRig(scene),size=new Box3().setFromObject(rig.root).getSize(new Vector3());
+ assert(Math.abs(size.y-10.5)<.01);assert(size.x<4);assert(size.z<2);
+ let meshes=0,released=0;scene.traverse(object=>{if(object.isMesh){meshes++;object.geometry.addEventListener('dispose',()=>released++);}});
+ const poses=[];scene.traverse(object=>{if(object.isBone)poses.push([object,object.position.clone(),object.quaternion.clone()]);});
+ rig.root.position.set(30,0,60);rig.root.lookAt(0,0,0);rig.root.updateMatrixWorld(true);
+ for(const [bone,p,q] of poses){assert(bone.position.equals(p));assert(bone.quaternion.equals(q));}
+ rig.dispose();rig.dispose();assert.equal(released,meshes);
 });
-test('surface changes make bright materials shadowy and restore the original objects',()=>{
- const scene=new Scene(),material=new MeshBasicMaterial({color:0xffffff}),mesh=new Mesh(new BoxGeometry(),material);scene.add(mesh);const flare=new Lensflare();scene.add(flare);
- const surface=createSurfaceProfile(scene);surface.update(7);assert.equal(flare.visible,false);assert(mesh.material.color.r<.007);assert.equal(material.color.r,1);
- const late=new Mesh(new BoxGeometry(),new MeshBasicMaterial({color:0xff0000}));scene.add(late);surface.update(8);assert(late.material.color.r<.007);
- surface.dispose();assert.equal(flare.visible,true);flare.dispose();assert.equal(mesh.material,material);assert.equal(late.material.color.r,1);
- mesh.geometry.dispose();material.dispose();late.geometry.dispose();late.material.dispose();
+test('visibility requires the actual camera frustum and clear sight to a body sample',()=>{
+ const camera=new PerspectiveCamera(65,1,.03,250),root=new Group();camera.position.set(0,5,0);camera.lookAt(0,5,60);root.position.set(0,0,60);
+ let blocked=true,casts=0;const wall={userData:{map:true,part:0},isSensor:()=>false};
+ const physics={map:{parts:[{alpha:1}]},ray(eye,direction,distance,mine,predicate){casts++;assert(distance>45&&distance<70);return blocked&&predicate(wall)?{timeOfImpact:30}:null;}};
+ const visible=createProfileVisibility(camera,physics,{});assert.equal(visible(root),false);blocked=false;assert.equal(visible(root),true);
+ camera.lookAt(0,5,-60);casts=0;assert.equal(visible(root),false);assert.equal(casts,0);
+ camera.lookAt(0,5,60);blocked=true;physics.map.parts[0].alpha=.1;assert.equal(visible(root),true,'nearly transparent parts do not conceal the figure');
 });
 test('403 exit serves its error page with the correct status for GET and HEAD',async()=>{
  const env={ASSETS:{fetch:async request=>new Response(request.method==='HEAD'?null:'<h1>Access denied</h1>')}};

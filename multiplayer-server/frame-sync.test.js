@@ -1,65 +1,81 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import R from '@dimforge/rapier3d-compat';
 import {Physics} from './physics.js';
-import {Combat} from './combat.js';
-import {createFrameSync,sampleEligible,samplePosition,SAMPLE_DELAY,SAMPLE_DURATION} from './frame-sync.js';
-
+import {createFrameSync,samplePosition,PROFILE_VERSION,SAMPLE_DELAY,SAMPLE_DURATION} from './frame-sync.js';
 await R.init();
-function arena({size=400,ceiling=false}={}){
- const parts=[{p:[0,-1,0],s:[size,2,size],q:[0,0,0,1],solid:true,anchored:true,shape:1,color:'#aaa'}];
- if(ceiling)parts.push({p:[0,9,0],s:[size,2,size],q:[0,0,0,1],solid:true,anchored:true,shape:1,color:'#aaa'});
- const physics=new Physics(R,{gameId:'crossroads',tools:[1,2,3,4],parts,ladders:[],spawns:[[0,.1,0]]});
- const players=new Map(),combat=new Combat(physics,players,()=>{}, {clock:()=>physics.time});
- const room={physics,combat,players};
- const socket=()=>({readyState:1,messages:[],closed:[],close(...args){this.closed.push(args);this.readyState=3;}});
- const player={id:'owner',playerId:4,name:'Bustus',room,actor:physics.add('owner'),socket:socket(),queue:[],held:{}};
- const other={id:'other',playerId:5,name:'Fixture',room,actor:physics.add('other',[7,.1,0]),socket:socket(),queue:[],held:{}};
- for(const p of [player,other]){players.set(p.id,p);combat.add(p);}for(let i=0;i<30;i++)physics.step();
- return {physics,combat,player,other,room};
+
+const request={type:'sample',op:'ready',revision:PROFILE_VERSION,view:[0,0,1],eye:[0,5,0]};
+function fixture(roll=()=>5){
+ let clock=0,keys=0;const sent=[];
+ const api=createFrameSync({send:(socket,data)=>sent.push({socket,data}),now:()=>clock,roll,makeKey:()=>String(++keys),position:()=>[9,.04,58.2]});
+ const player=(name='Fixture',id=name)=>({id,name,playerId:id,socket:{readyState:1,close(){assert.fail('A sample must not close a socket');}},dead:false,actor:{body:{translation:()=>({x:0,y:0,z:0})}},queue:[{n:2,x:1,z:0}],equipped:2});
+ const a=player(),b=player('Another',2);api.register(a);api.register(b);
+ return {api,a,b,sent,player,at:time=>clock=time};
 }
-function gate(a){let clock=1000;const api=createFrameSync({now:()=>clock,makeKey:()=> 'fixture-key',send:(socket,data)=>socket.messages.push(data)});api.register(a.player);api.register(a.other);return {api,at:time=>clock=time,clock:()=>clock};}
-const ready={op:'ready',view:[0,0,1]};
-test('profile selection requires both signed account number and account name',()=>{
- assert(sampleEligible({playerId:4,name:'BUSTUS'}));
- for(const value of [{playerId:5,name:'Bustus'},{playerId:4,name:'Gnarpy'},{name:'Bustus'},{playerId:'4',name:'Bustus'},{playerId:4,name:' Bustus'},null])assert.equal(sampleEligible(value),false);
-});
-test('placement requires open ground, headroom, and sight of the target',()=>{
- for(const options of [{},{size:8},{ceiling:true}]){
-  const a=arena(options);try{const spot=samplePosition(a.player,ready.view);if(Object.keys(options).length)assert.equal(spot,null);else{assert(spot);assert(Math.abs(spot[1])<.2);assert(Math.hypot(spot[0],spot[2])>=10);}}finally{a.physics.dispose();}
+test('each player gets exactly one 1–10 roll; only 5 qualifies, regardless of name',()=>{
+ for(let value=1;value<=10;value++){
+  let rolls=0;const f=fixture(()=>{rolls++;return value;});
+  for(const player of [f.a,f.b]){assert.equal(f.api.eligible(player),value===5);f.api.register(player);f.api.register(player);}
+  assert.equal(rolls,2);f.at(SAMPLE_DELAY);
+  assert.equal(f.api.handle(f.a,request),value===5);assert.equal(rolls,2);
  }
 });
-test('only one recipient holds a profile and no event is sent to bystanders',()=>{
- const a=arena(),g=gate(a);try{
-  assert.equal(g.api.handle(a.player,ready),false);g.at(1000+SAMPLE_DELAY);
-  assert.equal(g.api.handle(a.other,{...ready,playerId:4,name:'Bustus',target:'owner'}),false);
-  assert(g.api.handle(a.player,ready));assert(g.api.locked(a.player));assert.equal(g.api.locked(a.other),false);
-  assert.equal(a.player.socket.messages.length,1);assert.equal(a.other.socket.messages.length,0);
-  assert.equal(g.api.handle({...a.player,id:'duplicate',socket:a.other.socket},ready),false);
-  assert.equal(a.player.equipped,0);assert(a.player.actor.motionHold);
-  g.api.handle(a.player,{op:'finish',key:'fixture-key'});assert(g.api.locked(a.player),'early completion is ignored');
-  g.at(1000+SAMPLE_DELAY+SAMPLE_DURATION);g.api.tick();
-  assert.equal(a.player.actor.motionHold,undefined);assert.deepEqual(a.player.socket.closed,[[4006,'Session ended']]);
-  assert.equal(a.other.socket.closed.length,0);assert.equal(a.other.socket.messages.length,0);
- }finally{g.api.dispose();a.physics.dispose();}
+test('one global private slot, no gameplay mutation, and no second chance after completion',()=>{
+ const f=fixture();f.at(SAMPLE_DELAY-1);assert.equal(f.api.handle(f.a,request),false);f.at(SAMPLE_DELAY);
+ const before=JSON.stringify({actor:f.a.actor,queue:f.a.queue,equipped:f.a.equipped});
+ assert(f.api.handle(f.a,request));const start=f.sent[0];assert.equal(start.socket,f.a.socket);assert.equal(start.data.op,'start');
+ assert.equal(f.api.handle(f.b,request),false);assert.equal(f.sent.length,1);
+ assert.equal(f.api.handle(f.b,{op:'finish',revision:2,key:start.data.key}),false);
+ assert.equal(f.api.handle(f.a,{op:'finish',revision:2,key:'wrong'}),false);
+ assert(f.api.handle(f.a,{op:'finish',revision:2,key:start.data.key}));assert.equal(f.sent.at(-1).data.op,'end');
+ assert.equal(JSON.stringify({actor:f.a.actor,queue:f.a.queue,equipped:f.a.equipped}),before);
+ f.api.register(f.a);f.at(SAMPLE_DELAY+10000);assert.equal(f.api.eligible(f.a),false);assert.equal(f.api.handle(f.a,request),false);
+ assert(f.api.handle(f.b,request));assert.equal(f.sent.at(-1).socket,f.b.socket);
 });
-test('disconnect releases the hold and the next session can start without an account cooldown',()=>{
- const a=arena(),g=gate(a);try{
-  g.at(1000+SAMPLE_DELAY);assert(g.api.handle(a.player,ready));const old=a.player.socket;
-  g.api.detach(a.player,old);assert.equal(a.player.actor.motionHold,undefined);assert.equal(g.api.locked(a.player),false);
-  g.api.register(a.player);assert.equal(g.api.handle(a.player,ready),false);
-  g.at(1000+SAMPLE_DELAY*2);assert(g.api.handle(a.player,ready));
-  a.player.socket={readyState:1};g.api.tick();assert.equal(a.player.actor.motionHold,undefined);
- }finally{g.api.dispose();a.physics.dispose();}
+test('old clients, invalid camera origins and forged dice results cannot start a profile',()=>{
+ const f=fixture(()=>1);f.at(SAMPLE_DELAY);
+ assert.equal(f.api.handle(f.a,{...request,roll:5,selected:true,name:'Bustus'}),false);assert.equal(f.sent.length,0);
+ const g=fixture();g.at(SAMPLE_DELAY);
+ for(const data of [{...request,revision:1},{...request,view:[0,0,0]},{...request,eye:[9999,0,0]},{...request,eye:[NaN,0,0]}])assert.equal(g.api.handle(g.a,data),false);
+ assert.equal(g.sent.length,0);
 });
-test('held bodies cannot move, jump, fly, reset, or equip while other bodies keep moving',()=>{
- const a=arena(),g=gate(a);try{
-  g.at(1000+SAMPLE_DELAY);assert(g.api.handle(a.player,ready));const before={...a.player.actor.body.translation()};
-  for(let i=0;i<60;i++){a.physics.input(a.player.actor,{x:1,z:1,j:true,u:true});a.physics.input(a.other.actor,{x:1,z:0,j:false});a.physics.step();}
-  assert.deepEqual({...a.player.actor.body.translation()},before);assert(a.other.actor.body.translation().x>18);
-  a.combat.command(a.player,{op:'equip',slot:1});assert.equal(a.player.equipped,0);
-  a.combat.command(a.player,{op:'reset'});a.combat.kill(a.player);assert.equal(a.player.dead,false);
-  g.api.detach(a.player,a.player.socket);for(let i=0;i<30;i++){a.physics.input(a.player.actor,{x:1,z:0,j:false});a.physics.step();}
-  assert(a.player.actor.body.translation().x>before.x+4);
- }finally{g.api.dispose();a.physics.dispose();}
+test('expiry, death, disconnect and socket replacement free the slot without closing players',()=>{
+ for(const cause of ['expiry','death','detach','socket']){
+  const f=fixture();f.at(SAMPLE_DELAY);assert(f.api.handle(f.a,request));
+  if(cause==='expiry')f.at(SAMPLE_DELAY+SAMPLE_DURATION);
+  if(cause==='death')f.a.dead=true;
+  if(cause==='detach')f.api.detach(f.a,f.a.socket);
+  if(cause==='socket')f.a.socket={readyState:1};
+  f.api.tick();assert(f.api.handle(f.b,request));assert.equal(f.api.eligible(f.a),false);
+ }
+});
+test('reconnecting keeps the same roll and rejected placements retry without rerolling',()=>{
+ let rolls=0;const f=fixture(()=>{rolls++;return 5;});f.at(SAMPLE_DELAY);
+ f.a.socket={readyState:1};f.api.register(f.a);assert.equal(rolls,2);assert(f.api.handle(f.a,request));
+ const start=f.sent.at(-1).data;assert(f.api.handle(f.a,{op:'skip',revision:2,key:start.key}));
+ assert.equal(f.api.eligible(f.a),true);assert.equal(f.api.handle(f.a,request),false);
+ f.at(SAMPLE_DELAY+5000);assert(f.api.handle(f.a,request));assert.equal(rolls,2);
+});
+function arena(wall=true){
+ const part=(p,s)=>({p,s,q:[0,0,0,1],solid:true,anchored:true,shape:1,color:'#aaa'});
+ const map={parts:[part([0,-1,0],[300,2,300]),...(wall?[part([0,9,55],[20,18,2])]:[])],ladders:[],spawns:[[0,.1,0]]};
+ const physics=new Physics(R,map),actor=physics.add('fixture'),room={physics,players:new Map()},player={actor,room};room.players.set('fixture',player);
+ for(let i=0;i<30;i++)physics.step();return {physics,player};
+}
+test('placement uses grounded distant corners, rejects open ground and destroyed cover',()=>{
+ const a=arena(),b=arena(false);
+ try{
+  const at=samplePosition(a.player,[0,0,1],[0,5,0]);assert(at);const distance=Math.hypot(at[0],at[2]);assert(distance>=35&&distance<=100);assert(Math.abs(at[1]-.04)<.1);
+  assert.equal(samplePosition(b.player,[0,0,1],[0,5,0]),null);
+  a.physics.parts.colliders.delete(1);assert.equal(samplePosition(a.player,[0,0,1],[0,5,0]),null);
+ }finally{a.physics.dispose();b.physics.dispose();}
+});
+test('the shipped Crossroads map has a valid position near its central spawn',async()=>{
+ const map=JSON.parse(await readFile(new URL('./map.json',import.meta.url),'utf8')),physics=new Physics(R,map);
+ try{
+  const actor=physics.add('fixture',map.spawns[0]),room={physics,players:new Map()},player={actor,room};room.players.set('fixture',player);
+  for(let i=0;i<30;i++)physics.step();const p=actor.body.translation();assert(samplePosition(player,[0,0,1],[p.x,p.y+4,p.z-14]));
+ }finally{physics.dispose();}
 });

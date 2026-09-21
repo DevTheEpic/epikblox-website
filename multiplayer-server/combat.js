@@ -81,7 +81,7 @@ export class Combat {
   }
 
   command(player,data) {
-    if(player.dead||player.actor.motionHold)return;
+    if(player.dead)return;
     if(data.op==='reset'){this.kill(player);return;}
     if(data.op==='equip') {
       const boomboxAllowed=data.slot===BOOMBOX_SLOT&&canUseBoombox(player.name);
@@ -169,7 +169,7 @@ export class Combat {
   }
 
   kill(player,source=null,impulse=[0,0,0]) {
-    if(player.dead||player.actor.motionHold)return;
+    if(player.dead)return;
     player.dead=true;player.health=0;player.wipeouts++;player.boombox=null;
     player.respawnAt=this.time+5;
     const killer=this.players.get(source);

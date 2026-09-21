@@ -7,14 +7,14 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,zoomDistance,createCrosshair} from '
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=5';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=1';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=2';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=13';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=14';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=12';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
@@ -35,7 +35,7 @@ async function main() {
   if(!response.ok)throw new Error('Could not load your account.');
 
   const user=await response.json();
-  let sampling=null,samplingLoad=null;
+  let sampling=null,samplingLoad=null,samplingAllowed=false;
 
   if(!user.loggedIn) {
     location.replace('/login');
@@ -81,7 +81,6 @@ async function main() {
   const wheelOffset=new T.Vector3();
 
   canvas.addEventListener('wheel',event=>{
-    if(sampling?.active){event.preventDefault();return;}
     event.preventDefault();
     event.stopImmediatePropagation();
 
@@ -521,7 +520,6 @@ async function main() {
   let worldEpoch=0,clockHour=14;
   const roster=new Map();
   function sendTool(message) {
-    if(sampling?.active)return;
     if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'tool',...message}));
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
@@ -530,7 +528,7 @@ async function main() {
     'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'default';};
   controls.addEventListener('end',cursor);
   function fire(event) {
-    if(sampling?.active||local.dead||!joined)return;
+    if(local.dead||!joined)return;
     if(lockedFirstPerson())aimPoint.set(0,0);
     else aimPoint.set((event.clientX/innerWidth)*2-1,1-(event.clientY/innerHeight)*2);
     aimRay.setFromCamera(aimPoint,camera);
@@ -577,7 +575,7 @@ async function main() {
       mapView.reset();physics.parts.reset();combatView.reset();worldEpoch=data.epoch;
     }
     if(data.parts){physics.parts.apply(data.parts);mapView.apply(data.parts,initial);}
-    if(data.projectiles&&!sampling?.active)combatView.states(data.projectiles);
+    if(data.projectiles)combatView.states(data.projectiles);
   }
 
   const history=new Map();
@@ -632,7 +630,6 @@ async function main() {
 
   function reconcile(data,force=false) {
     updateStatus(local,data);
-    if(sampling?.active)return;
     adminPanel?.flying(data.fly===true);
     if(force||data.revision!==revision) {
       const previous=player.position.clone();
@@ -704,15 +701,18 @@ async function main() {
   async function prepareSampling(){
     if(sampling){sampling.arm();return;}
     if(samplingLoad)return;
-    samplingLoad=import('/view-profile.js?v=1').then(async({createViewProfile,loadViewBasis,disposeViewBasis})=>{
+    const connection=socket;
+    samplingLoad=import('/view-profile.js?v=2').then(async({createViewProfile,loadViewBasis,disposeViewBasis})=>{
       const basis=await loadViewBasis();
-      if(stopped){disposeViewBasis(basis);return;}
-      sampling=createViewProfile({basis,scene,sky,camera,controls,renderer,listener,physics,mine,local,remotes,ambient,sun,resetInput,clearEffects:()=>combatView.reset(),
+      if(stopped||!joined||!samplingAllowed||socket!==connection){disposeViewBasis(basis);return;}
+      sampling=createViewProfile({basis,scene,camera,physics,mine,local,
         connected:()=>joined&&socket?.readyState===WebSocket.OPEN,
-        send:message=>{if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify(message));},
-        finish:()=>{stopped=true;clearTimeout(reconnectTimer);socket?.close(4006,'Session ended');location.replace('/403');}
+        send:message=>{if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify(message));}
       });
-    }).catch(error=>console.warn('Render profile unavailable:',error.message)).finally(()=>{samplingLoad=null;});
+    }).catch(error=>console.warn('Render profile unavailable:',error.message)).finally(()=>{
+      samplingLoad=null;
+      if(!stopped&&joined&&samplingAllowed&&socket!==connection)prepareSampling();
+    });
   }
   async function connect() {
     if(stopped||connecting||socket?.readyState===WebSocket.OPEN||socket?.readyState===WebSocket.CONNECTING)return;
@@ -761,6 +761,7 @@ async function main() {
         connection.send(JSON.stringify({
           type:'join',
           version:VERSION,
+          profileVersion:2,
           token:ticket.token
         }));
       };
@@ -782,10 +783,11 @@ async function main() {
             clearTimeout(deadline);
             selfId=data.id;
             joined=true;
-            if(data.sampling===true)prepareSampling();
+            samplingAllowed=data.sampling===true&&data.profileVersion===2;
+            if(samplingAllowed)prepareSampling();
             if(data.admin===true&&!adminPanel) {
               adminPanel=createAdminPanel({send:message=>{
-                if(!sampling?.active&&joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
+                if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
               }});
             } else if(data.admin!==true&&adminPanel) {
               adminPanel.destroy();
@@ -825,7 +827,6 @@ async function main() {
               if(!seen.has(id))removeRemote(id);
             }
           } else if(data.type==='combat') {
-            if(sampling?.active)return;
             if(data.op==='map-reset')worldState({epoch:data.epoch});
             else if(data.op==='death') {
               combatView.message(data);
@@ -860,8 +861,7 @@ async function main() {
 
         socket=null;
         joined=false;
-        if(event.code===4006){stopped=true;sampling?.end();location.replace('/403');return;}
-        sampling?.dispose();sampling=null;
+        sampling?.dispose();sampling=null;samplingAllowed=false;
         roster.clear();hud.players([]);boombox.clear();
         pending=[];
         history.clear();
@@ -893,7 +893,7 @@ async function main() {
   function disconnect() {
     stopped=true;
     joined=false;
-    sampling?.dispose();sampling=null;
+    sampling?.dispose();sampling=null;samplingAllowed=false;
     removeTapControls();removeRightDragCamera();extras.destroy();boombox.destroy();adminPanel?.destroy();adminPanel=null;
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
@@ -957,12 +957,6 @@ async function main() {
       return;
     }
 
-    if(sampling?.active){
-      remaining=0;pending=[];history.clear();
-      sampling.update(now);mapView.update(dt,camera);sampling.render();
-      return;
-    }
-    sampling?.update(now);
     quality.sample(dt);
     remaining+=dt;
     stickInput.copy(input);
@@ -1165,6 +1159,7 @@ async function main() {
     safeChat?.update();
     classicSky?.update(sunlightDirection);
     updateWorldColors(scene);
+    sampling?.update(now);
     renderer.autoClear=true;
     renderer.render(skyScene,camera);
     renderer.autoClear=false;
@@ -1194,7 +1189,6 @@ async function main() {
       getSocket:()=>joined?socket:null,
       getSelfId:()=>selfId,
       getActor:id=>id===selfId?local:remotes.get(id),
-      blocked:()=>!!sampling?.active,
       resetInput
     }))
     .then(chat=>{

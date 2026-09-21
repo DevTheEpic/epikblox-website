@@ -13,7 +13,7 @@ import R from '@dimforge/rapier3d-compat';
 import {Physics,STEP,VERSION} from './physics.js';
 import {handleSafeChat} from './safechat.js';
 import {handleChat} from './chat.js';
-import {createFrameSync} from './frame-sync.js';
+import {createFrameSync,PROFILE_VERSION} from './frame-sync.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
 
@@ -201,7 +201,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'view-profile-v8',
+          release:'view-profile-v9',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -325,7 +325,8 @@ wss.on('connection',(socket,requirePortable)=>{
           version:data.version,
           id:player.id,
           admin:isAdminName(player.name),
-          sampling:frameSync.eligible(player),
+          sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),
+          profileVersion:PROFILE_VERSION,
           world:combat.snapshot(),
           players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
         });
@@ -343,7 +344,6 @@ wss.on('connection',(socket,requirePortable)=>{
       player.lastInput=now;
 
       if(data.type==='sample'){frameSync.handle(player,data);return;}
-      if(frameSync.locked(player)&&data.type!=='input')return;
 
       if(data.type==='admin') {
         adminCommand(player,data);
@@ -382,7 +382,7 @@ wss.on('connection',(socket,requirePortable)=>{
         }
 
         player.lastReceived=frame.n;
-        player.queue.push(frameSync.locked(player)?{n:frame.n,x:0,z:0,j:false,u:false,d:false}:frame);
+        player.queue.push(frame);
       }
 
       if(player.queue.length>36) {

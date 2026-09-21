@@ -3,7 +3,7 @@ import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
 
 export const BOOMBOX_SLOT = 11;
 
-const OWNERS = ['gnarpy', 'bob'];
+const OWNERS = ['gnarpy', 'bob', 'bustus'];
 
 export const canUseBoombox = name =>
   typeof name === 'string' && OWNERS.includes(name.trim().toLowerCase());

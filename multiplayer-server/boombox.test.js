@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {BOOMBOX_SLOT,canUseBoombox,isSongId} from './boombox.js';
+import {canUseBoombox as clientCanUseBoombox} from '../epikblox-blank/public/boombox.js';
 import {Combat} from './combat.js';
 
 function arena(gameId = 'crossroads') {
@@ -43,13 +44,15 @@ function arena(gameId = 'crossroads') {
   return {physics, players, events, combat, add, tick};
 }
 
-test('only Gnarpy and Bob can use the boombox, regardless of capitalization', () => {
-  for (const name of ['Gnarpy', 'gnarpy', '  GNARPY ', 'Bob', 'bob', 'BOB']) {
+test('only Gnarpy, Bob and Bustus can use the boombox, regardless of capitalization', () => {
+  for (const name of ['Gnarpy', 'gnarpy', '  GNARPY ', 'Bob', 'bob', 'BOB', 'Bustus', 'bustus', ' BUSTUS ']) {
     assert.equal(canUseBoombox(name), true, name);
+    assert.equal(clientCanUseBoombox(name), true, name);
   }
 
-  for (const name of ['Bobby', 'Gnarpy2', 'Bustus', 'Vizarrd', 'ClassicIsBetter', '', null, undefined, 42]) {
+  for (const name of ['Bobby', 'Gnarpy2', 'Bustus2', 'Vizarrd', 'ClassicIsBetter', '', null, undefined, 42]) {
     assert.equal(canUseBoombox(name), false, String(name));
+    assert.equal(clientCanUseBoombox(name), false, String(name));
   }
 });
 
@@ -65,14 +68,14 @@ test('song ids are short lowercase slugs', () => {
 test('the server only equips the boombox for allowed players', () => {
   const a = arena();
 
-  for (const name of ['Gnarpy', 'Bob']) {
+  for (const name of ['Gnarpy', 'Bob', 'Bustus']) {
     const player = a.add(name);
     a.tick(10);
     a.combat.command(player, {op: 'equip', slot: BOOMBOX_SLOT});
     assert.equal(player.equipped, BOOMBOX_SLOT, name);
   }
 
-  for (const name of ['Bustus', 'Vizarrd', 'Gnarpy2']) {
+  for (const name of ['Bustus2', 'Vizarrd', 'Gnarpy2']) {
     const player = a.add(name);
     a.tick(10);
     a.combat.command(player, {op: 'equip', slot: BOOMBOX_SLOT});
@@ -82,7 +85,7 @@ test('the server only equips the boombox for allowed players', () => {
 
 test('other players cannot start music even if their equipped slot is forged', () => {
   const a = arena();
-  const player = a.add('Bustus');
+  const player = a.add('Visitor');
   a.tick(10);
   player.equipped = BOOMBOX_SLOT;
   a.combat.command(player, {op: 'boombox', action: 'play', song: 'jersey-nova'});
@@ -100,7 +103,7 @@ test('an allowed player must hold the boombox to play songs', () => {
 
 test('playing, looping, and stopping songs is reflected in the public status', () => {
   const a = arena();
-  const player = a.add('Gnarpy');
+  const player = a.add('Bustus');
   a.tick(10);
   a.combat.command(player, {op: 'equip', slot: BOOMBOX_SLOT});
   a.tick(20);

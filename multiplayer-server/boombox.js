@@ -1,6 +1,6 @@
 export const BOOMBOX_SLOT = 11;
 
-const owners = new Set(['gnarpy', 'bob']);
+const owners = new Set(['gnarpy', 'bob', 'bustus']);
 
 export function canUseBoombox(username) {
   return typeof username === 'string' && owners.has(username.trim().toLowerCase());

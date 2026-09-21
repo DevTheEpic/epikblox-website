@@ -416,12 +416,6 @@ export class Physics {
       this.time+=DT;
       for(const a of this.players.values()) {
         if(a.proxy||a.dead)continue;
-        if(a.motionHold){
-          a.body.setTranslation(a.motionHold.position,true);a.body.setNextKinematicTranslation(a.motionHold.position);
-          a.body.setRotation(a.motionHold.rotation,true);a.body.setNextKinematicRotation(a.motionHold.rotation);
-          a.vy=0;a.speed=0;a.velocity={x:0,y:0,z:0};a.launch={x:0,z:0};a.state='Idle';
-          continue;
-        }
         const wasGrounded=a.grounded;
         const input=a.input;
         const support=wasGrounded&&!a.stepTarget&&this.support(a);
