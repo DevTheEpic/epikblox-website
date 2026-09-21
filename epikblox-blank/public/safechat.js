@@ -110,6 +110,12 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   log.id = 'epik-chat-log';
   log.setAttribute('role','log');
   log.setAttribute('aria-live','polite');
+  const placeLog = () => {
+    if (menu.hidden) log.style.removeProperty('--epik-chat-menu-bottom');
+    else log.style.setProperty('--epik-chat-menu-bottom',Math.round(menu.getBoundingClientRect().bottom)+'px');
+  };
+  const menuObserver = new ResizeObserver(placeLog);
+  menuObserver.observe(menu);
   const trail = [], bubbles = new Map(), entries = [];
   const point = camera.position.clone();
   let socket = null, cooldown = 0, disposed = false, mode='typed', notice='', noticeUntil=0, pending=null;
@@ -255,6 +261,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     controller.abort();
     socket?.removeEventListener('message',receive);
     for (const bubble of bubbles.values()) bubble.element.remove();
+    menuObserver.disconnect();
     root.remove(); log.remove(); style.remove();
   }
   addEventListener('pagehide',dispose,options);

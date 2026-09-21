@@ -63,11 +63,7 @@
     }
 
     #epik-chat-log {
-      top:64px!important;
-    }
-
-    body:has(#epik-chat-menu:not([hidden])) #epik-chat-log {
-      display:none;
+      top:calc(var(--epik-chat-menu-bottom,56px) + 8px)!important;
     }
 
     @media(max-width:500px),(max-height:500px) {
