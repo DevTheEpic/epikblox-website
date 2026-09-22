@@ -13,8 +13,6 @@
 }
 #brick-news-stuff {
   position: relative;
-  border: 1px solid #000;
-  background-color: #ccc;
 }
 #brick-news {
   position: sticky;
