@@ -8,7 +8,7 @@ import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=5';
 import {createDancePlayback} from './dance-playback.js?v=1';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=5';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=6';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
@@ -552,7 +552,7 @@ async function main() {
     sendTool({op:'use',aim:aimDirection.toArray(),muzzle,target:target.toArray()});
   }
   const hasBoombox=canUseBoombox(user.username);
-  const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox});
+  const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const hud=createClassicHUD({allowedTools:hasBoombox?[...game.tools,BOOMBOX_SLOT]:game.tools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
   const removeTapControls=attachTapControls(canvas,fire);
   function updateStatus(actor,data) {
@@ -1197,7 +1197,7 @@ async function main() {
     }
   });
 
-  import('/safechat.js?v=9')
+  import('/safechat.js?v=10')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

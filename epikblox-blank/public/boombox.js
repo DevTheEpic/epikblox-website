@@ -10,8 +10,13 @@ export const canUseBoombox = name =>
   typeof name === 'string' && OWNERS.includes(name.trim().toLowerCase());
 
 export const SONGS = Object.freeze([
-  {id: 'jersey-nova', title: 'Jersey Nova', note: 'REGRETEVATOR OST', url: '/secret-button/regretevator-ost.mp3'},
+  {id: 'town-talk-remastered', title: 'Town Talk Remastered', note: '', url: null},
+  {id: 'prima-bossa-nova', title: 'Prima Bossa Nova', note: '', url: null},
+  {id: 'lazy-sunday', title: 'Lazy Sunday', note: '', url: null},
   {id: 'cipher', title: 'Cipher', note: 'Kevin MacLeod', url: '/assets/boombox/cipher.mp3'},
+  {id: 'waltzing-flutes', title: 'Waltzing Flutes', note: '', url: null},
+  {id: 'forgive-me-slowed', title: 'Forgive Me (slowed)', note: '', url: null},
+  {id: 'jersey-nova', title: 'Jersey Nova', note: 'REGRETEVATOR OST', url: '/secret-button/regretevator-ost.mp3'},
   {id: 'raining-tacos', title: "It's Raining Tacos", note: '', url: '/assets/boombox/its-raining-tacos.mp3'}
 ]);
 
@@ -36,13 +41,19 @@ function saveVolume(value) {
   }
 }
 
-function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
+function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop}) {
   const style = document.createElement('style');
   style.textContent = `
     #boombox-panel{position:fixed;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);z-index:9;width:214px;max-height:calc(100dvh - 190px);overflow:auto;box-sizing:border-box;background:#3338;border:2px solid #333;color:#fff;font:14px EpikFont,Arial,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
     #boombox-panel [hidden],#boombox-panel[hidden]{display:none!important}
     #boombox-panel header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;background:#f5cd30;color:#111;font-size:15px}
-    #boombox-panel .boombox-songs{display:flex;flex-direction:column;gap:3px;padding:6px;max-height:min(240px,35dvh);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+    #boombox-panel .boombox-songs{display:flex;flex-direction:column;gap:3px;padding:6px;max-height:min(220px,35dvh);overflow-y:scroll;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:#ccc #333;touch-action:pan-y}
+    #boombox-panel .boombox-songs>button{flex:0 0 auto;min-height:44px;overflow-wrap:anywhere}
+    #boombox-panel .boombox-songs::-webkit-scrollbar{width:12px}
+    #boombox-panel .boombox-songs::-webkit-scrollbar-track{background:#333}
+    #boombox-panel .boombox-songs::-webkit-scrollbar-thumb{background:#ccc;border:2px solid #333;border-radius:4px}
+    #boombox-panel .boombox-songs>button:disabled{color:#ddd;background:#333b;cursor:default}
+    #boombox-panel .boombox-scroll-hint{margin:0;padding:4px 8px;font-size:11px}
     #boombox-panel button{font:inherit;color:#fff;background:#8887;border:2px solid transparent;padding:6px 8px;cursor:pointer;text-align:left;touch-action:manipulation}
     #boombox-panel button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
     #boombox-panel .boombox-collapse{padding:2px 8px;color:#111;border-color:#555;background:#eee}
@@ -73,6 +84,11 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
   list.id = 'boombox-songs';
   list.setAttribute('aria-label','Songs');
   list.tabIndex = 0;
+  const hint = document.createElement('p');
+  hint.className = 'boombox-scroll-hint';
+  hint.id = 'boombox-scroll-hint';
+  hint.textContent = 'Scroll or swipe to browse songs';
+  list.setAttribute('aria-describedby',hint.id);
   const collapse = document.createElement('button');
   collapse.type = 'button';
   collapse.className = 'boombox-collapse';
@@ -90,16 +106,17 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
     button.type = 'button';
     button.dataset.song = song.id;
     button.setAttribute('aria-pressed', 'false');
+    button.disabled = !song.url;
 
     const title = document.createElement('span');
     title.className = 'boombox-title';
     title.textContent = song.title;
     button.append(title);
 
-    if (song.note) {
+    if (song.note || !song.url) {
       const note = document.createElement('span');
       note.className = 'boombox-note';
-      note.textContent = song.note;
+      note.textContent = song.url ? song.note : 'Audio needed';
       button.append(note);
     }
 
@@ -156,12 +173,12 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
   musicCredit.textContent='Music credits';musicCredit.style.color='inherit';
   credit.append(document.createElement('br'),musicCredit);
 
-  root.append(header, list, controls, levels, now, credit);
+  root.append(header, hint, list, controls, levels, now, credit);
   document.body.append(root);
 
   let looping = loop;
   let level = volume;
-  let painted = '';
+  let painted = null;
 
   function paintControls() {
     repeat.textContent = 'Loop: ' + (looping ? 'On' : 'Off');
@@ -179,18 +196,20 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
     }
 
     const song = info ? SONGS.find(item => item.id === info.song) : null;
-    now.textContent = song ? 'Now playing: ' + song.title : 'Nothing playing';
+    now.textContent = song?.url ? 'Now playing: ' + song.title : song ? 'Audio needed: ' + song.title : 'Nothing playing';
   }
 
-  root.addEventListener('mousedown', event => event.preventDefault());
-  root.addEventListener('pointerdown', event => event.stopPropagation());
+  root.addEventListener('pointerdown', event => { resetInput(); event.stopPropagation(); });
+  root.addEventListener('wheel', event => event.stopPropagation(), {passive:true});
+  root.addEventListener('keydown', event => event.stopPropagation());
 
   root.addEventListener('click', event => {
     const button = event.target.closest('button');
-    if (!button) return;
+    if (!button || button.disabled) return;
 
     if (button.dataset.action === 'collapse') {
       list.hidden = !list.hidden;
+      hint.hidden = list.hidden;
       collapse.setAttribute('aria-expanded',String(!list.hidden));
       collapse.setAttribute('aria-label',list.hidden?'Expand song list':'Minimize song list');
       collapse.textContent = list.hidden ? '+' : '−';
@@ -234,7 +253,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
   };
 }
 
-export function createBoombox({listener, sendTool, local, enabled}) {
+export function createBoombox({listener, sendTool, local, enabled, resetInput=()=>{}}) {
   const states = new Map();
   const waiting = new Set();
   let template = null;
@@ -370,7 +389,7 @@ export function createBoombox({listener, sendTool, local, enabled}) {
 
     stopAudio(state);
     const song = SONGS.find(item => item.id === info.song);
-    if (song) startAudio(state, song, info);
+    if (song?.url) startAudio(state, song, info);
   }
 
   function attach(state) {
@@ -391,6 +410,7 @@ export function createBoombox({listener, sendTool, local, enabled}) {
   const panel = enabled ? createPanel({
     volume,
     loop: true,
+    resetInput,
     onSong: id => {
       if (localInfo?.song === id) sendTool({op: 'boombox', action: 'stop'});
       else sendTool({op: 'boombox', action: 'play', song: id, loop: panel.looping});
