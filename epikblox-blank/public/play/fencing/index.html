@@ -47,40 +47,6 @@
       height:var(--size);
     }
 
-    #epik-chat {
-      left:max(12px,env(safe-area-inset-left))!important;
-      top:max(12px,env(safe-area-inset-top))!important;
-      bottom:auto!important;
-    }
-
-    #epik-chat-menu {
-      top:200px!important;
-      bottom:auto!important;
-    }
-
-    #epik-chat-list {
-      max-height:min(45dvh,350px)!important;
-    }
-
-    #epik-chat-log {
-      top:64px!important;
-      bottom:var(--epik-chat-log-bottom,auto)!important;
-      display:flex;
-      flex-direction:column;
-      justify-content:flex-end;
-      overflow:hidden;
-    }
-
-    @media(max-height:600px) {
-      #epik-chat-menu {
-        top:50px!important;
-      }
-
-      body:has(#epik-chat-menu:not([hidden])) #epik-chat-log {
-        display:none;
-      }
-    }
-
     @media(max-width:500px),(max-height:500px) {
       #mobile-controls {
         --size:120px!important;
@@ -111,7 +77,7 @@
     </div>
   </section>
   <a id="leave" href="/games">Leave</a>
-  <script type="module" src="/join-game.js?v=6"></script>
+  <script type="module" src="/join-game.js?v=7"></script>
 </body>
 </html>
 

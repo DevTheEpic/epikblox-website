@@ -7,7 +7,8 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,zoomDistance,createCrosshair} from '
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=5';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=4';
+import {createDancePlayback} from './dance-playback.js?v=1';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=5';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
@@ -194,12 +195,14 @@ async function main() {
   }
 
   loading?.stage('Loading character...');
-  const [avatarFile,skyImage]=await Promise.all([
+  const [avatarFile,skyImage,danceFile]=await Promise.all([
     new GLTFLoader().loadAsync('/src/Avatar-2008.glb'),
-    new T.ImageLoader().loadAsync('/src/Plain%20Sky.png')
+    new T.ImageLoader().loadAsync('/src/Plain%20Sky.png'),
+    loadJSON('/assets/animations/r6-dances.json?v=1')
   ]);
 
 
+  const danceClips=danceFile.clips.map(c=>T.AnimationClip.parse(c));
   const skySize=Math.round(skyImage.width/4);
   const middle=Math.floor((skyImage.height-skySize)/2);
 
@@ -316,14 +319,14 @@ async function main() {
     const mixer=new T.AnimationMixer(model);
 
     const actions={};
-    for(const clip of avatarFile.animations) {
+    for(const clip of [...avatarFile.animations,...danceClips]) {
       if(clip.name==='Sit')continue;
       const tool=clip.name.startsWith('Tool');
       const variations=tool?[[clip.name,clip.tracks.filter(t=>t.name.includes('RightShoulder'))]]:
         [[clip.name,clip.tracks],[clip.name+'Armed',clip.tracks.filter(t=>!t.name.includes('RightShoulder'))]];
       for(const [name,tracks] of variations) {
         const action=mixer.clipAction(new T.AnimationClip(name,clip.duration,tracks));
-        const looping=['Idle','Walk','Climb','ToolHold'].includes(clip.name);
+        const looping=clip.name.startsWith('Dance')||['Idle','Walk','Climb','ToolHold'].includes(clip.name);
         action.setLoop(looping?T.LoopRepeat:T.LoopOnce,looping?Infinity:1);
         action.clampWhenFinished=!looping;actions[name]=action;
       }
@@ -353,7 +356,9 @@ async function main() {
 
       setState(state) {
         if(this.dead)return;
-        const next=actions[state+(this.equipped?'Armed':'')]||actions.Idle;
+        this.state=state;
+        const pose=this.dancePlayback?.state(state)||state;
+        const next=actions[pose+(this.equipped?'Armed':'')]||actions.Idle;
         if(!next||this.action===next)return;
 
         if(this.action)this.action.stop();
@@ -364,7 +369,7 @@ async function main() {
           .play();
 
         this.action=next;
-        this.state=state;
+        this.dancePlayback?.start(next);
       },
 
       setEquipment(slot) {
@@ -398,6 +403,7 @@ async function main() {
       if(event.action!==actor.toolAction||!actor.equipped||actor.dead)return;
       actor.toolAction.stop();actor.toolAction=actions.ToolHold;actor.toolAction?.reset().play();
     });
+    actor.dancePlayback=createDancePlayback(actor);
     actor.setState('Idle');
     scene.add(root);
     return actor;
@@ -472,7 +478,7 @@ async function main() {
   const stickInput=new T.Vector2();
   const direction=new T.Vector3();
 
-  let adminPanel=null;
+  let adminPanel=null,accountPaused=false;
   let jumpRequested=false;
   let walkTarget=null,walkBlocked=0,reloadUntil=0;
 
@@ -520,7 +526,7 @@ async function main() {
   let worldEpoch=0,clockHour=14;
   const roster=new Map();
   function sendTool(message) {
-    if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'tool',...message}));
+    if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'tool',...message}));
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
@@ -528,7 +534,7 @@ async function main() {
     'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'default';};
   controls.addEventListener('end',cursor);
   function fire(event) {
-    if(local.dead||!joined)return;
+    if(local.dead||!joined||accountPaused)return;
     if(lockedFirstPerson())aimPoint.set(0,0);
     else aimPoint.set((event.clientX/innerWidth)*2-1,1-(event.clientY/innerHeight)*2);
     aimRay.setFromCamera(aimPoint,camera);
@@ -552,6 +558,7 @@ async function main() {
   function updateStatus(actor,data) {
     if(actor.dead&&!data.dead){actor.action=null;actor.state='';}
     actor.dead=!!data.dead;actor.nameColor=data.nameColor;
+    actor.dancePlayback.sync(data.emote);
     extras.status(actor,data);
     actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);
     actor.root.visible=!actor.dead;
@@ -565,10 +572,16 @@ async function main() {
       }
     }
     roster.set(data.id,data);hud.players([...roster.values()]);
+    if(actor===local&&accountPaused!==!!data.accountPaused){
+      accountPaused=!!data.accountPaused;mine.proxy=accountPaused;resetInput();pending=[];history.clear();
+      if(accountPaused)loading?.stage('Account checks are temporarily unavailable. Waiting to resume...');
+      else if(joined)loading?.ready();
+    }
     if(actor===local) {physics.setDead(mine,actor.dead);hud.status(data);reloadUntil=performance.now()+1000*(data.reload||0);}
     else {const proxy=physics.players.get(data.id);if(proxy)physics.setDead(proxy,actor.dead);}
   }
   function worldState(data,initial=false) {
+    if(initial){local.dancePlayback.clear();for(const actor of remotes.values())actor.dancePlayback.clear();}
     if(typeof data.hint==='string'){hint.textContent=data.hint;hint.style.display=data.hint?'block':'none';}
     if(Number.isFinite(data.clockHour))clockHour=data.clockHour;
     if(initial||data.epoch!==undefined&&data.epoch!==worldEpoch) {
@@ -707,7 +720,7 @@ async function main() {
       if(stopped||!joined||!samplingAllowed||socket!==connection){disposeViewBasis(basis);return;}
       sampling=createViewProfile({basis,scene,camera,physics,mine,local,
         connected:()=>joined&&socket?.readyState===WebSocket.OPEN,
-        send:message=>{if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify(message));}
+        send:message=>{if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify(message));}
       });
     }).catch(error=>console.warn('Render profile unavailable:',error.message)).finally(()=>{
       samplingLoad=null;
@@ -787,7 +800,7 @@ async function main() {
             if(samplingAllowed)prepareSampling();
             if(data.admin===true&&!adminPanel) {
               adminPanel=createAdminPanel({send:message=>{
-                if(joined&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
+                if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
               }});
             } else if(data.admin!==true&&adminPanel) {
               adminPanel.destroy();
@@ -1011,6 +1024,8 @@ async function main() {
         d:adminPanel?.keys.down===true
       };
 
+      if(inputFrame.j||Math.hypot(inputFrame.x,inputFrame.z)>.05)local.dancePlayback.cancel();
+      if(accountPaused){inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
       jumpRequested=false;
       physics.input(mine,inputFrame);
       physics.step();
@@ -1020,7 +1035,7 @@ async function main() {
         else if(sound.id==='local')playSound(local,sound.name);
       }
 
-      if(joined) {
+      if(joined&&!accountPaused) {
         pending.push(inputFrame);
         history.set(
           sequence,new T.Vector3().copy(body.translation())
@@ -1182,13 +1197,14 @@ async function main() {
     }
   });
 
-  import('/safechat.js?v=8')
+  import('/safechat.js?v=9')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,
       getSelfId:()=>selfId,
       getActor:id=>id===selfId?local:remotes.get(id),
-      resetInput
+      resetInput,
+      blocked:()=>accountPaused
     }))
     .then(chat=>{
       safeChat=chat;

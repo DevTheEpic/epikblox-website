@@ -18,15 +18,15 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const options = {signal:controller.signal};
   const style = document.createElement('style');
   style.textContent = `
-    #epik-chat{position:fixed;left:16px;bottom:18px;z-index:20;font:16px Arial,sans-serif}
+    #epik-chat{--chat-width:min(310px,44vw);position:fixed;left:14px;top:60px;z-index:20;font:16px Arial,sans-serif}
     #epik-chat button{font:inherit;color:#111;background:#fff;border:2px solid #333;cursor:pointer;min-height:40px}
     #epik-chat button:hover{background:#d9eafa}
     #epik-chat button:focus-visible{outline:3px solid #2472ad;outline-offset:1px}
     #epik-chat button:disabled{color:#777;cursor:default;background:#eee}
-    #epik-chat #epik-chat-toggle{padding:0;width:44px;height:40px;border:0;background:transparent url('/assets/2008/Chat.png') center/32px 23px no-repeat}
+    #epik-chat #epik-chat-toggle{position:fixed;left:14px;top:12px;padding:0;width:44px;height:40px;border:0;background:transparent url('/assets/2008/Chat.png') center/32px 23px no-repeat}
     #epik-chat #epik-chat-toggle:hover{background-image:url('/assets/2008/Chat_ovr.png')}
     #epik-chat #epik-chat-toggle:active{background-image:url('/assets/2008/Chat_dn.png')}
-    #epik-chat-menu{position:absolute;left:0;bottom:50px;width:310px;max-width:calc(100vw - 32px);background:#eee;border:2px solid #222;box-shadow:3px 3px #0004}
+    #epik-chat-menu{position:relative;width:var(--chat-width);box-sizing:border-box;max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain;background:#eee;border:2px solid #222;box-shadow:3px 3px #0004}
     #epik-chat-menu[hidden]{display:none}
     #epik-chat [hidden]{display:none!important}
     #epik-chat-tabs{display:flex;padding:5px 5px 0;gap:5px}
@@ -45,11 +45,13 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     .epik-chat-row .epik-chat-send{flex:1;text-align:left;padding:7px 9px}
     .epik-chat-row .epik-chat-open{width:42px;flex:none}
     #epik-chat-status{display:block;padding:7px 9px;font-size:13px}
-    #epik-chat-log{position:fixed;top:60px;left:14px;max-width:min(330px,calc(100vw - 130px));z-index:15;pointer-events:none;font:15px EpikFont,Arial,sans-serif}
+    #epik-chat-log{position:fixed;top:60px;left:14px;width:min(330px,calc(100vw - 130px));max-height:min(46dvh,360px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;z-index:15;font:15px EpikFont,Arial,sans-serif}
+    #epik-chat-log:empty{display:none}
+    #epik-chat[data-open="true"] #epik-chat-log{left:calc(24px + var(--chat-width));width:min(330px,calc(100vw - var(--chat-width) - 38px))}
     #epik-chat-log div{background:#ffffffdc;margin-bottom:4px;padding:5px 8px;overflow-wrap:anywhere}
     .epik-chat-bubble{position:fixed;left:0;top:0;max-width:220px;padding:9px 13px;background:white;color:black;border:2px solid #333;border-radius:12px;font:16px Arial,sans-serif;text-align:center;overflow-wrap:anywhere;pointer-events:none;z-index:12;transform:translate(-50%,-100%)}
     .epik-chat-bubble:after{content:'';position:absolute;left:50%;bottom:-8px;width:12px;height:12px;background:white;border-right:2px solid #333;border-bottom:2px solid #333;transform:translateX(-50%) rotate(45deg)}
-    @media(any-pointer:coarse){#epik-chat{bottom:165px}#epik-chat-list{max-height:calc(100dvh - 290px)}}
+    @media(max-width:600px){#epik-chat{font-size:14px}#epik-chat-heading{gap:4px;padding:4px}#epik-chat-tabs{gap:3px;padding:3px}#epik-chat-compose{padding:5px}#epik-chat-log{font-size:14px}}
   `;
   document.head.append(style);
   function element(tag,parent,text) {
@@ -66,7 +68,6 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   }
   const root = element('div',document.body);
   root.id = 'epik-chat';
-  if (navigator.maxTouchPoints > 0) root.style.bottom = '165px';
   const toggle = button(root,'Chat',() => menu.hidden ? open(mode) : close());
   toggle.id = 'epik-chat-toggle';
   toggle.setAttribute('aria-label','Chat and Safe Chat');
@@ -106,17 +107,12 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const status = element('small',menu);
   status.id = 'epik-chat-status';
   status.setAttribute('role','status');
-  const log = element('div',document.body);
+  const log = element('div',root);
   log.id = 'epik-chat-log';
   log.setAttribute('role','log');
   log.setAttribute('aria-live','polite');
-  const placeLog = () => {
-    if (menu.hidden) log.style.removeProperty('--epik-chat-log-bottom');
-    else log.style.setProperty('--epik-chat-log-bottom',Math.round(innerHeight-menu.getBoundingClientRect().top+8)+'px');
-  };
-  const menuObserver = new ResizeObserver(placeLog);
-  menuObserver.observe(menu);
-  addEventListener('resize',placeLog,options);
+  log.setAttribute('aria-label','Chat from the last 3 minutes');
+  log.tabIndex = 0;
   const trail = [], bubbles = new Map(), entries = [];
   const point = camera.position.clone();
   let socket = null, cooldown = 0, disposed = false, mode='typed', notice='', noticeUntil=0, pending=null;
@@ -124,11 +120,12 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     if(blocked())return;
     resetInput();
     if(document.pointerLockElement)document.exitPointerLock?.();
-    mode=next;menu.hidden=false;toggle.setAttribute('aria-expanded','true');show();
+    mode=next;menu.hidden=false;root.dataset.open='true';toggle.setAttribute('aria-expanded','true');show();
     if(focus&&mode==='typed')input.focus();
   }
   function close() {
     menu.hidden = true;
+    root.dataset.open='false';
     toggle.setAttribute('aria-expanded','false');
   }
   function show() {
@@ -188,6 +185,10 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
       if(typeof data.message==='string'&&data.message.length<=200){pending=null;notice=data.message;noticeUntil=performance.now()+6000;updateAvailability();}
       return;
     }
+    if(data?.type==='chat-command'&&data.command==='dance'){
+      if(pending&&input.value===pending.raw){input.value='';counter.textContent='0 / 160';}
+      pending=null;notice='Dancing. Move or jump to stop.';noticeUntil=performance.now()+4000;updateAvailability();close();return;
+    }
     const text=data?.type==='safechat'?phrases.get(data.phrase):data?.type==='chat'?data.text:null;
     if(typeof text!=='string'||!text.length||text.length>160||typeof data.id!=='string'||typeof data.name!=='string'||data.name.length>40||!getActor(data.id))return;
     if(data.type==='chat'&&data.id===getSelfId()){
@@ -208,11 +209,12 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     }
     bubble.element.textContent = text;
     bubble.expires = now+6000;
+    const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
     const line = element('div',log);
     const name = element('span',line,data.name+': ');name.style.color=getActor(data.id)?.nameColor||playerColor(data.name);name.style.textShadow='1px 1px #222';
     element('span',line,text);
-    entries.push({element:line,expires:now+12000});
-    while (entries.length > 5) entries.shift().element.remove();
+    entries.push({element:line,expires:now+180000});
+    if(atBottom)log.scrollTop=log.scrollHeight;
   }
   function update() {
     if (disposed) return;
@@ -262,7 +264,6 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     controller.abort();
     socket?.removeEventListener('message',receive);
     for (const bubble of bubbles.values()) bubble.element.remove();
-    menuObserver.disconnect();
     root.remove(); log.remove(); style.remove();
   }
   addEventListener('pagehide',dispose,options);

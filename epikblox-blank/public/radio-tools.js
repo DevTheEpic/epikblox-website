@@ -5,9 +5,9 @@ export function createRadioHolder(actor,template){
  const track=actor.actions.ToolHold?.getClip().tracks.find(t=>t.name==='RightShoulder.quaternion');
  if(!bone||!track)return null;
  const holder=new T.Group();holder.name='Boombox';holder.userData.gameTool=true;
- holder.position.set(-.5,-1.5,-.5);
+ holder.position.set(-.5,-.5,1.64);
  holder.quaternion.fromArray(track.values).invert().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2));
- holder.scale.setScalar(2.6);holder.add(template.clone(true));bone.add(holder);
+ holder.scale.setScalar(2);holder.add(template.clone(true));bone.add(holder);
  return holder;
 }
 

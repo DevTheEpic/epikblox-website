@@ -81,7 +81,7 @@ export class Combat {
   }
 
   command(player,data) {
-    if(player.dead)return;
+    if(player.dead||player.accountPaused)return;
     if(data.op==='reset'){this.kill(player);return;}
     if(data.op==='equip') {
       const boomboxAllowed=data.slot===BOOMBOX_SLOT&&canUseBoombox(player.name);
@@ -161,7 +161,7 @@ export class Combat {
   projectileState(p) {return {id:p.id,owner:p.owner,kind:p.kind,p:p.p,v:p.v,...(p.color?{color:p.color}:{})};}
 
   damage(player,amount,source,impulse=[0,0,0]) {
-    if(player.dead||this.time<player.protectedUntil)return false;
+    if(player.dead||player.accountPaused||this.time<player.protectedUntil)return false;
     player.health=Math.max(0,player.health-amount);
     player.hurtAt=this.time;
     if(player.health===0)this.kill(player,source,impulse);
@@ -169,7 +169,7 @@ export class Combat {
   }
 
   kill(player,source=null,impulse=[0,0,0]) {
-    if(player.dead)return;
+    if(player.dead||player.accountPaused)return;
     player.dead=true;player.health=0;player.wipeouts++;player.boombox=null;
     player.respawnAt=this.time+5;
     const killer=this.players.get(source);

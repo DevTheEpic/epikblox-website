@@ -21,11 +21,14 @@ test('the uploaded radio loads with its speakers, handle and both embedded textu
  assert.equal(images.size,2);const bounds=new T.Box3().setFromObject(scene);assert(Math.abs(bounds.getSize(new T.Vector3()).x-1)<.0001);
  const bar=new T.Box3().setFromObject(scene.getObjectByName('HandleJuke'));assert(bar.containsPoint(new T.Vector3()),'the pivot sits in the handle bar');
 });
-test('the handle meets the hand and faces outward while the GLB hold animation owns the arm',async()=>{
+test('the radio sits above and centered on the arm while the GLB hold animation owns the arm',async()=>{
  const actor=await avatar(),{scene}=await glb('../epikblox-blank/public/assets/boombox/music-radio.glb'),bone=actor.model.getObjectByName('RightShoulder'),before=bone.quaternion.clone();
  const holder=createRadioHolder(actor,scene);actor.model.updateMatrixWorld(true);
  assert(bone.quaternion.equals(before),'attaching the radio must not pose the bone');
- const arm=new T.Box3().setFromObject(actor.model.getObjectByName('Right_Arm'),true),grip=holder.getWorldPosition(new T.Vector3());assert(arm.clone().expandByScalar(.015).containsPoint(grip));assert(Math.abs(grip.y-arm.min.y)<.015,'palm sits on the top bar');assert(Math.abs(grip.z-arm.max.z)<.015,'handle is at the end of the arm');
+ const arm=new T.Box3().setFromObject(actor.model.getObjectByName('Right_Arm'),true),radio=new T.Box3().setFromObject(holder);
+ assert(radio.min.y>=arm.max.y-.01&&radio.min.y<arm.max.y+.08,'radio rests on top of the arm');
+ assert(Math.abs(radio.getCenter(new T.Vector3()).x-arm.getCenter(new T.Vector3()).x)<.03,'centered across the arm');
+ assert(radio.min.z>=arm.min.z-.05&&radio.max.z<=arm.max.z+.05,'body stays within the arm length');
  assert(new T.Vector3(0,0,-1).transformDirection(holder.matrixWorld).x<-.999,'speakers face away from the right side of the torso');assert(new T.Vector3(0,1,0).transformDirection(holder.matrixWorld).y>.999,'radio stays upright');
  for(const dt of [.1,.5,1.2]){actor.mixer.update(dt);actor.model.updateMatrixWorld(true);assert(bone.quaternion.angleTo(before)<.0001);}
  holder.removeFromParent();assert(bone.quaternion.angleTo(before)<.0001);

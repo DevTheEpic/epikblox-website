@@ -1,29 +1,73 @@
 import {signModerationRequest} from './moderation-auth.js';
-export function createModerationGate({origin,secret,fetchStatus=fetch,players,onRemove,now=Date.now}) {
- let checking=false;
- const diagnostics={lastSuccess:0,lastFailure:null,requests:0};
- async function lookup(ids){
-  const body=JSON.stringify({ids});diagnostics.requests++;
-  try {
-  const response=await fetchStatus(new URL('/api/internal/moderation',origin),{method:'POST',headers:await signModerationRequest(secret,body,'status'),body,redirect:'error',signal:AbortSignal.timeout(12000)});
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();if(!Array.isArray(data.accounts))throw new Error('Invalid moderation response');
-  diagnostics.lastSuccess=now();diagnostics.lastFailure=null;
-  return new Map(data.accounts.map(account=>[account.id,account]));
-  }catch(error){diagnostics.lastFailure=/^HTTP [0-9]{3}$/.test(error.message)?error.message:error.name;throw error;}
- }
- return {
-  diagnostics,
-  async join(identity){const account=(await lookup([identity.id])).get(identity.id);if(!account||account.banned)return 'banned';return account.version===(identity.authVersion||0)?null:'revoked';},
-  async refresh(){
-   if(checking)return;const active=[...players.values()];if(!active.length)return;
-   checking=true;
-   try{
-    const accounts=await lookup(active.map(player=>player.id));
-    for(const player of active){if(players.get(player.id)!==player)continue;const account=accounts.get(player.id);if(!account||account.banned)onRemove(player,'banned');else if(account.version!==(player.authVersion||0))onRemove(player,'revoked');else player.moderationChecked=now();}
-   }catch{for(const player of active)if(now()-(player.moderationChecked||0)>60000&&players.get(player.id)===player)onRemove(player,'unavailable');}
-   finally{checking=false;}
-  },
-  invalidate(ids,banned=false){for(const id of ids){const player=players.get(id);if(player)onRemove(player,banned?'banned':'revoked');}}
- };
+
+export function createModerationGate({origin,secret,fetchStatus=fetch,players,onRemove,onPause=()=>{},now=Date.now}) {
+  let checking=false;
+  const diagnostics={lastSuccess:0,lastFailure:null,requests:0,failures:0,paused:0};
+  async function lookup(ids){
+    const body=JSON.stringify({ids});
+    for(let attempt=0;attempt<2;attempt++){
+      diagnostics.requests++;
+      try{
+        const response=await fetchStatus(new URL('/api/internal/moderation',origin),{
+          method:'POST',headers:await signModerationRequest(secret,body,'status'),body,
+          redirect:'error',signal:AbortSignal.timeout(8000)
+        });
+        if(!response.ok){const error=new Error('HTTP '+response.status);error.retryable=response.status===429||response.status>=500;throw error;}
+        const data=await response.json();
+        if(!Array.isArray(data.accounts)||data.accounts.length!==ids.length)throw new Error('Invalid moderation response');
+        const accounts=new Map();
+        for(const account of data.accounts){
+          if(!account||!ids.includes(account.id)||accounts.has(account.id)||typeof account.banned!=='boolean'||!Number.isSafeInteger(account.version)||account.version<0)throw new Error('Invalid moderation response');
+          accounts.set(account.id,account);
+        }
+        diagnostics.lastSuccess=now();diagnostics.lastFailure=null;
+        return accounts;
+      }catch(error){
+        diagnostics.failures++;
+        diagnostics.lastFailure=/^HTTP [0-9]{3}$/.test(error.message)?error.message:error.name;
+        if(attempt||!(error.retryable||['TimeoutError','AbortError','TypeError'].includes(error.name)))throw error;
+      }
+    }
+  }
+  function pause(player,value){
+    if(Boolean(player.accountPaused)===value)return;
+    player.accountPaused=value;onPause(player,value);
+  }
+  return {
+    diagnostics,
+    async join(identity){
+      const account=(await lookup([identity.id])).get(identity.id);
+      if(!account||account.banned)return 'banned';
+      return account.version===(identity.authVersion||0)?null:'revoked';
+    },
+    async refresh(){
+      if(checking)return;
+      const active=[...players.values()];if(!active.length)return;
+      checking=true;
+      try{
+        const batches=[];
+        for(let i=0;i<active.length;i+=64)batches.push(active.slice(i,i+64));
+        await Promise.all(batches.map(async batch=>{
+          try{
+            const accounts=await lookup(batch.map(p=>p.id));
+            for(const player of batch){
+              if(players.get(player.id)!==player)continue;
+              const account=accounts.get(player.id);
+              if(!account||account.banned)onRemove(player,'banned');
+              else if(account.version!==(player.authVersion||0))onRemove(player,'revoked');
+              else{player.moderationChecked=now();pause(player,false);}
+            }
+          }catch{
+            for(const player of batch)if(players.get(player.id)===player&&now()-(player.moderationChecked||0)>60000)pause(player,true);
+          }
+        }));
+      }finally{
+        diagnostics.paused=[...players.values()].filter(p=>p.accountPaused).length;
+        checking=false;
+      }
+    },
+    invalidate(ids,banned=false){
+      for(const id of ids){const player=players.get(id);if(player)onRemove(player,banned?'banned':'revoked');}
+    }
+  };
 }

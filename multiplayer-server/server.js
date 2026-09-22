@@ -13,6 +13,7 @@ import R from '@dimforge/rapier3d-compat';
 import {Physics,STEP,VERSION} from './physics.js';
 import {handleSafeChat} from './safechat.js';
 import {handleChat} from './chat.js';
+import {emoteStatus,updateEmote} from './emotes.js';
 import {createFrameSync,PROFILE_VERSION} from './frame-sync.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
@@ -138,14 +139,21 @@ function publicPlayer(player) {
     name:player.name,
     colors:player.colors,
     material:player.material,
+    accountPaused:!!player.accountPaused,
     ...player.room.combat.status(player),
+    ...emoteStatus(player),
     ...player.room.physics.snapshot(player.actor)
   };
 }
 
 const frameSync=createFrameSync({send});
 const activity=createPlayerActivity({gameIds:[...rooms.keys()],players,isOpen:socket=>socket.readyState===WebSocket.OPEN});
-const moderation=createModerationGate({origin,secret,players,onRemove(player,reason){
+const moderation=createModerationGate({origin,secret,players,onPause(player,paused){
+  player.queue=[];player.held={x:0,z:0,j:false};player.consumedFrame=null;
+  player.actor.proxy=paused;player.actor.revision++;
+  player.room.physics.input(player.actor,player.held);
+  if(paused){player.equipped=0;player.boombox=null;player.grabbed=null;updateEmote(player);}
+},onRemove(player,reason){
   frameSync.detach(player,player.socket);
   players.delete(player.id);cooldownScales.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
   player.room.broadcast({type:'leave',id:player.id});
@@ -201,7 +209,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'view-profile-v9',
+          release:'social-v11',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -311,7 +319,7 @@ wss.on('connection',(socket,requirePortable)=>{
           combat.add(player);
         }
 
-        player.moderationChecked=Date.now();
+        player.moderationChecked=Date.now();player.accountPaused=false;player.actor.proxy=false;
         frameSync.register(player);
         if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
         players.set(player.id,player);
@@ -341,6 +349,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
       if(players.get(player.id)!==player||player.socket!==socket)return;
 
+      if(player.accountPaused)return;
       player.lastInput=now;
 
       if(data.type==='sample'){frameSync.handle(player,data);return;}
@@ -443,6 +452,7 @@ const tick=setInterval(()=>{
     physics.step();
     for(const player of room.players.values())acknowledgeInput(player);
     combat.tick();
+    for(const player of room.players.values())updateEmote(player);
 
     for(const sound of physics.events) {
       if(!['jump','fall'].includes(sound.name))continue;

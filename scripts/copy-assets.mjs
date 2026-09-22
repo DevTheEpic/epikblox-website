@@ -2,6 +2,7 @@ import {cp, mkdir, readdir, copyFile, readFile, writeFile, stat, rm} from 'node:
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {installSiteFooters} from './site-footer.mjs';
+import {installRadioAssets} from './radio-assets.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'dist');
@@ -79,3 +80,5 @@ if ((await stat(materials).catch(() => null))?.isDirectory()) {
 
 await installSiteFooters(output);
 
+
+await installRadioAssets(output);

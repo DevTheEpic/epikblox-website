@@ -87,10 +87,23 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
     assert.deepEqual(second.welcome.players.map(player=>player.id).sort(),['FixturePlayerOne','FixturePlayerTwo']);
     await waitFor(first,message=>message.type==='join'&&message.player.id==='FixturePlayerTwo');
 
+    await waitFor(first,m=>m.type==='world'&&m.players.some(p=>p.id==='FixturePlayerOne'&&p.state==='Idle'&&p.grounded));
+    first.socket.send(JSON.stringify({type:'chat',text:'/e dance',clip:'forged'}));
+    assert.equal((await waitFor(first,m=>m.type==='chat-command')).command,'dance');
+    const dancing=await waitFor(second,m=>m.type==='world'&&m.players.some(p=>p.id==='FixturePlayerOne'&&p.emote));
+    const emote=dancing.players.find(p=>p.id==='FixturePlayerOne').emote;
+    assert(Number.isSafeInteger(emote.clip)&&emote.n===1);
+    assert(!second.messages.some(m=>m.type==='chat'&&m.text==='/e dance'));
+    const viewer=await connect('DanceViewer');
+    assert.equal(viewer.welcome.players.find(p=>p.id==='FixturePlayerOne').emote.clip,emote.clip);
+    viewer.socket.close();await once(viewer.socket,'close');
+
     first.socket.send(JSON.stringify({type:'input',frames:[{n:1,x:1,z:0,j:false}]}));
     const world=await waitFor(second,message=>message.type==='world'&&
       message.players.some(player=>player.id==='FixturePlayerOne'&&player.ack===1));
     assert.equal(world.players.length,2);
+    assert.equal(world.players.find(p=>p.id==='FixturePlayerOne').emote,null,'movement cancels the dance for other players');
+    await new Promise(resolve=>setTimeout(resolve,1500));
 
     first.socket.send(JSON.stringify({type:'chat',text:'Hello friends!',name:'Bustus',id:'forged',admin:true}));
     const chat=await waitFor(second,message=>message.type==='chat');
