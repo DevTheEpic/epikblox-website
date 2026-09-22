@@ -110,6 +110,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
     #boombox-panel .boombox-volume button{flex:0 0 32px;padding:4px 0}
     #boombox-panel .boombox-volume output{min-width:42px;text-align:center}
     #boombox-panel .boombox-now{margin:0;padding:0 8px 8px;min-height:1.2em;font-size:12px;overflow-wrap:anywhere}
+    #boombox-panel .boombox-credit{margin:0;padding:0 8px 8px;font-size:11px;opacity:.7}
     @media(max-width:500px),(max-height:500px){#boombox-panel{top:64px;transform:none;width:172px;max-height:calc(100dvh - 220px);font-size:12px}}
   `;
   document.head.append(style);
@@ -189,7 +190,11 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
   now.className = 'boombox-now';
   now.setAttribute('role', 'status');
 
-  root.append(header, list, controls, levels, now);
+  const credit = document.createElement('p');
+  credit.className = 'boombox-credit';
+  credit.textContent = 'Thanks Doodley for the idea and the model';
+
+  root.append(header, list, controls, levels, now, credit);
   document.body.append(root);
 
   let looping = loop;
