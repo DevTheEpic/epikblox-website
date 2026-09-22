@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createRadioHolder,createRadioAudio} from './radio-tools.js?v=1';
 
 export const BOOMBOX_SLOT = 11;
 
@@ -13,60 +14,8 @@ export const SONGS = Object.freeze([
   {id: 'raining-tacos', title: "It's Raining Tacos", note: '', url: '/assets/boombox/its-raining-tacos.mp3'}
 ]);
 
-const MODEL_URL = '/assets/boombox/Music_Radio.fbx';
+const MODEL_URL = '/assets/boombox/music-radio.glb?v=1';
 const VOLUME_KEY = 'epikblox.boombox.volume';
-
-const AXIS_Y = new T.Vector3(0, 1, 0);
-const AXIS_Z = new T.Vector3(0, 0, 1);
-const ARM_RAISE = T.MathUtils.degToRad(118);
-const RAISED = new T.Quaternion().setFromAxisAngle(AXIS_Z, -ARM_RAISE);
-const HELD_AT = new T.Vector3(-2.35, 2.05, 0.45);
-const HELD_SIZE = 2.6;
-const FULL_VOLUME_RANGE = 15;
-const HEARING_RANGE = 110;
-
-function falloff(distance) {
-  if (distance <= FULL_VOLUME_RANGE) return 1;
-  if (distance >= HEARING_RANGE) return 0;
-  const t = (HEARING_RANGE - distance) / (HEARING_RANGE - FULL_VOLUME_RANGE);
-  return t * t;
-}
-
-function fallbackModel() {
-  const body = new T.MeshPhongMaterial({color: 0x161616});
-  const speaker = new T.MeshPhongMaterial({color: 0x4a4a4a});
-  const unit = new T.Group();
-  unit.name = 'BoomboxModel';
-
-  const box = new T.Mesh(new T.BoxGeometry(1, 0.44, 0.25), body);
-  unit.add(box);
-
-  for (const x of [-0.28, 0.28]) {
-    const cone = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 0.04, 16), speaker);
-    cone.rotation.x = Math.PI / 2;
-    cone.position.set(x, 0, -0.13);
-    unit.add(cone);
-  }
-
-  const handle = new T.Mesh(new T.BoxGeometry(0.5, 0.05, 0.06), body);
-  handle.position.y = 0.3;
-  unit.add(handle);
-
-  for (const x of [-0.22, 0.22]) {
-    const post = new T.Mesh(new T.BoxGeometry(0.05, 0.13, 0.06), body);
-    post.position.set(x, 0.26, 0);
-    unit.add(post);
-  }
-
-  unit.traverse(object => {
-    if (object.isMesh) {
-      object.castShadow = true;
-      object.receiveShadow = true;
-    }
-  });
-
-  return unit;
-}
 
 function readVolume() {
   try {
@@ -84,13 +33,6 @@ function saveVolume(value) {
   } catch {
     return;
   }
-}
-
-function placeHolder(holder, bone) {
-  const inverse = RAISED.clone().invert();
-  holder.position.copy(HELD_AT).sub(bone.position).applyQuaternion(inverse);
-  holder.quaternion.copy(inverse).multiply(new T.Quaternion().setFromAxisAngle(AXIS_Y, Math.PI));
-  holder.scale.setScalar(HELD_SIZE);
 }
 
 function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
@@ -267,53 +209,54 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
   };
 }
 
-export function createBoombox({sendTool, local, enabled}) {
+export function createBoombox({listener, sendTool, local, enabled}) {
   const states = new Map();
   const waiting = new Set();
   let template = null;
   let loading = null;
   let volume = readVolume();
   let localInfo = null;
+  let disposed = false;
 
   function ensureModel() {
     if (template) return Promise.resolve(template);
 
-    loading ??= new FBXLoader().loadAsync(MODEL_URL).then(prepare).catch(error => {
+    loading ??= new GLTFLoader().loadAsync(MODEL_URL).then(gltf=>prepare(gltf.scene)).catch(error => {
       console.warn('Boombox model could not load:', error.message);
-      template = fallbackModel();
-      return template;
+      loading = null;
+      return null;
     });
 
     return loading;
   }
 
-  function prepare(fbx) {
-    const box = new T.Box3().setFromObject(fbx);
-    const size = box.getSize(new T.Vector3());
-    const center = box.getCenter(new T.Vector3());
-    fbx.position.sub(center);
+  function disposeModel(model) {
+    const geometries = new Set(), materials = new Set(), textures = new Set();
+    model?.traverse(object => {
+      if (!object.isMesh) return;
+      geometries.add(object.geometry);
+      for (const material of [].concat(object.material)) {materials.add(material);if (material.map) textures.add(material.map);}
+    });
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
+    for (const texture of textures) {texture.image?.close?.();texture.dispose();}
+  }
 
-    fbx.traverse(object => {
+  function prepare(model) {
+    if (disposed) {disposeModel(model);return null;}
+    model.traverse(object => {
       if (!object.isMesh) return;
       object.castShadow = true;
       object.receiveShadow = true;
-
       for (const material of [].concat(object.material)) {
-        material.side = T.DoubleSide;
-
         if (material.map) {
           material.map.magFilter = T.NearestFilter;
           material.map.colorSpace = T.SRGBColorSpace;
         }
       }
     });
-
-    const unit = new T.Group();
-    unit.name = 'BoomboxModel';
-    unit.scale.setScalar(1 / size.x);
-    unit.add(fbx);
-    template = unit;
-    return unit;
+    template = model;
+    return model;
   }
 
   function seek(audio) {
@@ -339,14 +282,8 @@ export function createBoombox({sendTool, local, enabled}) {
     });
   }
 
-  function distanceTo(state) {
-    return state.actor === local ? 0 : state.actor.root.position.distanceTo(local.root.position);
-  }
-
   function applyVolume(state) {
-    const audio = state.audio;
-    if (!audio) return;
-    audio.element.volume = Math.min(1, Math.max(0, volume * falloff(distanceTo(state))));
+    state.audio?.source.setVolume(volume);
   }
 
   function retryWaiting() {
@@ -361,8 +298,10 @@ export function createBoombox({sendTool, local, enabled}) {
     element.preload = 'auto';
     element.loop = info.loop !== false;
     element.src = song.url;
+    const source = createRadioAudio(listener, element, volume);
+    state.holder.add(source);
 
-    const audio = {state, element, title: song.title, n: info.n, age: info.age || 0};
+    const audio = {state, element, source, title: song.title, n: info.n, age: info.age || 0};
     element.addEventListener('loadedmetadata', () => seek(audio), {once: true});
 
     element.addEventListener('error', () => {
@@ -382,6 +321,9 @@ export function createBoombox({sendTool, local, enabled}) {
     state.audio = null;
     waiting.delete(audio);
     audio.element.pause();
+    audio.source.disconnect();
+    audio.source.gain.disconnect();
+    audio.source.removeFromParent();
     audio.element.removeAttribute('src');
     audio.element.load();
   }
@@ -394,6 +336,8 @@ export function createBoombox({sendTool, local, enabled}) {
       return;
     }
 
+    if (!state.holder) return;
+
     if (state.audio && state.audio.n === info.n) {
       state.audio.element.loop = info.loop !== false;
       return;
@@ -405,18 +349,8 @@ export function createBoombox({sendTool, local, enabled}) {
   }
 
   function attach(state) {
-    const bone = state.actor.model.getObjectByName('RightShoulder');
-    if (!bone || !template) return;
-
-    const holder = new T.Group();
-    holder.name = 'Boombox';
-    holder.userData.gameTool = true;
-    holder.add(template.clone(true));
-    placeHolder(holder, bone);
-    bone.add(holder);
-
-    state.bone = bone;
-    state.holder = holder;
+    if (!template) return;
+    state.holder = createRadioHolder(state.actor, template);
     reconcile(state);
   }
 
@@ -455,6 +389,7 @@ export function createBoombox({sendTool, local, enabled}) {
 
   return {
     sync(actor, data) {
+      if (disposed) return;
       const holding = data.equipped === BOOMBOX_SLOT && !data.dead;
       let state = states.get(actor);
 
@@ -470,12 +405,15 @@ export function createBoombox({sendTool, local, enabled}) {
       }
 
       if (!state) {
-        state = {actor, bone: null, holder: null, audio: null, info: null, blend: 0};
+        state = {actor, holder: null, audio: null, info: null, loading: false, retryAt: 0};
         states.set(actor, state);
+      }
 
+      if (!state.holder && !state.loading && performance.now() >= state.retryAt) {
+        state.loading = true;
         ensureModel().then(model => {
-          if (model && states.get(actor) === state && !state.holder) attach(state);
-        });
+          if (model && !disposed && states.get(actor) === state && !state.holder) attach(state);
+        }).finally(() => {state.loading = false;state.retryAt = performance.now() + 5000;});
       }
 
       state.info = data.boombox || null;
@@ -484,15 +422,6 @@ export function createBoombox({sendTool, local, enabled}) {
       if (actor === local) {
         localInfo = state.info;
         panel?.show(localInfo);
-      }
-    },
-
-    update(dt) {
-      for (const state of states.values()) {
-        applyVolume(state);
-        if (!state.holder) continue;
-        state.blend = Math.min(1, state.blend + dt * 8);
-        state.bone.quaternion.slerp(RAISED, state.blend);
       }
     },
 
@@ -507,10 +436,14 @@ export function createBoombox({sendTool, local, enabled}) {
     },
 
     destroy() {
+      if (disposed) return;
+      disposed = true;
       for (const actor of [...states.keys()]) release(actor);
       removeEventListener('pointerdown', retryWaiting, {capture: true});
       removeEventListener('keydown', retryWaiting, {capture: true});
       panel?.destroy();
+      disposeModel(template);
+      template = null;
     }
   };
 }
