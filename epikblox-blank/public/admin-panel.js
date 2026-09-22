@@ -86,7 +86,7 @@ export function createAdminPanel({send}) {
   const actions=[
     pressable('Teleport to',()=>act('tp')),
     pressable('Bring',()=>act('bring')),
-    pressable('Fling',()=>act('fling'))
+    pressable('Fling',()=>act('fling')),
     pressable('KILL.',()=>act('kill'))
   ];
 
