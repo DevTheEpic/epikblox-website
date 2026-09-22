@@ -53,7 +53,6 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
     #boombox-panel .boombox-songs::-webkit-scrollbar-track{background:#333}
     #boombox-panel .boombox-songs::-webkit-scrollbar-thumb{background:#ccc;border:2px solid #333;border-radius:4px}
     #boombox-panel .boombox-songs>button:disabled{color:#ddd;background:#333b;cursor:default}
-    #boombox-panel .boombox-scroll-hint{margin:0;padding:4px 8px;font-size:11px}
     #boombox-panel button{font:inherit;color:#fff;background:#8887;border:2px solid transparent;padding:6px 8px;cursor:pointer;text-align:left;touch-action:manipulation}
     #boombox-panel button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
     #boombox-panel .boombox-collapse{padding:2px 8px;color:#111;border-color:#555;background:#eee}
@@ -84,11 +83,6 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
   list.id = 'boombox-songs';
   list.setAttribute('aria-label','Songs');
   list.tabIndex = 0;
-  const hint = document.createElement('p');
-  hint.className = 'boombox-scroll-hint';
-  hint.id = 'boombox-scroll-hint';
-  hint.textContent = 'Scroll or swipe to browse songs';
-  list.setAttribute('aria-describedby',hint.id);
   const collapse = document.createElement('button');
   collapse.type = 'button';
   collapse.className = 'boombox-collapse';
@@ -173,7 +167,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
   musicCredit.textContent='Music credits';musicCredit.style.color='inherit';
   credit.append(document.createElement('br'),musicCredit);
 
-  root.append(header, hint, list, controls, levels, now, credit);
+  root.append(header, list, controls, levels, now, credit);
   document.body.append(root);
 
   let looping = loop;
@@ -209,7 +203,6 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
 
     if (button.dataset.action === 'collapse') {
       list.hidden = !list.hidden;
-      hint.hidden = list.hidden;
       collapse.setAttribute('aria-expanded',String(!list.hidden));
       collapse.setAttribute('aria-label',list.hidden?'Expand song list':'Minimize song list');
       collapse.textContent = list.hidden ? '+' : '−';

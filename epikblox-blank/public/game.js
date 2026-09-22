@@ -8,7 +8,7 @@ import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=5';
 import {createDancePlayback} from './dance-playback.js?v=1';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=6';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=7';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
@@ -1197,7 +1197,7 @@ async function main() {
     }
   });
 
-  import('/safechat.js?v=10')
+  import('/safechat.js?v=11')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

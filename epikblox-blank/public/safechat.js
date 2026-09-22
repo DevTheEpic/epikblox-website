@@ -26,7 +26,10 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     #epik-chat #epik-chat-toggle{position:fixed;left:14px;top:12px;padding:0;width:44px;height:40px;border:0;background:transparent url('/assets/2008/Chat.png') center/32px 23px no-repeat}
     #epik-chat #epik-chat-toggle:hover{background-image:url('/assets/2008/Chat_ovr.png')}
     #epik-chat #epik-chat-toggle:active{background-image:url('/assets/2008/Chat_dn.png')}
-    #epik-chat #epik-chat-minimize{position:fixed;left:62px;top:12px;width:34px;height:40px;padding:0;background:#eee;font-size:22px}
+    #epik-chat #epik-chat-minimize{position:fixed;left:58px;top:18px;width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:3px;background:#fff5;color:#333;font-size:16px;line-height:28px}
+    #epik-chat #epik-chat-minimize:hover,#epik-chat #epik-chat-minimize:focus-visible{background:#fffc}
+    #epik-chat #epik-chat-heading-minimize{width:28px;height:28px;min-height:28px;padding:0;border:0;background:transparent;color:#fff;font-size:16px;line-height:28px}
+    #epik-chat #epik-chat-heading-minimize:hover{background:#ffffff26}
     #epik-chat-menu{position:relative;width:var(--chat-width);box-sizing:border-box;max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain;background:#eee;border:2px solid #222;box-shadow:3px 3px #0004}
     #epik-chat-menu[hidden]{display:none}
     #epik-chat [hidden]{display:none!important}
@@ -91,7 +94,9 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   back.setAttribute('aria-label','Back');
   const title = element('span',heading);
   title.id = 'epik-chat-title';
-  button(heading,'−',() => { setMinimized(true); minimize.focus(); }).setAttribute('aria-label','Minimize chat');
+  const headingMinimize=button(heading,'−',() => { setMinimized(true); minimize.focus(); });
+  headingMinimize.id='epik-chat-heading-minimize';
+  headingMinimize.setAttribute('aria-label','Minimize chat');
   button(heading,'×',close).setAttribute('aria-label','Close chat');
   const tabs=element('div',menu);tabs.id='epik-chat-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Chat mode');
   const typedTab=button(tabs,'Chat',()=>open('typed'));
