@@ -80,7 +80,7 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
     ['kill',(admin,data)=>{
       const target=other(admin,data);
       if(!target||!sameGame(admin,target))return null;
-      target.actor.vy = -10000
+      target.dead = true
       target.actor.revision++;
       result(admin,true,'Killed '+target.name+'.');
       return target.name;
