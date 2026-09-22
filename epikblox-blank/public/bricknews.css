@@ -13,13 +13,13 @@
 }
 #brick-news-stuff {
   position: relative;
-  border: 2px solid #000;
+  border: 1px solid #000;
+  background-color: #ccc;
 }
 #brick-news {
   position: sticky;
   top: 0;
-  background-color: inherit;
-  border-bottom: 2px solid #000; 
+  border-bottom: 1px solid #000; 
   margin: 0;
   z-index: 10;
   text-align: center;
