@@ -546,7 +546,7 @@ async function main() {
     sendTool({op:'use',aim:aimDirection.toArray(),muzzle,target:target.toArray()});
   }
   const hasBoombox=canUseBoombox(user.username);
-  const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox});
+  const boombox=createBoombox({sendTool,local,enabled:hasBoombox});
   const hud=createClassicHUD({allowedTools:hasBoombox?[...game.tools,BOOMBOX_SLOT]:game.tools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
   const removeTapControls=attachTapControls(canvas,fire);
   function updateStatus(actor,data) {

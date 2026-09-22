@@ -22,6 +22,51 @@ const ARM_RAISE = T.MathUtils.degToRad(118);
 const RAISED = new T.Quaternion().setFromAxisAngle(AXIS_Z, -ARM_RAISE);
 const HELD_AT = new T.Vector3(-2.35, 2.05, 0.45);
 const HELD_SIZE = 2.6;
+const FULL_VOLUME_RANGE = 15;
+const HEARING_RANGE = 110;
+
+function falloff(distance) {
+  if (distance <= FULL_VOLUME_RANGE) return 1;
+  if (distance >= HEARING_RANGE) return 0;
+  const t = (HEARING_RANGE - distance) / (HEARING_RANGE - FULL_VOLUME_RANGE);
+  return t * t;
+}
+
+function fallbackModel() {
+  const body = new T.MeshPhongMaterial({color: 0x161616});
+  const speaker = new T.MeshPhongMaterial({color: 0x4a4a4a});
+  const unit = new T.Group();
+  unit.name = 'BoomboxModel';
+
+  const box = new T.Mesh(new T.BoxGeometry(1, 0.44, 0.25), body);
+  unit.add(box);
+
+  for (const x of [-0.28, 0.28]) {
+    const cone = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 0.04, 16), speaker);
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(x, 0, -0.13);
+    unit.add(cone);
+  }
+
+  const handle = new T.Mesh(new T.BoxGeometry(0.5, 0.05, 0.06), body);
+  handle.position.y = 0.3;
+  unit.add(handle);
+
+  for (const x of [-0.22, 0.22]) {
+    const post = new T.Mesh(new T.BoxGeometry(0.05, 0.13, 0.06), body);
+    post.position.set(x, 0.26, 0);
+    unit.add(post);
+  }
+
+  unit.traverse(object => {
+    if (object.isMesh) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+
+  return unit;
+}
 
 function readVolume() {
   try {
@@ -204,6 +249,9 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
       root.hidden = false;
       paintSongs(info);
     },
+    notice(text) {
+      now.textContent = text;
+    },
     hide() {
       root.hidden = true;
     },
@@ -214,7 +262,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, volume, loop}) {
   };
 }
 
-export function createBoombox({listener, sendTool, local, enabled}) {
+export function createBoombox({sendTool, local, enabled}) {
   const states = new Map();
   const waiting = new Set();
   let template = null;
@@ -226,9 +274,9 @@ export function createBoombox({listener, sendTool, local, enabled}) {
     if (template) return Promise.resolve(template);
 
     loading ??= new FBXLoader().loadAsync(MODEL_URL).then(prepare).catch(error => {
-      console.warn(error.message);
-      loading = null;
-      return null;
+      console.warn('Boombox model could not load:', error.message);
+      template = fallbackModel();
+      return template;
     });
 
     return loading;
@@ -273,9 +321,27 @@ export function createBoombox({listener, sendTool, local, enabled}) {
   function play(audio) {
     audio.element.play().then(() => {
       waiting.delete(audio);
+      if (audio.state.actor === local && audio.state.audio === audio) panel?.notice('Now playing: ' + audio.title);
     }).catch(error => {
-      if (error?.name === 'NotAllowedError' && audio.state.audio === audio) waiting.add(audio);
+      if (audio.state.audio !== audio) return;
+
+      if (error?.name === 'NotAllowedError') {
+        waiting.add(audio);
+        if (audio.state.actor === local) panel?.notice('Click anywhere to start the music');
+      } else if (error?.name !== 'AbortError') {
+        console.warn('Boombox could not play:', error?.message);
+      }
     });
+  }
+
+  function distanceTo(state) {
+    return state.actor === local ? 0 : state.actor.root.position.distanceTo(local.root.position);
+  }
+
+  function applyVolume(state) {
+    const audio = state.audio;
+    if (!audio) return;
+    audio.element.volume = Math.min(1, Math.max(0, volume * falloff(distanceTo(state))));
   }
 
   function retryWaiting() {
@@ -291,14 +357,16 @@ export function createBoombox({listener, sendTool, local, enabled}) {
     element.loop = info.loop !== false;
     element.src = song.url;
 
-    const source = new T.PositionalAudio(listener);
-    source.setMediaElementSource(element);
-    source.setRefDistance(20).setRolloffFactor(1.5).setMaxDistance(200).setVolume(volume);
-    state.holder.add(source);
-
-    const audio = {state, element, source, n: info.n, age: info.age || 0};
+    const audio = {state, element, title: song.title, n: info.n, age: info.age || 0};
     element.addEventListener('loadedmetadata', () => seek(audio), {once: true});
+
+    element.addEventListener('error', () => {
+      console.warn('Boombox could not load', song.url);
+      if (state.audio === audio && state.actor === local) panel?.notice('Could not load the song');
+    });
+
     state.audio = audio;
+    applyVolume(state);
     play(audio);
   }
 
@@ -309,8 +377,6 @@ export function createBoombox({listener, sendTool, local, enabled}) {
     state.audio = null;
     waiting.delete(audio);
     audio.element.pause();
-    audio.source.disconnect();
-    audio.source.removeFromParent();
     audio.element.removeAttribute('src');
     audio.element.load();
   }
@@ -322,8 +388,6 @@ export function createBoombox({listener, sendTool, local, enabled}) {
       stopAudio(state);
       return;
     }
-
-    if (!state.holder) return;
 
     if (state.audio && state.audio.n === info.n) {
       state.audio.element.loop = info.loop !== false;
@@ -375,9 +439,7 @@ export function createBoombox({listener, sendTool, local, enabled}) {
       volume = value;
       saveVolume(value);
 
-      for (const state of states.values()) {
-        state.audio?.source.setVolume(volume);
-      }
+      for (const state of states.values()) applyVolume(state);
     }
   }) : null;
 
@@ -422,6 +484,7 @@ export function createBoombox({listener, sendTool, local, enabled}) {
 
     update(dt) {
       for (const state of states.values()) {
+        applyVolume(state);
         if (!state.holder) continue;
         state.blend = Math.min(1, state.blend + dt * 8);
         state.bone.quaternion.slerp(RAISED, state.blend);
