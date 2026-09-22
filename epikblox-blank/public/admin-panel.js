@@ -87,6 +87,7 @@ export function createAdminPanel({send}) {
     pressable('Teleport to',()=>act('tp')),
     pressable('Bring',()=>act('bring')),
     pressable('Fling',()=>act('fling'))
+    pressable('KILL.',()=>act('kill'))
   ];
 
   const presets=[1,2,4,8].map(value=>pressable(value+'x',()=>{scale.value=String(value);}));
