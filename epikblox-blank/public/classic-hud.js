@@ -1,5 +1,6 @@
 import {playerColor} from './player-colors.js';
 import {badgeFor} from './player-badges.js';
+import {EPIKCOLA_SLOT} from './epikcola-config.js';
 
 export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}) {
   const style=document.createElement('style');
@@ -12,9 +13,10 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     #player-list th:first-child{text-align:left;width:65%}#player-list td{padding:3px 5px;text-align:right}#player-list td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:1px 1px #333}
     #player-list .player-cell{display:flex;align-items:center;min-width:0}#player-list .player-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#player-list .player-badge{flex:none;width:18px;height:18px;margin:-4px 0 -4px 5px}
     #classic-health{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:125px;display:flex;align-items:center;flex-direction:column;gap:5px;color:#2222ed;font-size:18px}
-    #health-track{position:relative;width:11px;height:145px;background:#60606080;border:1px solid #9998}
+    #health-track{position:relative;width:11px;height:145px;background:#ea2424;border:1px solid #9998}
     #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;background:#71d400;transition:height .1s}
     #classic-tools{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto;max-width:calc(100vw - 24px);overflow-x:auto}
+    #classic-tools button[hidden]{display:none}
     #classic-tools button{position:relative;flex:0 0 68px;width:68px;height:80px;padding:0;background:#8887;border:2px solid transparent;cursor:pointer;color:white;font:12px EpikFont,Arial,sans-serif;touch-action:manipulation}
     #classic-tools button[aria-pressed=true]{border-color:#f5f500;background:#777a}#classic-tools img{display:block;object-fit:contain;width:60px;height:56px;margin:auto;image-rendering:auto;pointer-events:none}
     #classic-tools .key{position:absolute;bottom:2px;left:4px}#classic-tools .tool-name{display:block;font-size:11px}
@@ -31,14 +33,14 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
   root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><nav id="classic-tools" aria-label="Tools"></nav><button id="classic-reset" type="button">Reset</button>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
-  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png'];
+  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png'];
   let selection=0,dead=false;
   const resetButton=root.querySelector("#classic-reset");resetButton.addEventListener("click",()=>{if(!dead){resetInput();reset();}});
-  function choose(slot){if(dead)return;selection=selection===slot?0:slot;equip(selection);paint();}
+  function choose(slot){if(dead||!allowedTools.includes(slot))return;selection=selection===slot?0:slot;equip(selection);paint();}
   names.forEach((name,i)=>{
-    if(!allowedTools.includes(i+1))return;
-    const b=document.createElement('button');b.type='button';b.dataset.slot=String(i+1);b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
-    b.innerHTML=`<img alt="" src="${icons[i].startsWith('/')?icons[i]:'/assets/2008/'+icons[i]}"><span class="tool-name">${name}</span><span class="key">${i===10?'B':(i+1)%10}</span>`;
+    if(!allowedTools.includes(i+1)&&i+1!==EPIKCOLA_SLOT)return;
+    const b=document.createElement('button');b.type='button';b.dataset.slot=String(i+1);b.hidden=!allowedTools.includes(i+1);b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
+    b.innerHTML=`<img alt="" src="${icons[i].startsWith('/')?icons[i]:'/assets/2008/'+icons[i]}"><span class="tool-name">${name}</span><span class="key">${i===11?'C':i===10?'B':(i+1)%10}</span>`;
     let lastTouch=-Infinity;
     b.addEventListener('pointerdown',e=>{
       e.stopPropagation();
@@ -49,20 +51,28 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     b.addEventListener('click',e=>{if(e.detail===0||performance.now()-lastTouch>700)choose(i+1);});tools.append(b);
   });
   function paint(){[...tools.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(selection===Number(b.dataset.slot)));b.disabled=dead;});}
-  addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const key=e.key==='0'?10:(e.key==='b'||e.key==='B')&&!e.ctrlKey&&!e.metaKey&&!e.altKey?11:Number(e.key);if(allowedTools.includes(key)){e.preventDefault();choose(key);}});
+  function onKey(e){if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const lower=e.key.toLowerCase(),key=e.key==='0'?10:lower==='b'?11:lower==='c'?EPIKCOLA_SLOT:Number(e.key);if(allowedTools.includes(key)){e.preventDefault();choose(key);}}
+  addEventListener('keydown',onKey);
   let lastRoster='';
   return {
     get slot(){return selection;},
     status(own){
-      if(!own)return;dead=!!own.dead;resetButton.disabled=dead;selection=own.equipped??selection;paint();
-      const amount=Math.max(0,own.health??100),max=own.maxHealth||100;
+      if(!own)return;
+      if(typeof own.epikColaAllowed==='boolean'){
+        allowedTools=allowedTools.filter(slot=>slot!==EPIKCOLA_SLOT);
+        if(own.epikColaAllowed)allowedTools.push(EPIKCOLA_SLOT);
+        tools.querySelector('[data-slot="12"]').hidden=!own.epikColaAllowed;
+      }
+      dead=!!own.dead;resetButton.disabled=dead;selection=own.equipped??selection;paint();
+      const max=Math.max(1,own.maxHealth||100),amount=Math.min(max,Math.max(0,own.health??100));
       health.setAttribute('aria-valuenow',String(Math.round(amount)));health.setAttribute('aria-valuemax',String(max));
-      fill.style.height=(100*amount/max)+'%';fill.style.background=amount/max>.5?'#71d400':amount/max>.2?'#e7d000':'#ea2424';
+      fill.style.height=(100*amount/max)+'%';
     },
     players(players){
       const roster=players.map(p=>[p.id,p.name,p.kos||0,p.wipeouts||0,p.nameColor||playerColor(p.name)]);const key=JSON.stringify(roster);if(key===lastRoster)return;lastRoster=key;
       rows.replaceChildren();for(const [id,name,kos,wos,color] of roster){const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}const cell=tr.firstChild;cell.style.color=color;const badge=badgeFor(name);if(badge){const box=document.createElement('div');box.className='player-cell';const label=document.createElement('span');label.className='player-name';label.textContent=name;const icon=document.createElement('img');icon.className='player-badge';icon.src=badge.src;icon.alt='';icon.title=badge.title;box.append(label,icon);cell.replaceChildren(box);}rows.append(tr);}
     },
-    destroy(){root.remove();style.remove();}
+    destroy(){removeEventListener('keydown',onKey);root.remove();style.remove();}
   };
 }
+

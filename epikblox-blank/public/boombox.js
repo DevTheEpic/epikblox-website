@@ -10,11 +10,11 @@ export const canUseBoombox = name =>
   typeof name === 'string' && OWNERS.includes(name.trim().toLowerCase());
 
 export const SONGS = Object.freeze([
-  {id: 'town-talk-remastered', title: 'Town Talk Remastered', note: '', url: null},
-  {id: 'prima-bossa-nova', title: 'Prima Bossa Nova', note: '', url: null},
-  {id: 'lazy-sunday', title: 'Lazy Sunday', note: '', url: null},
+  {id: 'town-talk-remastered', title: 'Town Talk Remastered', note: 'Gerhard Narholz', url: '/assets/boombox/town-talk-remastered.mp3'},
+  {id: 'prima-bossa-nova', title: 'Prima Bossa Nova', note: 'Anthony Mawer', url: '/assets/boombox/prima-bossa-nova.mp3'},
+  {id: 'lazy-sunday', title: 'Lazy Sunday', note: 'Duncan Lamont', url: '/assets/boombox/lazy-sunday.mp3'},
   {id: 'cipher', title: 'Cipher', note: 'Kevin MacLeod', url: '/assets/boombox/cipher.mp3'},
-  {id: 'waltzing-flutes', title: 'Waltzing Flutes', note: '', url: null},
+  {id: 'waltzing-flutes', title: 'Waltzing Flutes', note: 'Manfred Minnich', url: '/assets/boombox/waltzing-flutes.mp3'},
   {id: 'forgive-me-slowed', title: 'Forgive Me (slowed)', note: 'd2s1', url: '/assets/boombox/forgive-me-slowed.mp3'},
   {id: 'calm-before-the-storm', title: 'Calm Before the Storm', note: 'Lith2ium', url: '/assets/boombox/calm-before-the-storm.mp3'},
   {id: 'jersey-nova', title: 'Jersey Nova', note: 'REGRETEVATOR OST', url: '/secret-button/regretevator-ost.mp3'},

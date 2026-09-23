@@ -43,7 +43,7 @@ export function createClassicExtras(scene,camera,local){
     const ratio=T.MathUtils.clamp((data.health||0)/(data.maxHealth||100),0,1),key=[data.name,data.nameColor,Math.round(ratio*100)].join(':');
     if(key!==entry.key){
       entry.key=key;const ctx=entry.canvas.getContext('2d');ctx.clearRect(0,0,256,80);ctx.font='bold 27px EpikFont,Arial';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#333';ctx.strokeText(data.name||'',128,30,250);ctx.fillStyle=data.nameColor||'#fff';ctx.fillText(data.name||'',128,30,250);
-      ctx.fillStyle='#303030';ctx.fillRect(57,45,142,13);ctx.fillStyle=ratio>.5?'#61d500':ratio>.2?'#ebd000':'#e32a2a';ctx.fillRect(59,47,138*ratio,9);entry.texture.needsUpdate=true;
+      ctx.fillStyle='#303030';ctx.fillRect(57,45,142,13);ctx.fillStyle='#ea2424';ctx.fillRect(59,47,138,9);ctx.fillStyle='#71d400';ctx.fillRect(59,47,138*ratio,9);entry.texture.needsUpdate=true;
     }
   }
   function remove(actor){const e=entries.get(actor);if(!e)return;e.label.removeFromParent();e.shield.dispose();e.texture.dispose();e.label.material.dispose();entries.delete(actor);}

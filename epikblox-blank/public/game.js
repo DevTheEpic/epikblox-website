@@ -5,11 +5,13 @@ import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=2';
 import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-person.js?v=1';
 import {attachCameraZoom} from './camera-zoom.js?v=1';
-import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
+import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=5';
+import {createClassicHUD} from './classic-hud.js?v=6';
 import {createDancePlayback} from './dance-playback.js?v=1';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=8';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=9';
+import {createEpikCola} from './epikcola.js';
+import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
@@ -504,11 +506,12 @@ async function main() {
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
-  const cursor=()=>{canvas.style.cursor=local.equipped&&local.equipped!==BOOMBOX_SLOT&&!local.dead?
+  const cursor=()=>{canvas.style.cursor=local.equipped&&local.equipped!==BOOMBOX_SLOT&&local.equipped!==EPIKCOLA_SLOT&&!local.dead?
     'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'default';};
   controls.addEventListener('end',cursor);
   function fire(event) {
     if(local.dead||!joined||accountPaused)return;
+    if(local.equipped===EPIKCOLA_SLOT){if(performance.now()>=reloadUntil)sendTool({op:'cola'});return;}
     if(lockedFirstPerson())aimPoint.set(0,0);
     else aimPoint.set((event.clientX/innerWidth)*2-1,1-(event.clientY/innerHeight)*2);
     aimRay.setFromCamera(aimPoint,camera);
@@ -527,14 +530,16 @@ async function main() {
   }
   const hasBoombox=canUseBoombox(user.username);
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
-  const hud=createClassicHUD({allowedTools:hasBoombox?[...game.tools,BOOMBOX_SLOT]:game.tools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
+  const epikCola=await createEpikCola({listener});
+  const allowedTools=[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
+  const hud=createClassicHUD({allowedTools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
   const removeTapControls=attachTapControls(canvas,fire);
   function updateStatus(actor,data) {
     if(actor.dead&&!data.dead){actor.action=null;actor.state='';}
     actor.dead=!!data.dead;actor.nameColor=data.nameColor;
     actor.dancePlayback.sync(data.emote);
     extras.status(actor,data);
-    actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);
+    actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);
     actor.root.visible=!actor.dead;
     if(actor.dead) {actor.toolAction?.stop();actor.action?.stop();footsteps(actor,'Idle',0);}
     if(!actor.dead&&data.attack&&data.attack!==actor.attackId)actor.swing(data.attackName,data.attack);
@@ -572,7 +577,7 @@ async function main() {
 
   function removeRemote(id) {
     const actor=remotes.get(id);
-    if(actor){extras.remove(actor);boombox.remove(actor);actor.dispose();}
+    if(actor){extras.remove(actor);boombox.remove(actor);epikCola.remove(actor);actor.dispose();}
     remotes.delete(id);
     physics.remove(id);
     roster.delete(id);hud.players([...roster.values()]);
@@ -849,7 +854,7 @@ async function main() {
         socket=null;
         joined=false;
         sampling?.dispose();sampling=null;samplingAllowed=false;
-        roster.clear();hud.players([]);boombox.clear();
+        roster.clear();hud.players([]);boombox.clear();epikCola.clear();
         pending=[];
         history.clear();
 
@@ -881,7 +886,7 @@ async function main() {
     stopped=true;
     joined=false;
     sampling?.dispose();sampling=null;samplingAllowed=false;
-    removeTapControls();removeRightDragCamera();removeCameraZoom();extras.destroy();boombox.destroy();adminPanel?.destroy();adminPanel=null;
+    removeTapControls();removeRightDragCamera();removeCameraZoom();extras.destroy();boombox.destroy();epikCola.destroy();hud.destroy();adminPanel?.destroy();adminPanel=null;
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 
@@ -1088,6 +1093,7 @@ async function main() {
       footsteps(actor,b.state,b.speed);
     }
 
+    epikCola.update();
     player.updateWorldMatrix(true,true);
     target.copy(local.headPoint);
     player.localToWorld(target);

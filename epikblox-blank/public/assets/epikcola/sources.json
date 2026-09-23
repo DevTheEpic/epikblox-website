@@ -1,0 +1,17 @@
+{
+  "model": "EpikColaEpikBloxModel.fbx \u2014 supplied EpikBlox model, converted without replacing its geometry or texture",
+  "icon": "Transparent orthographic render of epikcola.glb",
+  "classicTool": "https://www.roblox.com/catalog/10472779/Bloxy-Cola",
+  "open": {
+    "assetId": 10721950,
+    "file": "open.ogg",
+    "sha256": "b8b678ecf2ce138bfdc5da16fb250d547bd438727992a8525ac079161535ee7e"
+  },
+  "drink": {
+    "assetId": 10722059,
+    "file": "drink.ogg",
+    "sha256": "278ff395001236c1db26ea3fd3f7ddd59180054994cc4acdaa52c624892b23db"
+  },
+  "pose": "Original BloxyColaScript GripForward, GripPos, GripRight and GripUp values; original three-second duration.",
+  "healing": "Original five-health amount, applied gradually during the three-second sip."
+}

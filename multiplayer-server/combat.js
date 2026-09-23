@@ -5,6 +5,7 @@ import {PlaceBehaviors} from './place-behaviors.js';
 import {useBuildingTool,paintColor} from './building-tools.js';
 import {cooldownFor,cooldownScaleOf} from './cooldowns.js';
 import {BOOMBOX_SLOT,canUseBoombox,isSongId,boomboxStatus} from './boombox.js';
+import {EPIKCOLA_SLOT,COLA_DRINK_SECONDS,COLA_HEAL_AMOUNT,canUseEpikCola} from '../epikblox-blank/public/epikcola-config.js';
 
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -23,7 +24,7 @@ export class Combat {
 
   #usage(player) {
     let state=this.#timing.get(player);
-    if(!state){state={ready:Array(11).fill(0),swordAt:-Infinity,swordAction:null};this.#timing.set(player,state);}
+    if(!state){state={ready:Array(13).fill(0),swordAt:-Infinity,swordAction:null,cola:null};this.#timing.set(player,state);}
     return state;
   }
 
@@ -61,7 +62,7 @@ export class Combat {
     player.health=player.maxHealth=100;player.kos=player.wipeouts=0;
     player.equipped=0;player.attack=0;player.attackName='';player.dead=false;
     player.protectedUntil=this.time+10;player.respawnAt=0;
-    player.nextUse=Array(11).fill(0);player.lastSwing=-100;player.team=null;player.grabbed=null;player.paintColor=null;
+    player.nextUse=Array(13).fill(0);player.lastSwing=-100;player.team=null;player.grabbed=null;player.paintColor=null;
     player.jumpPadAt=0;player.portalAt=0;player.nextEquip=0;
     player.boombox=null;player.nextBoombox=0;
   }
@@ -70,7 +71,8 @@ export class Combat {
     return {nameColor:player.nameColor,health:player.health,maxHealth:player.maxHealth,kos:player.kos,wipeouts:player.wipeouts,
       equipped:player.equipped,attack:player.attack,attackName:player.attackName,paintColor:player.paintColor,
       reload:Math.max(0,(this.#usage(player).ready[player.equipped]||0)-this.time),dead:player.dead,protected:this.time<player.protectedUntil,team:player.team,
-      ...boomboxStatus(player,this.time)};
+      ...boomboxStatus(player,this.time),epikColaAllowed:canUseEpikCola(player.name),
+      ...(this.#usage(player).cola?{epikCola:{n:this.#usage(player).cola.n,age:Math.max(0,this.time-this.#usage(player).cola.startedAt)}}:{})};
   }
 
   clockHour() {return this.physics.map.clockHour??(14+(this.clock()-this.startedAt)/6)%24;}
@@ -85,15 +87,18 @@ export class Combat {
     if(data.op==='reset'){this.kill(player);return;}
     if(data.op==='equip') {
       const boomboxAllowed=data.slot===BOOMBOX_SLOT&&canUseBoombox(player.name);
-      if(Number.isInteger(data.slot)&&(data.slot===0||this.tools.includes(data.slot)||boomboxAllowed)&&this.time>=player.nextEquip) {
+      const colaAllowed=data.slot===EPIKCOLA_SLOT&&canUseEpikCola(player.name);
+      if(Number.isInteger(data.slot)&&(data.slot===0||(data.slot>=1&&data.slot<=10&&this.tools.includes(data.slot))||boomboxAllowed||colaAllowed)&&this.time>=player.nextEquip) {
         player.equipped=data.slot;player.nextEquip=this.time+.1;
         player.grabbed=null;
         if(!boomboxAllowed)player.boombox=null;
+        if(!colaAllowed)this.#usage(player).cola=null;
         this.event('equip',{id:player.id,slot:data.slot,p:point(player.actor.body)});
       }
       return;
     }
     if(data.op==='boombox'){this.boombox(player,data);return;}
+    if(data.op==='cola'){this.drinkCola(player);return;}
     if(data.op!=='use'||!player.equipped||!Array.isArray(data.aim)||data.aim.length!==3||
       !data.aim.every(Number.isFinite)||length(data.aim)<.5||length(data.aim)>1.5)return;
     const slot=player.equipped;
@@ -158,6 +163,25 @@ export class Combat {
     if(data.action==='play'&&isSongId(data.song))player.boombox={song:data.song,loop:data.loop!==false,startedAt:this.time,n:++this.serial};
   }
 
+  drinkCola(player) {
+    if(player.equipped!==EPIKCOLA_SLOT||!canUseEpikCola(player.name))return;
+    const state=this.#usage(player);
+    if(state.cola||this.time<state.ready[EPIKCOLA_SLOT])return;
+    state.cola={startedAt:this.time,through:this.time,n:++this.serial};
+    state.ready[EPIKCOLA_SLOT]=this.time+COLA_DRINK_SECONDS;
+  }
+
+  tickCola(player) {
+    const state=this.#usage(player),allowed=canUseEpikCola(player.name);
+    if(!allowed&&player.equipped===EPIKCOLA_SLOT)player.equipped=0;
+    if(!allowed||player.dead||player.accountPaused||player.equipped!==EPIKCOLA_SLOT){state.cola=null;return;}
+    const cola=state.cola;if(!cola)return;
+    const end=cola.startedAt+COLA_DRINK_SECONDS,through=Math.min(this.time,end);
+    const amount=Math.max(0,through-cola.through)*COLA_HEAL_AMOUNT/COLA_DRINK_SECONDS;
+    player.health=Math.min(player.maxHealth,player.health+amount);cola.through=through;
+    if(this.time>=end)state.cola=null;
+  }
+
   projectileState(p) {return {id:p.id,owner:p.owner,kind:p.kind,p:p.p,v:p.v,...(p.color?{color:p.color}:{})};}
 
   damage(player,amount,source,impulse=[0,0,0]) {
@@ -170,7 +194,7 @@ export class Combat {
 
   kill(player,source=null,impulse=[0,0,0]) {
     if(player.dead||player.accountPaused)return;
-    player.dead=true;player.health=0;player.wipeouts++;player.boombox=null;
+    player.dead=true;player.health=0;player.wipeouts++;player.boombox=null;this.#usage(player).cola=null;
     player.respawnAt=this.time+5;
     const killer=this.players.get(source);
     if(killer&&killer!==player)killer.kos++;
@@ -180,7 +204,7 @@ export class Combat {
   }
 
   respawn(player) {
-    player.dead=false;player.health=player.maxHealth=100;
+    player.dead=false;player.health=player.maxHealth=100;this.#usage(player).cola=null;
     player.team=null;player.equipped=0;player.grabbed=null;player.paintColor=null;player.protectedUntil=this.time+10;
     this.physics.place(player.actor,this.physics.spawn());player.actor.revision++;
     this.event('respawn',{id:player.id});
@@ -350,6 +374,7 @@ export class Combat {
     for(const e of this.physics.events)if(e.name==='void') {
       const p=this.players.get(e.id);if(p)this.kill(p);
     }
+    for(const p of this.players.values())this.tickCola(p);
     for(const p of this.projectiles.values())this.stepProjectile(p);
     if(Math.round(this.time/STEP)%5===0)this.behaviors();
   }
