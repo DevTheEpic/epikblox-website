@@ -20,7 +20,8 @@ p { margin:0 0 13px; }
 img { max-width:100%; }
 .site-header,.site-main,.site-footer { width:min(900px,calc(100% - 20px)); margin-left:auto; margin-right:auto; }
 .site-header { border:1px solid #000; border-top:0; }
-.site-banner { position:relative; min-height:82px; background:#254f99 url('/img/Banner.jpg') center/contain no-repeat; display:grid; grid-template-columns:minmax(0,1fr) 280px minmax(0,1fr); align-items:center; gap:8px; padding:8px; }
+.site-banner { position:relative; min-height:82px; background:#fff url('/Banner.png') center/100% 100% no-repeat; display:grid; grid-template-columns:32% 30% minmax(0,1fr); align-items:center; gap:8px; padding:8px; }
+.site-logo-link { justify-self:center; min-width:0; width:100%; max-width:270px; }
 .site-logo { display:block; width:270px; height:67px; object-fit:contain; }
 .site-auth { min-width:0; overflow-wrap:anywhere; align-self:start; font:bold 12px Verdana,sans-serif; color:#fff; }
 .site-auth > span,.site-auth > [data-member] { display:inline-block; padding:3px 5px; background:#163c74; }
@@ -119,7 +120,7 @@ img { max-width:100%; }
 .error-number { font-size:65px; color:#6e99c9; font-weight:bold; }
 .game-card img.logo-thumbnail,.place img.logo-thumbnail { object-fit:contain; padding:12px; background:#e3eaf3; }
 @media (max-width:720px) {
-  .site-banner { grid-template-columns:minmax(0,1fr) auto; }
+  .site-banner { grid-template-columns:minmax(0,1fr) auto; background-size:auto 83px; background-position:center top; }
   .site-logo-link { grid-column:1/-1; grid-row:1; justify-self:center; }
   .site-auth { align-self:center; }
   .site-nav a { font-size:14px; padding:3px 9px; }
