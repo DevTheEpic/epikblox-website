@@ -3,7 +3,8 @@ import {GAMES,gameById} from './game-definitions.js?v=2';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=2';
-import {FIRST_PERSON_DISTANCE,isFirstPerson,zoomDistance,createCrosshair} from './first-person.js?v=1';
+import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-person.js?v=1';
+import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=2';
 import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=5';
@@ -76,37 +77,10 @@ async function main() {
   };
   controls.touches={
     ONE:T.TOUCH.ROTATE,
-    TWO:T.TOUCH.DOLLY_ROTATE
+    TWO:null
   };
 
-  const wheelOffset=new T.Vector3();
-
-  canvas.addEventListener('wheel',event=>{
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    const units=event.deltaMode===1?16:
-      event.deltaMode===2?innerHeight:1;
-
-    const factor=Math.exp(
-      T.MathUtils.clamp(event.deltaY*units,-500,500)*0.0015
-    );
-
-    wheelOffset.copy(camera.position).sub(controls.target);
-
-    const distance=zoomDistance(
-      wheelOffset.length(),factor,
-      controls.minDistance,
-      controls.maxDistance
-    );
-
-    if(wheelOffset.lengthSq()<0.000001)wheelOffset.set(0,0,-1);
-
-    camera.position.copy(controls.target)
-      .add(wheelOffset.setLength(distance));
-
-    controls.update();
-  },{capture:true,passive:false});
+  const removeCameraZoom=attachCameraZoom(canvas,camera,controls);
 
   let orbitDragging=false;
   controls.addEventListener('start',()=>{
@@ -907,7 +881,7 @@ async function main() {
     stopped=true;
     joined=false;
     sampling?.dispose();sampling=null;samplingAllowed=false;
-    removeTapControls();removeRightDragCamera();extras.destroy();boombox.destroy();adminPanel?.destroy();adminPanel=null;
+    removeTapControls();removeRightDragCamera();removeCameraZoom();extras.destroy();boombox.destroy();adminPanel?.destroy();adminPanel=null;
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 
