@@ -112,11 +112,12 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
     first.socket.send(JSON.stringify({type:'chat',text:'Too soon'}));
     assert.match((await waitFor(first,message=>message.type==='chat-error')).message,/Wait/);
     second.socket.send(JSON.stringify({type:'chat',text:'%66uck',filtered:true}));
-    assert.match((await waitFor(second,message=>message.type==='chat-error')).message,/forum filter/);
+    for(const client of [first,second])assert.equal((await waitFor(client,message=>message.type==='chat'&&message.id==='FixturePlayerTwo')).text,'######');
     second.socket.send(JSON.stringify({type:'input',frames:[{n:2,x:0,z:0,j:false}]}));
     await waitFor(first,message=>message.type==='world'&&message.players.some(p=>p.id==='FixturePlayerTwo'&&p.ack===2));
-    assert.equal(first.messages.filter(message=>message.type==='chat-error').length,1,'filter errors stay with the sender');
-    assert.equal(second.messages.filter(message=>message.type==='chat').length,1,'blocked and throttled text never broadcasts');
+    assert.equal(first.messages.filter(message=>message.type==='chat-error').length,1,'spam errors stay with the sender');
+    assert.equal(second.messages.filter(message=>message.type==='chat').length,2,'masked messages reach everyone, while throttled messages do not');
+    assert.equal(second.messages.filter(message=>message.type==='chat-error').length,0,'masked messages are accepted');
 
     const doom=await connect('Gnarpy','doomspire');
     const moon=await connect('MoonPlayer','moon-falling');

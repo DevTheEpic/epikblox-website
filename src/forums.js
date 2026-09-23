@@ -1,7 +1,7 @@
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import { ObjectId } from 'mongodb';
 import {ensurePlayerIds,publicPlayer,publicProjection} from './players.js';
-import {forumTextAllowed,filteredForumText} from './forum-filter.js';
+import {filteredForumText} from './forum-filter.js';
 
 export const FORUM_SECTIONS=[
   {id:'general',name:'General Discussion',description:'Meet other players and talk about EpikBlox.'},
@@ -203,8 +203,9 @@ export async function handleForums(request,env,getSignedInUser,useDatabase) {
       }
     }
 
-    if(request.method==='POST'&&(!forumTextAllowed(body)||(title&&!forumTextAllowed(title)))) {
-      fail(400,'Please edit your message. Profanity, slurs, and attempts to disguise them are not allowed.');
+    if(request.method==='POST') {
+      body=filteredForumText(body);
+      if(title!==undefined)title=filteredForumText(title);
     }
 
     return await useDatabase(env,async database=>{

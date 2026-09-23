@@ -5,7 +5,7 @@ const badges = new Map([
   ['vizarrd', {src: '/assets/badges/vizarrd.png', title: 'Vizarrd'}],
   ['bob', {src: '/assets/badges/Bob.gif', title: 'Bob'}],
   ['fox', {src: '/assets/badges/roxy fox.png', title: 'Fox'}],
-  ['kodi', {src: '/assets/badges/Kodi.gif', title: 'Kodi'}]
+  ['kodi', {src: '/assets/badges/Kodi.gif', title: 'Kodi'}],
   ['bigmanjones', {src: '/assets/badges/Clashnewbme.png', title: 'Clashnewbme'}]
 ]);
 

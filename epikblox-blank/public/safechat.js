@@ -177,7 +177,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     const now=performance.now(),connected = getSocket()?.readyState === 1;
     if(pending&&now>=pending.until){pending=null;notice='Message not confirmed. You can try again.';noticeUntil=now+5000;}
     const waiting = now < cooldown || !!pending;
-    status.textContent = !connected ? 'Join multiplayer to chat.' : now<noticeUntil ? notice : waiting ? 'Wait a moment…' : mode==='typed'?'Uses the same filter as the forums. Enter sends your message.':'Click a phrase to send it. › opens more choices.';
+    status.textContent = !connected ? 'Join multiplayer to chat.' : now<noticeUntil ? notice : waiting ? 'Wait a moment…' : mode==='typed'?'Enter sends your message.':'Click a phrase to send it. › opens more choices.';
     submit.disabled=!connected||waiting||!input.value.trim();
     list.querySelectorAll('.epik-chat-send').forEach(b => { b.disabled = !connected || waiting; });
   }

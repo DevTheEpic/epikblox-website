@@ -1,4 +1,4 @@
-import {forumTextAllowed} from './forum-filter.js';
+import {filteredForumText} from './forum-filter.js';
 import {claimChatTurn} from './safechat.js';
 import {startDance} from './emotes.js';
 
@@ -12,7 +12,6 @@ export function handleChat(player,data,broadcast,reply=()=>{}) {
     if(!startDance(player)){reply({type:'chat-error',message:'Stand still on the ground to dance.'});return false;}
     reply({type:'chat-command',command:'dance'});return true;
   }
-  if(!forumTextAllowed(text)){reply({type:'chat-error',message:'That message was blocked by the forum filter. Please reword it.'});return false;}
-  broadcast({type:'chat',id:player.id,name:player.name,text});
+  broadcast({type:'chat',id:player.id,name:player.name,text:filteredForumText(text)});
   return true;
 }

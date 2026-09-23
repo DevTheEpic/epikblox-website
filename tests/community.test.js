@@ -111,12 +111,18 @@ test('guests can read forum sections and members; all posting is filtered and au
  const topicId=oid(70),db=memoryDatabase({users:[user(1)],forum_topics:[{_id:topicId,authorId:oid(1),title:'Old fuck topic',body:'f u c k',section:'general',createdAt:new Date()}]});
  const guest=harness(db,false),signed=harness(db);
  assert.equal((await guest('/api/members')).status,200);
- const read=await guest('/api/forums/'+topicId+'?tail=1');assert.equal(read.status,200);assert.equal(read.data.topic.body,'[Removed by the forum filter.]');assert.equal(read.data.topic.title,'[Removed by the forum filter.]');
+ const read=await guest('/api/forums/'+topicId+'?tail=1');assert.equal(read.status,200);assert.equal(read.data.topic.body,'#######');assert.equal(read.data.topic.title,'Old #### topic');
  assert.equal((await guest('/api/forums',{title:'Hello',body:'Hello'})).status,401);
  assert.equal((await guest('/api/forums/'+topicId,{body:'Hello'})).status,401);
- for(const payload of [{title:'f u c k',body:'Hello'},{title:'Hello',body:'fυck'}])assert.equal((await signed('/api/forums',payload)).status,400);
- assert.equal((await signed('/api/forums/'+topicId,{body:'%66uck'})).status,400);
- assert.equal(db.rows.forum_topics.length,1);assert(!db.rows.forum_posts?.length);assert(!db.rows.forum_cooldowns?.length);
+ const created=await signed('/api/forums',{title:'f u c k',body:'Hello heyfuckifjdjdjfjfshit friend'});assert.equal(created.status,201);
+ const stored=db.rows.forum_topics.find(row=>String(row._id)===created.data.topicId);assert.equal(stored.title,'#######');assert.equal(stored.body,'Hello ##################### friend');
+ assert.equal((await signed('/api/forums/'+topicId,{body:'%66uck'})).status,429,'masking must not bypass posting limits');
+ db.rows.forum_cooldowns[0].until=new Date(0);
+ assert.equal((await signed('/api/forums/'+topicId,{body:'kcuf and dfhuscak'})).status,201);
+ assert.equal(db.rows.forum_posts[0].body,'#### and ########');
+ const posted=await guest('/api/forums/'+topicId+'?tail=1');assert.equal(posted.data.posts[0].body,'#### and ########');
+ const profile=await signed('/api/users/1');assert.equal(profile.data.recentTopics.find(row=>row.id===created.data.topicId).title,'#######');
+ db.rows.forum_cooldowns[0].until=new Date(0);
  assert.equal((await signed('/api/forums',{title:'Classic castle',body:'Grass and brick blocks'})).status,201);
 });
 
