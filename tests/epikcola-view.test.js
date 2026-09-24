@@ -15,10 +15,10 @@ async function avatar(){
  const mixer=new T.AnimationMixer(model),hold=asset.animations.find(c=>c.name==='ToolHold'),action=mixer.clipAction(new T.AnimationClip('ToolHold',hold.duration,hold.tracks.filter(t=>t.name.includes('RightShoulder'))));action.play();mixer.update(.2);model.updateMatrixWorld(true);model.traverse(o=>o.skeleton?.update());
  return {model,actions:{ToolHold:action},mixer};
 }
-test('EpikCola loads with the uploaded texture, finite geometry and a transparent model icon',async()=>{
+test('the original Bloxy Cola mesh loads with Epik artwork and a transparent model icon',async()=>{
  const {scene}=await glb('../epikblox-blank/public/assets/epikcola/epikcola.glb');
  let meshes=0;scene.traverse(o=>{if(!o.isMesh)return;meshes++;for(const attribute of Object.values(o.geometry.attributes))assert(Array.from(attribute.array).every(Number.isFinite));for(const m of [].concat(o.material))assert(m.map?.image?.width>0);});
- assert(meshes>0);const size=new T.Box3().setFromObject(scene).getSize(new T.Vector3());assert(Math.abs(size.y-1.5)<.0001);assert(size.x>.9&&size.x<1);
+ assert(meshes>0);const size=new T.Box3().setFromObject(scene).getSize(new T.Vector3());assert(Math.abs(size.y-1.5)<.0001);assert(size.x>.84&&size.x<.86);
  const icon=await readFile(new URL('../epikblox-blank/public/assets/epikcola/icon.png',import.meta.url));assert.equal(icon.readUInt32BE(16),256);assert.equal(icon[25],6,'RGBA PNG');
 });
 test('original grip changes bring the can to the mouth and keep arm animation intact',async()=>{
@@ -36,6 +36,29 @@ test('original grip changes bring the can to the mouth and keep arm animation in
  actor.mixer.update(.5);actor.model.updateMatrixWorld(true);assert(bone.quaternion.angleTo(before)<.0001);
  poseCola(holder,false);actor.model.updateMatrixWorld(true);assert(holder.getWorldPosition(new T.Vector3()).distanceTo(holding)<.0001);
  holder.removeFromParent();assert(bone.quaternion.angleTo(before)<.0001);
+});
+test('original can triangles are preserved and the Epik label wraps every side without crossing a cap',async()=>{
+ const root=new URL('../epikblox-blank/public/assets/epikcola/',import.meta.url);
+ const source=await readFile(new URL('bloxy-cola-10470609.mesh',root),'utf8');
+ const vectors=[...source.matchAll(/\[([^\]]+)\]/g)].map(m=>m[1].split(',').map(Number)),original=vectors.filter((_,i)=>i%3===0);
+ const {scene}=await glb('../epikblox-blank/public/assets/epikcola/epikcola.glb'),mesh=scene.getObjectByName('EpikCola');
+ const geometry=mesh.geometry,position=geometry.attributes.position,uv=geometry.attributes.uv;
+ assert.equal(geometry.index.count,144*3);assert.equal(position.count,original.length);
+ const min=[0,1,2].map(k=>Math.min(...original.map(p=>p[k]))),max=[0,1,2].map(k=>Math.max(...original.map(p=>p[k])));
+ const center=min.map((v,k)=>(v+max[k])/2),scale=1.5/(max[1]-min[1]);
+ for(let i=0;i<position.count;i++)for(let k=0;k<3;k++)assert.ok(Math.abs(position.array[i*3+k]-(original[i][k]-center[k])*scale)<1e-6,'source geometry changed');
+ const wraps=[];
+ for(let i=0;i<position.count;i+=3) {
+  const ys=[0,1,2].map(k=>position.getY(i+k));
+  if(Math.max(...ys)-Math.min(...ys)<1.2)continue;
+  const us=[0,1,2].map(k=>uv.getX(i+k));wraps.push(...us);
+  assert.ok(Math.max(...us)-Math.min(...us)<.085,'a side crosses the UV seam');
+  for(let k=0;k<3;k++)assert.ok(uv.getY(i+k)>.45&&uv.getY(i+k)<.993,'a side samples the metal caps or transparent border');
+ }
+ assert.equal(wraps.length,72);assert.ok(Math.max(...wraps)-Math.min(...wraps)>.98,'label does not wrap the full can');
+ const file=await readFile(new URL('epikcola.glb',root)),length=file.readUInt32LE(12),json=JSON.parse(file.subarray(20,20+length)),bin=file.subarray(28+length);
+ const view=json.bufferViews[json.images[0].bufferView];
+ assert.deepEqual(bin.subarray(view.byteOffset,view.byteOffset+view.byteLength),await readFile(new URL('epikcola-texture.png',root)),'Epik Cola artwork was changed');
 });
 test('every radio entry now has a local playable recording URL',()=>{
  assert.equal(SONGS.length,9);assert.equal(new Set(SONGS.map(song=>song.id)).size,9);

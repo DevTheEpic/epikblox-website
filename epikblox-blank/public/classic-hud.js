@@ -33,7 +33,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
   root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><nav id="classic-tools" aria-label="Tools"></nav><button id="classic-reset" type="button">Reset</button>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
-  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png'];
+  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
   let selection=0,dead=false;
   const resetButton=root.querySelector("#classic-reset");resetButton.addEventListener("click",()=>{if(!dead){resetInput();reset();}});
   function choose(slot){if(dead||!allowedTools.includes(slot))return;selection=selection===slot?0:slot;equip(selection);paint();}

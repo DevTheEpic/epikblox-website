@@ -5,7 +5,7 @@ import {createColaHolder,poseCola} from './epikcola-grip.js';
 
 export async function createEpikCola({listener}){
   const [model,open,drink]=await Promise.allSettled([
-    new GLTFLoader().loadAsync('/assets/epikcola/epikcola.glb'),
+    new GLTFLoader().loadAsync('/assets/epikcola/epikcola.glb?v=2'),
     new T.AudioLoader().loadAsync('/assets/epikcola/open.ogg'),
     new T.AudioLoader().loadAsync('/assets/epikcola/drink.ogg')
   ]);

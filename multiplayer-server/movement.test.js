@@ -1,9 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import R from '@dimforge/rapier3d-compat';
-import {Physics} from './physics.js';
+import {Physics,WALK_SPEED} from './physics.js';
 await R.init();
 const part=(p,s,q=[0,0,0,1],extra={})=>({p,s,q,shape:1,solid:true,anchored:true,color:'#aaa',...extra});
+for(const degrees of [0,20,30,45,60])for(const [x,z] of [[0,1],[Math.SQRT1_2,Math.SQRT1_2]])test(`constant uphill pace on ${degrees} degrees, direction ${x},${z}`,()=>{
+ const angle=degrees*Math.PI/180;
+ const physics=new Physics(R,{parts:[part([0,50,0],[100,2,250],[Math.sin(-angle/2),0,0,Math.cos(angle/2)])],spawns:[[0,50+1/Math.cos(angle)+3,0]]});
+ try {
+  const a=physics.add('walker');for(let i=0;i<60;i++)physics.step();
+  const start=a.body.translation();physics.input(a,{x,z});
+  for(let i=0;i<60;i++)physics.step();
+  const end=a.body.translation(),distance=Math.hypot(end.x-start.x,end.z-start.z);
+  assert.ok(Math.abs(distance-WALK_SPEED)<.12,`walked ${distance} studs in one second; expected ${WALK_SPEED}`);
+  assert.ok(a.grounded);
+  physics.input(a,{j:true});physics.step();assert.ok(a.vy>30,'jump still leaves the slope');
+ }finally{physics.dispose();}
+});
 for(const degrees of [20,30,40,45,59,60])test(`walk up a ${degrees} degree incline`,()=>{
  const angle=degrees*Math.PI/180;
  const physics=new Physics(R,{parts:[part([0,-1,0],[100,2,100]),part([0,10*Math.sin(angle),0],[12,1,20],[Math.sin(-angle/2),0,0,Math.cos(angle/2)])],spawns:[[0,.1,-14]]});

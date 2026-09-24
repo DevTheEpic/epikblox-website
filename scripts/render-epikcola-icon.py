@@ -25,4 +25,5 @@ def render(phi,size=384):
   tx=w@uv[ids];ix=np.clip((tx[:,:,0]*texture.shape[1]).astype(int),0,texture.shape[1]-1);iy=np.clip((tx[:,:,1]*texture.shape[0]).astype(int),0,texture.shape[0]-1);color=texture[iy,ix].copy();ns=w@norm[ids];ns/=np.maximum(1e-5,np.linalg.norm(ns,axis=-1,keepdims=True));shade=.62+.40*np.maximum(0,ns@light);color[:,:,:3]=np.clip(color[:,:,:3]*shade[:,:,None],0,255).astype('uint8');mask&=color[:,:,3]>127
   out[ymin:ymax+1,xmin:xmax+1][mask]=color[mask];current[mask]=z[mask]
  return Image.fromarray(out)
-render(155,768).resize((256,256),Image.Resampling.LANCZOS).save(base/'epikblox-blank/public/assets/epikcola/icon.png')
+if __name__=='__main__':
+ render(285,768).resize((256,256),Image.Resampling.LANCZOS).save(base/'epikblox-blank/public/assets/epikcola/icon.png')

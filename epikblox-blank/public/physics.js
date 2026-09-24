@@ -275,8 +275,10 @@ export class Physics {
       } else {m.y=Math.min(m.y,desired.y);grounded=false;}
     }
     const obstacles=[];
+    let groundNormal=flat?{x:0,y:1,z:0}:null;
     for(let i=0;i<c.numComputedCollisions();i++) {
       const hit=c.computedCollision(i);
+      if(hit?.normal1.y>=WALKABLE_NORMAL&&(!groundNormal||hit.normal1.y>groundNormal.y))groundNormal={...hit.normal1};
       if(hit?.collider?.userData?.map&&hit.normal1.y<WALKABLE_NORMAL&&hit.normal1.y>-.2&&
          desired.x*hit.normal1.x+desired.z*hit.normal1.z<-.00001) {
         obstacles.push({point:{...hit.witness1},normal:{...hit.normal1}});
@@ -285,7 +287,7 @@ export class Physics {
         }
       }
     }
-    return {x:m.x,y:m.y,z:m.z,grounded,obstacles};
+    return {x:m.x,y:m.y,z:m.z,grounded,obstacles,groundNormal};
   }
 
   translate(a,p) {
@@ -329,14 +331,17 @@ export class Physics {
     return null;
   }
 
-  move(a,desired,steps=false) {
+  move(a,desired,steps=false,groundNormal=null) {
     const p=a.body.translation();
     const speed=Math.hypot(desired.x,desired.z);
     if(a.stepTarget&&(!steps||speed<.001||
       desired.x*a.stepTarget.x+desired.z*a.stepTarget.z<speed*.1))a.stepTarget=null;
     let m=this.sweep(a,desired,steps&&!a.stepTarget);
     if(steps&&!a.stepTarget&&m.obstacles.length) {
-      a.stepTarget=this.findStep(a,desired,m.obstacles);
+      // Capsule contacts wobble slightly on steep inclines. A contact aligned
+      // with the ground is still a slope, not a stair to climb at STEP_SPEED.
+      const obstacles=groundNormal?m.obstacles.filter(({normal:n})=>n.x*groundNormal.x+n.y*groundNormal.y+n.z*groundNormal.z<.99):m.obstacles;
+      a.stepTarget=this.findStep(a,desired,obstacles);
     }
     if(a.stepTarget) {
       const rise=clamp(a.stepTarget.y-p.y,0,STEP_SPEED*DT);
@@ -385,9 +390,13 @@ export class Physics {
   support(a) {
     const p=a.body.translation();
     const floor=this.ray({x:p.x,y:p.y+.08,z:p.z},{x:0,y:-1,z:0},.2,a,c=>!!c.userData?.map);
-    if(floor&&floor.normal.y>.99999&&floor.timeOfImpact>=.08&&floor.timeOfImpact<.18)return true;
+    if(floor&&floor.normal.y>.99999&&floor.timeOfImpact>=.08&&floor.timeOfImpact<.18)return floor.normal;
     const hit=this.sweep(a,{x:0,y:-.1,z:0});
-    return hit.grounded&&hit.y>-.095;
+    if(!hit.grounded||hit.y<=-.095)return null;
+    // A capsule's center-bottom sits above an incline. Use the surface normal,
+    // which is more stable than capsule contact normals near the slope limit.
+    const surface=this.ray({x:p.x,y:p.y+.08,z:p.z},{x:0,y:-1,z:0},1.25,a,c=>!!c.userData?.map);
+    return surface&&surface.normal.y>=WALKABLE_NORMAL?surface.normal:hit.groundNormal;
   }
 
   ladder(a) {
@@ -446,8 +455,15 @@ export class Physics {
         const beforeY=a.vy;
         const speed=a.fly?FLY_SPEED:swimming?11:WALK_SPEED;
         const launch=a.launch;
-        const m=this.move(a,{x:(input.x*speed+launch.x)*DT,y:a.vy*DT,z:(input.z*speed+launch.z)*DT},
-          wasGrounded&&a.vy<=0&&!a.climbing&&!a.fly);
+        const desired={x:(input.x*speed+launch.x)*DT,y:a.vy*DT,z:(input.z*speed+launch.z)*DT};
+        // Follow walkable ground without shortening horizontal walking speed.
+        // Leave jumping, swimming, climbing and flight to their own vertical motion.
+        const followSlope=support&&support.y>=WALKABLE_NORMAL&&support.y<.99999&&a.vy<=0&&!swimming&&!a.climbing&&!a.fly&&!a.stepTarget;
+        if(followSlope) {
+          desired.y=-(support.x*desired.x+support.z*desired.z)/support.y;
+        }
+        const m=this.move(a,desired,
+          wasGrounded&&a.vy<=0&&!a.climbing&&!a.fly,followSlope?support:null);
         a.grounded=m.grounded&&beforeY<=0;
         const decay=Math.exp(-(a.grounded?LAUNCH_GROUND_DECAY:LAUNCH_AIR_DECAY)*DT);
         launch.x*=decay;
@@ -503,4 +519,3 @@ export class Physics {
     this.world.free();
   }
 }
-
