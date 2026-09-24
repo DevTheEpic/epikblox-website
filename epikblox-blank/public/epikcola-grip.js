@@ -24,11 +24,6 @@ export function createColaHolder(actor,template){
   return holder;
 }
 
-export function poseCola(holder,drinking,dt=Infinity){
-  const pose=holder.userData.poses[drinking?'drink':'hold'];
-  if(!Number.isFinite(dt)){pose.decompose(holder.position,holder.quaternion,holder.scale);return;}
-  const target=holder.userData.poseTarget||(holder.userData.poseTarget={p:new T.Vector3(),q:new T.Quaternion(),s:new T.Vector3()});
-  pose.decompose(target.p,target.q,target.s);
-  const alpha=1-Math.exp(-Math.max(0,dt)/.12);
-  holder.position.lerp(target.p,alpha);holder.quaternion.slerp(target.q,alpha);holder.scale.lerp(target.s,alpha);
+export function poseCola(holder,drinking){
+  holder.userData.poses[drinking?'drink':'hold'].decompose(holder.position,holder.quaternion,holder.scale);
 }

@@ -107,7 +107,7 @@ export function createAdminPanel({send}) {
       make('small',{textContent:'Works in every game. 1 resets, 2 is twice as slow.'})),
     status);
 
-  const toggleButton=pressable('Admin',()=>toggle());
+  const toggleButton=pressable('Admin',()=>toggle(),{title:'Admin (F2)'});
   toggleButton.id='admin-toggle';
   document.body.append(toggleButton,panel);
 
@@ -145,7 +145,7 @@ export function createAdminPanel({send}) {
 
   function onKeyDown(event) {
     if(isTyping(event))return;
-    if(event.code==='Backquote'&&!event.repeat) {
+    if(event.code==='F2'&&!event.repeat) {
       event.preventDefault();
       toggle();
     } else if(event.code==='Space') {

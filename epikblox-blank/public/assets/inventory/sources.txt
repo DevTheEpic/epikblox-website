@@ -1,0 +1,20 @@
+Classic backpack artwork and behavior
+
+Original Roblox asset IDs (images used unchanged):
+97617958 - expand arrow
+97644093 - minimize arrow
+96536002 - closed loadout background
+97623721 - open loadout background
+97613075 - inventory slot
+
+Public image archive:
+https://github.com/tp-link-extender/2013/tree/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets
+
+Original Roblox scripts used as the behavior and dimensions reference:
+https://github.com/Roblox/Core-Scripts/blob/1636552cc3dd25dfb63021ed563ef57a30cdebbb/CoreScripts/BackpackScripts/BackpackBuilder.lua
+https://github.com/Roblox/Core-Scripts/blob/1636552cc3dd25dfb63021ed563ef57a30cdebbb/CoreScripts/BackpackScripts/BackpackManager.lua
+
+The 120x18 button opens/closes a 600x400 backpack in 0.25 seconds.
+The hotbar stays visible. Backtick toggles the backpack. Tool search and
+dragging tools between the backpack and hotbar are implemented for this site.
+The layout adapts to the browser viewport.

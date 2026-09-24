@@ -2,7 +2,7 @@ import * as T from 'three';
 import {Lensflare,LensflareElement} from 'three/addons/objects/Lensflare.js';
 
 export const CLOCK_TIME=14;
-export const SUN_DISC_FRACTION=.4375;
+export const SUN_DISC_FRACTION=.48;
 
 export function sunFlarePixels(diameter,camera,depth,bufferHeight) {
   return depth>0?diameter*SUN_DISC_FRACTION*camera.projectionMatrix.elements[5]*bufferHeight/(2*depth):0;
@@ -39,17 +39,18 @@ export async function createClassicSky(scene,camera,renderer,sunDirection,worldS
   }
 
   const sun=disc(null,20,false,sunMap);
-  sun.material.color.set('#ffc85c');
-  sun.scale.multiplyScalar(2);
-  // Keep the original artwork, but give the disc a solid, warm center and edge.
+  sun.material.color.set('#ffe3a1');
+  sun.scale.multiplyScalar(1.25);
+  sun.material.opacity=.88;
+  // A softer edge and pale center blend slightly into the classic sky.
   sun.material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <alphamap_fragment>',
-      '#include <alphamap_fragment>\ndiffuseColor.a=smoothstep(.40,.44,diffuseColor.a);');
+      '#include <alphamap_fragment>\ndiffuseColor.a=smoothstep(.24,.60,diffuseColor.a);');
   };
-  sun.material.customProgramCacheKey=()=> 'clear-classic-sun-1';
+  sun.material.customProgramCacheKey=()=> 'soft-classic-sun-2';
   const moon=disc(moonMap,8,false,moonAlpha);
   const flare=new Lensflare();
-  const rays=new LensflareElement(raysMap,1,0,new T.Color(.5,.36,.15));
+  const rays=new LensflareElement(raysMap,1,0,new T.Color(.32,.28,.18));
   flare.addElement(rays);
   worldScene.add(flare);
   const bufferSize=new T.Vector2();

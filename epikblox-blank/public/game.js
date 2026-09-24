@@ -7,15 +7,15 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-perso
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=8';
+import {createClassicHUD} from './classic-hud.js?v=9';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=9';
-import {createEpikCola} from './epikcola.js?v=3';
+import {createEpikCola} from './epikcola.js?v=4';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
-import {createClassicSky,classicSunDirection} from './classic-sky.js?v=4';
+import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -25,7 +25,7 @@ import {addMap} from './map.js?v=12';
 import {addClassicTerrain} from './terrain-view.js';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
 import {createBustusOverride} from './bustus-override.js?v=4';
-import {createAdminPanel} from './admin-panel.js?v=2';
+import {createAdminPanel} from './admin-panel.js?v=3';
 
 const loading=window.epikLoading;
 
@@ -473,7 +473,7 @@ async function main() {
   }
 
   addEventListener('keydown',event=>{
-    if(/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)||
+    if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||
        event.target.isContentEditable)return;
 
     if(/^Key[WASD]$/.test(event.code)) {
@@ -1096,7 +1096,7 @@ async function main() {
       footsteps(actor,b.state,b.speed);
     }
 
-    epikCola.update(dt);
+    epikCola.update();
     player.updateWorldMatrix(true,true);
     target.copy(local.headPoint);
     player.localToWorld(target);

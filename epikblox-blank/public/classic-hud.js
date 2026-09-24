@@ -15,45 +15,89 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     #classic-health{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:125px;display:flex;align-items:center;flex-direction:column;gap:5px;color:#2222ed;font-size:18px}
     #health-track{position:relative;width:11px;height:145px;background:#ea2424;border:1px solid #9998}
     #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;background:#71d400;transition:height .1s}
-    #classic-inventory{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100vw - 24px);display:flex;flex-direction:column;align-items:center;pointer-events:auto}
-    #inventory-toggle{width:56px;height:24px;flex:none;padding:0;margin:0 0 3px;background:#555b;border:1px solid #aaa;color:#fff;font:17px Arial,sans-serif;border-radius:0;cursor:pointer;touch-action:manipulation;line-height:20px;text-shadow:1px 1px #333}
-    #inventory-toggle:hover,#inventory-toggle:focus-visible{background:#777d;border-color:#fff}#inventory-toggle:focus-visible{outline:2px solid #f5f500;outline-offset:2px}
-    #classic-tools{display:flex;gap:4px;max-width:100%;overflow-x:auto}
-    #classic-tools[hidden]{display:none}
+    #classic-inventory{--pack-height:min(400px,calc(100dvh - 180px));position:absolute;bottom:max(31px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;flex-direction:column;align-items:center;pointer-events:auto}
+    #inventory-toggle{width:120px;height:18px;flex:none;padding:0;margin:0 0 5px;background:transparent;border:0;border-radius:0;cursor:pointer;touch-action:manipulation}
+    #inventory-toggle img{width:120px;height:18px;display:block;pointer-events:none}
+    #inventory-toggle:focus-visible{outline:2px solid #f5f500;outline-offset:2px}
+    #classic-backpack{box-sizing:border-box;width:min(600px,calc(100vw - 24px));height:0;overflow:hidden;background:#202020;color:#fff;transition:height .25s cubic-bezier(.25,.46,.45,.94)}
+    #classic-inventory[data-open=true] #classic-backpack{height:var(--pack-height)}
+    #backpack-search-row{height:34px;display:flex;justify-content:flex-end;align-items:center;padding:0 8px;gap:6px;box-sizing:border-box}
+    #backpack-search{box-sizing:border-box;width:195px;height:26px;padding:3px 7px;background:#454545;border:1px solid #777;border-radius:0;color:#fff;font:bold 12px Arial,sans-serif}
+    #backpack-search::placeholder{color:#ddd}
+    #backpack-grid{height:calc(100% - 34px);overflow:auto;display:flex;align-content:flex-start;flex-wrap:wrap;gap:6px;padding:8px;box-sizing:border-box;min-width:0}
+    #classic-tools{display:flex;gap:6px;max-width:100%;overflow-x:auto;min-height:54px;background:url('/assets/inventory/loadout.png') center/100% 100% no-repeat}
+    #classic-inventory[data-open=true] #classic-tools{min-width:min(600px,calc(100vw - 24px));justify-content:center;background-image:url('/assets/inventory/loadout-open.png')}
+    #classic-backpack button[hidden]{display:none}
+    #classic-backpack button{position:relative;flex:0 0 54px;width:54px;height:54px;padding:0;border:2px solid transparent;border-radius:0;background:url('/assets/inventory/slot.png') center/100% 100%;color:#fff;font:11px EpikFont,Arial;cursor:pointer}
+    #classic-backpack button[aria-pressed=true]{border-color:#f5f500}
+    #classic-backpack button img{width:48px;height:42px;object-fit:contain;pointer-events:none;display:block;margin:auto}
+    #classic-backpack .tool-name{display:none}#classic-backpack .key{position:absolute;left:2px;bottom:0}
+    #classic-inventory[data-dragging=true] #backpack-grid{outline:1px dashed #999;outline-offset:-4px}
+    #classic-inventory[data-dragging=true] #classic-tools{outline:1px dashed #999;outline-offset:-2px}
+    @media(prefers-reduced-motion:reduce){#classic-backpack{transition:none}}
     #classic-tools button[hidden]{display:none}
-    #classic-tools button{position:relative;flex:0 0 68px;width:68px;height:80px;padding:0;background:#8887;border:2px solid transparent;cursor:pointer;color:white;font:12px EpikFont,Arial,sans-serif;touch-action:manipulation}
-    #classic-tools button[aria-pressed=true]{border-color:#f5f500;background:#777a}#classic-tools img{display:block;object-fit:contain;width:60px;height:56px;margin:auto;image-rendering:auto;pointer-events:none}
-    #classic-tools .key{position:absolute;bottom:2px;left:4px}#classic-tools .tool-name{display:block;font-size:11px}
+    #classic-tools button{position:relative;flex:0 0 54px;width:54px;height:54px;padding:0;background:url('/assets/inventory/slot.png') center/100% 100%;border:2px solid transparent;cursor:pointer;color:white;font:12px EpikFont,Arial,sans-serif;touch-action:manipulation}
+    #classic-tools button[aria-pressed=true]{border-color:#f5f500}#classic-tools img{display:block;object-fit:contain;width:48px;height:48px;margin:auto;image-rendering:auto;pointer-events:none}
+    #classic-tools .key{position:absolute;top:2px;left:3px;text-shadow:1px 1px #000}#classic-tools .tool-name{display:none}
     #classic-hud[data-touch=true] #classic-health{bottom:320px;right:14px}#classic-hud[data-touch=true] #health-track{height:85px}
     #classic-hud[data-touch=true] #classic-tools button{width:64px;height:66px}#classic-hud[data-touch=true] #classic-tools img{width:48px;height:43px}
     @media(max-width:500px),(max-height:500px){#player-list{width:175px;font-size:12px}#classic-tools button{width:60px;height:62px}#classic-tools img{width:45px;height:42px}#classic-tools .tool-name{font-size:10px}#classic-health{font-size:14px}}
-    @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:160px}}
+    @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:160px;--pack-height:min(400px,calc(100dvh - 290px))}}
     @media(max-height:500px) and (min-width:501px){#classic-hud[data-touch=true] #classic-health{top:135px;bottom:auto;right:4px;font-size:12px}#classic-hud[data-touch=true] #health-track{height:50px}}
-    @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:36px}}
+    @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:36px;--pack-height:min(400px,calc(100dvh - 210px))}}
   `;
   document.head.append(style);
   const root=document.createElement('div');root.id='classic-hud';
   root.dataset.touch=String(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches);
-  root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><section id="classic-inventory" aria-label="Inventory"><button id="inventory-toggle" type="button" aria-controls="classic-tools" aria-expanded="true" aria-label="Minimize inventory" title="Minimize inventory"><span aria-hidden="true">▼</span></button><nav id="classic-tools" aria-label="Tools"></nav></section><button id="classic-reset" type="button">Reset</button>`;
+  root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><nav id="classic-tools" aria-label="Tools"></nav></section><button id="classic-reset" type="button">Reset</button>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
   const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
   let selection=0,dead=false;
-  const toggle=root.querySelector('#inventory-toggle');
+  const inventory=root.querySelector('#classic-inventory'),toggle=root.querySelector('#inventory-toggle'),backpack=root.querySelector('#classic-backpack'),grid=root.querySelector('#backpack-grid'),search=root.querySelector('#backpack-search');
+  const buttons=new Map(),hotbarOrder=allowedTools.slice(0,10);
+  let backpackOpen=false,dragged=0;
+  function setBackpack(open){
+    backpackOpen=open;resetInput();
+    if(open&&document.pointerLockElement)document.exitPointerLock?.();
+    inventory.dataset.open=String(open);backpack.inert=!open;
+    backpack.setAttribute('aria-hidden',String(!open));toggle.setAttribute('aria-expanded',String(open));
+    const label=open?'Minimize backpack':'Open backpack';toggle.setAttribute('aria-label',label);toggle.title=label+' (backtick)';
+    toggle.firstElementChild.src='/assets/inventory/'+(open?'collapse':'expand')+'.png';
+    if(!open){search.value='';filterTools();if(backpack.contains(document.activeElement))toggle.focus();}
+  }
+  function filterTools(){
+    const query=search.value.trim().toLowerCase();
+    for(const [slot,b] of buttons)b.hidden=!allowedTools.includes(slot)||(b.parentElement===grid&&!names[slot-1].toLowerCase().includes(query));
+  }
+  function arrange(){
+    for(const slot of hotbarOrder){const b=buttons.get(slot);if(b)tools.append(b);}
+    for(const [slot,b] of buttons)if(!hotbarOrder.includes(slot))grid.append(b);
+    filterTools();
+  }
   toggle.addEventListener('pointerdown',e=>e.stopPropagation());
-  toggle.addEventListener('click',e=>{
-    e.stopPropagation();resetInput();
-    tools.hidden=!tools.hidden;
-    toggle.setAttribute('aria-expanded',String(!tools.hidden));
-    const label=tools.hidden?'Show inventory':'Minimize inventory';
-    toggle.setAttribute('aria-label',label);toggle.title=label;
-    toggle.firstElementChild.textContent=tools.hidden?'▲':'▼';
-  });
+  toggle.addEventListener('click',e=>{e.stopPropagation();setBackpack(!backpackOpen);});
+  search.addEventListener('input',filterTools);
+  for(const destination of [grid,tools]){
+    destination.addEventListener('dragover',e=>{if(dragged&&backpackOpen){e.preventDefault();e.dataTransfer.dropEffect='move';}});
+    destination.addEventListener('drop',e=>{
+      if(!dragged||!backpackOpen||!allowedTools.includes(dragged))return;e.preventDefault();
+      const old=hotbarOrder.indexOf(dragged);
+      if(destination===grid){if(old!==-1)hotbarOrder.splice(old,1);}
+      else {
+        if(old===-1&&hotbarOrder.length>=10)return;
+        if(old!==-1)hotbarOrder.splice(old,1);
+        const target=Number(e.target.closest('button[data-slot]')?.dataset.slot),at=hotbarOrder.indexOf(target);
+        hotbarOrder.splice(at===-1?hotbarOrder.length:at,0,dragged);
+      }
+      arrange();
+    });
+  }
   const resetButton=root.querySelector("#classic-reset");resetButton.addEventListener("click",()=>{if(!dead){resetInput();reset();}});
   function choose(slot){if(dead||!allowedTools.includes(slot))return;selection=selection===slot?0:slot;equip(selection);paint();}
   names.forEach((name,i)=>{
     if(!allowedTools.includes(i+1)&&i+1!==EPIKCOLA_SLOT)return;
-    const b=document.createElement('button');b.type='button';b.dataset.slot=String(i+1);b.hidden=!allowedTools.includes(i+1);b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
+    const b=document.createElement('button');b.type='button';b.dataset.slot=String(i+1);b.hidden=!allowedTools.includes(i+1);b.title=name;b.draggable=true;b.setAttribute('aria-label','Equip '+name);b.setAttribute('aria-pressed','false');
     b.innerHTML=`<img alt="" src="${icons[i].startsWith('/')?icons[i]:'/assets/2008/'+icons[i]}"><span class="tool-name">${name}</span><span class="key">${i===11?'C':i===10?'B':(i+1)%10}</span>`;
     let lastTouch=-Infinity;
     b.addEventListener('pointerdown',e=>{
@@ -62,22 +106,39 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
         e.preventDefault();lastTouch=performance.now();choose(i+1);
       }
     });
-    b.addEventListener('click',e=>{if(e.detail===0||performance.now()-lastTouch>700)choose(i+1);});tools.append(b);
+    b.addEventListener('click',e=>{if(e.detail===0||performance.now()-lastTouch>700)choose(i+1);});buttons.set(i+1,b);
+    b.addEventListener('dragstart',e=>{
+      if(!backpackOpen){e.preventDefault();return;}dragged=i+1;resetInput();inventory.dataset.dragging='true';e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1));
+    });
+    b.addEventListener('dragend',()=>{dragged=0;delete inventory.dataset.dragging;});
   });
-  function paint(){[...tools.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(selection===Number(b.dataset.slot)));b.disabled=dead;});}
-  function onKey(e){if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;const lower=e.key.toLowerCase(),key=e.key==='0'?10:lower==='b'?11:lower==='c'?EPIKCOLA_SLOT:Number(e.key);if(allowedTools.includes(key)){e.preventDefault();choose(key);}}
+  arrange();
+  function paint(){[...buttons.values()].forEach(b=>{b.setAttribute('aria-pressed',String(selection===Number(b.dataset.slot)));b.disabled=dead;});}
+  function onKey(e){
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+    if(e.key==='Escape'&&backpackOpen){e.preventDefault();setBackpack(false);return;}
+    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;
+    if(e.code==='Backquote'){e.preventDefault();setBackpack(!backpackOpen);return;}
+    const lower=e.key.toLowerCase(),key=e.key==='0'?10:lower==='b'?11:lower==='c'?EPIKCOLA_SLOT:Number(e.key);
+    if(allowedTools.includes(key)){e.preventDefault();choose(key);}
+  }
   addEventListener('keydown',onKey);
   let lastRoster='';
   return {
     get slot(){return selection;},
     status(own){
       if(!own)return;
-      if(typeof own.epikColaAllowed==='boolean'){
+      if(typeof own.epikColaAllowed==='boolean'&&own.epikColaAllowed!==allowedTools.includes(EPIKCOLA_SLOT)){
         allowedTools=allowedTools.filter(slot=>slot!==EPIKCOLA_SLOT);
-        if(own.epikColaAllowed)allowedTools.push(EPIKCOLA_SLOT);
-        tools.querySelector('[data-slot="12"]').hidden=!own.epikColaAllowed;
+        if(own.epikColaAllowed){
+          allowedTools.push(EPIKCOLA_SLOT);
+          if(hotbarOrder.length<10&&!hotbarOrder.includes(EPIKCOLA_SLOT))hotbarOrder.push(EPIKCOLA_SLOT);
+        }else{
+          const index=hotbarOrder.indexOf(EPIKCOLA_SLOT);if(index!==-1)hotbarOrder.splice(index,1);
+        }
+        arrange();
       }
-      dead=!!own.dead;resetButton.disabled=dead;selection=own.equipped??selection;paint();
+      dead=!!own.dead;if(dead&&backpackOpen)setBackpack(false);resetButton.disabled=dead;selection=own.equipped??selection;paint();
       const max=Math.max(1,own.maxHealth||100),amount=Math.min(max,Math.max(0,own.health??100));
       health.setAttribute('aria-valuenow',String(Math.round(amount)));health.setAttribute('aria-valuemax',String(max));
       fill.style.height=(100*amount/max)+'%';
