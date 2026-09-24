@@ -1,5 +1,6 @@
 import {detectLadders} from './ladders.js';
 import {PartWorld} from './part-world.js?v=3';
+import {terrainCollider,waterDepthAt} from './terrain-shape.js';
 
 export const STEP=1/60;
 export const VERSION=10;
@@ -80,6 +81,11 @@ export class Physics {
     this.controller.setApplyImpulsesToDynamicBodies(false);
 
     this.parts=new PartWorld(R,this.world,map,roundedPoints,authoritative);
+    if(map.terrain) {
+      const {vertices,indices}=terrainCollider(map.terrain);
+      this.terrain=this.world.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(0));
+      this.terrain.userData={map:true,terrain:true};
+    }
 
     this.world.step();
   }
@@ -418,23 +424,27 @@ export class Physics {
         if(a.proxy||a.dead)continue;
         const wasGrounded=a.grounded;
         const input=a.input;
+        const position=a.body.translation(),terrain=this.map.terrain;
+        const swimming=!a.fly&&terrain&&waterDepthAt(terrain,position.x,position.z)>3.25&&position.y<terrain.waterLevel-1.1;
         const support=wasGrounded&&!a.stepTarget&&this.support(a);
         a.groundTime=support?a.groundTime+DT:0;
         if(support)a.lastGround=this.time;
         const ladder=a.fly?null:this.ladder(a);
         a.climbing=!!ladder;
-        if(!a.fly&&a.jumpUntil>this.time&&this.time>=a.jumpCooldown&&
+        if(!a.fly&&!swimming&&a.jumpUntil>this.time&&this.time>=a.jumpCooldown&&
           (ladder||a.groundTime>=DT*2||this.time-a.lastGround<.06&&!wasGrounded)) {
           a.vy=50;a.stepTarget=null;a.grounded=false;a.groundTime=0;
           a.climbing=false;a.climbCooldown=this.time+.35;
           a.lastGround=-100;a.jumpUntil=0;a.jumpCooldown=this.time+.2;
           this.events.push({id:a.id,name:'jump'});
         }
+        const floatY=swimming?terrain.waterLevel-3.2+(input.j?1:0):0;
         a.vy=a.fly?(input.u?FLY_VERTICAL:0)-(input.d?FLY_VERTICAL:0):
+          swimming?clamp(a.vy+((floatY-position.y)*30-a.vy*9)*DT,-18,12):
           a.climbing?Math.hypot(input.x,input.z)*9:
           a.stepTarget?0:Math.max(-180,a.vy-GRAVITY*DT);
         const beforeY=a.vy;
-        const speed=a.fly?FLY_SPEED:WALK_SPEED;
+        const speed=a.fly?FLY_SPEED:swimming?11:WALK_SPEED;
         const launch=a.launch;
         const m=this.move(a,{x:(input.x*speed+launch.x)*DT,y:a.vy*DT,z:(input.z*speed+launch.z)*DT},
           wasGrounded&&a.vy<=0&&!a.climbing&&!a.fly);
@@ -455,7 +465,7 @@ export class Physics {
         }
         const q=yawQuaternion(a.yaw);
         a.body.setRotation(q,true);a.body.setNextKinematicRotation(q);
-        a.state=a.climbing?'Climb':a.grounded||beforeY<=0&&this.time-a.lastGround<.06
+        a.state=swimming?(a.speed>.5?'Walk':'Idle'):a.climbing?'Climb':a.grounded||beforeY<=0&&this.time-a.lastGround<.06
           ?a.speed>.5&&Math.hypot(input.x,input.z)>.05?'Walk':'Idle':a.vy>1?'Jump':'Fall';
         const p=a.body.translation();
         if((!Number.isFinite(p.y)||p.y<-100)&&!a.voidSent) {
@@ -493,5 +503,4 @@ export class Physics {
     this.world.free();
   }
 }
-
 

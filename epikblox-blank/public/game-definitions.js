@@ -4,6 +4,7 @@ export const GAMES=Object.freeze({
   fencing:{name:'Fencing',map:'/maps/fencing.json',play:'/play/fencing/',tools:[2]},
   'midnight-sword-fight':{name:'Midnight Sword Fight',map:'/maps/midnight-sword-fight.json',play:'/play/midnight-sword-fight/',tools:[2]},
   'speeding-wall':{name:'Be Crushed by a Speeding Wall!',map:'/maps/speeding-wall.json',play:'/play/speeding-wall/',tools:[]},
-  'moon-falling':{name:'OH NOES! The moon is falling!',map:'/maps/moon-falling.json',play:'/play/moon-falling/',tools:[]}
+  'moon-falling':{name:'OH NOES! The moon is falling!',map:'/maps/moon-falling.json',play:'/play/moon-falling/',tools:[]},
+  'terrian-test':{name:'Terrian Test',map:'/maps/terrian-test.json',play:'/play/terrian-test/',tools:[]}
 });
 export const gameById=id=>Object.hasOwn(GAMES,id)?GAMES[id]:null;

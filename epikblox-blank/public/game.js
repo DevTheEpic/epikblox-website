@@ -1,5 +1,5 @@
 import {createRenderQuality} from './render-quality.js?v=3';
-import {GAMES,gameById} from './game-definitions.js?v=2';
+import {GAMES,gameById} from './game-definitions.js?v=3';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=2';
@@ -18,9 +18,10 @@ import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=14';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=15';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=12';
+import {addClassicTerrain} from './terrain-view.js';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=2';
@@ -225,6 +226,7 @@ async function main() {
   loading?.stage('Loading the game...');
   const mapData=await loadJSON(game.map);
   const mapView=await addMap(scene,mapData,count=>loading?.count(count));
+  const terrainView=await addClassicTerrain(scene,mapData.terrain);
 
   const defaults={
     head:'#f5cd30',
@@ -1149,6 +1151,7 @@ async function main() {
     sun.target.position.copy(shadowAnchor);
 
     mapView.update(dt,camera);
+    terrainView?.update(dt,camera);
     combatView.update(dt);
     safeChat?.update();
     classicSky?.update(sunlightDirection);
