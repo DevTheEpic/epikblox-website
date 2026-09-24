@@ -2,6 +2,11 @@ import * as T from 'three';
 import {Lensflare,LensflareElement} from 'three/addons/objects/Lensflare.js';
 
 export const CLOCK_TIME=14;
+export const SUN_DISC_FRACTION=.4375;
+
+export function sunFlarePixels(diameter,camera,depth,bufferHeight) {
+  return depth>0?diameter*SUN_DISC_FRACTION*camera.projectionMatrix.elements[5]*bufferHeight/(2*depth):0;
+}
 
 export function classicSunDirection(hour=CLOCK_TIME) {
   const angle=(hour-6)*Math.PI/12;
@@ -10,11 +15,11 @@ export function classicSunDirection(hour=CLOCK_TIME) {
 
 export async function createClassicSky(scene,camera,renderer,sunDirection,worldScene=scene) {
   const loader=new T.TextureLoader();
-  const files=['sun.jpg','sun-rays.jpg','moon.jpg','moon-alpha.jpg','lensflare.jpg'];
+  const files=['sun.jpg','sun-rays.jpg','moon.jpg','moon-alpha.jpg'];
   const textures=await Promise.all(files.map(name=>loader.loadAsync('/textures/2008/'+name)));
-  const [sunMap,raysMap,moonMap,moonAlpha,flareMap]=textures;
+  const [sunMap,raysMap,moonMap,moonAlpha]=textures;
   for(const texture of textures)texture.colorSpace=T.SRGBColorSpace;
-  moonAlpha.colorSpace=T.NoColorSpace;
+  sunMap.colorSpace=moonAlpha.colorSpace=T.NoColorSpace;
 
   const sunlight=sunDirection.clone().normalize();
   const moonlight=new T.Vector3(-sunlight.x,Math.max(.25,Math.abs(sunlight.y)*.5),-sunlight.z).normalize();
@@ -34,21 +39,21 @@ export async function createClassicSky(scene,camera,renderer,sunDirection,worldS
   }
 
   const sun=disc(null,20,false,sunMap);
-  sun.material.color.set('#ffe3a1');
-  sun.scale.multiplyScalar(4);
+  sun.material.color.set('#ffc85c');
+  sun.scale.multiplyScalar(2);
+  // Keep the original artwork, but give the disc a solid, warm center and edge.
+  sun.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <alphamap_fragment>',
+      '#include <alphamap_fragment>\ndiffuseColor.a=smoothstep(.40,.44,diffuseColor.a);');
+  };
+  sun.material.customProgramCacheKey=()=> 'clear-classic-sun-1';
   const moon=disc(moonMap,8,false,moonAlpha);
   const flare=new Lensflare();
-  const ghosts=[
-    new LensflareElement(raysMap,180,0,new T.Color(.7,.6,.42)),
-    new LensflareElement(flareMap,24,.35,new T.Color(.035,.06,.08)),
-    new LensflareElement(flareMap,46,.6,new T.Color(.06,.045,.025)),
-    new LensflareElement(flareMap,68,.85,new T.Color(.025,.045,.04)),
-    new LensflareElement(flareMap,32,1.1,new T.Color(.05,.035,.025))
-  ];
-  const sizes=ghosts.map(ghost=>ghost.size);
-  ghosts.forEach(ghost=>flare.addElement(ghost));
+  const rays=new LensflareElement(raysMap,1,0,new T.Color(.5,.36,.15));
+  flare.addElement(rays);
   worldScene.add(flare);
   const bufferSize=new T.Vector2();
+  const viewPosition=new T.Vector3();
 
   function update(direction) {
     if(direction){sunlight.copy(direction).normalize();moonlight.copy(sunlight).negate();}
@@ -58,13 +63,13 @@ export async function createClassicSky(scene,camera,renderer,sunDirection,worldS
     sun.visible=flare.visible=sunlight.y>-.05;
     moon.visible=moonlight.y>-.05;
     renderer.getDrawingBufferSize(bufferSize);
-    const scale=bufferSize.y/720;
-    ghosts.forEach((ghost,i)=>{ghost.size=sizes[i]*scale;});
+    viewPosition.copy(sun.position).applyMatrix4(camera.matrixWorldInverse);
+    rays.size=sunFlarePixels(sun.scale.x,camera,-viewPosition.z,bufferSize.y);
   }
 
   update();
   return {
-    update,sun,moon,flare,
+    update,sun,moon,flare,rays,
     dispose() {
       sun.removeFromParent();moon.removeFromParent();flare.removeFromParent();
       sun.material.dispose();moon.material.dispose();flare.dispose();
@@ -72,5 +77,4 @@ export async function createClassicSky(scene,camera,renderer,sunDirection,worldS
     }
   };
 }
-
 

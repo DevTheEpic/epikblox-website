@@ -64,3 +64,13 @@ test('every radio entry now has a local playable recording URL',()=>{
  assert.equal(SONGS.length,9);assert.equal(new Set(SONGS.map(song=>song.id)).size,9);
  for(const song of SONGS)assert(/^\/(assets\/boombox|secret-button)\/[^?]+\.mp3$/.test(song.url),song.title);
 });
+
+test('drinking and lowering the can interpolate without snapping',async()=>{
+ const actor=await avatar(),{scene}=await glb('../epikblox-blank/public/assets/epikcola/epikcola.glb');
+ const holder=createColaHolder(actor,scene),start=holder.position.clone(),end=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();
+ holder.userData.poses.drink.decompose(end,q,s);
+ poseCola(holder,true,.016);assert(holder.position.distanceTo(start)>0);assert(holder.position.distanceTo(end)>.8*start.distanceTo(end));
+ for(let i=0;i<60;i++)poseCola(holder,true,1/60);assert(holder.position.distanceTo(end)<.001);
+ const before=holder.position.clone();poseCola(holder,false,.016);assert(holder.position.distanceTo(before)<.15*start.distanceTo(end));
+ for(let i=0;i<60;i++)poseCola(holder,false,1/60);assert(holder.position.distanceTo(start)<.001);
+});

@@ -1,7 +1,7 @@
 export function createDancePlayback(actor,now=()=>performance.now()){
   let current=null,cancelled=0;
   function reset(){
-    actor.action?.stop();actor.action=null;
+    if(!actor.transitions)actor.action?.stop();actor.action=null;
     actor.setState(actor.state||'Idle');
   }
   return {

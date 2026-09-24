@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EPIKCOLA_SLOT,COLA_DRINK_SECONDS} from './epikcola-config.js';
-import {createColaHolder,poseCola} from './epikcola-grip.js';
+import {createColaHolder,poseCola} from './epikcola-grip.js?v=2';
 
 export async function createEpikCola({listener}){
   const [model,open,drink]=await Promise.allSettled([
@@ -44,9 +44,8 @@ export async function createEpikCola({listener}){
         if(state.n!==data.epikCola.n){state.n=data.epikCola.n;play(state.drink,age);}
         state.until=performance.now()+Math.max(0,COLA_DRINK_SECONDS-age)*1000;
       }else state.until=0;
-      poseCola(state.holder,state.until>performance.now());
     },
-    update(){const now=performance.now();for(const state of states.values())poseCola(state.holder,state.until>now);},
+    update(dt){const now=performance.now();for(const state of states.values())poseCola(state.holder,state.until>now,dt);},
     remove,clear,
     destroy(){clear();const geometries=new Set(),materials=new Set(),textures=new Set();template?.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of [].concat(o.material)){materials.add(m);if(m.map)textures.add(m.map);}}});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();}
   };

@@ -7,14 +7,15 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-perso
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=7';
-import {createDancePlayback} from './dance-playback.js?v=1';
+import {createClassicHUD} from './classic-hud.js?v=8';
+import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
+import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=9';
-import {createEpikCola} from './epikcola.js?v=2';
+import {createEpikCola} from './epikcola.js?v=3';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
 import {createCombatView} from './combat-view.js?v=6';
 import {createWorldColors} from './world-colors.js?v=2';
-import {createClassicSky,classicSunDirection} from './classic-sky.js?v=3';
+import {createClassicSky,classicSunDirection} from './classic-sky.js?v=4';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -326,25 +327,20 @@ async function main() {
     }
 
     const actor={
-      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,
+      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,transitions:createAnimationTransitions(),
       material:profile.material,
       state:'',dead:false,equipped:0,toolAction:null,attackId:0,team:null,
       action:null,
       samples:[],
 
-      setState(state) {
+      setState(state,duration=ANIMATION_BLEND.body) {
         if(this.dead)return;
         this.state=state;
         const pose=this.dancePlayback?.state(state)||state;
         const next=actions[pose+(this.equipped?'Armed':'')]||actions.Idle;
         if(!next||this.action===next)return;
 
-        if(this.action)this.action.stop();
-
-        next.reset()
-          .setEffectiveTimeScale(1)
-          .setEffectiveWeight(1)
-          .play();
+        this.transitions.transition('body',next,duration);
 
         this.action=next;
         this.dancePlayback?.start(next);
@@ -353,14 +349,17 @@ async function main() {
       setEquipment(slot) {
         if(this.equipped===slot)return;
         this.equipped=slot;
-        this.toolAction?.stop();this.toolAction=null;
-        if(slot&&!this.dead) {this.toolAction=actions.ToolHold;this.toolAction?.reset().play();}
-        this.setState(this.state||'Idle');
+        this.toolAction=slot&&!this.dead?actions.ToolHold:null;
+        this.transitions.transition('tool',this.toolAction,ANIMATION_BLEND.equip);
+        this.setState(this.state||'Idle',ANIMATION_BLEND.equip);
       },
       swing(name,id) {
         if(this.dead||id===this.attackId)return;
-        this.attackId=id;this.toolAction?.stop();
-        this.toolAction=actions[name];this.toolAction?.reset().play();
+        const next=actions[name];if(!next)return;
+        this.attackId=id;
+        if(this.toolAction===next)next.reset().setEffectiveTimeScale(1).play();
+        this.toolAction=next;
+        this.transitions.transition('tool',next,ANIMATION_BLEND.attack);
       },
       dispose() {
         bustusOverride.restore(root);
@@ -369,6 +368,7 @@ async function main() {
           sound.disconnect();
         }
 
+        this.transitions.stop();
         mixer.stopAllAction();
         mixer.uncacheRoot(model);
         root.removeFromParent();
@@ -379,7 +379,8 @@ async function main() {
 
     mixer.addEventListener('finished',event=>{
       if(event.action!==actor.toolAction||!actor.equipped||actor.dead)return;
-      actor.toolAction.stop();actor.toolAction=actions.ToolHold;actor.toolAction?.reset().play();
+      actor.toolAction=actions.ToolHold;
+      actor.transitions.transition('tool',actor.toolAction,ANIMATION_BLEND.returnToHold);
     });
     actor.dancePlayback=createDancePlayback(actor);
     actor.setState('Idle');
@@ -537,13 +538,13 @@ async function main() {
   const hud=createClassicHUD({allowedTools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
   const removeTapControls=attachTapControls(canvas,fire);
   function updateStatus(actor,data) {
-    if(actor.dead&&!data.dead){actor.action=null;actor.state='';}
+    if(actor.dead&&!data.dead){actor.transitions.stop();actor.action=null;actor.toolAction=null;actor.equipped=0;actor.state='';}
     actor.dead=!!data.dead;actor.nameColor=data.nameColor;
     actor.dancePlayback.sync(data.emote);
     extras.status(actor,data);
     actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);
     actor.root.visible=!actor.dead;
-    if(actor.dead) {actor.toolAction?.stop();actor.action?.stop();footsteps(actor,'Idle',0);}
+    if(actor.dead) {actor.transitions.stop();actor.action=null;actor.toolAction=null;footsteps(actor,'Idle',0);}
     if(!actor.dead&&data.attack&&data.attack!==actor.attackId)actor.swing(data.attackName,data.attack);
     if(actor.team!==data.team||actor.paintColor!==data.paintColor) {
       actor.paintColor=data.paintColor||null;
@@ -1070,7 +1071,7 @@ async function main() {
       );
     }
 
-    if(!local.dead)local.mixer.update(dt);
+    if(!local.dead){local.transitions.update(dt);local.mixer.update(dt);}
     footsteps(local,mine.state,mine.speed);
 
     for(const actor of remotes.values()) {
@@ -1091,11 +1092,11 @@ async function main() {
       actor.root.position.lerpVectors(a.p,b.p,t);
       actor.root.quaternion.slerpQuaternions(a.q,b.q,t);
       actor.setState(b.state);
-      if(!actor.dead)actor.mixer.update(dt);
+      if(!actor.dead){actor.transitions.update(dt);actor.mixer.update(dt);}
       footsteps(actor,b.state,b.speed);
     }
 
-    epikCola.update();
+    epikCola.update(dt);
     player.updateWorldMatrix(true,true);
     target.copy(local.headPoint);
     player.localToWorld(target);
