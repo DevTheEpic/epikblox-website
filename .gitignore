@@ -3,3 +3,6 @@
 .dev.vars
 .dev.vars.*
 atlas-credentials.env
+node_modules/
+dist/
+build/
