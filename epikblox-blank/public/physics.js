@@ -240,7 +240,7 @@ export class Physics {
     const z=Number.isFinite(input.z)?input.z:0;
     const length=Math.max(1,Math.hypot(x,z));
 
-    a.input={x:x/length,z:z/length,j:!!input.j,u:!!input.u,d:!!input.d};
+    a.input={x:x/length,z:z/length,j:!!input.j,u:!!input.u,d:!!input.d,lookYaw:Number.isFinite(input.lookYaw)?Math.atan2(Math.sin(input.lookYaw),Math.cos(input.lookYaw)):null};
 
     if(input.j)a.jumpUntil=this.time+0.12;
   }
@@ -474,7 +474,9 @@ export class Physics {
         if(a.grounded&&!wasGrounded&&beforeY<-65)this.events.push({id:a.id,name:'fall'});
         a.velocity={x:m.x/DT,y:a.vy,z:m.z/DT};
         a.speed=Math.hypot(a.velocity.x,a.velocity.z);
-        if(Math.hypot(input.x,input.z)>.05) {
+        if(Number.isFinite(input.lookYaw)) {
+          a.yaw=input.lookYaw;
+        } else if(Math.hypot(input.x,input.z)>.05) {
           const goal=Math.atan2(input.x,input.z);
           const turn=Math.atan2(Math.sin(goal-a.yaw),Math.cos(goal-a.yaw));
           a.yaw+=clamp(turn,-20*DT,20*DT);

@@ -1,3 +1,4 @@
+import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
 import {handleGameActivity} from './game-activity.js';
 import {handleFaces} from './faces.js';
@@ -580,6 +581,7 @@ const worker = {
     }
 
     try {
+      if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);
       const sharedHeaderRequest =
         path === "/index.html" &&
         url.searchParams.get("shared-header") === "1" &&

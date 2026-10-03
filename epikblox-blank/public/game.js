@@ -1,3 +1,4 @@
+import {createFirstPersonToolView} from './first-person-tools.js?v=1';
 import {createRenderQuality} from './render-quality.js?v=3';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=1';
@@ -19,7 +20,7 @@ import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=16';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=12';
 import {addClassicTerrain} from './terrain-view.js';
@@ -403,6 +404,7 @@ async function main() {
   });
 
   const player=local.root;
+  const firstPersonTools=createFirstPersonToolView(camera);
   const remotes=new Map();
 
   function playSound(actor,name) {
@@ -518,7 +520,7 @@ async function main() {
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
   const cursor=()=>{canvas.style.cursor=local.equipped&&local.equipped!==BOOMBOX_SLOT&&local.equipped!==EPIKCOLA_SLOT&&!local.dead?
-    'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'default';};
+    'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'url(/assets/2008/ArrowCursor.png) 16 16, auto';};
   controls.addEventListener('end',cursor);
   function fire(event) {
     if(local.dead||!joined||accountPaused)return;
@@ -897,7 +899,7 @@ async function main() {
     stopped=true;
     joined=false;
     sampling?.dispose();sampling=null;samplingAllowed=false;
-    removeTapControls();removeRightDragCamera();removeArrowCamera();removeCameraZoom();
+    firstPersonTools.dispose();removeTapControls();removeRightDragCamera();removeArrowCamera();removeCameraZoom();
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 
@@ -1010,6 +1012,7 @@ async function main() {
         x:direction.x,
         z:direction.z,
         j:mobile.takeJump()||jumpRequested,
+        lookYaw:inFirstPerson()?Math.atan2(-Math.sin(angle),-Math.cos(angle)):undefined,
         u:adminPanel?.keys.up===true,
         d:adminPanel?.keys.down===true
       };
@@ -1138,7 +1141,9 @@ async function main() {
     }
 
     camera.updateMatrixWorld();
-    player.visible=!local.dead&&camera.position.distanceTo(target)>FIRST_PERSON_DISTANCE;
+    const firstPerson=camera.position.distanceTo(target)<=FIRST_PERSON_DISTANCE;
+    player.visible=!local.dead&&!firstPerson;
+    firstPersonTools.update(local,firstPerson);
 
     clockHour=mapData.clockHour??(clockHour+dt/6)%24;
     sunlightDirection.copy(classicSunDirection(clockHour));

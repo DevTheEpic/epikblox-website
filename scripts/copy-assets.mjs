@@ -1,3 +1,4 @@
+import {buildPrivateEditor} from './build-build.mjs';
 import {cp, mkdir, readdir, copyFile, readFile, writeFile, stat, rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -83,3 +84,5 @@ await installSiteFooters(output);
 
 
 await installRadioAssets(output);
+
+await buildPrivateEditor(output);

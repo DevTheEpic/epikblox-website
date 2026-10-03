@@ -1,0 +1,31 @@
+export const MAX_PARTS = 1500;
+export const MAX_BUILD_BYTES = 1500000;
+export const snap = (value, step = 1) => Math.round(value / step) * step;
+const vector = (value, count, min, max) => Array.isArray(value) && value.length === count && value.every(n => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max);
+const fail = message => { throw new Error(message); };
+export function cleanBuildName(name) {
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) fail('Use a game name between 1 and 60 characters.');
+  return name.trim();
+}
+export function newBuildWorld() {
+  return {version:1,spawn:[0,.55,0],parts:[
+    {id:'baseplate',name:'Baseplate',p:[0,-.5,0],q:[0,0,0,1],s:[128,1,128],shape:1,color:'#73777c',surface:'studs',locked:true},
+    {id:'spawn',name:'Spawn',p:[0,.25,0],q:[0,0,0,1],s:[6,.5,6],shape:1,color:'#a3a2a5',surface:'studs',locked:true}
+  ]};
+}
+export function cleanBuildWorld(value) {
+  if (!value || value.version !== 1 || !Array.isArray(value.parts) || value.parts.length > MAX_PARTS) fail('This game has an invalid format or too many bricks.');
+  if (!vector(value.spawn,3,-2048,2048)) fail('Invalid spawn position.');
+  const ids=new Set();
+  const parts=value.parts.map(part=>{
+    if(!part || typeof part.id!=='string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(part.id) || ids.has(part.id)) fail('Invalid or duplicate brick ID.');
+    ids.add(part.id);
+    if(!vector(part.p,3,-2048,2048)||!vector(part.s,3,.25,256)||!vector(part.q,4,-1,1)) fail('Brick position or size is outside the supported range.');
+    const length=Math.hypot(...part.q);
+    if(length<.99||length>1.01)fail('Invalid brick rotation.');
+    if(![0,1,3].includes(part.shape)||!/^#[0-9a-f]{6}$/i.test(part.color)||!['studs','smooth'].includes(part.surface)) fail('Invalid brick appearance.');
+    return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60):'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='baseplate'||part.id==='spawn'};
+  });
+  return {version:1,spawn:[...value.spawn],parts};
+}
+

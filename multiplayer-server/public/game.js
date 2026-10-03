@@ -1,3 +1,4 @@
+import {createFirstPersonToolView} from './first-person-tools.js?v=1';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=1';
@@ -11,7 +12,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DecalGeometry} from 'three/addons/geometries/DecalGeometry.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=8';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=9';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=8';
 import {createAvatarSurfaces} from './avatar-surfaces.js?v=1';
@@ -453,6 +454,7 @@ async function main() {
   });
 
   const player=local.root;
+  const firstPersonTools=createFirstPersonToolView(camera);
   const remotes=new Map();
 
   function playSound(actor,name) {
@@ -565,7 +567,7 @@ async function main() {
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
   const cursor=()=>{canvas.style.cursor=local.equipped&&!local.dead?
-    'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'default';};
+    'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'url(/assets/2008/ArrowCursor.png) 16 16, auto';};
   controls.addEventListener('end',cursor);
   function fire(event) {
     if(local.dead||!joined)return;
@@ -872,6 +874,7 @@ async function main() {
   }
 
   function disconnect() {
+    firstPersonTools.dispose();
     stopped=true;
     joined=false;
     removeTapControls();removeRightDragCamera();extras.destroy();combatView.reset();
@@ -984,7 +987,8 @@ async function main() {
         n:++sequence,
         x:direction.x,
         z:direction.z,
-        j:mobile.takeJump()||jumpRequested
+        j:mobile.takeJump()||jumpRequested,
+        lookYaw:camera.position.distanceTo(controls.target)<=.7?Math.atan2(-Math.sin(angle),-Math.cos(angle)):undefined
       };
 
       jumpRequested=false;
@@ -1108,7 +1112,9 @@ async function main() {
     }
 
     camera.updateMatrixWorld();
-    player.visible=!local.dead&&camera.position.distanceTo(target)>0.7;
+    const firstPerson=camera.position.distanceTo(target)<=.7;
+    player.visible=!local.dead&&!firstPerson;
+    firstPersonTools.update(local,firstPerson);
 
     clockHour=(clockHour+dt/6)%24;
     sunlightDirection.copy(classicSunDirection(clockHour));
