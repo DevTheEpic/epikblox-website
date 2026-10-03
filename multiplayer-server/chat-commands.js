@@ -5,7 +5,8 @@ const COMMANDS=Object.freeze({
   tp:{op:'tp',needsTarget:true},
   bring:{op:'bring',needsTarget:true},
   kill:{op:'kill',needsTarget:true},
-  fly:{op:'fly',needsTarget:false}
+  fly:{op:'fly',needsTarget:false},
+  unfly:{op:'fly',needsTarget:false,on:false}
 });
 const SELF_WORDS=new Set(['me','self']);
 const PREFIX='?';
@@ -57,7 +58,7 @@ export function createChatCommands({players,isOpen,adminCommand,send}) {
       if(socket===player.socket&&message?.type==='admin'&&message.op==='result')outcome=message;
       else send(socket,message);
     };
-    adminCommand(player,{type:'admin',op:spec.op,target:targetId,on:undefined},capture);
+    adminCommand(player,{type:'admin',op:spec.op,target:targetId,on:spec.on},capture);
     if(!outcome)reply(player,false,'That command failed.');
     else reply(player,outcome.ok===true,String(outcome.message||''));
     return true;

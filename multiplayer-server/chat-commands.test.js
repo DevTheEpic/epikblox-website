@@ -77,6 +77,20 @@ test('?fly toggles flight for me, for no argument and for another player',()=>{
   assert.equal(world.admin.actor.fly,false);
 });
 
+test('?unfly always turns flight off for me, for no argument and for another player',()=>{
+  const world=setup();
+  world.say(world.admin,'?unfly');
+  assert.equal(world.admin.actor.fly,false);
+  world.admin.actor.fly=true;
+  world.friend.actor.fly=true;
+  world.say(world.admin,'?unfly me');
+  assert.equal(world.admin.actor.fly,false);
+  world.say(world.admin,'?unfly FixtureFriend');
+  assert.equal(world.friend.actor.fly,false);
+  world.say(world.admin,'?unfly FixtureFriend');
+  assert.equal(world.friend.actor.fly,false);
+});
+
 test('non-admins send ordinary chat and nothing happens',()=>{
   const world=setup();
   assert.equal(world.say(world.stranger,'?kill FixtureFriend'),false);

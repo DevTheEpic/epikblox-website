@@ -282,7 +282,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   },options);
   root.addEventListener('keyup',event=>event.stopPropagation(),options);
   document.addEventListener('keydown',event=>{
-    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||!['Enter','/'].includes(event.key))return;
+    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||!['Enter','/','-'].includes(event.key))return;
     if(root.contains(event.target)||event.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
     event.preventDefault();event.stopPropagation();open('typed');
   },{...options,capture:true});
