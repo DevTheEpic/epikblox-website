@@ -129,3 +129,9 @@
 }
 
 .game-activity{color:#c00000;font-weight:bold}.game-card-rating{display:flex;align-items:center;gap:4px;min-height:20px}.game-card-rating img{width:20px;height:20px;image-rendering:pixelated}
+
+/* Purple headers and white content panels retain the orange page surround. */
+.classic-page .classic-results-header{background:#7b2cbf;color:#fff;padding:8px 10px}
+.classic-page .classic-results-header .HeaderPager{color:#fff}
+.classic-page #ItemContainer h1,.classic-page #ItemContainer > h2{background:#7b2cbf;color:#fff}
+.classic-page #ItemContainer #Item,.classic-controls,.game-rating{background:#fff}

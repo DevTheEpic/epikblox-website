@@ -5,15 +5,16 @@ const layouts = new WeakMap();
 
 async function loadTextures() {
   const loader = new T.TextureLoader();
-  const [image,face,logo] = await Promise.all([
+  const [image,face,logo,frown] = await Promise.all([
     new T.ImageLoader().loadAsync('/img/Surfaces.png'),
     loader.loadAsync('/src/Face.webp'),
-    loader.loadAsync('/src/Logo.png')
+    loader.loadAsync('/src/Logo.png'),
+    loader.loadAsync('/src/Frown.webp')
   ]);
   if (image.height !== image.width * 8 || image.width % 2) {
     throw new Error('Surfaces.png must use the 64x512 strip layout.');
   }
-  face.colorSpace = logo.colorSpace = T.SRGBColorSpace;
+  frown.colorSpace = face.colorSpace = logo.colorSpace = T.SRGBColorSpace;
   face.anisotropy = logo.anisotropy = 4;
   const tiles = [0,4].map(row => {
     const side = image.width / 2, canvas = document.createElement('canvas');
@@ -27,7 +28,7 @@ async function loadTextures() {
     texture.anisotropy = 4;
     return texture;
   });
-  return {stud:tiles[0],inlet:tiles[1],face,logo};
+  return {stud:tiles[0],inlet:tiles[1],face,logo,frown};
 }
 
 // Rest-pose coordinates belong to the body's own vertices, so skinning also
@@ -55,7 +56,8 @@ export function prepareAvatarGeometry(part) {
   return {geometry,size};
 }
 
-function decorate(material,{name,size,textures}) {
+function decorate(material,layout) {
+  const {name,size,textures}=layout;
   const original = material.onBeforeCompile, key = material.customProgramCacheKey();
   const ratio = textures.logo.image.width/textures.logo.image.height;
   const logoHeight = Math.min(size.x*.52/ratio,size.y*.25);
@@ -64,10 +66,11 @@ function decorate(material,{name,size,textures}) {
     original.call(this,shader,renderer);
     Object.assign(shader.uniforms,{
       epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
-      epikFace:{value:textures.face},epikLogo:{value:textures.logo},
+      epikFace:{value:layout.face||textures.face},epikLogo:{value:textures.logo},
       epikBodyKind:{value:name==='head'?1:name==='torso'?2:0},
       epikLogoSize:{value:new T.Vector2(logoWidth/size.x,logoHeight/size.y)}
     });
+    layout.shader=shader;
     shader.vertexShader = `attribute vec3 epikBodyPosition;
 attribute vec3 epikBodyNormal;
 varying vec3 vEpikBodyPosition;
@@ -131,4 +134,10 @@ export async function createAvatarSurfaces() {
       decorate(part.material,layout);
     }
   };
+}
+
+export function setAvatarFace(parts,face){
+  const layout=layouts.get(parts.head);if(!layout)return;
+  layout.face=face==='Frown'?layout.textures.frown:layout.textures.face;
+  if(layout.shader?.uniforms.epikFace)layout.shader.uniforms.epikFace.value=layout.face;
 }

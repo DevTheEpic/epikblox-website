@@ -1,3 +1,4 @@
+import {attachAccessories,prepareAccessories} from './accessories.js';
 import {materialFor} from '/avatar-materials.js?v=1';
 export const palette = {
   Yellow:'#f5cd30',
@@ -118,7 +119,7 @@ async function prepare() {
   light.position.set(-3,5,8);
   scene.add(light);
 
-  const {createAvatarSurfaces} = await import('/avatar-surfaces.js?v=2');
+  const {createAvatarSurfaces,setAvatarFace} = await import('/avatar-surfaces.js?v=3');
   const addAvatarSurfaces = await createAvatarSurfaces();
   addAvatarSurfaces(model,parts);
 
@@ -137,8 +138,9 @@ async function prepare() {
   renderer.setSize(280,400);
   renderer.outputColorSpace = T.SRGBColorSpace;
 
+  const grey=new T.MeshPhongMaterial({color:'#a3a3a3',shininess:12});
   let queue = Promise.resolve();
-  return (colors,username='',selection) => {
+  return (colors,username='',selection,equipped=[],face='Smile',catalog=false) => {
     const render = queue.then(async () => {
       bustusOverride.restore(scene);
       for (const [name,color] of Object.entries(cleanColors(colors))) {
@@ -146,7 +148,22 @@ async function prepare() {
       }
 
       await bustusOverride.apply(scene,parts,username,selection);
-      renderer.render(scene,camera);
+      if(equipped.length)await prepareAccessories();
+      attachAccessories(model,parts,equipped);
+      setAvatarFace(parts,face);
+      let materials;
+      if(catalog){
+        materials=new Map(Object.values(parts).filter(p=>p.isMesh).map(p=>[p,p.material]));
+        for(const part of materials.keys())part.material=grey;
+        const box=new T.Box3().setFromObject(parts.head),center=box.getCenter(new T.Vector3());
+        const scale=box.getSize(new T.Vector3()).x/2,half=1.65*scale;
+        camera.left=-half;camera.right=half;camera.top=half;camera.bottom=-half;
+        center.y+=.45*scale;camera.position.copy(center).add(new T.Vector3(-6,2.4,12));camera.lookAt(center);renderer.setSize(320,320);
+      }else{
+        camera.left=-2.8;camera.right=2.8;camera.top=4;camera.bottom=-4;camera.position.set(-6,4,15);camera.lookAt(0,0,0);renderer.setSize(280,400);
+      }
+      camera.updateProjectionMatrix();renderer.render(scene,camera);
+      if(materials)for(const [part,material] of materials)part.material=material;
       return renderer.domElement.toDataURL('image/png');
     });
     queue = render.catch(() => {});
@@ -175,7 +192,7 @@ export function createAvatarRenderer() {
   return task;
 }
 
-export async function paintAvatar(image,colors,username='',selection) {
+export async function paintAvatar(image,colors,username='',selection,equipped=[],face='Smile',catalog=false) {
   const revision = (revisions.get(image) || 0)+1;
 
   revisions.set(image,revision);
@@ -189,14 +206,14 @@ export async function paintAvatar(image,colors,username='',selection) {
 
     if (revisions.get(image) !== revision) return;
 
-    const key = JSON.stringify([String(username).trim().toLowerCase(),cleanColors(colors),materialFor(username,selection)]);
+    const key = JSON.stringify([String(username).trim().toLowerCase(),cleanColors(colors),materialFor(username,selection),equipped,face,catalog]);
 
     if (!pictures.has(key)) {
       if (pictures.size >= 80) {
         pictures.delete(pictures.keys().next().value);
       }
 
-      const pending = draw(cleanColors(colors),username,selection);
+      const pending = draw(cleanColors(colors),username,selection,equipped,face,catalog);
       pictures.set(key,pending);
       pending.catch(() => {
         if (pictures.get(key) === pending) pictures.delete(key);
@@ -223,3 +240,5 @@ export async function paintAvatar(image,colors,username='',selection) {
   }
 }
 
+
+export function paintCatalogAccessory(image,id){return paintAvatar(image,{},'','normal',[id],'Smile',true);}

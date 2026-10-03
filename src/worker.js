@@ -1,3 +1,4 @@
+import {handleCatalog} from './catalog.js';
 import {handleGameActivity} from './game-activity.js';
 import {activeBan,permissionsFor,isOwner,bannedResponse,banPage,adminPage,handleAdmin,handleModerationStatus} from './moderation.js';
 import {materialIds,canChooseMaterial,materialFor} from '../epikblox-blank/public/avatar-materials.js';
@@ -505,7 +506,7 @@ async function handleSaveBodyColors(request, env) {
     !body ||
     typeof body !== "object" ||
     Array.isArray(body) ||
-    Object.keys(body).some(key => !["colors","material"].includes(key)) ||
+    Object.keys(body).some(key => !["colors","material","face"].includes(key)) ||
     !colors ||
     typeof colors !== "object" ||
     Array.isArray(colors) ||
@@ -518,6 +519,8 @@ async function handleSaveBodyColors(request, env) {
       error: "Choose a preset color for every body part."
     }, 400);
   }
+
+  if(body.face!==undefined&&!["Smile","Frown"].includes(body.face))return json({error:"Choose a valid face."},400);
 
   const changeMaterial = Object.hasOwn(body, "material");
 
@@ -539,6 +542,7 @@ async function handleSaveBodyColors(request, env) {
       {
         $set: {
           "data.bodyColors": clean,
+          ...(body.face ? {"data.face":body.face} : {}),
           ...(changeMaterial ? { "data.avatarMaterial": body.material } : {}),
           updatedAt: new Date()
         }
@@ -620,6 +624,8 @@ const worker = {
         return await handleCurrentUser(request, env);
       }
 
+      if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(path))return await handleCatalog(request,env,getSignedInUser,useDatabase);
+
       if (path === "/api/avatar") {
         return await handleSaveBodyColors(request, env);
       }
@@ -677,6 +683,8 @@ return await handlePageRequest(request, env);
       if (path === "/api/me") {
         return json({ loggedIn: false }, 500);
       }
+
+      if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(path))return json({error:'Could not load or save accessories. Try again.'},503);
 
       if (path === "/api/avatar") {
         return json({ error: "Could not save. Try again." }, 500);

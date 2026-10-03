@@ -32,6 +32,7 @@ for (const name of [
   'Avatar.fbx',
   'Avatar-2008.glb',
   'Face.webp',
+  'Frown.webp',
   'Logo.png',
   'Plain Sky.png'
 ]) {

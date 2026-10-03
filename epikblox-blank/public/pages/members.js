@@ -13,7 +13,7 @@ function card(member){
   details.append(element('p','member-number','Player #'+member.playerId),name,
     element('p','muted','Joined '+dateText(member.joinedAt)));
   if(member.isAlphaUser)details.append(element('span','member-badge','Alpha Player'));
-  article.append(portrait,details);paintAvatar(avatar,member.bodyColors,member.username,member.material);
+  article.append(portrait,details);paintAvatar(avatar,member.bodyColors,member.username,member.material,member.equippedItems,member.face);
   return article;
 }
 async function load(reset=false){

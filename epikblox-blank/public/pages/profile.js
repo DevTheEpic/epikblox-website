@@ -14,7 +14,7 @@ async function load(){
     $('topic-total').textContent=String(stats.topics);$('reply-total').textContent=String(stats.replies);
     $('post-total').textContent=String(stats.topics+stats.replies);
     $('profile-avatar').alt=player.username+"'s character";
-    paintAvatar($('profile-avatar'),player.bodyColors,player.username,player.material);
+    paintAvatar($('profile-avatar'),player.bodyColors,player.username,player.material,player.equippedItems,player.face);
     $('recent-topics').replaceChildren();
     for(const topic of recentTopics){
       const item=element('li');const link=element('a','',topic.title);link.href='/forums#topic/'+topic.id;

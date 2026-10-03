@@ -17,6 +17,7 @@ import {emoteStatus,updateEmote} from './emotes.js';
 import {createFrameSync,PROFILE_VERSION} from './frame-sync.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
+import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
 
 const secret=process.env.MULTIPLAYER_SECRET;
 const origin=new URL(process.env.WEBSITE_ORIGIN||
@@ -116,6 +117,8 @@ function verify(token,requirePortable=false) {
     gameId:data.gameId||'crossroads',
     name:data.name,
     material:materialFor(data.name,data.material),
+    equippedItems:CATALOG_ITEMS.filter(item=>Array.isArray(data.equippedItems)&&data.equippedItems.includes(item.id)).map(item=>item.id),
+    face:data.face==='Frown'?'Frown':'Smile',
     colors
   };
 }
@@ -139,6 +142,8 @@ function publicPlayer(player) {
     name:player.name,
     colors:player.colors,
     material:player.material,
+    equippedItems:player.equippedItems,
+    face:player.face,
     accountPaused:!!player.accountPaused,
     ...player.room.combat.status(player),
     ...emoteStatus(player),

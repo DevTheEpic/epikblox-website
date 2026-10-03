@@ -4,7 +4,7 @@ import {filteredForumText} from './forum-filter.js';
 const SEQUENCE='player-ids-v1';
 const transactionOptions={readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000};
 export const publicProjection={username:1,usernameKey:1,playerId:1,createdAt:1,
-  'data.joinedAt':1,'data.bodyColors':1,'data.avatarMaterial':1,'data.isAlphaUser':1};
+  'data.joinedAt':1,'data.bodyColors':1,'data.avatarMaterial':1,'data.isAlphaUser':1,'data.equippedItems':1,'data.face':1};
 
 export function publicPlayer(user) {
   const parts=['head','torso','leftarm','rightarm','leftleg','rightleg'];
@@ -14,6 +14,8 @@ export function publicPlayer(user) {
     joinedAt:user.data?.joinedAt??user.createdAt??null,
     isAlphaUser:user.data?.isAlphaUser===true,
     material:materialFor(user.username,user.data?.avatarMaterial),
+    equippedItems:user.data?.equippedItems||[],
+    face:user.data?.face||'Smile',
     bodyColors:Object.fromEntries(Object.entries(user.data?.bodyColors||{}).filter(
       ([part,color])=>parts.includes(part)&&typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)))
   };

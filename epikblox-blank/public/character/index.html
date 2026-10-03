@@ -5,14 +5,19 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>EpikBlox – Character</title>
   <link rel="icon" href="/Epic.ico">
-  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/wardrobe.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body>
   <div id="shared-header"></div>
 
   <main class="site-main">
-    <h1>Customize Character</h1>
+    <div class="avatar-heading"><h1>Customize Avatar</h1><div class="avatar-tabs" role="tablist" aria-label="Avatar categories">
+<button type="button" role="tab" id="tab-accessories" aria-controls="panel-accessories" aria-selected="false" tabindex="-1" data-tab="accessories">Accessories</button>
+<button type="button" role="tab" id="tab-shirts" aria-controls="panel-shirts" aria-selected="false" tabindex="-1" data-tab="shirts">Shirts</button>
+<button type="button" role="tab" id="tab-pants" aria-controls="panel-pants" aria-selected="false" tabindex="-1" data-tab="pants">Pants</button>
+<button type="button" role="tab" id="tab-body" aria-controls="panel-body" aria-selected="true" data-tab="body">Body</button>
+</div></div>
     <p id="status" class="status" role="status">Loading your saved colors...</p>
 
     <div id="character-content" class="character-layout" hidden>
@@ -21,8 +26,9 @@
         <img id="avatar" class="character-preview" width="280" height="400" alt="Your character preview">
       </section>
 
-      <section class="panel">
-        <h2 class="panel-title">Body Colors</h2>
+      <div class="wardrobe-panels">
+      <section class="panel wardrobe-panel" role="tabpanel" id="panel-body" aria-labelledby="tab-body">
+        <h2 class="panel-title">Body Colors &amp; Faces</h2>
 
         <form id="colors-form" class="panel-body">
           <fieldset id="color-fields">
@@ -33,6 +39,10 @@
           <p id="save-status" class="status" role="status"></p>
         </form>
       </section>
+      <section class="panel wardrobe-panel" role="tabpanel" id="panel-accessories" aria-labelledby="tab-accessories" hidden><h2 class="panel-title">Accessories</h2><div class="panel-body"><div id="owned-accessories" class="wardrobe-grid"></div><p id="accessories-empty" class="wardrobe-empty">You do not own any accessories yet. <a href="/catalog?c=8">Browse accessories</a></p><p id="wardrobe-status" role="status"></p></div></section>
+      <section class="panel wardrobe-panel" role="tabpanel" id="panel-shirts" aria-labelledby="tab-shirts" hidden><h2 class="panel-title">Shirts</h2><div class="panel-body"><p class="wardrobe-empty">You do not own any shirts yet. <a href="/catalog?c=11">Browse shirts</a></p></div></section>
+      <section class="panel wardrobe-panel" role="tabpanel" id="panel-pants" aria-labelledby="tab-pants" hidden><h2 class="panel-title">Pants</h2><div class="panel-body"><p class="wardrobe-empty">You do not own any pants yet. <a href="/catalog?c=12">Browse pants</a></p></div></section>
+      </div>
     </div>
   </main>
 

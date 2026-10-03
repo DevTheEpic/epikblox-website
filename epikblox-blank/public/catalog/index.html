@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Catalog – EpikBlox</title><link rel="icon" href="/Epic.ico">
-  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/classic-site.css">
-</head>
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/classic-site.css"><link rel="stylesheet" href="/wardrobe.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head>
 <body class="">
   <div id="shared-header"></div>
   <main class="site-main classic-page">
@@ -14,12 +14,12 @@
     <aside class="DisplayFilters" aria-label="Catalog filters">
       <h1>Catalog</h1>
       <h4>Browse</h4><ul><li><a data-filter="m" data-value="TopFavorites" href="/catalog?m=TopFavorites">Top Favorites</a></li><li><a data-filter="m" data-value="BestSelling" href="/catalog?m=BestSelling">Best Selling</a></li><li><a data-filter="m" data-value="RecentlyUpdated" href="/catalog?m=RecentlyUpdated">Recently Updated</a></li><li><a data-filter="m" data-value="ForSale" href="/catalog?m=ForSale">For Sale</a></li><li><a data-filter="m" data-value="PublicDomain" href="/catalog?m=PublicDomain">Public Domain</a></li></ul>
-      <h4>Category</h4><ul><li><a data-filter="c" data-value="2" href="/catalog?c=2">T-Shirts</a></li><li><a data-filter="c" data-value="11" href="/catalog?c=11">Shirts</a></li><li><a data-filter="c" data-value="12" href="/catalog?c=12">Pants</a></li><li><a data-filter="c" data-value="8" href="/catalog?c=8">Hats</a></li><li><a data-filter="c" data-value="13" href="/catalog?c=13">Decals</a></li><li><a data-filter="c" data-value="10" href="/catalog?c=10">Models</a></li><li><a data-filter="c" data-value="9" href="/catalog?c=9">Places</a></li></ul>
+      <h4>Category</h4><ul><li><a data-filter="c" data-value="2" href="/catalog?c=2">T-Shirts</a></li><li><a data-filter="c" data-value="11" href="/catalog?c=11">Shirts</a></li><li><a data-filter="c" data-value="12" href="/catalog?c=12">Pants</a></li><li><a data-filter="c" data-value="8" href="/catalog?c=8">Accessories</a></li><li><a data-filter="c" data-value="13" href="/catalog?c=13">Decals</a></li><li><a data-filter="c" data-value="10" href="/catalog?c=10">Models</a></li><li><a data-filter="c" data-value="9" href="/catalog?c=9">Places</a></li></ul>
       <h4>Time</h4><ul><li><a data-filter="t" data-value="PastDay" href="/catalog?t=PastDay">Past Day</a></li><li><a data-filter="t" data-value="PastWeek" href="/catalog?t=PastWeek">Past Week</a></li><li><a data-filter="t" data-value="PastMonth" href="/catalog?t=PastMonth">Past Month</a></li><li><a data-filter="t" data-value="AllTime" href="/catalog?t=AllTime">All-time</a></li></ul>
     </aside>
     <section class="Assets" aria-labelledby="catalog-heading">
       <div class="classic-results-header"><h2 id="catalog-heading" class="AssetsDisplaySet">Favorite Hats, Past Week</h2><span class="HeaderPager">0 items</span></div>
-      <div id="catalog" class="catalog-grid"></div>
+      <p id="catalog-status" role="status"></p><div id="catalog" class="catalog-grid"></div>
       <p id="empty" class="NoResults" role="status">We're still working hard on adding items to the catalog!</p>
     </section>
   </div>

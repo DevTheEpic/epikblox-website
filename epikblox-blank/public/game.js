@@ -23,7 +23,8 @@ import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=16';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=12';
 import {addClassicTerrain} from './terrain-view.js';
-import {createAvatarSurfaces} from './avatar-surfaces.js?v=2';
+import {createAvatarSurfaces,setAvatarFace} from './avatar-surfaces.js?v=3';
+import {prepareAccessories,attachAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
 
@@ -240,6 +241,7 @@ async function main() {
 
   const normalize=name=>name.toLowerCase().replace(/[^a-z]/g,'');
   const addAvatarSurfaces = await createAvatarSurfaces();
+  await prepareAccessories().catch(error=>console.warn('Accessories:',error.message));
   const bustusOverride = await createBustusOverride();
   function makeAvatar(profile) {
     const root=new T.Group();
@@ -294,6 +296,8 @@ async function main() {
     const headPoint=headBox.getCenter(new T.Vector3());
 
     addAvatarSurfaces(model, parts, ownedGeometry, ownedMaterials);
+    setAvatarFace(parts,profile.face);
+    attachAccessories(model,parts,profile.equippedItems);
     bustusOverride.apply(root,parts,profile.name,profile.material).catch(error=>console.warn(error.message));
     const mixer=new T.AnimationMixer(model);
 
@@ -391,7 +395,9 @@ async function main() {
   const local=makeAvatar({
     name:user.username,
     colors:user.data?.bodyColors,
-    material:user.data?.avatarMaterial
+    material:user.data?.avatarMaterial,
+    equippedItems:user.data?.equippedItems,
+    face:user.data?.face
   });
 
   const player=local.root;

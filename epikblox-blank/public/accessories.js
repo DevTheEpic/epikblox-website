@@ -1,0 +1,33 @@
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {CATALOG_ITEMS,catalogItem} from './catalog-items.js';
+
+const models=new Map();
+let loading;
+export function prepareAccessories(){
+  return loading ||= Promise.all(CATALOG_ITEMS.map(async item=>{
+    const gltf=await new GLTFLoader().loadAsync(item.model);
+    gltf.scene.traverse(part=>{if(part.isMesh){part.castShadow=true;part.receiveShadow=true;}});
+    models.set(item.id,gltf.scene);
+  })).catch(error=>{loading=null;throw error;});
+}
+
+export function attachAccessories(model,parts,ids=[]){
+  if(!parts.head)return;
+  const bone=model.getObjectByName('Neck')||parts.head;
+  // Geometry, textures and materials belong to the shared loaded model.
+  for(const old of [...bone.children])if(old.userData.accessoryId)old.removeFromParent();
+  model.updateWorldMatrix(true,true);
+  const bounds=new T.Box3().setFromObject(parts.head);
+  const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+  for(const id of new Set(Array.isArray(ids)?ids:[])){
+    if(!catalogItem(id)||!models.has(id))continue;
+    const object=models.get(id).clone(true);
+    object.userData.accessoryId=id;
+    // Fit the uploaded visor's band around the forehead; its brim faces +Z.
+    object.scale.set(size.x*1.12/1.28793,size.x*1.12/1.28793,size.z*1.07/1.0158);
+    object.position.set(center.x,bounds.max.y-size.y*.43,center.z+.1781*object.scale.z);
+    object.updateMatrixWorld(true);
+    bone.attach(object);
+  }
+}

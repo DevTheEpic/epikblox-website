@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {withAvatarDetails} from './avatar-surfaces.js?v=2';
+import {withAvatarDetails} from './avatar-surfaces.js?v=3';
 import {DDSLoader} from 'three/addons/loaders/DDSLoader.js';
 import {materialChoices,materialFor} from './avatar-materials.js?v=1';
 

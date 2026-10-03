@@ -1,6 +1,6 @@
 import {materialChoices,canChooseMaterial,materialFor} from '/avatar-materials.js?v=1';
 import {requireUser} from '/site.js';
-import {palette,defaults,paintAvatar} from '/avatars.js';
+import {palette,defaults,paintAvatar,paintCatalogAccessory} from '/avatars.js';
 
 const status = document.getElementById('status');
 
@@ -9,6 +9,8 @@ try {
 
   if (user) {
     const colors = {...defaults};
+    let selectedFace=user.data?.face==='Frown'?'Frown':'Smile';
+    let equipped=[...(user.data?.equippedItems||[])];
     const materialEnabled = canChooseMaterial(user.username);
     let selectedMaterial = materialFor(user.username,user.data?.avatarMaterial);
     const allowed = new Set(Object.values(palette));
@@ -41,7 +43,7 @@ try {
         select.add(new Option('Smile', 'Smile'));
         select.add(new Option('Frown', 'Frown'));
 
-        select.value = colors.face || 'Smile';
+        select.value = selectedFace;
       }
       else {
       for (const [name,value] of Object.entries(palette)) {
@@ -53,10 +55,10 @@ try {
       }
 
       select.addEventListener('change',() => {
-        colors[part] = select.value;
+        if(part==='face')selectedFace=select.value;else colors[part] = select.value;
         select.style.borderLeftColor = select.value;
         saveStatus.textContent = 'Unsaved changes';
-        paintAvatar(avatar,colors,user.username,selectedMaterial);
+        paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);
       });
 
       label.append(select);
@@ -77,7 +79,7 @@ try {
       select.addEventListener('change',() => {
         selectedMaterial = select.value;
         saveStatus.textContent = 'Unsaved changes';
-        paintAvatar(avatar,colors,user.username,selectedMaterial);
+        paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);
       });
       label.append(select);
       document.getElementById('colors').append(label);
@@ -85,7 +87,35 @@ try {
 
     document.getElementById('character-content').hidden = false;
     status.hidden = true;
-    paintAvatar(avatar,colors,user.username,selectedMaterial);
+    paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);
+
+    const tabs=[...document.querySelectorAll('[data-tab]')];
+    function selectTab(id,focus=false){
+      if(!tabs.some(t=>t.dataset.tab===id))id='body';
+      for(const tab of tabs){const active=tab.dataset.tab===id;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;document.getElementById('panel-'+tab.dataset.tab).hidden=!active;if(active&&focus)tab.focus();}
+    }
+    for(const [i,tab] of tabs.entries()){
+      tab.onclick=()=>{location.hash=tab.dataset.tab;selectTab(tab.dataset.tab);};
+      tab.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(i+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;location.hash=tabs[next].dataset.tab;selectTab(tabs[next].dataset.tab,true);};
+    }
+    addEventListener('hashchange',()=>selectTab(location.hash.slice(1)));selectTab(location.hash.slice(1));
+    const wardrobeStatus=document.getElementById('wardrobe-status');
+    async function loadWardrobe(){
+      const response=await fetch('/api/catalog');if(!response.ok)throw Error('Accessories could not load.');const catalog=await response.json();
+      const owned=catalog.items.filter(i=>catalog.owned.includes(i.id));
+      document.getElementById('accessories-empty').hidden=owned.length>0;
+      function render(){document.getElementById('owned-accessories').replaceChildren(...owned.map(item=>{
+        const card=document.createElement('article');card.className='accessory-card';const image=new Image(240,240);image.alt=item.name;
+        const title=document.createElement('h3');title.textContent=item.name;const button=document.createElement('button');button.type='button';
+        button.textContent=equipped.includes(item.id)?'Remove':'Equip';button.setAttribute('aria-pressed',String(equipped.includes(item.id)));button.setAttribute('aria-label',button.textContent+' '+item.name);
+        button.onclick=async()=>{button.disabled=true;wardrobeStatus.textContent='Saving...';try{
+          const response=await fetch('/api/avatar/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:item.id,equipped:!equipped.includes(item.id)})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save.');
+          equipped=result.equipped;render();paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);wardrobeStatus.textContent='Saved!';
+        }catch(error){button.disabled=false;wardrobeStatus.textContent=error.message;}};
+        card.append(image,title,button);paintCatalogAccessory(image,item.id);return card;
+      }));}render();
+    }
+    loadWardrobe().catch(error=>{wardrobeStatus.textContent=error.message;});
 
     document.getElementById('colors-form').addEventListener('submit',async event => {
       event.preventDefault();
@@ -100,7 +130,7 @@ try {
         const response = await fetch('/api/avatar',{
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({colors,...(materialEnabled ? {material:selectedMaterial} : {})}),
+          body:JSON.stringify({colors,face:selectedFace,...(materialEnabled ? {material:selectedMaterial} : {})}),
           signal:AbortSignal.timeout(15000)
         });
 
