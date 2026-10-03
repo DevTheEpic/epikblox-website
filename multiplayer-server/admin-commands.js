@@ -20,7 +20,8 @@ export function positionBeside(physics,actor,distance=BESIDE_DISTANCE) {
 }
 
 export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>{}}) {
-  const result=(admin,ok,message)=>send(admin.socket,{type:'admin',op:'result',ok,message});
+  let output=send;
+  const result=(admin,ok,message)=>output(admin.socket,{type:'admin',op:'result',ok,message});
   const find=id=>{
     const target=typeof id==='string'?players.get(id):null;
     return target&&isOpen(target)?target:null;
@@ -52,7 +53,9 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
       }))});
     }],
     ['fly',(admin,data)=>{
-      const actor=admin.actor;
+      const subject=typeof data.target==='string'&&data.target!==admin.id?find(data.target):admin;
+      if(!subject){result(admin,false,'Pick a connected player.');return null;}
+      const actor=subject.actor;
       const on=typeof data.on==='boolean'?data.on:!actor.fly;
       actor.fly=on;
       actor.vy=0;
@@ -60,8 +63,9 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
       actor.launch.x=0;
       actor.launch.z=0;
       actor.revision++;
-      result(admin,true,on?'Flying on. Space goes up, Shift goes down.':'Flying off.');
-      return on?'on':'off';
+      if(subject===admin)result(admin,true,on?'Flying on. Space goes up, Shift goes down.':'Flying off.');
+      else result(admin,true,'Flying '+(on?'on':'off')+' for '+subject.name+'.');
+      return subject===admin?(on?'on':'off'):subject.name+' '+(on?'on':'off');
     }],
     ['tp',(admin,data)=>{
       const target=other(admin,data);
@@ -80,8 +84,7 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
     ['kill',(admin,data)=>{
       const target=other(admin,data);
       if(!target||!sameGame(admin,target))return null;
-      target.dead = true
-      target.actor.revision++;
+      target.room.combat.kill(target);
       result(admin,true,'Killed '+target.name+'.');
       return target.name;
     }],
@@ -122,13 +125,16 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
     }]
   ]);
 
-  return function handle(admin,data) {
+  return function handle(admin,data,reply=send) {
     if(!isAdminName(admin.name)||typeof data.op!=='string'||!commands.has(data.op))return;
+    output=reply;
     try {
       const detail=commands.get(data.op)(admin,data);
       if(data.op!=='roster'&&detail)log('[admin] '+admin.name+' '+data.op+' '+detail);
     } catch {
       result(admin,false,'That command failed.');
+    } finally {
+      output=send;
     }
   };
 }

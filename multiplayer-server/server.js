@@ -5,6 +5,7 @@ import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import {isAdminName} from './admin-access.js';
 import {createAdminCommands} from './admin-commands.js';
+import {createChatCommands} from './chat-commands.js';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHmac,timingSafeEqual} from 'node:crypto';
@@ -172,6 +173,8 @@ const adminCommand=createAdminCommands({
   isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
   log:console.log
 });
+const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
+const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
 const server=http.createServer(async(request,response)=>{
   if(request.url==='/activity'&&request.method==='GET'){activity.subscribe(response);return;}
   if(request.url==='/internal/moderation'&&request.method==='POST') {
@@ -375,6 +378,7 @@ wss.on('connection',(socket,requirePortable)=>{
       }
 
       if(data.type==='chat') {
+        if(chatCommand(player,data))return;
         handleChat(player,data,broadcast,message=>send(socket,message));
         return;
       }

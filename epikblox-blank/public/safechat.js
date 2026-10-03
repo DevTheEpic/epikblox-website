@@ -210,6 +210,10 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
       if(typeof data.message==='string'&&data.message.length<=200){pending=null;notice=data.message;noticeUntil=performance.now()+6000;updateAvailability();}
       return;
     }
+    if(data?.type==='chat-command'&&data.command==='admin'){
+      if(pending&&input.value===pending.raw){input.value='';counter.textContent='0 / 160';}
+      pending=null;notice=typeof data.message==='string'?data.message.slice(0,200):'Done.';noticeUntil=performance.now()+4000;updateAvailability();return;
+    }
     if(data?.type==='chat-command'&&data.command==='dance'){
       if(pending&&input.value===pending.raw){input.value='';counter.textContent='0 / 160';}
       pending=null;notice='Dancing. Move or jump to stop.';noticeUntil=performance.now()+4000;updateAvailability();close();return;
