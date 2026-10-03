@@ -25,7 +25,7 @@ export function attachAccessories(model,parts,ids=[]){
     const object=models.get(id).clone(true);
     object.userData.accessoryId=id;
     if(item.fit==='top'){
-      object.scale.setScalar(size.x*.85);
+      object.scale.setScalar(size.x*.75);
       object.position.set(center.x,bounds.max.y,center.z);
     }else{
       object.scale.set(size.x*1.12/1.28793,size.x*1.12/1.28793,size.z*1.07/1.0158).multiplyScalar(.92);
