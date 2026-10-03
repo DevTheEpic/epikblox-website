@@ -27,6 +27,7 @@ import {createAvatarSurfaces,setAvatarFace} from './avatar-surfaces.js?v=3';
 import {prepareAccessories,attachAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
+import {attachArrowCamera} from './arrow-camera.js?v=1';
 
 const loading=window.epikLoading;
 
@@ -101,6 +102,7 @@ async function main() {
   canvas.addEventListener('contextmenu',event=>event.preventDefault());
   addEventListener('blur',stopDrag);
   const inFirstPerson=()=>isFirstPerson(camera,controls);
+  const removeArrowCamera=attachArrowCamera(camera,controls);
   const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:inFirstPerson});
   const crosshair=createCrosshair();
   const lockedFirstPerson=()=>document.pointerLockElement===canvas&&inFirstPerson();
@@ -895,7 +897,7 @@ async function main() {
     stopped=true;
     joined=false;
     sampling?.dispose();sampling=null;samplingAllowed=false;
-    removeTapControls();removeRightDragCamera();removeCameraZoom();extras.destroy();boombox.destroy();epikCola.destroy();hud.destroy();adminPanel?.destroy();adminPanel=null;
+    removeTapControls();removeRightDragCamera();removeArrowCamera();removeCameraZoom();
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 
