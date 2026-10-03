@@ -2,7 +2,7 @@ import {badgeFor} from './player-badges.js';
 
 export const EPIKCOLA_SLOT=12;
 export const COLA_DRINK_SECONDS=3;
-export const COLA_HEAL_AMOUNT=5;
+export const COLA_HEAL_AMOUNT=20;
 // The same badge registry drives the player list and both sides of tool access.
 export const canUseEpikCola=name=>Boolean(badgeFor(name));
 
