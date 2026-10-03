@@ -1,5 +1,7 @@
 import {browse} from '/pages/classic-browse.js';
 import {paintCatalogAccessory} from '/avatars.js';
+import {catalogItem} from '/catalog-items.js';
+
 const modes={TopFavorites:'Favorite',BestSelling:'Best Selling',RecentlyUpdated:'Recently Updated',ForSale:'For Sale',PublicDomain:'Public Domain'};
 const categories={'8':'Accessories','2':'T-Shirts','11':'Shirts','12':'Pants','13':'Decals','10':'Models','9':'Places'};
 const times={PastWeek:'Past Week',PastDay:'Past Day',PastMonth:'Past Month',AllTime:'All-time'};
@@ -24,7 +26,15 @@ function card(item){
       const link=document.createElement('a');link.href='/character#accessories';link.textContent='Equip it on your avatar';status.replaceChildren(item.name+' added to your accessories. ',link);
     }catch(error){button.disabled=false;status.textContent=error.message;}
   };
-  article.append(image,title,price,button);paintCatalogAccessory(image,item.id);return article;
+  const creator=catalogItem(item.id)?.creator;
+  const byline=document.createElement('p');
+  if(creator){
+    const link=document.createElement('a');
+    link.href='/users/'+creator.id;
+    link.textContent=creator.name;
+    byline.append('By ',link);
+  }
+  article.append(image,title,byline,price,button);paintCatalogAccessory(image,item.id);return article;
 }
 browse({m:modes,c:categories,t:times},state=>{
   const items=catalog.items.filter(item=>state.c==='8'&&item.name.toLowerCase().includes(state.q.trim().toLowerCase()));
