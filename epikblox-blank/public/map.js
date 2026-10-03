@@ -2,6 +2,7 @@ import * as T from 'three';
 import {createMapVisibility} from './map-visibility.js?v=2';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createTeapotHazardGeometry} from './teapot-geometry.js';
 
 export async function addMap(scene,map,onProgress=()=>{}) {
   const image=await new T.ImageLoader()
@@ -201,9 +202,11 @@ export async function addMap(scene,map,onProgress=()=>{}) {
           const previous=dynamic.get(state.id);
           if(previous){previous.removeFromParent();previous.geometry.dispose();previous.material.dispose();}
           const d=state.definition;
-          const geometry=d.shape===0?new T.SphereGeometry(.5,16,12):d.shape===1?new T.BoxGeometry(1,1,1):new T.CylinderGeometry(.5,.5,1,16);
-          if(d.shape===2)geometry.rotateZ(Math.PI/2);
-          const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({color:d.color,shininess:18}));
+          const teapot=map.gameId==='teapots-of-doom'&&d.name==='Teapot'&&d.group==='Teapots';
+          const geometry=teapot?createTeapotHazardGeometry():d.shape===0?new T.SphereGeometry(.5,16,12):d.shape===1?new T.BoxGeometry(1,1,1):new T.CylinderGeometry(.5,.5,1,16);
+          if(!teapot&&d.shape===2)geometry.rotateZ(Math.PI/2);
+          const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({color:d.color,shininess:18,side:teapot?T.DoubleSide:T.FrontSide}));
+          mesh.castShadow=teapot;
           mesh.scale.fromArray(d.s);mesh.position.fromArray(d.p);mesh.quaternion.fromArray(d.q);
           mesh.receiveShadow=true;mesh.userData.definition=JSON.stringify(d);scene.add(mesh);dynamic.set(state.id,mesh);moving.delete(state.id);
         }

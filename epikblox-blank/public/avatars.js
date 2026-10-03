@@ -155,10 +155,18 @@ async function prepare() {
       if(catalog){
         materials=new Map(Object.values(parts).filter(p=>p.isMesh).map(p=>[p,p.material]));
         for(const part of materials.keys())part.material=grey;
-        const box=new T.Box3().setFromObject(parts.head),center=box.getCenter(new T.Vector3());
-        const scale=box.getSize(new T.Vector3()).x/2,half=1.65*scale;
+        const box=new T.Box3().setFromObject(parts.head);
+        model.traverse(part=>{if(part.userData.accessoryId)box.union(new T.Box3().setFromObject(part));});
+        const center=box.getCenter(new T.Vector3());
+        camera.position.copy(center).add(new T.Vector3(-6,2.4,12));camera.lookAt(center);camera.updateMatrixWorld(true);
+        let half=0;
+        for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+          const corner=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+          half=Math.max(half,Math.abs(corner.x),Math.abs(corner.y));
+        }
+        half*=1.12;
         camera.left=-half;camera.right=half;camera.top=half;camera.bottom=-half;
-        center.y+=.45*scale;camera.position.copy(center).add(new T.Vector3(-6,2.4,12));camera.lookAt(center);renderer.setSize(320,320);
+        renderer.setSize(320,320);
       }else{
         camera.left=-2.8;camera.right=2.8;camera.top=4;camera.bottom=-4;camera.position.set(-6,4,15);camera.lookAt(0,0,0);renderer.setSize(280,400);
       }

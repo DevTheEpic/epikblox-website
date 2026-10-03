@@ -27,9 +27,16 @@ export function attachAccessories(model,parts,ids=[]){
     if(item.fit==='top'){
       object.scale.setScalar(size.x*.75);
       object.position.set(center.x,bounds.max.y,center.z);
+    }else if(item.fit==='cone'){
+      object.scale.setScalar(size.x*1.5);
+      object.position.set(center.x,bounds.max.y-size.y*.32,center.z);
+    }else if(item.fit==='teapot'){
+      // The body, rather than the handle/spout bounds, encloses the head.
+      object.scale.set(size.x*.65,size.y*.83,size.z*.65);
+      object.position.set(center.x,center.y+size.y*.26,center.z);
     }else{
       object.scale.set(size.x*1.12/1.28793,size.x*1.12/1.28793,size.z*1.07/1.0158).multiplyScalar(.92);
-      object.position.set(center.x,bounds.max.y-size.y*.22,center.z+.1781*object.scale.z);
+      object.position.set(center.x,bounds.max.y-size.y*.27,center.z+.1781*object.scale.z);
     }
     object.updateMatrixWorld(true);
     bone.attach(object);
