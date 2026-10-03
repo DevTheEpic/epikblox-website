@@ -1,7 +1,7 @@
 import * as T from 'three';
 
-const BACK_SCALE=1.4;
-const BACK_OFFSET=[0,.5,-.67];
+const BACK_SCALE=1.9;
+const BACK_OFFSET=[0,.5,-.8];
 
 function createBackHolder(actor,template){
  const bone=actor.model.getObjectByName('TorsoJoint');
