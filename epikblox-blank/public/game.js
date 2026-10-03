@@ -23,7 +23,7 @@ import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=16';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=12';
 import {addClassicTerrain} from './terrain-view.js';
-import {createAvatarSurfaces,setAvatarFace} from './avatar-surfaces.js?v=3';
+import {createAvatarSurfaces,setAvatarFace} from './avatar-surfaces.js?v=4';
 import {prepareAccessories,attachAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';

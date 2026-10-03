@@ -1,5 +1,7 @@
 import {handleCatalog} from './catalog.js';
 import {handleGameActivity} from './game-activity.js';
+import {handleFaces} from './faces.js';
+import {isFaceId,BUILT_IN_FACES} from '../epikblox-blank/public/faces.js';
 import {activeBan,permissionsFor,isOwner,bannedResponse,banPage,adminPage,handleAdmin,handleModerationStatus} from './moderation.js';
 import {materialIds,canChooseMaterial,materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import { MongoClient } from "mongodb";
@@ -520,7 +522,13 @@ async function handleSaveBodyColors(request, env) {
     }, 400);
   }
 
-  if(body.face!==undefined&&!["Smile","Frown"].includes(body.face))return json({error:"Choose a valid face."},400);
+  if(body.face!==undefined){
+    if(!isFaceId(body.face))return json({error:"Choose a valid face."},400);
+    if(!BUILT_IN_FACES.includes(body.face)){
+      const found=await useDatabase(env,database=>database.collection("faces").countDocuments({_id:body.face}));
+      if(!found)return json({error:"Choose a valid face."},400);
+    }
+  }
 
   const changeMaterial = Object.hasOwn(body, "material");
 
@@ -614,6 +622,7 @@ const worker = {
         if(activeBan(user))return path.startsWith('/api/')?bannedResponse(user):redirect('/banned');
       }
       if(/^\/admin(?:\/|\/index.html)?$/.test(path))return adminPage(await getSignedInUser(request,env));
+      if(path==='/api/faces'||path==='/api/admin/faces'||/^\/api\/faces\/[a-z0-9-]{1,32}\/image$/.test(path))return await handleFaces(request,env,getSignedInUser,useDatabase);
       if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase);
 
       if (path === "/api/multiplayer-ticket") {

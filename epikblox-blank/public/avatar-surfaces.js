@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {isFaceId,faceImageUrl} from './faces.js';
 
 let textureTask;
 const layouts = new WeakMap();
@@ -136,8 +137,29 @@ export async function createAvatarSurfaces() {
   };
 }
 
-export function setAvatarFace(parts,face){
+const customFaces=new Map();
+
+function customFace(id){
+  if(!customFaces.has(id)){
+    customFaces.set(id,new T.TextureLoader().loadAsync(faceImageUrl(id)).then(texture=>{
+      texture.colorSpace=T.SRGBColorSpace;
+      texture.anisotropy=4;
+      return texture;
+    }).catch(()=>null));
+  }
+  return customFaces.get(id);
+}
+
+export async function setAvatarFace(parts,face){
   const layout=layouts.get(parts.head);if(!layout)return;
-  layout.face=face==='Frown'?layout.textures.frown:layout.textures.face;
-  if(layout.shader?.uniforms.epikFace)layout.shader.uniforms.epikFace.value=layout.face;
+  const apply=texture=>{
+    layout.face=texture;
+    if(layout.shader?.uniforms.epikFace)layout.shader.uniforms.epikFace.value=texture;
+  };
+  layout.requested=face;
+  if(face==='Frown'){apply(layout.textures.frown);return;}
+  apply(layout.textures.face);
+  if(!isFaceId(face)||face==='Smile')return;
+  const texture=await customFace(face);
+  if(texture&&layout.requested===face)apply(texture);
 }

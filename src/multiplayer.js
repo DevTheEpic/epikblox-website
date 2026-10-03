@@ -2,6 +2,7 @@ import {activeBan,bannedResponse} from './moderation.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import {gameById} from '../epikblox-blank/public/game-definitions.js';
 import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
+import {cleanFace} from '../epikblox-blank/public/faces.js';
 export async function handleMultiplayerTicket(request, env, getSignedInUser) {
   const reply = (body, status = 200) => Response.json(body, {
     status,
@@ -78,7 +79,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser) {
     name: user.username,
     material: materialFor(user.username,user.data?.avatarMaterial),
     equippedItems: CATALOG_ITEMS.filter(item=>user.data?.ownedItems?.includes(item.id)&&user.data?.equippedItems?.includes(item.id)).map(item=>item.id),
-    face: user.data?.face==='Frown'?'Frown':'Smile',
+    face: cleanFace(user.data?.face),
     colors,
     gameId,
     aud: 'epikblox-test',

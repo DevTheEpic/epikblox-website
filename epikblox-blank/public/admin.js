@@ -1,7 +1,7 @@
 import {GAMES} from '/game-definitions.js?v=2';
 const $=id=>document.getElementById(id);
-const labels={ban:'Ban accounts',unban:'Remove bans',kick:'Remove from game',history:'View history'};
-const descriptions={ban:'Suspend game access',unban:'Restore account access',kick:'End the current session',history:'Read the moderation log'};
+const labels={ban:'Ban accounts',unban:'Remove bans',kick:'Remove from game',history:'View history',faces:'Add faces'};
+const descriptions={ban:'Suspend game access',unban:'Restore account access',kick:'End the current session',history:'Read the moderation log',faces:'Upload new avatar faces'};
 const actionLabels={ban:'Ban',unban:'Unban',kick:'Game removal',permissions:'Permissions'};
 const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const date=value=>value?new Date(value).toLocaleString():'Permanent';
@@ -48,6 +48,18 @@ async function staff(){
   heading.append(identity,badge);const permissions=make('div','permission-tags');permissions.append(...tags(user.permissions));
   if(!user.permissions.length)permissions.append(make('span','','Access suspended'));
   li.append(heading,permissions);if(!user.owner)li.append(manageButton(user));return li;
+ }));
+}
+async function faces(){
+ if($('faces-section').hidden)return;
+ const response=await fetch('/api/faces',{cache:'no-store'});
+ const data=await response.json();
+ if(!response.ok)throw new Error(data.error||'Could not load faces.');
+ $('faces-count').textContent=data.faces.length+' custom';
+ $('faces-list').replaceChildren(...data.faces.map(face=>{
+  const li=make('li'),image=new Image(48,48);
+  image.src='/api/faces/'+encodeURIComponent(face.id)+'/image';image.alt=face.name;
+  li.append(image,make('strong','',face.name));return li;
  }));
 }
 function renderHistory(){
@@ -107,7 +119,7 @@ async function findAccount(query){
 }
 async function refresh(){
  if(refreshing)return;refreshing=true;$('refresh-dashboard').disabled=true;$('updated').textContent='Refreshing…';
- const tasks=[['Overview',summary,'metric-users'],['Active bans',bans,'bans-message'],['Administrators',staff,'staff-message'],['History',history,'history-count']];
+ const tasks=[['Overview',summary,'metric-users'],['Active bans',bans,'bans-message'],['Administrators',staff,'staff-message'],['History',history,'history-count'],['Faces',faces,'faces-count']];
  const results=await Promise.allSettled(tasks.map(async([name,load])=>{await load();return name;}));
  const failures=[];results.forEach((result,i)=>{if(result.status==='rejected'){failures.push(tasks[i][0]);if(i)$(tasks[i][2]).textContent=result.reason.message;}});
  $('updated').textContent=(failures.length?'Some panels could not refresh · ':'Updated ')+new Date().toLocaleTimeString();
@@ -158,6 +170,19 @@ for(const id of ['reason','note','duration'])$(id).addEventListener('input',prev
 for(const id of ['history-search','history-action'])$(id).addEventListener('input',renderHistory);
 $('account-history').onclick=()=>{$('history-search').value=target?.username||'';$('history-action').value='';renderHistory();$('history-section').scrollIntoView({behavior:'smooth'});};
 $('refresh-history').onclick=async()=>{if(busy)return;$('refresh-history').disabled=true;try{await history();}catch(error){status(error.message,true);}finally{$('refresh-history').disabled=busy;}};
+$('face-form').addEventListener('submit',async event=>{
+ event.preventDefault();if(busy)return;
+ const file=$('face-file').files[0],name=$('face-name').value.trim();if(!file)return;
+ setBusy(true);status('Uploading face…');
+ try{
+  const bitmap=await createImageBitmap(file);
+  const square=bitmap.width===bitmap.height;bitmap.close();
+  if(!square)throw new Error('The image must be square, like 256 × 256.');
+  const response=await fetch('/api/admin/faces?name='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':file.type},body:file,cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not add the face.');
+  $('face-form').reset();await faces();status('Added the face "'+data.face.name+'".');
+ }catch(error){status(error.message,true);}finally{setBusy(false);$('refresh-dashboard').disabled=refreshing;}
+});
 $('refresh-dashboard').onclick=async()=>{if(!busy){const failures=await refresh();status(failures?.length?'Could not refresh: '+failures.join(', '):'Dashboard refreshed.',!!failures?.length);}};
 document.addEventListener('visibilitychange',()=>document.hidden?stopLive():me&&connectLive());
 addEventListener('pagehide',()=>{disposed=true;stopLive();});
@@ -171,5 +196,6 @@ try{
  for(const name of ['staff-section','staff-link'])$(name).hidden=!me.owner;
  for(const name of ['history-section','history-link'])$(name).hidden=!me.permissions.includes('history');
  for(const name of ['bans-section','bans-link'])$(name).hidden=!me.permissions.some(p=>['ban','unban','history'].includes(p));
+ for(const name of ['faces-section','faces-link'])$(name).hidden=!me.permissions.includes('faces');
  setBusy(false);connectLive();const failures=await refresh();status(failures?.length?'Some dashboard panels could not load. You can refresh to try again.':'',!!failures?.length);
 }catch(error){status(error.message,true);setBusy(true);}

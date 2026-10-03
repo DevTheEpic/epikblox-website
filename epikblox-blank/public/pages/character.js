@@ -1,6 +1,7 @@
 import {materialChoices,canChooseMaterial,materialFor} from '/avatar-materials.js?v=1';
 import {requireUser} from '/site.js';
 import {palette,defaults,paintAvatar,paintCatalogAccessory} from '/avatars.js';
+import {isFaceId} from '/faces.js';
 
 const status = document.getElementById('status');
 
@@ -9,7 +10,12 @@ try {
 
   if (user) {
     const colors = {...defaults};
-    let selectedFace=user.data?.face==='Frown'?'Frown':'Smile';
+    let selectedFace=isFaceId(user.data?.face)?user.data.face:'Smile';
+    let customFaces=[];
+    try{
+      const response=await fetch('/api/faces');
+      if(response.ok)customFaces=(await response.json()).faces||[];
+    }catch{}
     let equipped=[...(user.data?.equippedItems||[])];
     const materialEnabled = canChooseMaterial(user.username);
     let selectedMaterial = materialFor(user.username,user.data?.avatarMaterial);
@@ -42,8 +48,10 @@ try {
       if (part == 'face') {
         select.add(new Option('Smile', 'Smile'));
         select.add(new Option('Frown', 'Frown'));
+        for(const face of customFaces)select.add(new Option(face.name,face.id));
 
         select.value = selectedFace;
+        if(select.value!==selectedFace){selectedFace='Smile';select.value='Smile';}
       }
       else {
       for (const [name,value] of Object.entries(palette)) {

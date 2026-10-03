@@ -119,7 +119,7 @@ async function prepare() {
   light.position.set(-3,5,8);
   scene.add(light);
 
-  const {createAvatarSurfaces,setAvatarFace} = await import('/avatar-surfaces.js?v=3');
+  const {createAvatarSurfaces,setAvatarFace} = await import('/avatar-surfaces.js?v=4');
   const addAvatarSurfaces = await createAvatarSurfaces();
   addAvatarSurfaces(model,parts);
 
@@ -150,7 +150,7 @@ async function prepare() {
       await bustusOverride.apply(scene,parts,username,selection);
       if(equipped.length)await prepareAccessories();
       attachAccessories(model,parts,equipped);
-      setAvatarFace(parts,face);
+      await setAvatarFace(parts,face);
       let materials;
       if(catalog){
         materials=new Map(Object.values(parts).filter(p=>p.isMesh).map(p=>[p,p.material]));

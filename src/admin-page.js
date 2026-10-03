@@ -10,7 +10,7 @@ export function renderAdminPage(user) {
 <div id="shared-header"><a href="/home">EpikBlox Home</a></div>
 <main id="admin-main" class="site-main admin-main">
   <header class="admin-heading"><div><p class="admin-eyebrow">EPIKBLOX CONTROL ROOM</p><h1>Administration</h1><p>Look after the players. Keep the games fun.</p></div><div class="admin-session"><p id="identity">Signed in as ${escape(user.username)}</p><button id="refresh-dashboard" type="button" disabled>Refresh dashboard</button><small id="updated">Loading dashboard…</small></div></header>
-  <nav class="admin-nav" aria-label="Administration sections"><a href="#overview">Overview</a><a href="#accounts-section">Accounts</a><a href="#bans-section" id="bans-link" hidden>Active bans</a><a href="#staff-section" id="staff-link" hidden>Administrators</a><a href="#history-section" id="history-link" hidden>History</a></nav>
+  <nav class="admin-nav" aria-label="Administration sections"><a href="#overview">Overview</a><a href="#accounts-section">Accounts</a><a href="#bans-section" id="bans-link" hidden>Active bans</a><a href="#staff-section" id="staff-link" hidden>Administrators</a><a href="#history-section" id="history-link" hidden>History</a><a href="#faces-section" id="faces-link" hidden>Faces</a></nav>
   <p id="status" class="admin-notice" role="status" aria-live="polite">Loading your admin permissions…</p>
   <section id="overview" aria-label="Community overview" class="admin-overview">
     <article class="admin-stat stat-blue"><p>Registered accounts</p><strong id="metric-users">—</strong><small>All EpikBlox accounts</small></article>
@@ -45,6 +45,13 @@ export function renderAdminPage(user) {
       <section class="admin-panel"><div class="admin-panel-title"><h2>Quick links</h2></div><nav class="admin-panel-body quick-links" aria-label="Admin quick links"><a href="/members">Browse members</a><a href="/forums">Visit the forums</a><a href="/games">Open the games page</a><a href="/account">My account</a></nav></section>
     </aside>
   </div>
+  <section id="faces-section" class="admin-panel" hidden><div class="admin-panel-title"><h2>Faces</h2><span id="faces-count"></span></div><div class="admin-panel-body">
+    <form id="face-form" class="admin-form-block"><h3>Add a face</h3><p class="admin-help">Use a square PNG or WebP up to 256 KB with a transparent background, like the default faces (256 × 256).</p>
+      <label for="face-name">Face name</label><input id="face-name" maxlength="24" required autocomplete="off">
+      <label for="face-file">Image</label><input id="face-file" type="file" accept="image/png,image/webp" required>
+      <button class="btn-blue">Add face</button></form>
+    <ul id="faces-list" class="admin-staff"></ul>
+  </div></section>
   <section id="bans-section" class="admin-panel" hidden><div class="admin-panel-title title-red"><h2>Active bans</h2><span id="bans-count"></span></div><div class="admin-panel-body"><p id="bans-message" class="admin-help">Loading active bans…</p><div class="admin-table-scroll"><table class="admin-table"><caption class="sr-only">Currently banned accounts</caption><thead><tr><th scope="col">Player</th><th scope="col">Reason</th><th scope="col">Ban ends</th><th scope="col">Action</th></tr></thead><tbody id="bans"></tbody></table></div></div></section>
   <section id="staff-section" class="admin-panel" hidden><div class="admin-panel-title"><h2>Administrators</h2><span id="staff-count"></span></div><div class="admin-panel-body"><p id="staff-message" class="admin-help">Only Bustus can grant or remove administrator permissions.</p><ul id="staff" class="admin-staff"></ul></div></section>
   <section id="history-section" class="admin-panel" hidden><div class="admin-panel-title"><h2>Moderation history</h2><button id="refresh-history" type="button">Refresh history</button></div><div class="admin-panel-body">
@@ -52,5 +59,5 @@ export function renderAdminPage(user) {
     <p id="history-count" class="admin-help">Loading recent moderation…</p><ol id="history" class="admin-history"></ol>
   </div></section>
 </main><footer class="site-footer"><p>EpikBlox Administration · Keep moderation fair and explain your decisions.</p><a href="/home">Back to EpikBlox</a></footer>
-<script type="module" src="/admin.js?v=2"></script></body></html>`;
+<script type="module" src="/admin.js?v=3"></script></body></html>`;
 }
