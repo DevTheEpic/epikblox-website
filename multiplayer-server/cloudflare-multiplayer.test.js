@@ -152,7 +152,7 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
       await waitFor(client,m=>m.type==='world'&&m.players.some(p=>p.ack===1));
     }
     const health=await (await fetch(base+'/health')).json();
-    assert.deepEqual(health.games.map(g=>g.id),['crossroads','doomspire','moon-falling','fencing','midnight-sword-fight','speeding-wall','terrian-test']);
+    assert.deepEqual(health.games.map(g=>g.id),['crossroads','doomspire','moon-falling','fencing','midnight-sword-fight','speeding-wall','terrian-test','teapots-of-doom']);
     assert.equal(health.accounts,'cloudflare');
     assert.equal(health.website,origin);
     assert.equal(health.players,8);

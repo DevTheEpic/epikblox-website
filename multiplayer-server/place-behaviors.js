@@ -1,9 +1,11 @@
 import {Classic2008} from './classic-2008-behaviors.js';
+import {TeapotsOfDoom} from './teapots-of-doom.js';
 // Browser/server equivalents of the preserved scripts in legacy/places.
 export class PlaceBehaviors {
   constructor(combat) {
     this.combat=combat;this.physics=combat.physics;this.map=this.physics.map;
     this.classic=new Classic2008(combat);
+    this.teapots=new TeapotsOfDoom(combat);
     this.id=this.map.gameId;this.spire=this.map.parts.flatMap((p,i)=>p.group?.startsWith('DoomSpire')?[i]:[]);
     this.moon=this.map.parts.findIndex(p=>p.behavior==='moon');
     this.spirePeriod=this.id==='doomspire'?92:222;
@@ -11,6 +13,7 @@ export class PlaceBehaviors {
   }
   hint() {
     if(this.classic.enabled)return this.classic.hint();
+    if(this.teapots.enabled)return this.teapots.hint();
     const time=this.physics.time;
     if(this.id==='moon-falling') {
       if(time%202>=200)return 'Regenerating Moon…';
@@ -26,6 +29,7 @@ export class PlaceBehaviors {
   }
   tick() {
     this.classic.tick();
+    this.teapots.tick();
     if(!['doomspire','moon-falling'].includes(this.id))return;
     const time=this.physics.time,partWorld=this.physics.parts;
     const hidden=time%this.spirePeriod>=this.spirePeriod-2;

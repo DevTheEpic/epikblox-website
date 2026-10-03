@@ -37,7 +37,7 @@ const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState==
 await R.init();
 
 const rooms=new Map();
-for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json'],['speeding-wall','./maps/speeding-wall.json'],['terrian-test','./maps/terrian-test.json']]) {
+for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json'],['speeding-wall','./maps/speeding-wall.json'],['terrian-test','./maps/terrian-test.json'],['teapots-of-doom','./maps/teapots-of-doom.json']]) {
   const map=JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'));
   map.gameId=id;
   const room={id,map,players:new Map()};

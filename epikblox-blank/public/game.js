@@ -1,5 +1,5 @@
 import {createRenderQuality} from './render-quality.js?v=3';
-import {GAMES,gameById} from './game-definitions.js?v=3';
+import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=2';
