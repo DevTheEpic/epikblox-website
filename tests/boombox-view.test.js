@@ -33,6 +33,21 @@ test('the radio sits above and centered on the arm while the GLB hold animation 
  for(const dt of [.1,.5,1.2]){actor.mixer.update(dt);actor.model.updateMatrixWorld(true);assert(bone.quaternion.angleTo(before)<.0001);}
  holder.removeFromParent();assert(bone.quaternion.angleTo(before)<.0001);
 });
+test('a playing radio that is put away hangs on the back of the torso with its speakers facing backward',async()=>{
+ const actor=await avatar(),{scene}=await glb('../epikblox-blank/public/assets/boombox/music-radio.glb'),joint=actor.model.getObjectByName('TorsoJoint');
+ const holder=createRadioHolder(actor,scene,'back');actor.model.updateMatrixWorld(true);
+ assert.equal(holder.parent,joint,'the radio is attached to the torso joint');
+ assert(holder.userData.gameTool,'the radio is marked as a game tool');
+ const torso=new T.Box3().setFromObject(actor.model.getObjectByName('Torso'),true),radio=new T.Box3().setFromObject(holder);
+ assert(radio.max.z<=torso.min.z+.03,'the radio stays behind the torso');
+ assert(radio.min.z<torso.min.z-.2,'the radio has depth behind the torso');
+ assert(Math.abs(radio.getCenter(new T.Vector3()).x-torso.getCenter(new T.Vector3()).x)<.03,'centered across the back');
+ assert(radio.min.y>=torso.min.y&&radio.max.y<=torso.max.y,'the radio stays within the torso height');
+ assert(radio.getSize(new T.Vector3()).x<=torso.getSize(new T.Vector3()).x,'the radio is not wider than the torso');
+ assert(new T.Vector3(0,0,-1).transformDirection(holder.matrixWorld).z<-.999,'speakers face away from the back');
+ assert(new T.Vector3(0,1,0).transformDirection(holder.matrixWorld).y>.999,'radio stays upright');
+ holder.removeFromParent();assert.equal(joint.children.includes(holder),false);
+});
 test('radio audio runs through the game listener, uses distance attenuation and releases its nodes',()=>{
  const made=[],param=()=>({value:0,setTargetAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;}});
  const node=extra=>{const n={outputs:new Set(),connect(to){this.outputs.add(to);},disconnect(to){if(to)this.outputs.delete(to);else this.outputs.clear();},...extra};made.push(n);return n;};

@@ -5,6 +5,7 @@ import {createPlayerActivity} from '../multiplayer-server/player-activity.js';
 import {watchGameActivity,ratingFace,renderRating} from '../epikblox-blank/public/game-activity.js';
 import {handleGameActivity} from '../src/game-activity.js';
 import {handleRatingSummaries} from '../src/game-ratings.js';
+import {GAMES} from '../epikblox-blank/public/game-definitions.js';
 import {memoryDatabase} from './helpers/memory-database.js';
 test('activity streams authenticated connections and excludes players in reconnect grace',()=>{
  const players=new Map(),feed=createPlayerActivity({gameIds:['crossroads','doomspire'],players,isOpen:socket=>socket.open,now:()=>1});
@@ -37,5 +38,5 @@ test('worker forwards activity as a stream and leaves it alive after response he
 });
 test('rating summaries count real votes once, cover every game, and expose no account data',async()=>{
  const db=memoryDatabase({game_ratings:[{_id:'a',gameId:'crossroads',vote:1},{_id:'b',gameId:'crossroads',vote:-1},{_id:'c',gameId:'crossroads',vote:0},{_id:'d',gameId:'doomspire',vote:-1}]});
- const response=await handleRatingSummaries(new Request('https://site.test/api/games/ratings'),{},async(_,callback)=>callback(db));assert.equal(response.status,200);const data=await response.json();assert.equal(data.games.length,6);assert.deepEqual(data.games.find(g=>g.id==='crossroads'),{id:'crossroads',score:5,total:2});assert.equal(data.games.find(g=>g.id==='doomspire').score,0);assert.equal(data.games.find(g=>g.id==='fencing').score,null);assert(!JSON.stringify(data).includes('_id'));
+ const response=await handleRatingSummaries(new Request('https://site.test/api/games/ratings'),{},async(_,callback)=>callback(db));assert.equal(response.status,200);const data=await response.json();assert.equal(data.games.length,Object.keys(GAMES).length);assert.deepEqual(data.games.find(g=>g.id==='crossroads'),{id:'crossroads',score:5,total:2});assert.equal(data.games.find(g=>g.id==='doomspire').score,0);assert.equal(data.games.find(g=>g.id==='fencing').score,null);assert(!JSON.stringify(data).includes('_id'));
 });

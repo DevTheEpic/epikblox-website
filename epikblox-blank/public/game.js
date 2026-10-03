@@ -10,7 +10,7 @@ import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=9';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=9';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
 import {createEpikCola} from './epikcola.js?v=4';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
 import {createCombatView} from './combat-view.js?v=6';

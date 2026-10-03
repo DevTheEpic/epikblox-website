@@ -172,7 +172,7 @@ test('commands are rate limited to a few per second', () => {
   assert.equal(player.boombox.song, 'raining-tacos');
 });
 
-test('music stops when the boombox is put away, replaced, or the player dies', () => {
+test('music keeps playing when the boombox is put away or replaced and stops when the player dies', () => {
   const a = arena();
   const player = a.add('Gnarpy');
   a.tick(10);
@@ -188,12 +188,23 @@ test('music stops when the boombox is put away, replaced, or the player dies', (
   start();
   a.tick(20);
   a.combat.command(player, {op: 'equip', slot: 0});
-  assert.equal(player.boombox, null);
+  assert.equal(player.equipped, 0);
+  assert.equal(player.boombox.song, 'jersey-nova');
+  assert.equal(a.combat.status(player).boombox.song, 'jersey-nova');
 
-  start();
   a.tick(20);
   a.combat.command(player, {op: 'equip', slot: 2});
   assert.equal(player.equipped, 2);
+  assert.equal(player.boombox.song, 'jersey-nova');
+
+  a.tick(20);
+  a.combat.command(player, {op: 'boombox', action: 'stop'});
+  assert.equal(player.boombox.song, 'jersey-nova');
+
+  a.tick(20);
+  a.combat.command(player, {op: 'equip', slot: BOOMBOX_SLOT});
+  a.tick(20);
+  a.combat.command(player, {op: 'boombox', action: 'stop'});
   assert.equal(player.boombox, null);
 
   start();

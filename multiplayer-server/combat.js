@@ -91,7 +91,6 @@ export class Combat {
       if(Number.isInteger(data.slot)&&(data.slot===0||(data.slot>=1&&data.slot<=10&&this.tools.includes(data.slot))||boomboxAllowed||colaAllowed)&&this.time>=player.nextEquip) {
         player.equipped=data.slot;player.nextEquip=this.time+.1;
         player.grabbed=null;
-        if(!boomboxAllowed)player.boombox=null;
         if(!colaAllowed)this.#usage(player).cola=null;
         this.event('equip',{id:player.id,slot:data.slot,p:point(player.actor.body)});
       }

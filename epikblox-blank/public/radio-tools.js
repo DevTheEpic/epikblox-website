@@ -1,6 +1,19 @@
 import * as T from 'three';
 
-export function createRadioHolder(actor,template){
+const BACK_SCALE=1.4;
+const BACK_OFFSET=[0,.5,-.67];
+
+function createBackHolder(actor,template){
+ const bone=actor.model.getObjectByName('TorsoJoint');
+ if(!bone)return null;
+ const holder=new T.Group();holder.name='Boombox';holder.userData.gameTool=true;
+ holder.position.set(...BACK_OFFSET);
+ holder.scale.setScalar(BACK_SCALE);holder.add(template.clone(true));bone.add(holder);
+ return holder;
+}
+
+export function createRadioHolder(actor,template,mode='hand'){
+ if(mode==='back')return createBackHolder(actor,template);
  const bone=actor.model.getObjectByName('RightShoulder');
  const track=actor.actions.ToolHold?.getClip().tracks.find(t=>t.name==='RightShoulder.quaternion');
  if(!bone||!track)return null;

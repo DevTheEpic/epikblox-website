@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {createRadioHolder,createRadioAudio} from './radio-tools.js?v=2';
+import {createRadioHolder,createRadioAudio} from './radio-tools.js?v=3';
 
 export const BOOMBOX_SLOT = 11;
 
@@ -388,8 +388,18 @@ export function createBoombox({listener, sendTool, local, enabled, resetInput=()
 
   function attach(state) {
     if (!template) return;
-    state.holder = createRadioHolder(state.actor, template);
+    state.holder = createRadioHolder(state.actor, template, state.wanted);
+    state.mode = state.holder ? state.wanted : null;
     reconcile(state);
+  }
+
+  function relocate(state) {
+    const next = createRadioHolder(state.actor, template, state.wanted);
+    if (!next) return;
+    if (state.audio) next.add(state.audio.source);
+    state.holder.removeFromParent();
+    state.holder = next;
+    state.mode = state.wanted;
   }
 
   function release(actor) {
@@ -430,9 +440,10 @@ export function createBoombox({listener, sendTool, local, enabled, resetInput=()
     sync(actor, data) {
       if (disposed) return;
       const holding = data.equipped === BOOMBOX_SLOT && !data.dead;
+      const carrying = !holding && !data.dead && !!data.boombox;
       let state = states.get(actor);
 
-      if (!holding) {
+      if (!holding && !carrying) {
         if (state) release(actor);
 
         if (actor === local) {
@@ -444,9 +455,12 @@ export function createBoombox({listener, sendTool, local, enabled, resetInput=()
       }
 
       if (!state) {
-        state = {actor, holder: null, audio: null, info: null, loading: false, retryAt: 0};
+        state = {actor, holder: null, mode: null, wanted: null, audio: null, info: null, loading: false, retryAt: 0};
         states.set(actor, state);
       }
+
+      state.wanted = holding ? 'hand' : 'back';
+      if (state.holder && state.mode !== state.wanted) relocate(state);
 
       if (!state.holder && !state.loading && performance.now() >= state.retryAt) {
         state.loading = true;
@@ -459,8 +473,9 @@ export function createBoombox({listener, sendTool, local, enabled, resetInput=()
       reconcile(state);
 
       if (actor === local) {
-        localInfo = state.info;
-        panel?.show(localInfo);
+        localInfo = holding ? state.info : null;
+        if (holding) panel?.show(localInfo);
+        else panel?.hide();
       }
     },
 
