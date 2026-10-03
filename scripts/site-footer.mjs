@@ -18,7 +18,7 @@ export function addSiteFooter(html, {game = false, year = new Date().getUTCFullY
   ] : [
     ['/about', 'About EpikBlox'],
     ['/parents', 'Parents'],
-    ['/news', 'News'],
+    ['/BrickNews', 'BrickNews'],
     ['/terms', 'Terms of Service'],
     ['/privacy', 'Privacy Policy']
   ];
@@ -67,4 +67,3 @@ export async function installSiteFooters(directory) {
   }
   await visit(directory);
 }
-

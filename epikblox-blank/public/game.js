@@ -59,7 +59,7 @@ async function main() {
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NoToneMapping;
   renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=T.BasicShadowMap;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
   document.body.prepend(renderer.domElement);
 
   const canvas=renderer.domElement;

@@ -25,8 +25,8 @@ export function attachAccessories(model,parts,ids=[]){
     const object=models.get(id).clone(true);
     object.userData.accessoryId=id;
     // Fit the uploaded visor's band around the forehead; its brim faces +Z.
-    object.scale.set(size.x*1.12/1.28793,size.x*1.12/1.28793,size.z*1.07/1.0158);
-    object.position.set(center.x,bounds.max.y-size.y*.43,center.z+.1781*object.scale.z);
+    object.scale.set(size.x*1.12/1.28793,size.x*1.12/1.28793,size.z*1.07/1.0158).multiplyScalar(.92);
+    object.position.set(center.x,bounds.max.y-size.y*.22,center.z+.1781*object.scale.z);
     object.updateMatrixWorld(true);
     bone.attach(object);
   }
