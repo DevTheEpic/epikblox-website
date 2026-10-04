@@ -480,7 +480,7 @@ const tick=setInterval(()=>{
         epoch:combat.epoch,
         clockHour:combat.clockHour(),
         hint:combat.place.hint(),
-        parts:ticks%6===0?physics.parts.snapshot():[],
+        parts:physics.parts.snapshot(),
         projectiles:ticks%6===0?[...combat.projectiles.values()].map(p=>combat.projectileState(p)):undefined,
         players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
       });

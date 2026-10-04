@@ -4,7 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createTeapotHazardGeometry} from './teapot-geometry.js';
 
-export async function addMap(scene,map,onProgress=()=>{}) {
+export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
   const image=await new T.ImageLoader()
     .loadAsync('/img/Surfaces.png');
 
@@ -29,7 +29,7 @@ export async function addMap(scene,map,onProgress=()=>{}) {
     texture.colorSpace=T.NoColorSpace;
     texture.magFilter=T.LinearFilter;
     texture.minFilter=T.LinearMipmapLinearFilter;
-    texture.anisotropy=4;
+    texture.anisotropy=anisotropy;
     return texture;
   }
 

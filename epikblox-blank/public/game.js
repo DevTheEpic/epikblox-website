@@ -22,7 +22,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=12';
+import {addMap} from './map.js?v=13';
 import {addClassicTerrain} from './terrain-view.js';
 import {createAvatarSurfaces,setAvatarFace} from './avatar-surfaces.js?v=4';
 import {prepareAccessories,attachAccessories} from './accessories.js';
@@ -56,8 +56,9 @@ async function main() {
   skyScene.background=new T.Color('#a7c9e5');
   const updateWorldColors=createWorldColors(1.3);
 
-  const renderer=new T.WebGLRenderer({antialias:false});
-  const quality=createRenderQuality(renderer);
+  const touchDevice=matchMedia('(pointer:coarse)').matches;
+  const renderer=new T.WebGLRenderer({antialias:!touchDevice,powerPreference:'high-performance'});
+  const quality=createRenderQuality(renderer,touchDevice?{}:{initial:1,max:1});
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NoToneMapping;
   renderer.shadowMap.enabled=true;
@@ -230,7 +231,7 @@ async function main() {
 
   loading?.stage('Loading the game...');
   const mapData=await loadJSON(game.map);
-  const mapView=await addMap(scene,mapData,count=>loading?.count(count));
+  const mapView=await addMap(scene,mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   const terrainView=await addClassicTerrain(scene,mapData.terrain);
 
   const defaults={
