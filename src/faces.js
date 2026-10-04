@@ -1,23 +1,13 @@
 import {permissionsFor} from './moderation.js';
+import {FACE_MAX_BYTES,MAX_FACES,RESERVED_FACES,faceSlug,encodeFace,faceImageType} from './face-files.js';
 
-const MAX_BYTES=262144;
-const MAX_FACES=100;
-const RESERVED=new Set(['smile','frown']);
+const MAX_BYTES=FACE_MAX_BYTES;
+const RESERVED=RESERVED_FACES;
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
-const slug=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,32).replace(/-+$/g,'');
-const encode=bytes=>{
-  let text='';
-  for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));
-  return btoa(text);
-};
+const slug=faceSlug;
+const encode=encodeFace;
 const decode=text=>Uint8Array.from(atob(text),char=>char.charCodeAt(0));
-const imageType=bytes=>{
-  const png=[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a];
-  if(bytes.length>8&&png.every((value,i)=>bytes[i]===value))return 'image/png';
-  const text=(start,end)=>String.fromCharCode(...bytes.slice(start,end));
-  if(bytes.length>12&&text(0,4)==='RIFF'&&text(8,12)==='WEBP')return 'image/webp';
-  return null;
-};
+const imageType=faceImageType;
 
 export async function handleFaces(request,env,getSignedInUser,useDatabase) {
   const url=new URL(request.url);

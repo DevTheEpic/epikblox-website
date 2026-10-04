@@ -112,3 +112,57 @@ test('the public list can be filtered by kind and rejects unknown kinds', async 
   assert.equal(query.kind, 'pants');
   assert.equal((await handleCreations(new Request(origin + '/api/catalog/creations?kind=hat'), {}, noDB)).status, 400);
 });
+
+test('shirts and pants must match the 585 by 559 template exactly', () => {
+  for (const kind of ['shirt', 'pants']) {
+    assert.equal(checkFile(kind, png(585, 559)), null);
+    assert.match(checkFile(kind, png(128, 128)), /585 by 559/);
+    assert.match(checkFile(kind, png(559, 585)), /585 by 559/);
+  }
+  assert.equal(checkFile('tshirt', png(128, 128)), null);
+});
+
+const webp = () => { const b = new Uint8Array(24); b.set([0x52, 0x49, 0x46, 0x46], 0); b.set([0x57, 0x45, 0x42, 0x50], 8); return b; };
+const postFace = (body, type, name = 'Grin') => new Request(`${origin}/api/create/items?kind=face&name=${encodeURIComponent(name)}`, {method: 'POST', headers: {Origin: origin, 'Content-Type': type}, body});
+
+test('creators can upload PNG and WebP faces into the faces collection', async () => {
+  for (const [bytes, type] of [[png(256, 256), 'image/png'], [webp(), 'image/webp']]) {
+    let saved;
+    const db = {collection: name => { assert.equal(name, 'faces'); return {countDocuments: async () => 0, insertOne: async d => { saved = d; }}; }};
+    const response = await handleCreate(postFace(bytes, type, 'Big Grin'), {}, as('Bob'), (env, fn) => fn(db));
+    assert.equal(response.status, 201);
+    assert.equal(saved._id, 'big-grin');
+    assert.equal(saved.name, 'Big Grin');
+    assert.equal(saved.type, type);
+    assert.equal(saved.ownerId, 'u1');
+    assert.deepEqual((await response.json()).item, {id: 'big-grin', name: 'Big Grin', kind: 'face', createdAt: saved.createdAt.toJSON(), totalSales: 0, lastWeekSales: 0});
+  }
+});
+
+test('face uploads reject reserved names, wrong types, fake images and duplicates', async () => {
+  assert.equal((await handleCreate(postFace(png(8, 8), 'image/png', 'Smile'), {}, as('Bob'), noDB)).status, 400);
+  assert.equal((await handleCreate(postFace(png(8, 8), 'image/png', '<b>'), {}, as('Bob'), noDB)).status, 400);
+  assert.equal((await handleCreate(postFace(png(8, 8), 'image/gif'), {}, as('Bob'), noDB)).status, 415);
+  assert.equal((await handleCreate(postFace(webp(), 'image/png'), {}, as('Bob'), noDB)).status, 400);
+  assert.equal((await handleCreate(postFace(new Uint8Array(64), 'image/png'), {}, as('Bob'), noDB)).status, 400);
+  const taken = {collection: () => ({countDocuments: async () => 0, insertOne: async () => { throw Object.assign(new Error('Duplicate key'), {code: 11000}); }})};
+  assert.equal((await handleCreate(postFace(png(256, 256), 'image/png'), {}, as('Bob'), (env, fn) => fn(taken))).status, 409);
+  const full = {collection: () => ({countDocuments: async () => 100})};
+  assert.equal((await handleCreate(postFace(png(256, 256), 'image/png'), {}, as('Bob'), (env, fn) => fn(full))).status, 409);
+});
+
+test('faces are listed and deleted only for their owner', async () => {
+  let listed, removed;
+  const db = {collection: () => ({
+    find: q => { listed = q; return {sort: () => ({limit: () => ({toArray: async () => [{_id: 'big-grin', name: 'Big Grin', createdAt: new Date()}]})})}; },
+    deleteOne: async q => { removed = q; return {deletedCount: 1}; }
+  })};
+  const list = await handleCreate(new Request(origin + '/api/create/items?kind=face'), {}, as('Bob'), (env, fn) => fn(db));
+  assert.equal(list.status, 200);
+  assert.deepEqual(listed, {ownerId: 'u1'});
+  assert.equal((await list.json()).items[0].kind, 'face');
+  const del = await handleCreate(new Request(origin + '/api/create/faces/big-grin', {method: 'DELETE', headers: {Origin: origin}}), {}, as('Bob'), (env, fn) => fn(db));
+  assert.equal(del.status, 200);
+  assert.deepEqual(removed, {_id: 'big-grin', ownerId: 'u1'});
+  assert.equal((await handleCreate(new Request(origin + '/api/create/faces/big-grin', {method: 'DELETE', headers: {Origin: origin}}), {}, as('someone'), noDB)).status, 404);
+});

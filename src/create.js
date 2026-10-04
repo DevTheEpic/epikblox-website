@@ -1,5 +1,6 @@
 import {canCreate} from '../epikblox-blank/public/creators.js';
 import {CREATION_KINDS, CLOTHING_KINDS, ATTACH_MODES} from '../epikblox-blank/public/creations.js';
+import {faceSlug, faceImageType, encodeFace, RESERVED_FACES, FACE_MAX_BYTES, MAX_FACES} from './face-files.js';
 
 const IMAGE = {max: 512 * 1024, types: ['image/png']};
 const KINDS = {
@@ -8,7 +9,11 @@ const KINDS = {
   shirt: {...IMAGE, label: 'Shirts'},
   pants: {...IMAGE, label: 'Pants'}
 };
-const KIND_ERROR = 'Choose Accessories, T-Shirts, Shirts or Pants.';
+const FACE = {max: FACE_MAX_BYTES, types: ['image/png', 'image/webp']};
+const KIND_ERROR = 'Choose Accessories, T-Shirts, Shirts, Pants or Faces.';
+const TEMPLATE_KINDS = new Set(['shirt', 'pants']);
+const TEMPLATE_WIDTH = 585;
+const TEMPLATE_HEIGHT = 559;
 const MAX_ITEMS = 50;
 const MAX_SIDE = 1024;
 const PAGE_FILES = new Set(['/create/', '/create/index.html', '/create/create.css', '/create/create.js']);
@@ -39,6 +44,7 @@ export function checkFile(kind, bytes) {
   const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (bytes.length < 33 || !png.every((v, i) => bytes[i] === v)) return 'Upload a PNG image.';
   const w = view.getUint32(16), h = view.getUint32(20);
+  if (TEMPLATE_KINDS.has(kind) && (w !== TEMPLATE_WIDTH || h !== TEMPLATE_HEIGHT)) return `Shirts and pants must use the ${TEMPLATE_WIDTH} by ${TEMPLATE_HEIGHT} template.`;
   if (!w || !h || w > MAX_SIDE || h > MAX_SIDE) return `The image must be ${MAX_SIDE} by ${MAX_SIDE} pixels or smaller.`;
   return null;
 }
@@ -71,6 +77,46 @@ export async function handleCreate(request, env, getUser, useDatabase) {
 
   if (method !== 'GET' && method !== 'HEAD') {
     if (request.headers.get('Origin') !== url.origin || request.headers.get('Sec-Fetch-Site') === 'cross-site') return reply({error: 'Forbidden.'}, 403);
+  }
+
+  const faceOne = /^\/api\/create\/faces\/([a-z0-9-]{1,32})$/.exec(path);
+
+  if (faceOne && method === 'DELETE') {
+    return useDatabase(env, async db => {
+      const result = await db.collection('faces').deleteOne({_id: faceOne[1], ownerId: user._id});
+      return result.deletedCount ? reply({deleted: true}) : reply({error: 'Not found.'}, 404);
+    });
+  }
+
+  if (path === '/api/create/items' && method === 'GET' && url.searchParams.get('kind') === 'face') {
+    return useDatabase(env, async db => {
+      const faces = await db.collection('faces').find({ownerId: user._id}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
+      return reply({items: faces.map(face => ({id: face._id, name: face.name, kind: 'face', createdAt: face.createdAt, totalSales: 0, lastWeekSales: 0}))});
+    });
+  }
+
+  if (path === '/api/create/items' && method === 'POST' && url.searchParams.get('kind') === 'face') {
+    const name = (url.searchParams.get('name') || '').trim();
+    const id = faceSlug(name);
+    if (!/^[A-Za-z0-9 _-]{1,24}$/.test(name) || !id || RESERVED_FACES.has(id)) return reply({error: 'Use a name of 1 to 24 letters, numbers, spaces, dashes or underscores.'}, 400);
+    const declared = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    if (!FACE.types.includes(declared)) return reply({error: 'Upload a PNG or WebP image.'}, 415);
+    if (Number(request.headers.get('Content-Length') || 0) > FACE.max) return reply({error: 'The image must be 256 KB or smaller.'}, 413);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.length || bytes.length > FACE.max) return reply({error: 'The image must be 256 KB or smaller.'}, 413);
+    if (faceImageType(bytes) !== declared) return reply({error: 'The file is not a valid image of that type.'}, 400);
+    return useDatabase(env, async db => {
+      const faces = db.collection('faces');
+      if (await faces.countDocuments({}) >= MAX_FACES) return reply({error: 'The face limit has been reached.'}, 409);
+      const createdAt = new Date();
+      try {
+        await faces.insertOne({_id: id, name, type: declared, data: encodeFace(bytes), createdAt, createdBy: user.playerId, ownerId: user._id});
+      } catch (error) {
+        if (error?.code === 11000) return reply({error: 'A face with that name already exists.'}, 409);
+        throw error;
+      }
+      return reply({saved: true, item: {id, name, kind: 'face', createdAt, totalSales: 0, lastWeekSales: 0}}, 201);
+    });
   }
 
   if (path === '/api/create/items' && method === 'GET') {
