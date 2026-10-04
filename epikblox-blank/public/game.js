@@ -1,5 +1,6 @@
 import {createFirstPersonToolView} from './first-person-tools.js?v=1';
 import {createRenderQuality} from './render-quality.js?v=3';
+import {createRenderDistance,shadowSettings} from './render-distance.js?v=1';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {attachTapControls} from './tap-controls.js?v=1';
@@ -152,7 +153,8 @@ async function main() {
   scene.add(ambient);
 
   const sun=new T.DirectionalLight(daylight>0?0xffffff:0xc9dcff,T.MathUtils.lerp(.25,1.65,daylight));
-  sun.position.copy(lightDirection).multiplyScalar(142);
+  let shadowReach=142;
+  sun.position.copy(lightDirection).multiplyScalar(shadowReach);
   sun.castShadow=true;
   const shadowResolution=Math.min(2048,renderer.capabilities.maxTextureSize);
   sun.shadow.mapSize.set(shadowResolution,shadowResolution);
@@ -166,8 +168,26 @@ async function main() {
   });
 
   sun.shadow.camera.updateProjectionMatrix();
-  const shadowTexelSize=(sun.shadow.camera.right-sun.shadow.camera.left)/shadowResolution;
+  let shadowTexelSize=(sun.shadow.camera.right-sun.shadow.camera.left)/shadowResolution;
   scene.add(sun,sun.target);
+
+  function applyRenderDistance(level) {
+    const s=shadowSettings(level,renderer.capabilities.maxTextureSize);
+    const shadowCamera=sun.shadow.camera;
+    Object.assign(shadowCamera,{left:-s.half,right:s.half,top:s.half,bottom:-s.half,far:s.far});
+    shadowCamera.updateProjectionMatrix();
+    shadowReach=s.offset;
+    shadowTexelSize=s.texel;
+    sun.shadow.bias=s.bias;
+    sun.shadow.normalBias=s.normalBias;
+    if(sun.shadow.mapSize.x!==s.size) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map=null;
+      sun.shadow.mapSize.set(s.size,s.size);
+    }
+  }
+
+  createRenderDistance(applyRenderDistance);
 
   function plastic(color) {
     return new T.MeshPhongMaterial({
@@ -932,7 +952,7 @@ async function main() {
   const target=new T.Vector3();
   const cameraOffset=new T.Vector3();
   const orbitPosition=new T.Vector3();
-  const shadowOffset=lightDirection.clone().multiplyScalar(142);
+  const shadowOffset=lightDirection.clone().multiplyScalar(shadowReach);
   const shadowAnchor=new T.Vector3();
 
   const shadowBasis=new T.Matrix4().lookAt(
@@ -1154,7 +1174,7 @@ async function main() {
     sun.intensity=T.MathUtils.lerp(.25,1.65,daylight);
     sun.color.set(daylight>0?0xffffff:0xc9dcff);
     skyScene.backgroundIntensity=T.MathUtils.lerp(.08,1,daylight);
-    shadowOffset.copy(lightDirection).multiplyScalar(142);
+    shadowOffset.copy(lightDirection).multiplyScalar(shadowReach);
     shadowBasis.lookAt(shadowOffset,new T.Vector3(),new T.Vector3(0,1,0));
     shadowView.copy(shadowBasis).invert();
     shadowAnchor.copy(player.position).applyMatrix4(shadowView);
