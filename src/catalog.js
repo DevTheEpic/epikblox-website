@@ -1,4 +1,5 @@
 import {CATALOG_ITEMS,catalogItem} from '../epikblox-blank/public/catalog-items.js';
+import {isCreationId,CREATION_ID_PATTERN} from '../epikblox-blank/public/creations.js';
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function handleCatalog(request,env,getUser,useDatabase){
   const path=new URL(request.url).pathname;
@@ -14,10 +15,12 @@ export async function handleCatalog(request,env,getUser,useDatabase){
   const reader=request.body?.getReader();if(!reader)return reply({error:'Missing item.'},400);
   let text='',size=0,input;const decoder=new TextDecoder();
   try{for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.byteLength;if(size>1024){await reader.cancel();return reply({error:'Request too large.'},413);}text+=decoder.decode(chunk.value,{stream:true});}input=JSON.parse(text+decoder.decode());}catch{return reply({error:'Invalid JSON.'},400);}finally{reader.releaseLock();}
-  const item=typeof input?.itemId==='string'?catalogItem(input.itemId):null;
+  const itemId=typeof input?.itemId==='string'?input.itemId:'';
+  const item=catalogItem(itemId)||(isCreationId(itemId)?{id:itemId,slot:'shirt',price:0,creation:true}:null);
   if(!item)return reply({error:'Item not found.'},404);
   return useDatabase(env,async database=>{
     const users=database.collection('users');
+    if(item.creation&&!await database.collection('creations').countDocuments({_id:item.id,kind:'tshirt'}))return reply({error:'Item not found.'},404);
     if(path==='/api/catalog/buy'){
       const result=await users.updateOne({_id:user._id,'data.ownedItems':{$ne:item.id},...(item.price?{'data.bobux':{$gte:item.price}}:{})},{$addToSet:{'data.ownedItems':item.id},...(item.price?{$inc:{'data.bobux':-item.price}}:{}),$set:{updatedAt:new Date()}});
       const current=await users.findOne({_id:user._id},{projection:{'data.ownedItems':1}});
@@ -28,7 +31,7 @@ export async function handleCatalog(request,env,getUser,useDatabase){
     if(path==='/api/avatar/equip'){
       if(typeof input.equipped!=='boolean')return reply({error:'Choose equip or remove.'},400);
       const remove= input.equipped?CATALOG_ITEMS.filter(i=>i.slot===item.slot).map(i=>i.id):[item.id];
-      const result=await users.updateOne({_id:user._id,'data.ownedItems':item.id},[{$set:{'data.equippedItems':{$concatArrays:[{$filter:{input:{$ifNull:['$data.equippedItems',[]]},as:'id',cond:{$not:[{$in:['$$id',remove]}]}}},input.equipped?[item.id]:[]]},updatedAt:'$$NOW'}}]);
+      const result=await users.updateOne({_id:user._id,'data.ownedItems':item.id},[{$set:{'data.equippedItems':{$concatArrays:[{$filter:{input:{$ifNull:['$data.equippedItems',[]]},as:'id',cond:{$not:[item.creation&&input.equipped?{$regexMatch:{input:{$toString:'$$id'},regex:CREATION_ID_PATTERN}}:{$in:['$$id',remove]}]}}},input.equipped?[item.id]:[]]},updatedAt:'$$NOW'}}]);
       if(!result.matchedCount)return reply({error:'Buy this accessory first.'},403);
       const current=await users.findOne({_id:user._id},{projection:{'data.equippedItems':1}});
       return reply({saved:true,equipped:current?.data?.equippedItems||[]});

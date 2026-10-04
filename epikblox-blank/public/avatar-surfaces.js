@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {isFaceId,faceImageUrl} from './faces.js';
+import {isCreationId,creationImageUrl} from './creations.js';
 
 let textureTask;
 const layouts = new WeakMap();
@@ -68,6 +69,7 @@ function decorate(material,layout) {
     Object.assign(shader.uniforms,{
       epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
       epikFace:{value:layout.face||textures.face},epikLogo:{value:textures.logo},
+      epikShirt:{value:layout.shirt||textures.logo},epikShirtOn:{value:layout.shirt?1:0},
       epikBodyKind:{value:name==='head'?1:name==='torso'?2:0},
       epikLogoSize:{value:new T.Vector2(logoWidth/size.x,logoHeight/size.y)}
     });
@@ -83,6 +85,8 @@ vEpikBodyNormal = epikBodyNormal;`);
 uniform sampler2D epikInlet;
 uniform sampler2D epikFace;
 uniform sampler2D epikLogo;
+uniform sampler2D epikShirt;
+uniform float epikShirtOn;
 uniform float epikBodyKind;
 uniform vec2 epikLogoSize;
 varying vec3 vEpikBodyPosition;
@@ -104,10 +108,11 @@ if (en.z > 0.5 && ep.z > 0.25) {
   vec4 ink = vec4(0.0);
   if (epikBodyKind == 1.0 && all(greaterThanEqual(fuv,vec2(0.0))) && all(lessThanEqual(fuv,vec2(1.0)))) ink = texture2D(epikFace,fuv);
   if (epikBodyKind == 2.0 && all(greaterThanEqual(luv,vec2(0.0))) && all(lessThanEqual(luv,vec2(1.0)))) ink = texture2D(epikLogo,luv);
+  if (epikBodyKind == 2.0 && epikShirtOn > 0.5) ink = texture2D(epikShirt,ep.xy+0.5);
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-2';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-3';
   material.needsUpdate = true;
   return material;
 }
@@ -162,4 +167,30 @@ export async function setAvatarFace(parts,face){
   if(!isFaceId(face)||face==='Smile')return;
   const texture=await customFace(face);
   if(texture&&layout.requested===face)apply(texture);
+}
+
+const customShirts=new Map();
+
+function customShirt(id){
+  if(!customShirts.has(id)){
+    customShirts.set(id,new T.TextureLoader().loadAsync(creationImageUrl(id)).then(texture=>{
+      texture.colorSpace=T.SRGBColorSpace;
+      texture.anisotropy=4;
+      return texture;
+    }).catch(()=>null));
+  }
+  return customShirts.get(id);
+}
+
+export async function setAvatarShirt(parts,id){
+  const layout=layouts.get(parts.torso);if(!layout)return;
+  const apply=texture=>{
+    layout.shirt=texture||null;
+    const uniforms=layout.shader?.uniforms;
+    if(uniforms?.epikShirt){uniforms.epikShirt.value=texture||layout.textures.logo;uniforms.epikShirtOn.value=texture?1:0;}
+  };
+  layout.shirtRequested=id||null;
+  if(!isCreationId(id)){apply(null);return;}
+  const texture=await customShirt(id);
+  if(layout.shirtRequested===id)apply(texture);
 }

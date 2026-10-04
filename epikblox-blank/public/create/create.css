@@ -16,23 +16,9 @@
 .create-form input[type=text]{width:min(100%,460px);padding:3px 4px;border:1px solid #888}
 .create-row{margin:12px 0}
 .create-row label{display:inline-block;width:80px}
-#create-upload {
-  background: linear-gradient(#ff8800, #d95100);
-  color: #fff;
-  border: 1px solid #b34200;
-  font: inherit;
-  font-size: 19px;
-  padding: 5px 14px;
-  cursor: pointer;
-}
-#create-upload:hover {
-  background: linear-gradient(#ffa233, #f55c00);
-}
-#create-upload:disabled {
-  opacity: .6;
-  cursor: default;
-}
-
+#create-upload{background:linear-gradient(#1a9a1a,#006b00);color:#fff;border:1px solid #035203;font:inherit;font-size:19px;padding:5px 14px;cursor:pointer}
+#create-upload:hover{background:linear-gradient(#22b022,#007a00)}
+#create-upload:disabled{opacity:.6;cursor:default}
 #create-status{min-height:1.3em;margin:8px 0 0}
 #create-status.error{color:#b00020}
 .create-list{list-style:none;margin:0;padding:0}

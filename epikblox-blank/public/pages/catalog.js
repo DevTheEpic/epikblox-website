@@ -11,22 +11,7 @@ catch(error){document.getElementById('catalog-status').textContent=error.message
 let creations=[];
 try{const response=await fetch('/api/catalog/creations');if(response.ok)creations=(await response.json()).items||[];}catch{}
 const owned=new Set(catalog.owned||[]),status=document.getElementById('catalog-status');
-function shirtCard(item){
-  const article=document.createElement('article');article.className='accessory-card';
-  const image=new Image(240,240);image.alt=item.name;image.loading='lazy';image.src='/api/catalog/creations/'+item.id+'/image';
-  const title=document.createElement('h3');title.textContent=item.name;
-  const byline=document.createElement('p');
-  if(item.creator?.name){
-    if(item.creator.id){const link=document.createElement('a');link.href='/users/'+item.creator.id;link.textContent=item.creator.name;byline.append('By ',link);}
-    else byline.textContent='By '+item.creator.name;
-  }
-  article.append(image,title,byline);return article;
-}
-function card(item){
-  const article=document.createElement('article');article.className='accessory-card';
-  const image=new Image(240,240);image.alt=item.name+' on a gray avatar facing right';
-  const title=document.createElement('h3');title.textContent=item.name;
-  const price=document.createElement('p');price.textContent='Price: '+item.price+(item.price===0?' (Free)':'');
+function buyButton(item){
   const button=document.createElement('button');button.type='button';
   button.textContent=owned.has(item.id)?'Owned':'Buy';button.disabled=owned.has(item.id);button.setAttribute('aria-label',(owned.has(item.id)?'Owned: ':'Buy ')+item.name);
   button.onclick=async()=>{
@@ -39,6 +24,25 @@ function card(item){
       const link=document.createElement('a');link.href='/character#accessories';link.textContent='Equip it on your avatar';status.replaceChildren(item.name+' added to your accessories. ',link);
     }catch(error){button.disabled=false;status.textContent=error.message;}
   };
+  return button;
+}
+function shirtCard(item){
+  const article=document.createElement('article');article.className='accessory-card';
+  const image=new Image(240,240);image.alt=item.name;image.loading='lazy';image.src='/api/catalog/creations/'+item.id+'/image';
+  const title=document.createElement('h3');title.textContent=item.name;
+  const byline=document.createElement('p');
+  if(item.creator?.name){
+    if(item.creator.id){const link=document.createElement('a');link.href='/users/'+item.creator.id;link.textContent=item.creator.name;byline.append('By ',link);}
+    else byline.textContent='By '+item.creator.name;
+  }
+  const price=document.createElement('p');price.textContent='Price: 0 (Free)';
+  article.append(image,title,byline,price,buyButton(item));return article;
+}
+function card(item){
+  const article=document.createElement('article');article.className='accessory-card';
+  const image=new Image(240,240);image.alt=item.name+' on a gray avatar facing right';
+  const title=document.createElement('h3');title.textContent=item.name;
+  const price=document.createElement('p');price.textContent='Price: '+item.price+(item.price===0?' (Free)':'');
   const creator=catalogItem(item.id)?.creator;
   const byline=document.createElement('p');
   if(creator){
@@ -47,7 +51,7 @@ function card(item){
     link.textContent=creator.name;
     byline.append('By ',link);
   }
-  article.append(image,title,byline,price,button);paintCatalogAccessory(image,item.id);return article;
+  article.append(image,title,byline,price,buyButton(item));paintCatalogAccessory(image,item.id);return article;
 }
 browse({m:modes,c:categories,t:times},state=>{
   const query=state.q.trim().toLowerCase();

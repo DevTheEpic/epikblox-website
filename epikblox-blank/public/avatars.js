@@ -1,5 +1,6 @@
 import {attachAccessories,prepareAccessories} from './accessories.js';
 import {materialFor} from '/avatar-materials.js?v=1';
+import {shirtIdOf} from './creations.js';
 export const palette = {
   Yellow:'#f5cd30',
   Red:'#c4281c',
@@ -119,7 +120,7 @@ async function prepare() {
   light.position.set(-3,5,8);
   scene.add(light);
 
-  const {createAvatarSurfaces,setAvatarFace} = await import('/avatar-surfaces.js?v=4');
+  const {createAvatarSurfaces,setAvatarFace,setAvatarShirt} = await import('/avatar-surfaces.js?v=5');
   const addAvatarSurfaces = await createAvatarSurfaces();
   addAvatarSurfaces(model,parts);
 
@@ -151,6 +152,7 @@ async function prepare() {
       if(equipped.length)await prepareAccessories();
       attachAccessories(model,parts,equipped);
       await setAvatarFace(parts,face);
+      await setAvatarShirt(parts,shirtIdOf(equipped));
       let materials;
       if(catalog){
         materials=new Map(Object.values(parts).filter(p=>p.isMesh).map(p=>[p,p.material]));
