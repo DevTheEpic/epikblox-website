@@ -5,7 +5,7 @@ import { handlePageRequest } from "./not-found.js";
 import { handlePortableRequest } from "./portable-api.js";
 import { handlePortableBridge } from "./portable-bridge.js";
 
-const ALPHA_KEY = "EpikBloxOnTop!";
+const ALPHA_KEY = "EpikBloxOnTop2026";
 const SESSION_COOKIE = "__Host-epikblox_session";
 const SESSION_LENGTH_SECONDS = 60 * 60 * 24 * 7;
 const PASSWORD_ITERATIONS = 100000;
