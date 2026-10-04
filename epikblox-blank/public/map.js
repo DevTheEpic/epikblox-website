@@ -170,6 +170,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
     mesh.frustumCulled=false;
     mesh.sortObjects=material.transparent;
     mesh.castShadow=!material.transparent;mesh.receiveShadow=true;
+    mesh.onBeforeShadow=(renderer,object,camera,shadowCamera,geometry,depthMaterial,group)=>mesh.onBeforeRender(renderer,null,shadowCamera,geometry,depthMaterial,group);
     for(const {id,geometry} of combined) {
       const instance=mesh.addInstance(mesh.addGeometry(geometry));
       mesh.setMatrixAt(instance,bindMatrices[id]);

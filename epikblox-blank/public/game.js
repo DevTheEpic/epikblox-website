@@ -22,7 +22,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=14';
+import {addMap} from './map.js?v=15';
 import {addClassicTerrain} from './terrain-view.js';
 import {createAvatarSurfaces,setAvatarFace} from './avatar-surfaces.js?v=4';
 import {prepareAccessories,attachAccessories} from './accessories.js';
