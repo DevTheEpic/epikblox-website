@@ -53,7 +53,8 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
 
   function add(geometry,part,kind) {
     const alpha=part.alpha??1;
-    const key=alpha+'|'+kind;
+    const cast=Math.max(...part.s)<=128;
+    const key=alpha+'|'+kind+'|'+(cast?1:0);
 
     if(!groups.has(key)) {
       const material=new T.MeshPhongMaterial({
@@ -77,7 +78,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
         material.customProgramCacheKey=()=> 'epik-surfaces-1';
       }
 
-      groups.set(key,{geometries:[],ids:[],material});
+      groups.set(key,{geometries:[],ids:[],material,cast});
     }
 
     groups.get(key).ids.push(partId);
@@ -149,7 +150,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
   const bindMatrices=map.parts.map(part=>new T.Matrix4().compose(
     new T.Vector3().fromArray(part.p),new T.Quaternion().fromArray(part.q),new T.Vector3(1,1,1)
   ));
-  for(const {geometries,ids,material} of groups.values()) {
+  for(const {geometries,ids,material,cast} of groups.values()) {
     const byPart=new Map();
     for(let i=0;i<geometries.length;i++) {
       if(!byPart.has(ids[i]))byPart.set(ids[i],[]);
@@ -169,7 +170,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
     mesh.perObjectFrustumCulled=true;
     mesh.frustumCulled=false;
     mesh.sortObjects=material.transparent;
-    mesh.castShadow=!material.transparent;mesh.receiveShadow=true;
+    mesh.castShadow=cast&&!material.transparent;mesh.receiveShadow=true;
     mesh.onBeforeShadow=(renderer,object,camera,shadowCamera,geometry,depthMaterial,group)=>mesh.onBeforeRender(renderer,null,shadowCamera,geometry,depthMaterial,group);
     for(const {id,geometry} of combined) {
       const instance=mesh.addInstance(mesh.addGeometry(geometry));
