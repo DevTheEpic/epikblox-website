@@ -169,7 +169,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
     mesh.perObjectFrustumCulled=true;
     mesh.frustumCulled=false;
     mesh.sortObjects=material.transparent;
-    mesh.castShadow=false;mesh.receiveShadow=true;
+    mesh.castShadow=!material.transparent;mesh.receiveShadow=true;
     for(const {id,geometry} of combined) {
       const instance=mesh.addInstance(mesh.addGeometry(geometry));
       mesh.setMatrixAt(instance,bindMatrices[id]);
@@ -206,7 +206,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
           const geometry=teapot?createTeapotHazardGeometry():d.shape===0?new T.SphereGeometry(.5,16,12):d.shape===1?new T.BoxGeometry(1,1,1):new T.CylinderGeometry(.5,.5,1,16);
           if(!teapot&&d.shape===2)geometry.rotateZ(Math.PI/2);
           const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({color:d.color,shininess:18,side:teapot?T.DoubleSide:T.FrontSide}));
-          mesh.castShadow=teapot;
+          mesh.castShadow=d.alpha===undefined||d.alpha>=1;
           mesh.scale.fromArray(d.s);mesh.position.fromArray(d.p);mesh.quaternion.fromArray(d.q);
           mesh.receiveShadow=true;mesh.userData.definition=JSON.stringify(d);scene.add(mesh);dynamic.set(state.id,mesh);moving.delete(state.id);
         }

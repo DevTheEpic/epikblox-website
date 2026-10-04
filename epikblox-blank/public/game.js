@@ -22,7 +22,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=13';
+import {addMap} from './map.js?v=14';
 import {addClassicTerrain} from './terrain-view.js';
 import {createAvatarSurfaces,setAvatarFace} from './avatar-surfaces.js?v=4';
 import {prepareAccessories,attachAccessories} from './accessories.js';
@@ -156,8 +156,8 @@ async function main() {
   sun.castShadow=true;
   const shadowResolution=Math.min(2048,renderer.capabilities.maxTextureSize);
   sun.shadow.mapSize.set(shadowResolution,shadowResolution);
-  sun.shadow.bias=-0.00008;
-  sun.shadow.normalBias=0.025;
+  sun.shadow.bias=-0.0002;
+  sun.shadow.normalBias=0.05;
 
   Object.assign(sun.shadow.camera,{
     left:-32,right:32,
