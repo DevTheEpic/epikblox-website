@@ -1,3 +1,4 @@
+import {validAlphaKey} from './alpha-key.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations} from './create.js';
@@ -17,7 +18,7 @@ import { handlePortableRequest } from "./portable-api.js";
 import { handlePortableBridge } from "./portable-bridge.js";
 
 const DATABASE_NAME = "epikblox";
-const ALPHA_KEY = "EpikBloxOnTop!";
+
 const SESSION_COOKIE = "__Host-epikblox_session";
 const SESSION_LENGTH_SECONDS = 60 * 60 * 24 * 7;
 const PASSWORD_ITERATIONS = 100000;
@@ -258,7 +259,7 @@ async function handleSignup(request, env) {
   const password = String(form.get("password") ?? "");
   const alphaKey = String(form.get("alphaKey") ?? "");
 
-  if (alphaKey !== ALPHA_KEY) {
+  if (!await validAlphaKey(alphaKey)) {
     return redirect("/signup?error=wrong_key");
   }
 
