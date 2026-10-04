@@ -1,6 +1,6 @@
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
-import {handleCreate} from './create.js';
+import {handleCreate,handleCreations} from './create.js';
 import {canCreate} from '../epikblox-blank/public/creators.js';
 import {handleGameActivity} from './game-activity.js';
 import {handleFaces} from './faces.js';
@@ -639,6 +639,7 @@ const worker = {
         return await handleCurrentUser(request, env);
       }
 
+      if(path==='/api/catalog/creations'||/^\/api\/catalog\/creations\/[a-f0-9-]{36}\/image$/.test(path))return await handleCreations(request,env,useDatabase);
       if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(path))return await handleCatalog(request,env,getSignedInUser,useDatabase);
 
       if (path === "/api/avatar") {

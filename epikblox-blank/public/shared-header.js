@@ -36,7 +36,7 @@
 
     if (user.loggedIn) setNames(user);
     if(user.owner){const link=document.createElement('a');link.href='/build';link.textContent='Build';if(path==='/build')link.setAttribute('aria-current','page');header.querySelector('.site-nav')?.append(link);}
-    if(user.canCreate){const link=document.createElement('a');link.href='/create';link.textContent='Create';if(path.startsWith('/create'))link.setAttribute('aria-current','page');header.querySelector('.site-nav')?.append(link);}
+    if(user.canCreate){const link=document.createElement('a');link.href='/create';link.className='site-create';link.textContent='Create';if(path.startsWith('/create'))link.setAttribute('aria-current','page');header.querySelector('.site-nav')?.append(link);}
     if(user.admin){const link=document.createElement('a');link.href='/admin';link.textContent='Admin';if(path==='/admin')link.setAttribute('aria-current','page');header.querySelector('.site-nav')?.append(link);}
   } catch {
     if (placeholder.isConnected) {

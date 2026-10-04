@@ -8,7 +8,20 @@ const times={PastWeek:'Past Week',PastDay:'Past Day',PastMonth:'Past Month',AllT
 let catalog={items:[],owned:[],loggedIn:false};
 try{const response=await fetch('/api/catalog');if(!response.ok)throw Error('The catalog could not load. Please reload to try again.');catalog=await response.json();}
 catch(error){document.getElementById('catalog-status').textContent=error.message;}
+let creations=[];
+try{const response=await fetch('/api/catalog/creations');if(response.ok)creations=(await response.json()).items||[];}catch{}
 const owned=new Set(catalog.owned||[]),status=document.getElementById('catalog-status');
+function shirtCard(item){
+  const article=document.createElement('article');article.className='accessory-card';
+  const image=new Image(240,240);image.alt=item.name;image.loading='lazy';image.src='/api/catalog/creations/'+item.id+'/image';
+  const title=document.createElement('h3');title.textContent=item.name;
+  const byline=document.createElement('p');
+  if(item.creator?.name){
+    if(item.creator.id){const link=document.createElement('a');link.href='/users/'+item.creator.id;link.textContent=item.creator.name;byline.append('By ',link);}
+    else byline.textContent='By '+item.creator.name;
+  }
+  article.append(image,title,byline);return article;
+}
 function card(item){
   const article=document.createElement('article');article.className='accessory-card';
   const image=new Image(240,240);image.alt=item.name+' on a gray avatar facing right';
@@ -37,9 +50,12 @@ function card(item){
   article.append(image,title,byline,price,button);paintCatalogAccessory(image,item.id);return article;
 }
 browse({m:modes,c:categories,t:times},state=>{
-  const items=catalog.items.filter(item=>state.c==='8'&&item.name.toLowerCase().includes(state.q.trim().toLowerCase()));
+  const query=state.q.trim().toLowerCase();
+  const source=state.c==='8'?catalog.items:state.c==='2'?creations:[];
+  const items=source.filter(item=>item.name.toLowerCase().includes(query));
+  const draw=state.c==='2'?shirtCard:card;
   document.getElementById('catalog-heading').textContent=modes[state.m]+' '+categories[state.c]+', '+times[state.t];
   document.querySelector('.HeaderPager').textContent=items.length+' '+(items.length===1?'item':'items');
-  document.getElementById('catalog').replaceChildren(...items.map(card));
+  document.getElementById('catalog').replaceChildren(...items.map(draw));
   const empty=document.getElementById('empty');empty.hidden=items.length>0;empty.textContent=state.q.trim()?'No items match “'+state.q.trim()+'”.':'No '+categories[state.c].toLowerCase()+' are available yet.';
 },{c:'8'});

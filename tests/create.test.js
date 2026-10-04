@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {handleCreate, checkFile} from '../src/create.js';
+import {handleCreate, handleCreations, checkFile} from '../src/create.js';
 import {canCreate} from '../epikblox-blank/public/creators.js';
 
 const origin = 'https://epikblox.example';
@@ -41,4 +41,25 @@ test('a valid upload is stored under the signed-in creator only', async () => {
   const response = await handleCreate(post('accessory', glb(), 'model/gltf-binary'), {}, as('Cleetus'), (env, fn) => fn(db));
   assert.equal(response.status, 201);
   assert.equal(saved.ownerId, 'u1'); assert.equal(saved.kind, 'accessory'); assert.equal(saved.name, 'Cool Hat');
+});
+
+test('t-shirts are listed publicly without the image data and with the creator', async () => {
+  const found = [{_id: 'a1', name: 'Pumpkin Tee', kind: 'tshirt', createdAt: new Date(), ownerId: 'u1', ownerName: 'Gnarpy'}];
+  const db = {collection: name => name === 'creations'
+    ? {find: (q, o) => { assert.equal(q.kind, 'tshirt'); assert.equal(o.projection.data, 0); return {sort: () => ({limit: () => ({toArray: async () => found})})}; }}
+    : {find: () => ({toArray: async () => [{_id: 'u1', playerId: 7}]})}};
+  const response = await handleCreations(new Request(origin + '/api/catalog/creations'), {}, (env, fn) => fn(db));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.items[0].creator, {name: 'Gnarpy', id: 7});
+  assert.equal(body.items[0].data, undefined);
+});
+test('public image route only serves t-shirts and rejects other methods', async () => {
+  let query;
+  const db = {collection: () => ({findOne: async q => { query = q; return null; }})};
+  const missing = await handleCreations(new Request(origin + '/api/catalog/creations/' + crypto.randomUUID() + '/image'), {}, (env, fn) => fn(db));
+  assert.equal(missing.status, 404);
+  assert.equal(query.kind, 'tshirt');
+  const post = await handleCreations(new Request(origin + '/api/catalog/creations', {method: 'POST'}), {}, noDB);
+  assert.equal(post.status, 405);
 });

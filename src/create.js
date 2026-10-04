@@ -100,3 +100,23 @@ export async function handleCreate(request, env, getUser, useDatabase) {
 
   return denied();
 }
+
+export async function handleCreations(request, env, useDatabase) {
+  const path = new URL(request.url).pathname;
+  if (!['GET', 'HEAD'].includes(request.method)) return reply({error: 'Use GET.'}, 405);
+  const image = /^\/api\/catalog\/creations\/([a-f0-9-]{36})\/image$/.exec(path);
+  if (image) {
+    return useDatabase(env, async db => {
+      const item = await db.collection('creations').findOne({_id: image[1], kind: 'tshirt'}, {projection: {data: 1, type: 1}});
+      if (!item) return reply({error: 'Not found.'}, 404);
+      return new Response(request.method === 'HEAD' ? null : decode(item.data), {headers: {'Content-Type': item.type, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff'}});
+    });
+  }
+  return useDatabase(env, async db => {
+    const found = await db.collection('creations').find({kind: 'tshirt'}, {projection: {data: 0}}).sort({createdAt: -1}).limit(200).toArray();
+    const ids = [...new Set(found.map(item => item.ownerId))];
+    const owners = ids.length ? await db.collection('users').find({_id: {$in: ids}}, {projection: {playerId: 1}}).toArray() : [];
+    const playerIds = new Map(owners.map(owner => [String(owner._id), owner.playerId]));
+    return reply({items: found.map(item => ({id: item._id, name: item.name, kind: item.kind, createdAt: item.createdAt, creator: {name: item.ownerName, id: playerIds.get(String(item.ownerId)) ?? null}}))});
+  });
+}
