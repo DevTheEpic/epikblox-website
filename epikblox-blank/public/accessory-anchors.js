@@ -5,7 +5,10 @@ import {cleanAccessoryFit} from './accessory-fit.js';
 const anchors=new WeakMap();
 const bones={head:'Neck',body:'TorsoJoint',leftarm:'LeftShoulder',rightarm:'RightShoulder',leftleg:'LeftHip',rightleg:'RightHip'};
 export function measureBodyPart(part,model){
-  model.updateWorldMatrix(true,true);
+  // SkinnedMesh.updateMatrixWorld refreshes its inverse bind transform.
+  // updateWorldMatrix alone skips that override after the preview is centered.
+  model.updateWorldMatrix(true,false);
+  model.updateMatrixWorld(true);
   if(part.isSkinnedMesh)part.skeleton.update();
   const matrix=new T.Matrix4().copy(model.matrixWorld).invert().multiply(part.matrixWorld),box=new T.Box3(),point=new T.Vector3();
   for(let i=0;i<part.geometry.attributes.position.count;i++)box.expandByPoint(part.getVertexPosition(i,point).applyMatrix4(matrix));

@@ -26,7 +26,7 @@ export async function createAvatarPreview(host,{interactive=true,autoRotate=true
   });
   if(Object.keys(parts).length!==6)throw Error('The avatar needs all six body parts.');
   const box=new T.Box3().setFromObject(model),height=box.getSize(new T.Vector3()).y;
-  model.scale.multiplyScalar(6/height);model.position.sub(box.setFromObject(model).getCenter(new T.Vector3()));scene.add(model);model.updateWorldMatrix(true,true);
+  model.scale.multiplyScalar(6/height);model.position.sub(box.setFromObject(model).getCenter(new T.Vector3()));scene.add(model);scene.updateMatrixWorld(true);
   accessoryAnchors(model,parts);
   const decorate=await createAvatarSurfaces();decorate(model,parts);
   const override=await createBustusOverride();

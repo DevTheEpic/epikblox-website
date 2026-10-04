@@ -35,3 +35,14 @@ test('real first-person weapons and arm stay in front of the camera near plane',
  }
  view.dispose();
 });
+
+test('centering a preview before its first render does not place hats at the chest',async()=>{
+ const bytes=await readFile(new URL('../src/Avatar-2008.glb',import.meta.url)),{scene:model}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+ const parts={};model.traverse(p=>{if(p.isMesh)parts[p.name.toLowerCase().replace(/[^a-z]/g,'')]=p;});
+ const box=new T.Box3().setFromObject(model);model.scale.multiplyScalar(6/box.getSize(new T.Vector3()).y);model.position.sub(box.setFromObject(model).getCenter(new T.Vector3()));
+ const scene=new T.Scene();scene.add(model);model.updateWorldMatrix(true,true);
+ const hat=fitCreationAccessory(model,parts,new T.Mesh(new T.BoxGeometry(1,.2,1),new T.MeshBasicMaterial()),{id:'preview-hat',attach:'head'});
+ scene.updateMatrixWorld(true);parts.head.skeleton.update();const head=new T.Box3(),vertex=new T.Vector3();for(let i=0;i<parts.head.geometry.attributes.position.count;i++)head.expandByPoint(parts.head.getVertexPosition(i,vertex).applyMatrix4(parts.head.matrixWorld));
+ const actual=new T.Box3().setFromObject(hat),expectedBottom=head.max.y-head.getSize(new T.Vector3()).y*.2;
+ assert.ok(Math.abs(actual.min.y-expectedBottom)<1e-6,'the hat rests on the head after the renderer refreshes the skin transforms');
+});
