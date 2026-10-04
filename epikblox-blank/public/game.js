@@ -1215,7 +1215,7 @@ async function main() {
     }
   });
 
-  import('/safechat.js?v=14')
+  import('/safechat.js?v=15')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

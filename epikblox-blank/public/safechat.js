@@ -1,4 +1,5 @@
 import {playerColor} from './player-colors.js';
+import {roleFor} from './chat-roles.js?v=1';
 export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false}) {
   const response = await fetch('/safechat.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});
   if (!response.ok) throw new Error('Safe chat phrases could not load.');
@@ -240,7 +241,10 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     bubble.expires = now+6000;
     const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
     const line = element('div',log);
-    const name = element('span',line,data.name+': ');name.style.color=getActor(data.id)?.nameColor||playerColor(data.name);name.style.textShadow='1px 1px #222';
+    const nameColor=getActor(data.id)?.nameColor||playerColor(data.name),role=roleFor(data.name);
+    const name = element('span',line,data.name);name.style.color=nameColor;name.style.textShadow='1px 1px #222';
+    if(role){const tag=element('span',line,' ['+role.label+']');tag.style.color=role.color;tag.style.textShadow='1px 1px #222';}
+    const colon=element('span',line,': ');colon.style.color=nameColor;colon.style.textShadow='1px 1px #222';
     element('span',line,text);
     entries.push({element:line,expires:now+180000});
     if(atBottom)log.scrollTop=log.scrollHeight;
