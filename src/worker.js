@@ -1,5 +1,7 @@
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
+import {handleCreate} from './create.js';
+import {canCreate} from '../epikblox-blank/public/creators.js';
 import {handleGameActivity} from './game-activity.js';
 import {handleFaces} from './faces.js';
 import {isFaceId,BUILT_IN_FACES} from '../epikblox-blank/public/faces.js';
@@ -396,6 +398,7 @@ async function handleCurrentUser(request, env) {
     loggedIn: true,
     admin: permissionsFor(user).length>0,
     owner: isOwner(user),
+    canCreate: canCreate(user.username),
     playerId: user.playerId,
     username: user.username,
     data: user.data
@@ -582,6 +585,7 @@ const worker = {
 
     try {
       if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);
+      if(/^\/(?:api\/)?create(?:\/|$)/i.test(path))return await handleCreate(request,env,getSignedInUser,useDatabase);
       const sharedHeaderRequest =
         path === "/index.html" &&
         url.searchParams.get("shared-header") === "1" &&

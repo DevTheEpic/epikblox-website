@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Create – EpikBlox</title><link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/classic-site.css"><link rel="stylesheet" href="/create/create.css">
+</head>
+<body>
+  <div id="shared-header"></div>
+  <main class="site-main classic-page create-page">
+    <div class="create-tabs" role="tablist"><a class="create-tab" role="tab" aria-selected="true" href="/create">My Creations</a></div>
+    <div class="create-layout">
+      <nav class="create-side" aria-label="Creation types">
+        <a href="/create?c=accessories" data-kind="accessory">Accessories</a>
+        <a href="/create?c=tshirts" data-kind="tshirt">T-Shirts</a>
+      </nav>
+      <section class="create-main">
+        <h1 id="create-title"></h1>
+        <p id="create-rules" class="create-rules"></p>
+        <div class="create-form">
+          <label for="create-file" id="create-file-label"></label>
+          <input id="create-file" type="file">
+          <div class="create-row"><label for="create-name">Name:</label><input id="create-name" type="text" maxlength="50" autocomplete="off"></div>
+          <button id="create-upload" type="button">Upload</button>
+          <p id="create-status" role="status"></p>
+        </div>
+        <h2 id="create-list-title"></h2>
+        <ul id="create-list" class="create-list"></ul>
+        <p id="create-empty" class="create-empty" hidden></p>
+      </section>
+    </div>
+  </main>
+  <script src="/shared-header.js" defer></script><script type="module" src="/site.js"></script>
+  <script type="module" src="/create/create.js"></script>
+</body>
+</html>

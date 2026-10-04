@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {handleCreate, checkFile} from '../src/create.js';
+import {canCreate} from '../epikblox-blank/public/creators.js';
+
+const origin = 'https://epikblox.example';
+const png = (w, h) => { const b = new Uint8Array(40); b.set([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]); const v = new DataView(b.buffer); v.setUint32(16, w); v.setUint32(20, h); return b; };
+const glb = () => { const b = new Uint8Array(20); const v = new DataView(b.buffer); v.setUint32(0, 0x46546c67, true); v.setUint32(4, 2, true); return b; };
+const post = (kind, body, type, name = 'Cool Hat') => new Request(`${origin}/api/create/items?kind=${kind}&name=${encodeURIComponent(name)}`, {method: 'POST', headers: {Origin: origin, 'Content-Type': type}, body});
+const noDB = () => { throw Error('Database must not be reached'); };
+const as = username => async () => username ? {_id: 'u1', username} : null;
+
+test('only Gnarpy, Bustus, Bob and Cleetus can create (case-insensitive)', () => {
+  for (const n of ['Gnarpy', 'BUSTUS', ' bob ', 'Cleetus']) assert.equal(canCreate(n), true);
+  for (const n of ['someone', 'Bobby', '', null]) assert.equal(canCreate(n), false);
+});
+test('everyone else gets a 404 on the page and API', async () => {
+  for (const user of [null, 'randomplayer']) {
+    assert.equal((await handleCreate(new Request(origin + '/create'), {}, as(user), noDB)).status, 404);
+    assert.equal((await handleCreate(new Request(origin + '/api/create/items?kind=tshirt'), {}, as(user), noDB)).status, 404);
+    assert.equal((await handleCreate(post('tshirt', png(128, 128), 'image/png'), {}, as(user), noDB)).status, 404);
+  }
+});
+test('uploads need same-origin, valid kind, name and content type', async () => {
+  const bad = new Request(`${origin}/api/create/items?kind=tshirt&name=x`, {method: 'POST', headers: {Origin: 'https://evil.example', 'Content-Type': 'image/png'}, body: png(8, 8)});
+  assert.equal((await handleCreate(bad, {}, as('Bob'), noDB)).status, 403);
+  assert.equal((await handleCreate(post('shirt', png(8, 8), 'image/png'), {}, as('Bob'), noDB)).status, 400);
+  assert.equal((await handleCreate(post('tshirt', png(8, 8), 'image/png', '<b>'), {}, as('Bob'), noDB)).status, 400);
+  assert.equal((await handleCreate(post('tshirt', png(8, 8), 'text/html'), {}, as('Bob'), noDB)).status, 415);
+});
+test('file contents are verified, not just the declared type', () => {
+  assert.equal(checkFile('tshirt', png(128, 128)), null);
+  assert.match(checkFile('tshirt', png(4000, 4000)), /1024/);
+  assert.match(checkFile('tshirt', new Uint8Array(64)), /PNG/);
+  assert.equal(checkFile('accessory', glb()), null);
+  assert.match(checkFile('accessory', new Uint8Array(64)), /glb/);
+});
+test('a valid upload is stored under the signed-in creator only', async () => {
+  let saved;
+  const db = {collection: () => ({countDocuments: async q => { assert.equal(q.ownerId, 'u1'); return 0; }, insertOne: async d => { saved = d; }})};
+  const response = await handleCreate(post('accessory', glb(), 'model/gltf-binary'), {}, as('Cleetus'), (env, fn) => fn(db));
+  assert.equal(response.status, 201);
+  assert.equal(saved.ownerId, 'u1'); assert.equal(saved.kind, 'accessory'); assert.equal(saved.name, 'Cool Hat');
+});

@@ -1,0 +1,102 @@
+import {canCreate} from '../epikblox-blank/public/creators.js';
+
+const KINDS = {
+  accessory: {max: 2 * 1024 * 1024, types: ['model/gltf-binary', 'application/octet-stream'], label: 'Accessories'},
+  tshirt: {max: 512 * 1024, types: ['image/png'], label: 'T-Shirts'}
+};
+const MAX_ITEMS = 50;
+const MAX_SIDE = 1024;
+const PAGE_FILES = new Set(['/create/', '/create/index.html', '/create/create.css', '/create/create.js']);
+const headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow'};
+const reply = (data, status = 200) => Response.json(data, {status, headers});
+const denied = () => new Response('Not found', {status: 404, headers});
+
+const encode = bytes => {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(text);
+};
+const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+export function checkFile(kind, bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (kind === 'accessory') {
+    const glb = bytes.length > 12 && view.getUint32(0, true) === 0x46546c67 && view.getUint32(4, true) === 2;
+    return glb ? null : 'Upload a .glb model file.';
+  }
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length < 33 || !png.every((v, i) => bytes[i] === v)) return 'Upload a PNG image.';
+  const w = view.getUint32(16), h = view.getUint32(20);
+  if (!w || !h || w > MAX_SIDE || h > MAX_SIDE) return `The image must be ${MAX_SIDE} by ${MAX_SIDE} pixels or smaller.`;
+  return null;
+}
+
+export async function handleCreate(request, env, getUser, useDatabase) {
+  const url = new URL(request.url), path = url.pathname.replace(/\/+/g, '/'), method = request.method;
+  const user = await getUser(request, env);
+  if (!user || !canCreate(user.username)) return denied();
+
+  if (path.startsWith('/create')) {
+    if (!['GET', 'HEAD'].includes(method)) return reply({error: 'Method not allowed.'}, 405);
+    const file = path === '/create' ? '/create/' : path;
+    if (!PAGE_FILES.has(file)) return denied();
+    const page = await env.ASSETS.fetch(new Request(new URL(file, url), request));
+    const h = new Headers(page.headers);
+    for (const [k, v] of Object.entries(headers)) h.set(k, v);
+    return new Response(method === 'HEAD' ? null : page.body, {status: page.status, headers: h});
+  }
+
+  const file = /^\/api\/create\/items\/([a-f0-9-]{36})\/file$/.exec(path);
+  const one = /^\/api\/create\/items\/([a-f0-9-]{36})$/.exec(path);
+
+  if (file && method === 'GET') {
+    return useDatabase(env, async db => {
+      const item = await db.collection('creations').findOne({_id: file[1], ownerId: user._id}, {projection: {data: 1, type: 1}});
+      if (!item) return reply({error: 'Not found.'}, 404);
+      return new Response(decode(item.data), {headers: {...headers, 'Content-Type': item.type}});
+    });
+  }
+
+  if (method !== 'GET' && method !== 'HEAD') {
+    if (request.headers.get('Origin') !== url.origin || request.headers.get('Sec-Fetch-Site') === 'cross-site') return reply({error: 'Forbidden.'}, 403);
+  }
+
+  if (path === '/api/create/items' && method === 'GET') {
+    const kind = url.searchParams.get('kind');
+    if (!KINDS[kind]) return reply({error: 'Choose Accessories or T-Shirts.'}, 400);
+    return useDatabase(env, async db => {
+      const items = await db.collection('creations').find({ownerId: user._id, kind}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
+      return reply({items: items.map(i => ({id: i._id, name: i.name, kind: i.kind, createdAt: i.createdAt, totalSales: 0, lastWeekSales: 0}))});
+    });
+  }
+
+  if (path === '/api/create/items' && method === 'POST') {
+    const kind = url.searchParams.get('kind'), spec = KINDS[kind];
+    if (!spec) return reply({error: 'Choose Accessories or T-Shirts.'}, 400);
+    const name = (url.searchParams.get('name') || '').trim();
+    if (!/^[A-Za-z0-9 _.'-]{1,50}$/.test(name)) return reply({error: 'Enter a name of 1 to 50 letters, numbers, spaces or . _ - \'.'}, 400);
+    const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    if (!spec.types.includes(type)) return reply({error: kind === 'accessory' ? 'Upload a .glb model file.' : 'Upload a PNG image.'}, 415);
+    if (Number(request.headers.get('Content-Length') || 0) > spec.max) return reply({error: `The file must be ${spec.max / 1024 / 1024 >= 1 ? spec.max / 1024 / 1024 + ' MB' : spec.max / 1024 + ' KB'} or smaller.`}, 413);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.length || bytes.length > spec.max) return reply({error: 'The file is empty or too large.'}, 413);
+    const problem = checkFile(kind, bytes);
+    if (problem) return reply({error: problem}, 400);
+    return useDatabase(env, async db => {
+      const items = db.collection('creations');
+      if (await items.countDocuments({ownerId: user._id}) >= MAX_ITEMS) return reply({error: `You can keep up to ${MAX_ITEMS} creations. Delete one first.`}, 409);
+      const id = crypto.randomUUID(), createdAt = new Date();
+      await items.insertOne({_id: id, ownerId: user._id, ownerName: user.username, kind, name, type: kind === 'tshirt' ? 'image/png' : 'model/gltf-binary', size: bytes.length, data: encode(bytes), createdAt});
+      return reply({saved: true, item: {id, name, kind, createdAt, totalSales: 0, lastWeekSales: 0}}, 201);
+    });
+  }
+
+  if (one && method === 'DELETE') {
+    return useDatabase(env, async db => {
+      const result = await db.collection('creations').deleteOne({_id: one[1], ownerId: user._id});
+      return result.deletedCount ? reply({deleted: true}) : reply({error: 'Not found.'}, 404);
+    });
+  }
+
+  return denied();
+}
