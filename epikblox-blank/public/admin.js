@@ -18,7 +18,7 @@ function setBusy(value){
 function tags(permissions){return permissions.map(value=>make('span','',labels[value]||value));}
 function manageButton(user){
  const button=make('button','','Manage');button.type='button';button.setAttribute('aria-label','Manage '+user.username);
- button.addEventListener('click',()=>{if(!busy){$('query').value=user.username;findAccount(user.playerId);$('accounts-section').scrollIntoView({behavior:'smooth',block:'start'});}});
+ button.addEventListener('click',()=>{if(!busy){$('query').value=user.username;findAccount(user.playerId);selectPanel('accounts-section');$('accounts-section').scrollIntoView({behavior:'smooth',block:'start'});}});
  return button;
 }
 async function summary(){
@@ -168,7 +168,7 @@ $('unban').onclick=()=>action('unban');$('kick').onclick=()=>action('kick');
 $('reason-preset').onchange=()=>{if($('reason-preset').value)$('reason').value=$('reason-preset').value;preview();};
 for(const id of ['reason','note','duration'])$(id).addEventListener('input',preview);
 for(const id of ['history-search','history-action'])$(id).addEventListener('input',renderHistory);
-$('account-history').onclick=()=>{$('history-search').value=target?.username||'';$('history-action').value='';renderHistory();$('history-section').scrollIntoView({behavior:'smooth'});};
+$('account-history').onclick=()=>{$('history-search').value=target?.username||'';$('history-action').value='';renderHistory();selectPanel('history-section');$('history-section').scrollIntoView({behavior:'smooth'});};
 $('refresh-history').onclick=async()=>{if(busy)return;$('refresh-history').disabled=true;try{await history();}catch(error){status(error.message,true);}finally{$('refresh-history').disabled=busy;}};
 $('face-form').addEventListener('submit',async event=>{
  event.preventDefault();if(busy)return;
@@ -199,3 +199,15 @@ try{
  for(const name of ['faces-section','faces-link'])$(name).hidden=!me.permissions.includes('faces');
  setBusy(false);connectLive();const failures=await refresh();status(failures?.length?'Some dashboard panels could not load. You can refresh to try again.':'',!!failures?.length);
 }catch(error){status(error.message,true);setBusy(true);}
+
+function selectPanel(id){
+ const link=[...document.querySelectorAll('.admin-nav a')].find(a=>a.hash==='#'+id&&!a.hidden);
+ if(!link)id='accounts-section';$('admin-main').dataset.panel=id;
+ for(const a of document.querySelectorAll('.admin-nav a')){if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
+}
+for(const a of document.querySelectorAll('.admin-nav a'))a.addEventListener('click',()=>selectPanel(a.hash.slice(1)));
+addEventListener('hashchange',()=>selectPanel(location.hash.slice(1)));selectPanel(location.hash.slice(1));
+if(me?.owner){$('cleanup-link').hidden=false;$('cleanup-section').hidden=false;}
+let cleanupCandidates=[];
+$('scan-bots').onclick=async()=>{if(busy)return;setBusy(true);$('cleanup-status').textContent='Finding matching accounts…';try{const data=await api('bot-cleanup');cleanupCandidates=data.users;$('cleanup-list').replaceChildren(...data.users.map(user=>make('li','',user.username+' · #'+user.playerId)));$('cleanup-status').textContent=data.users.length+' accounts ready for review.';$('delete-bots').hidden=!data.users.length;}catch(error){$('cleanup-status').textContent=error.message;}finally{setBusy(false);}};
+$('delete-bots').onclick=async()=>{if(busy||!cleanupCandidates.length)return;if(!confirm('Delete the '+cleanupCandidates.length+' listed accounts? They will be signed out and removed from the website.'))return;setBusy(true);$('cleanup-status').textContent='Removing reviewed accounts…';try{const data=await api('bot-cleanup',{users:cleanupCandidates});$('cleanup-status').textContent='Deleted '+data.deleted+' accounts.';$('cleanup-list').replaceChildren();$('delete-bots').hidden=true;cleanupCandidates=[];await refresh();}catch(error){$('cleanup-status').textContent=error.message;}finally{setBusy(false);}};

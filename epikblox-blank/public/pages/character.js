@@ -1,6 +1,7 @@
+import {createAvatarPreview,LOCK_ICON} from '/avatar-preview.js';
 import {materialChoices,canChooseMaterial,materialFor} from '/avatar-materials.js?v=1';
 import {requireUser} from '/site.js';
-import {palette,defaults,paintAvatar,paintCatalogAccessory} from '/avatars.js';
+import {palette,defaults,queueCatalogPreview} from '/avatars.js';
 import {isFaceId} from '/faces.js';
 
 const status = document.getElementById('status');
@@ -28,6 +29,12 @@ try {
     }
 
     const avatar = document.getElementById('avatar');
+    let livePreview;
+    const previewReady=createAvatarPreview(avatar).then(view=>{livePreview=view;return view;}).catch(error=>{avatar.textContent='3D avatar could not load. Reload to retry.';throw error;});
+    const updatePreview=()=>previewReady.then(view=>view.setAppearance({colors,username:user.username,material:selectedMaterial,equipped,face:selectedFace})).catch(error=>console.warn(error.message));
+    const lock=document.getElementById('avatar-lock');lock.innerHTML=LOCK_ICON;
+    lock.onclick=()=>{const locked=lock.getAttribute('aria-pressed')!=='true';lock.setAttribute('aria-pressed',String(locked));lock.setAttribute('aria-label',locked?'Unlock automatic rotation':'Lock automatic rotation');lock.title=lock.getAttribute('aria-label');previewReady.then(view=>view.setLocked(locked)).catch(()=>{});};
+    addEventListener('pagehide',()=>livePreview?.dispose(),{once:true});
     const saveStatus = document.getElementById('save-status');
 
     const names = {
@@ -66,7 +73,7 @@ try {
         if(part==='face')selectedFace=select.value;else colors[part] = select.value;
         select.style.borderLeftColor = select.value;
         saveStatus.textContent = 'Unsaved changes';
-        paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);
+        updatePreview();
       });
 
       label.append(select);
@@ -87,7 +94,7 @@ try {
       select.addEventListener('change',() => {
         selectedMaterial = select.value;
         saveStatus.textContent = 'Unsaved changes';
-        paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);
+        updatePreview();
       });
       label.append(select);
       document.getElementById('colors').append(label);
@@ -95,7 +102,7 @@ try {
 
     document.getElementById('character-content').hidden = false;
     status.hidden = true;
-    paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);
+    updatePreview();
 
     const tabs=[...document.querySelectorAll('[data-tab]')];
     function selectTab(id,focus=false){
@@ -107,7 +114,7 @@ try {
       tab.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(i+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;location.hash=tabs[next].dataset.tab;selectTab(tabs[next].dataset.tab,true);};
     }
     addEventListener('hashchange',()=>selectTab(location.hash.slice(1)));selectTab(location.hash.slice(1));
-    const statusLines=[document.getElementById('wardrobe-status'),document.getElementById('shirts-status'),document.getElementById('pants-status')];
+    const statusLines=[document.getElementById('wardrobe-status'),document.getElementById('shirts-status'),document.getElementById('tshirts-status'),document.getElementById('pants-status')];
     const wardrobeStatus={set textContent(text){for(const line of statusLines)line.textContent=text;}};
     async function loadWardrobe(){
       const response=await fetch('/api/catalog');if(!response.ok)throw Error('Accessories could not load.');const catalog=await response.json();
@@ -115,21 +122,23 @@ try {
       try{const found=await fetch('/api/catalog/creations');if(found.ok)creations=(await found.json()).items||[];}catch{}
       const mine=creations.filter(i=>catalog.owned.includes(i.id));
       const owned=[...catalog.items.filter(i=>catalog.owned.includes(i.id)),...mine.filter(i=>i.kind==='accessory')];
-      const ownedShirts=mine.filter(i=>i.kind==='shirt'||i.kind==='tshirt');
+      const ownedShirts=mine.filter(i=>i.kind==='shirt');
+      const ownedTshirts=mine.filter(i=>i.kind==='tshirt');
       const ownedPants=mine.filter(i=>i.kind==='pants');
       document.getElementById('accessories-empty').hidden=owned.length>0;
       document.getElementById('shirts-empty').hidden=ownedShirts.length>0;
+      document.getElementById('tshirts-empty').hidden=ownedTshirts.length>0;
       document.getElementById('pants-empty').hidden=ownedPants.length>0;
-      function render(){for(const [id,list] of [['owned-accessories',owned],['owned-shirts',ownedShirts],['owned-pants',ownedPants]])document.getElementById(id).replaceChildren(...list.map(item=>{
+      function render(){for(const [id,list] of [['owned-accessories',owned],['owned-shirts',ownedShirts],['owned-tshirts',ownedTshirts],['owned-pants',ownedPants]])document.getElementById(id).replaceChildren(...list.filter(item=>item.name.toLowerCase().includes(document.getElementById('wardrobe-query').value.trim().toLowerCase())).map(item=>{
         const card=document.createElement('article');card.className='accessory-card';const image=new Image(240,240);image.alt=item.name;
         const title=document.createElement('h3');title.textContent=item.name;const button=document.createElement('button');button.type='button';
         button.textContent=equipped.includes(item.id)?'Remove':'Equip';button.setAttribute('aria-pressed',String(equipped.includes(item.id)));button.setAttribute('aria-label',button.textContent+' '+item.name);
         button.onclick=async()=>{button.disabled=true;wardrobeStatus.textContent='Saving...';try{
           const response=await fetch('/api/avatar/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:item.id,equipped:!equipped.includes(item.id)})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save.');
-          equipped=result.equipped;render();paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);wardrobeStatus.textContent='Saved!';
+          equipped=result.equipped;render();updatePreview();wardrobeStatus.textContent='Saved!';
         }catch(error){button.disabled=false;wardrobeStatus.textContent=error.message;}};
-        card.append(image,title,button);if(['tshirt','shirt','pants'].includes(item.kind))image.src='/api/catalog/creations/'+item.id+'/image';else paintCatalogAccessory(image,item.id);return card;
-      }));}render();
+        card.append(image,title,button);queueCatalogPreview(image,item);return card;
+      }));}document.getElementById('wardrobe-query').oninput=render;render();
     }
     loadWardrobe().catch(error=>{wardrobeStatus.textContent=error.message;});
 

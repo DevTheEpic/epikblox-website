@@ -44,6 +44,11 @@ test('real six-part avatar retains skinning and draws artwork without added mesh
   const a={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};torso.onBeforeCompile(a,{});
   assert.equal(a.uniforms.epikBodyKind.value,2);assert.equal(a.uniforms.customMaterial.value,1);
   assert.equal(a.uniforms.epikLogoSize.value.x,.52);
+  for(const [name,xs] of [['rightarm',[217,85,151,19,217,217]],['leftleg',[308,440,506,374,308,308]]]){
+    const materialShader={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};parts[name].material.onBeforeCompile(materialShader,{});
+    assert.deepEqual(materialShader.uniforms.epikRects.value.map(r=>r.x),xs);assert.equal(materialShader.uniforms.epikRects.value[5].y,485);
+    assert.match(materialShader.fragmentShader,/r.x \+ 0.5/);assert.equal(parts[name].material.transparent,false);
+  }
   assert.equal(replacement.map,null);head.dispose();torso.dispose();
  }finally{globalThis.document=previous;}
 });

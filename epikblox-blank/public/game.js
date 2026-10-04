@@ -1200,6 +1200,7 @@ async function main() {
     renderer.autoClear=false;
     renderer.clearDepth();
     renderer.render(scene,camera);
+    firstPersonTools.render(renderer);
     renderer.autoClear=true;
 
     camera.position.copy(orbitPosition);

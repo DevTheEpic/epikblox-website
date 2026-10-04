@@ -1,79 +1,27 @@
-import {browse} from '/pages/classic-browse.js';
-import {paintCatalogAccessory} from '/avatars.js';
+import {queueCatalogPreview} from '/avatars.js';
 import {catalogItem} from '/catalog-items.js';
-
-const modes={TopFavorites:'Favorite',BestSelling:'Best Selling',RecentlyUpdated:'Recently Updated',ForSale:'For Sale',PublicDomain:'Public Domain'};
-const categories={'8':'Accessories','2':'T-Shirts','11':'Shirts','12':'Pants','13':'Decals','10':'Models','9':'Places'};
-const times={PastWeek:'Past Week',PastDay:'Past Day',PastMonth:'Past Month',AllTime:'All-time'};
-let catalog={items:[],owned:[],loggedIn:false};
-try{const response=await fetch('/api/catalog');if(!response.ok)throw Error('The catalog could not load. Please reload to try again.');catalog=await response.json();}
-catch(error){document.getElementById('catalog-status').textContent=error.message;}
-let creations=[];
-try{const response=await fetch('/api/catalog/creations');if(response.ok)creations=(await response.json()).items||[];}catch{}
-const owned=new Set(catalog.owned||[]),status=document.getElementById('catalog-status');
-const ofKind=kind=>creations.filter(item=>item.kind===kind);
-const wardrobeTab=item=>item.kind==='pants'?'pants':item.kind==='shirt'||item.kind==='tshirt'?'shirts':'accessories';
-function buyButton(item){
-  const button=document.createElement('button');button.type='button';
-  button.textContent=owned.has(item.id)?'Owned':'Buy';button.disabled=owned.has(item.id);button.setAttribute('aria-label',(owned.has(item.id)?'Owned: ':'Buy ')+item.name);
-  button.onclick=async()=>{
-    if(!catalog.loggedIn){location.href='/login';return;}
-    button.disabled=true;status.textContent='Buying '+item.name+'...';
-    try{
-      const response=await fetch('/api/catalog/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:item.id})});
-      const result=await response.json();if(!response.ok)throw Error(result.error||'Could not buy this item.');
-      owned.add(item.id);button.textContent='Owned';button.setAttribute('aria-label','Owned: '+item.name);
-      const tab=wardrobeTab(item);const link=document.createElement('a');link.href='/character#'+tab;link.textContent='Equip it on your avatar';status.replaceChildren(item.name+' added to your '+tab+'. ',link);
-    }catch(error){button.disabled=false;status.textContent=error.message;}
-  };
-  return button;
-}
-function shirtCard(item){
-  const article=document.createElement('article');article.className='accessory-card';
-  const image=new Image(240,240);image.alt=item.name;image.loading='lazy';image.src='/api/catalog/creations/'+item.id+'/image';
-  const title=document.createElement('h3');title.textContent=item.name;
-  const byline=document.createElement('p');
-  if(item.creator?.name){
-    if(item.creator.id){const link=document.createElement('a');link.href='/users/'+item.creator.id;link.textContent=item.creator.name;byline.append('By ',link);}
-    else byline.textContent='By '+item.creator.name;
-  }
-  const price=document.createElement('p');price.textContent='Price: 0 (Free)';
-  article.append(image,title,byline,price,buyButton(item));return article;
-}
-function creationAccessoryCard(item){
-  const article=document.createElement('article');article.className='accessory-card';
-  const image=new Image(240,240);image.alt=item.name+' on a gray avatar facing right';
-  const title=document.createElement('h3');title.textContent=item.name;
-  const price=document.createElement('p');price.textContent='Price: 0 (Free)';
-  const byline=document.createElement('p');
-  if(item.creator?.name){
-    if(item.creator.id){const link=document.createElement('a');link.href='/users/'+item.creator.id;link.textContent=item.creator.name;byline.append('By ',link);}
-    else byline.textContent='By '+item.creator.name;
-  }
-  article.append(image,title,byline,price,buyButton(item));paintCatalogAccessory(image,item.id);return article;
-}
+const $=id=>document.getElementById(id),categories={all:['All items',null],'8':['Accessories','accessory'],'2':['T-Shirts','tshirt'],'11':['Shirts','shirt'],'12':['Pants','pants']};
+const params=new URLSearchParams(location.search);let category=Object.hasOwn(categories,params.get('c'))?params.get('c'):'8',catalog={items:[],owned:[],loggedIn:false},creations=[];
+$('query').value=params.get('q')||'';if(['newest','oldest','name'].includes(params.get('sort')))$('catalog-sort').value=params.get('sort');
+try{const responses=await Promise.all([fetch('/api/catalog'),fetch('/api/catalog/creations')]);if(!responses.every(r=>r.ok))throw Error('The catalog could not load. Reload to try again.');catalog=await responses[0].json();creations=(await responses[1].json()).items||[];}catch(error){$('catalog-status').textContent=error.message;}
+const owned=new Set(catalog.owned||[]),items=[...(catalog.items||[]).map(item=>({...item,kind:'accessory',creator:catalogItem(item.id)?.creator})),...creations];
 function card(item){
-  const article=document.createElement('article');article.className='accessory-card';
-  const image=new Image(240,240);image.alt=item.name+' on a gray avatar facing right';
-  const title=document.createElement('h3');title.textContent=item.name;
-  const price=document.createElement('p');price.textContent='Price: '+item.price+(item.price===0?' (Free)':'');
-  const creator=catalogItem(item.id)?.creator;
-  const byline=document.createElement('p');
-  if(creator){
-    const link=document.createElement('a');
-    link.href='/users/'+creator.id;
-    link.textContent=creator.name;
-    byline.append('By ',link);
-  }
-  article.append(image,title,byline,price,buyButton(item));paintCatalogAccessory(image,item.id);return article;
+ const article=document.createElement('article');article.className='accessory-card';const image=new Image(240,240);image.alt=item.name+' on a gray avatar';
+ const title=document.createElement('h3');title.textContent=item.name;const byline=document.createElement('p');
+ if(item.creator?.name){if(item.creator.id){const link=document.createElement('a');link.href='/users/'+item.creator.id;link.textContent=item.creator.name;byline.append('By ',link);}else byline.textContent='By '+item.creator.name;}
+ const price=document.createElement('p');price.textContent=(item.price||0)===0?'Free':'Price: '+item.price;
+ const button=document.createElement('button');button.type='button';button.textContent=owned.has(item.id)?'Owned':'Buy';button.disabled=owned.has(item.id);button.setAttribute('aria-label',button.textContent+' '+item.name);
+ button.onclick=async()=>{if(!catalog.loggedIn){location.href='/login';return;}button.disabled=true;$('catalog-status').textContent='Buying '+item.name+'…';try{const response=await fetch('/api/catalog/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:item.id})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not buy this item.');owned.add(item.id);const tab={accessory:'accessories',shirt:'shirts',tshirt:'tshirts',pants:'pants'}[item.kind],link=document.createElement('a');link.href='/character#'+tab;link.textContent='Equip it';$('catalog-status').replaceChildren(item.name+' added to your wardrobe. ',link);render();}catch(error){button.disabled=false;$('catalog-status').textContent=error.message;}};
+ article.append(image,title,byline,price,button);queueCatalogPreview(image,item);return article;
 }
-browse({m:modes,c:categories,t:times},state=>{
-  const query=state.q.trim().toLowerCase();
-  const source=state.c==='8'?[...catalog.items,...ofKind('accessory')]:state.c==='2'?ofKind('tshirt'):state.c==='11'?ofKind('shirt'):state.c==='12'?ofKind('pants'):[];
-  const items=source.filter(item=>item.name.toLowerCase().includes(query));
-  const draw=['2','11','12'].includes(state.c)?shirtCard:item=>item.kind==='accessory'?creationAccessoryCard(item):card(item);
-  document.getElementById('catalog-heading').textContent=modes[state.m]+' '+categories[state.c]+', '+times[state.t];
-  document.querySelector('.HeaderPager').textContent=items.length+' '+(items.length===1?'item':'items');
-  document.getElementById('catalog').replaceChildren(...items.map(draw));
-  const empty=document.getElementById('empty');empty.hidden=items.length>0;empty.textContent=state.q.trim()?'No items match “'+state.q.trim()+'”.':'No '+categories[state.c].toLowerCase()+' are available yet.';
-},{c:'8'});
+function render(){
+ const query=$('query').value.trim().toLowerCase(),sort=$('catalog-sort').value,show=$('catalog-owned').value,kind=categories[category][1];
+ const found=items.filter(item=>(!kind||item.kind===kind)&&(item.name+' '+(item.creator?.name||'')).toLowerCase().includes(query)&&(show==='all'||owned.has(item.id)===(show==='owned')));
+ const time=item=>Date.parse(item.createdAt||'')||0;
+ found.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):((sort==='newest'?-1:1)*(time(a)-time(b))||a.name.localeCompare(b.name)));
+ $('catalog').replaceChildren(...found.map(card));$('catalog-heading').textContent=categories[category][0];$('catalog-count').textContent=found.length+' '+(found.length===1?'item':'items');$('empty').hidden=found.length>0;$('empty').textContent='No items match these filters.';
+ for(const link of document.querySelectorAll('[data-category]')){if(link.dataset.category===category)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+ const url=new URL(location.href);url.search=new URLSearchParams({c:category,sort,...(query?{q:$('query').value}: {})});history.replaceState(null,'',url);
+}
+for(const link of document.querySelectorAll('[data-category]'))link.onclick=event=>{event.preventDefault();category=link.dataset.category;render();};
+$('search').onsubmit=event=>{event.preventDefault();render();};$('query').oninput=render;$('catalog-sort').onchange=render;$('catalog-owned').onchange=render;render();

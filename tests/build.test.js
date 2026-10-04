@@ -91,12 +91,15 @@ test('real physics supports walking, jumping and first-person yaw while stationa
     physics.input(actor,{x:0,z:0,j:false,lookYaw:Infinity});physics.step();assert.ok(Number.isFinite(actor.yaw));
   }finally{physics.world.free();}
 });
-test('first-person overlay shows held tools, preserves source geometry/materials and handles swaps',()=>{
-  const root=new T.Group(),model=new T.Group(),tool=new T.Group();root.add(model);model.add(tool);tool.userData.gameTool=true;
-  const original=new T.Mesh(new T.BoxGeometry(1,2,3),new T.MeshPhongMaterial());original.userData.gameTool=true;tool.add(original);
-  const actor={root,model,tool,dead:false},camera=new T.PerspectiveCamera(),view=createFirstPersonToolView(camera);
-  assert.deepEqual(heldToolRoots(actor),[tool]);view.update(actor,true);const holder=camera.getObjectByName('FirstPersonTools');assert.ok(holder.visible);
-  let mesh;holder.traverse(node=>{if(node.isMesh)mesh=node;});assert.ok(mesh);assert.equal(mesh.geometry,original.geometry);assert.notEqual(mesh.material,original.material);assert.equal(original.material.depthTest,true);assert.equal(mesh.material.depthTest,false);
-  view.update(actor,false);assert.equal(holder.visible,false);actor.tool=null;tool.removeFromParent();view.update(actor,true);assert.equal(holder.children.length,0);
-  actor.dead=true;view.update(actor,true);assert.equal(holder.visible,false);view.dispose();assert.equal(camera.children.length,0);
+test('first-person tools retain grips, animate every frame, hide on death and preserve source materials',()=>{
+  const root=new T.Group(),model=new T.Group(),hand=new T.Bone(),tool=new T.Group();hand.name='RightShoulder';root.add(model);model.add(hand);hand.add(tool);tool.userData.gameTool=true;tool.position.set(-1.5,4,2);
+  const original=new T.Mesh(new T.BoxGeometry(1,2,3),new T.MeshPhongMaterial());tool.add(original);
+  const actor={root,model,tool,dead:false,headPoint:new T.Vector3(0,5.5,0)},camera=new T.PerspectiveCamera(),view=createFirstPersonToolView(camera);
+  const rendered=[],renderer={autoClear:true,clearDepth(){},render(scene,camera){scene.updateMatrixWorld(true);rendered.push({scene,camera});}};
+  assert.deepEqual(heldToolRoots(actor),[tool]);view.update(actor,true);view.render(renderer);const holder=rendered.at(-1).scene.getObjectByName('FirstPersonTools'),mesh=holder.children[0];
+  assert.equal(mesh.geometry,original.geometry);assert.notEqual(mesh.material,original.material);assert.equal(original.material.depthTest,true);assert.equal(mesh.material.depthTest,true);
+  const first=mesh.matrix.clone();tool.position.y+=1;view.update(actor,true);assert.ok(Math.abs(mesh.matrix.elements[13]-first.elements[13]-.38)<1e-6);
+  const posed=mesh.matrix.clone();root.position.set(20,30,40);root.rotation.y=1.5;view.update(actor,true);mesh.matrix.elements.forEach((n,i)=>assert.ok(Math.abs(n-posed.elements[i])<1e-5));
+  assert.equal(renderer.autoClear,true);view.update(actor,false);assert.equal(holder.visible,false);actor.tool=null;tool.removeFromParent();view.update(actor,true);assert.equal(holder.children.length,0);
+  actor.dead=true;view.update(actor,true);assert.equal(holder.visible,false);view.dispose();
 });

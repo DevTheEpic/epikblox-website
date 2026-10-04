@@ -35,6 +35,19 @@ export async function handleBuild(request,env,getUser,useDatabase) {
     const h=new Headers(response.headers);for(const [key,value] of Object.entries(headers))h.set(key,value);
     return new Response(method==='HEAD'?null:response.body,{status:response.status,headers:h});
   }
+  const publication=/^\/api\/build\/games\/([a-f0-9-]{36})\/publish$/.exec(path);
+  if(publication&&method==='POST'){
+    let body,name,world,thumbnail;
+    try{body=await readBody(request);name=cleanBuildName(body.name);world=cleanBuildWorld(body.world);if(!Number.isSafeInteger(body.revision)||body.revision<1)throw Error('Invalid save revision.');thumbnail=body.thumbnail;if(typeof thumbnail!=='string'||thumbnail.length>400000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(thumbnail))throw Error('A map thumbnail is required.');const bytes=Uint8Array.from(atob(thumbnail.split(',')[1]),c=>c.charCodeAt(0));if(bytes.length<24||bytes[0]!==137||String.fromCharCode(...bytes.slice(1,4))!=='PNG')throw Error('Invalid map thumbnail.');const view=new DataView(bytes.buffer);if(view.getUint32(16)>640||view.getUint32(20)>360)throw Error('Map thumbnail is too large.');thumbnail=thumbnail.split(',')[1];}catch(error){return reply({error:error.message},400);}
+    return useDatabase(env,async db=>{const session=db.client.startSession();try{return await session.withTransaction(async()=>{
+      const actor=await db.collection('users').findOne({_id:user._id},{session});if(!isOwner(actor)||activeBan(actor))return denied();
+      const id=publication[1],now=new Date(),games=db.collection('privateBuildGames');
+      const changed=await games.updateOne({_id:user.playerId+':'+id,owner:user.playerId,revision:body.revision},{$set:{name,world,partCount:world.parts.length,updatedAt:now,publishedAt:now},$inc:{revision:1}},{session});
+      if(!changed.matchedCount)return reply({error:'This game changed in another tab. Reopen it before publishing.',code:'SAVE_CONFLICT'},409);
+      await db.collection('publishedGames').updateOne({_id:id},{$set:{id,name,world,partCount:world.parts.length,thumbnail,owner:user.playerId,creator:user.username,publishedAt:now}},{upsert:true,session});
+      return reply({published:true,saved:true,revision:body.revision+1,url:'/games/community/'+id});
+    },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000});}finally{await session.endSession();}});
+  }
   const match=/^\/api\/build\/games(?:\/([a-f0-9-]{36}))?$/.exec(path);
   if(!match)return denied();
   const id=match[1],owner=user.playerId;

@@ -52,6 +52,7 @@ export function memoryDatabase(seed={}){
           check(row,rows(options));if(!existed)rows(options).push(row);return {matchedCount:existed?1:0};
         },
         async findOneAndUpdate(query,update,options={}){await collection.updateOne(query,update,options);return collection.findOne(query,options);},
+        async deleteMany(query={},options={}){const documents=rows(options);let count=0;for(let i=documents.length-1;i>=0;i--)if(matches(documents[i],query)){documents.splice(i,1);count++;}return {deletedCount:count};},
         async deleteOne(query={}){const documents=rows(),index=documents.findIndex(row=>matches(row,query));if(index<0)return {deletedCount:0};documents.splice(index,1);return {deletedCount:1};},
         async countDocuments(query={}){return rows().filter(row=>matches(row,query)).length;},
         aggregate(pipeline){let result=clone(rows());for(const stage of pipeline){

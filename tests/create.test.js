@@ -5,7 +5,7 @@ import {canCreate} from '../epikblox-blank/public/creators.js';
 
 const origin = 'https://epikblox.example';
 const png = (w, h) => { const b = new Uint8Array(40); b.set([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]); const v = new DataView(b.buffer); v.setUint32(16, w); v.setUint32(20, h); return b; };
-const glb = () => { const b = new Uint8Array(20); const v = new DataView(b.buffer); v.setUint32(0, 0x46546c67, true); v.setUint32(4, 2, true); return b; };
+const glb = () => { const json=JSON.stringify({asset:{version:'2.0'},meshes:[{primitives:[{attributes:{POSITION:0}}]}],accessors:[{count:3}]});const padded=json.padEnd(Math.ceil(json.length/4)*4,' '),b=new Uint8Array(20+padded.length),v=new DataView(b.buffer);v.setUint32(0,0x46546c67,true);v.setUint32(4,2,true);v.setUint32(8,b.length,true);v.setUint32(12,padded.length,true);v.setUint32(16,0x4e4f534a,true);b.set(new TextEncoder().encode(padded),20);return b; };
 const post = (kind, body, type, name = 'Cool Hat') => new Request(`${origin}/api/create/items?kind=${kind}&name=${encodeURIComponent(name)}`, {method: 'POST', headers: {Origin: origin, 'Content-Type': type}, body});
 const noDB = () => { throw Error('Database must not be reached'); };
 const as = username => async () => username ? {_id: 'u1', username} : null;
@@ -34,7 +34,7 @@ test('file contents are verified, not just the declared type', () => {
   assert.match(checkFile('tshirt', png(4000, 4000)), /1024/);
   assert.match(checkFile('tshirt', new Uint8Array(64)), /PNG/);
   assert.equal(checkFile('accessory', glb()), null);
-  assert.match(checkFile('accessory', new Uint8Array(64)), /glb/);
+  assert.match(checkFile('accessory', new Uint8Array(64)), /GLB|glb/);
 });
 test('a valid upload is stored under the signed-in creator only', async () => {
   let saved;

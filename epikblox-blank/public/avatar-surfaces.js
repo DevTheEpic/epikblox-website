@@ -6,8 +6,10 @@ let textureTask;
 const layouts = new WeakMap();
 const rect = (x,y,w,h) => new T.Vector4(x,y,w,h);
 const TORSO_RECTS = [rect(231,74,128,128),rect(427,74,128,128),rect(165,74,64,128),rect(361,74,64,128),rect(231,8,128,64),rect(231,204,128,64)];
-const limbRects = (x,topX) => [rect(x+66,355,64,128),rect(x+198,355,64,128),rect(x,355,64,128),rect(x+132,355,64,128),rect(topX,289,64,64),rect(topX,483,64,64)];
-const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('right') ? limbRects(19,217) : limbRects(308,308);
+// Roblox classic 585 × 559 template: front, back, right, left, top, bottom.
+const RIGHT_RECTS = [rect(217,355,64,128),rect(85,355,64,128),rect(151,355,64,128),rect(19,355,64,128),rect(217,289,64,64),rect(217,485,64,64)];
+const LEFT_RECTS = [rect(308,355,64,128),rect(440,355,64,128),rect(506,355,64,128),rect(374,355,64,128),rect(308,289,64,64),rect(308,485,64,64)];
+const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('right') ? RIGHT_RECTS : LEFT_RECTS;
 
 async function loadTextures() {
   const loader = new T.TextureLoader();
@@ -78,6 +80,7 @@ function decorate(material,layout) {
       epikBottom:{value:layout.bottom||textures.logo},epikBottomOn:{value:layout.bottom?1:0},
       epikRects:{value:layout.rects},
       epikBodyKind:{value:name==='head'?1:name==='torso'?2:name.endsWith('arm')?3:name.endsWith('leg')?4:0},
+      epikBlank:{value:layout.blank?1:0},
       epikLogoSize:{value:new T.Vector2(logoWidth/size.x,logoHeight/size.y)}
     });
     layout.shader=shader;
@@ -95,6 +98,7 @@ uniform sampler2D epikLogo;
 uniform sampler2D epikShirt;
 uniform float epikShirtOn;
 uniform float epikBodyKind;
+uniform float epikBlank;
 uniform vec2 epikLogoSize;
 uniform sampler2D epikTop;
 uniform sampler2D epikBottom;
@@ -118,8 +122,9 @@ vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
     face = 5; uv.y = p.z + 0.5;
   }
   vec4 r = epikRects[face];
-  uv = clamp(uv, 0.003, 0.997);
-  return texture2D(tex, vec2((r.x + uv.x * r.z) / 585.0, 1.0 - (r.y + (1.0 - uv.y) * r.w) / 559.0));
+  uv = clamp(uv, 0.0, 1.0);
+  // Sample pixel centers inside each face, keeping the atlas gutters out.
+  return texture2D(tex, vec2((r.x + 0.5 + uv.x * (r.z - 1.0)) / 585.0, 1.0 - (r.y + 0.5 + (1.0 - uv.y) * (r.w - 1.0)) / 559.0));
 }
 `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 vec3 ep = vEpikBodyPosition;
@@ -144,13 +149,13 @@ if (en.z > 0.5 && ep.z > 0.25) {
   vec2 fuv = ep.xy / vec2(0.45,0.9) + 0.5;
   vec2 luv = (ep.xy - vec2(0.42-epikLogoSize.x,0.4-epikLogoSize.y)) / epikLogoSize;
   vec4 ink = vec4(0.0);
-  if (epikBodyKind == 1.0 && all(greaterThanEqual(fuv,vec2(0.0))) && all(lessThanEqual(fuv,vec2(1.0)))) ink = texture2D(epikFace,fuv);
-  if (epikBodyKind == 2.0 && epikTopOn < 0.5 && all(greaterThanEqual(luv,vec2(0.0))) && all(lessThanEqual(luv,vec2(1.0)))) ink = texture2D(epikLogo,luv);
+  if (epikBlank < 0.5 && epikBodyKind == 1.0 && all(greaterThanEqual(fuv,vec2(0.0))) && all(lessThanEqual(fuv,vec2(1.0)))) ink = texture2D(epikFace,fuv);
+  if (epikBlank < 0.5 && epikBodyKind == 2.0 && epikTopOn < 0.5 && epikBottomOn < 0.5 && all(greaterThanEqual(luv,vec2(0.0))) && all(lessThanEqual(luv,vec2(1.0)))) ink = texture2D(epikLogo,luv);
   if (epikBodyKind == 2.0 && epikShirtOn > 0.5) ink = texture2D(epikShirt,ep.xy+0.5);
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-4';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-5';
   material.needsUpdate = true;
   return material;
 }
@@ -214,6 +219,10 @@ function clothingTexture(id){
     customClothing.set(id,new T.TextureLoader().loadAsync(creationImageUrl(id)).then(texture=>{
       texture.colorSpace=T.SRGBColorSpace;
       texture.anisotropy=4;
+      texture.generateMipmaps=false;
+      texture.minFilter=T.LinearFilter;
+      texture.magFilter=T.LinearFilter;
+      texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
       return texture;
     }).catch(()=>null));
   }
@@ -242,4 +251,17 @@ export async function setAvatarClothing(parts,infos=[]){
   for(const layout of layoutsToDress)layout.clothingKey=key;
   const [tee,top,bottom]=await Promise.all([wanted.tshirt,wanted.shirt,wanted.pants].map(id=>id?clothingTexture(id):null));
   for(const layout of layoutsToDress)if(layout.clothingKey===key)wearClothing(layout,tee,top,bottom);
+}
+
+export function setAvatarBlank(parts,blank){
+  for(const part of Object.values(parts)){
+    const layout=layouts.get(part);if(!layout)continue;
+    layout.blank=!!blank;
+    if(layout.shader?.uniforms.epikBlank)layout.shader.uniforms.epikBlank.value=blank?1:0;
+  }
+}
+export function setAvatarClothingTextures(parts,{tshirt=null,shirt=null,pants=null}={}){
+  for(const name of ['torso','leftarm','rightarm','leftleg','rightleg']){
+    const layout=layouts.get(parts[name]);if(layout)wearClothing(layout,tshirt,shirt,pants);
+  }
 }

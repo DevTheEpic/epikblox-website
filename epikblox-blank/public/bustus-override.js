@@ -181,7 +181,7 @@ export async function createBustusOverride() {
         mesh.material = bodyMaterial;
       }
       root.traverse(mesh => {
-        if (!mesh.isMesh || bodySet.has(mesh) || mesh.userData.gameTool) return;
+        if (!mesh.isMesh || bodySet.has(mesh) || mesh.userData.gameTool || mesh.userData.avatarAccessory) return;
         state.hidden.push([mesh,mesh.visible]);
         mesh.visible = false;
       });

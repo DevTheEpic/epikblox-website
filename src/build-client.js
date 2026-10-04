@@ -158,7 +158,16 @@ export async function startBuild(game,user,api) {
   function history(back){if(drag||transform.dragging)return;const from=back?undo:redo,to=back?redo:undo;if(!from.length)return;to.push(serialize());world=JSON.parse(from.pop());selected=null;syncAll();rebuildPhysics();updateSelection();buttons();status('Unsaved changes');}
   $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
   $('game-name').value=game.name;$('game-name').addEventListener('input',()=>status('Unsaved changes'));
-  $('save-game').onclick=async()=>{if(busy||drag||transform.dragging)return;busy=true;$('save-game').disabled=true;const name=$('game-name').value,worldCopy=structuredClone(world);status('Saving…');try{const result=await api('/'+game.id,{method:'PUT',body:JSON.stringify({name,world:worldCopy,revision:game.revision})});game.revision=result.revision;saved=JSON.stringify({name,world:worldCopy});status(dirty()?'Saved. New changes are not saved yet.':'Saved to your account.');}catch(error){status(error.message,true);}finally{busy=false;$('save-game').disabled=false;}};
+  function thumbnail(){
+    const originalPosition=camera.position.clone(),originalQuaternion=camera.quaternion.clone(),originalAspect=camera.aspect,visible=root.visible;
+    const bounds=new T.Box3();for(const [id,mesh] of meshes)if(id!=='baseplate')bounds.expandByObject(mesh);
+    if(bounds.isEmpty())bounds.setFromCenterAndSize(new T.Vector3(),new T.Vector3(16,8,16));
+    const center=bounds.getCenter(new T.Vector3()),radius=Math.max(12,bounds.getSize(new T.Vector3()).length());
+    camera.position.copy(center).add(new T.Vector3(-.7,.65,1).normalize().multiplyScalar(radius));camera.aspect=16/9;camera.lookAt(center);camera.updateProjectionMatrix();root.visible=false;renderer.render(scene,camera);
+    const image=document.createElement('canvas');image.width=320;image.height=180;image.getContext('2d').drawImage(canvas,0,0,320,180);const data=image.toDataURL('image/png');
+    camera.position.copy(originalPosition);camera.quaternion.copy(originalQuaternion);camera.aspect=originalAspect;camera.updateProjectionMatrix();root.visible=visible;renderer.render(scene,camera);return data;
+  }
+  $('save-game').onclick=async()=>{if(busy||drag||transform.dragging)return;busy=true;$('save-game').disabled=true;const name=$('game-name').value,worldCopy=structuredClone(world);status('Publishing…');try{const result=await api('/'+game.id+'/publish',{method:'POST',body:JSON.stringify({name,world:worldCopy,revision:game.revision,thumbnail:thumbnail()})});game.revision=result.revision;saved=JSON.stringify({name,world:worldCopy});status(dirty()?'Published. New changes are not published yet.':'Published to Games!');const link=document.createElement('a');link.href=result.url;link.target='_blank';link.rel='noopener';link.textContent='Open game';$('build-status').append(' ',link);}catch(error){status(error.message,true);}finally{busy=false;$('save-game').disabled=false;}};
   $('export-game').onclick=()=>{const blob=new Blob([JSON.stringify({name:$('game-name').value,world},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=($('game-name').value.replace(/[^a-z0-9_-]/gi,'_')||'game')+'.epikblox.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   $('back-build').onclick=event=>{if(dirty()&&!confirm('Leave without saving your changes?'))event.preventDefault();};
   addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});
@@ -180,7 +189,7 @@ export async function startBuild(game,user,api) {
     accumulator+=dt;while(accumulator>=STEP){accumulator-=STEP;physics.input(mine,{x:direction.x,z:direction.z,j:mobile.takeJump()||pendingJump,lookYaw:first()?Math.atan2(-Math.sin(azimuth),-Math.cos(azimuth)):undefined});pendingJump=false;physics.step();if(physics.events.some(e=>e.name==='void'))physics.place(mine,world.spawn);}
     root.position.copy(mine.body.translation());root.quaternion.copy(mine.body.rotation());
     const next=actions[mine.state+(actor.tool?'Armed':'')]||actions.Idle;if(action!==next){action?.fadeOut(.12);next?.reset().fadeIn(.12).play();action=next;}if(mine.state==='Walk')action?.setEffectiveTimeScale(Math.max(.3,mine.speed/WALK_SPEED));mixer.update(dt);
-    const target=root.position.clone().add(new T.Vector3(0,5,0));camera.position.add(target.clone().sub(orbit.target));orbit.target.copy(target);orbit.update();const fp=first();root.visible=!fp;toolView.update(actor,fp);updateSelection();renderer.render(scene,camera);
+    const target=root.position.clone().add(new T.Vector3(0,5,0));camera.position.add(target.clone().sub(orbit.target));orbit.target.copy(target);orbit.update();const fp=first();root.visible=!fp;toolView.update(actor,fp);updateSelection();renderer.render(scene,camera);toolView.render(renderer);
   });
   addEventListener('pagehide',()=>{stopped=true;renderer.setAnimationLoop(null);removeCamera();removeZoom();mobile.destroy?.();toolView.dispose();transform.dispose();orbit.dispose();physics.world.free();renderer.dispose();},{once:true});
 }

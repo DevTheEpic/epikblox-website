@@ -1,5 +1,7 @@
 import {canCreate} from '../epikblox-blank/public/creators.js';
 import {CREATION_KINDS, CLOTHING_KINDS, ATTACH_MODES} from '../epikblox-blank/public/creations.js';
+import {cleanAccessoryFit} from '../epikblox-blank/public/accessory-fit.js';
+import {inspectAccessoryFile} from '../epikblox-blank/public/accessory-file.js';
 import {faceSlug, faceImageType, encodeFace, RESERVED_FACES, FACE_MAX_BYTES, MAX_FACES} from './face-files.js';
 
 const IMAGE = {max: 512 * 1024, types: ['image/png']};
@@ -32,14 +34,14 @@ const publicItem = item => ({
   name: item.name,
   kind: item.kind,
   createdAt: item.createdAt,
-  ...(item.kind === 'accessory' ? {attach: ATTACH_MODES.includes(item.attach) ? item.attach : 'body'} : {})
+  ...(item.kind === 'accessory' ? {attach: ATTACH_MODES.includes(item.attach) ? item.attach : 'body',...(item.fit?{fit:cleanAccessoryFit(item.fit)}:{})} : {}),
+  ...(item.updatedAt?{updatedAt:item.updatedAt}:{})
 });
 
 export function checkFile(kind, bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (kind === 'accessory') {
-    const glb = bytes.length > 12 && view.getUint32(0, true) === 0x46546c67 && view.getUint32(4, true) === 2;
-    return glb ? null : 'Upload a .glb model file.';
+    try{inspectAccessoryFile(bytes);return null;}catch(error){return error.message;}
   }
   const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (bytes.length < 33 || !png.every((v, i) => bytes[i] === v)) return 'Upload a PNG image.';
@@ -134,7 +136,9 @@ export async function handleCreate(request, env, getUser, useDatabase) {
     const name = (url.searchParams.get('name') || '').trim();
     if (!/^[A-Za-z0-9 _.'-]{1,50}$/.test(name)) return reply({error: 'Enter a name of 1 to 50 letters, numbers, spaces or . _ - \'.'}, 400);
     const attach = url.searchParams.get('attach') || 'body';
-    if (kind === 'accessory' && !ATTACH_MODES.includes(attach)) return reply({error: 'Choose Head or Body.'}, 400);
+    if (kind === 'accessory' && !ATTACH_MODES.includes(attach)) return reply({error: 'Choose a body attachment.'}, 400);
+    let fit;
+    if(kind==='accessory'){try{fit=cleanAccessoryFit(url.searchParams.has('fit')?JSON.parse(url.searchParams.get('fit')):undefined);}catch{}if(!fit)return reply({error:'Invalid accessory fit.'},400);}
     const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
     if (!spec.types.includes(type)) return reply({error: kind === 'accessory' ? 'Upload a .glb model file.' : 'Upload a PNG image.'}, 415);
     if (Number(request.headers.get('Content-Length') || 0) > spec.max) return reply({error: `The file must be ${spec.max / 1024 / 1024 >= 1 ? spec.max / 1024 / 1024 + ' MB' : spec.max / 1024 + ' KB'} or smaller.`}, 413);
@@ -147,7 +151,7 @@ export async function handleCreate(request, env, getUser, useDatabase) {
       if (await items.countDocuments({ownerId: user._id}) >= MAX_ITEMS) return reply({error: `You can keep up to ${MAX_ITEMS} creations. Delete one first.`}, 409);
       const id = crypto.randomUUID(), createdAt = new Date();
       const record = {_id: id, ownerId: user._id, ownerName: user.username, kind, name, type: kind === 'accessory' ? 'model/gltf-binary' : 'image/png', size: bytes.length, data: encode(bytes), createdAt};
-      if (kind === 'accessory') record.attach = attach;
+      if (kind === 'accessory') {record.attach=attach;record.fit=fit;}
       await items.insertOne(record);
       return reply({saved: true, item: {...publicItem(record), totalSales: 0, lastWeekSales: 0}}, 201);
     });
@@ -157,6 +161,22 @@ export async function handleCreate(request, env, getUser, useDatabase) {
     return useDatabase(env, async db => {
       const result = await db.collection('creations').deleteOne({_id: one[1], ownerId: user._id});
       return result.deletedCount ? reply({deleted: true}) : reply({error: 'Not found.'}, 404);
+    });
+  }
+
+  if(one&&method==='PATCH'){
+    if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return reply({error:'Expected JSON.'},415);
+    if(Number(request.headers.get('Content-Length')||0)>4096)return reply({error:'Request too large.'},413);
+    let body;try{const text=await request.text();if(text.length>4096)throw Error();body=JSON.parse(text);}catch{return reply({error:'Invalid settings.'},400);}
+    const name=typeof body?.name==='string'?body.name.trim():'';
+    const fit=cleanAccessoryFit(body?.fit);
+    if(!/^[A-Za-z0-9 _.'-]{1,50}$/.test(name)||!ATTACH_MODES.includes(body?.attach)||!fit)return reply({error:'Check the name, attachment and fit values.'},400);
+    return useDatabase(env,async db=>{
+      const updatedAt=new Date(),items=db.collection('creations');
+      const result=await items.updateOne({_id:one[1],ownerId:user._id,kind:'accessory'},{$set:{name,attach:body.attach,fit,updatedAt}});
+      if(!result.matchedCount)return reply({error:'Not found.'},404);
+      const item=await items.findOne({_id:one[1],ownerId:user._id},{projection:{data:0}});
+      return reply({saved:true,item:{...publicItem(item),totalSales:0,lastWeekSales:0}});
     });
   }
 
@@ -181,7 +201,7 @@ export async function handleCreations(request, env, useDatabase) {
   const kind = url.searchParams.get('kind');
   if (kind && !CREATION_KINDS.includes(kind)) return reply({error: KIND_ERROR}, 400);
   return useDatabase(env, async db => {
-    const found = await db.collection('creations').find({kind: kind || {$in: CREATION_KINDS}}, {projection: {data: 0}}).sort({createdAt: -1}).limit(200).toArray();
+    const found = await db.collection('creations').find({kind: kind || {$in: CREATION_KINDS}}, {projection: {data: 0}}).sort({createdAt: -1}).limit(1000).toArray();
     const ids = [...new Set(found.map(item => item.ownerId))];
     const owners = ids.length ? await db.collection('users').find({_id: {$in: ids}}, {projection: {playerId: 1}}).toArray() : [];
     const playerIds = new Map(owners.map(owner => [String(owner._id), owner.playerId]));

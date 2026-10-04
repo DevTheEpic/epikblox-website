@@ -1,0 +1,14 @@
+const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const metadata=game=>({id:game.id,name:game.name,creator:game.creator,partCount:game.partCount??game.world?.parts?.length??0,publishedAt:game.publishedAt,url:'/games/community/'+game.id,thumbnail:'/api/community-games/'+game.id+'/thumbnail'});
+export async function handleCommunityGames(request,env,useDatabase){
+ const path=new URL(request.url).pathname;if(!['GET','HEAD'].includes(request.method))return reply({error:'Use GET.'},405);
+ if(path==='/api/community-games')return useDatabase(env,async db=>{const games=await db.collection('publishedGames').find({},{projection:{world:0,thumbnail:0}}).sort({publishedAt:-1}).limit(100).toArray();return reply({games:games.map(metadata)});});
+ const match=/^\/(api\/community-games|games\/community)\/([a-f0-9-]{36})(\/thumbnail)?\/?$/.exec(path);if(!match)return reply({error:'Not found.'},404);
+ return useDatabase(env,async db=>{
+  const game=await db.collection('publishedGames').findOne({_id:match[2]});if(!game)return reply({error:'Game not found.'},404);
+  if(match[3]){if(!game.thumbnail)return new Response(null,{status:404});return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(game.thumbnail),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'public,max-age=60','X-Content-Type-Options':'nosniff'}});}
+  if(match[1]==='api/community-games')return reply({...metadata(game),world:game.world});
+  return new Response(request.method==='HEAD'?null:`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(game.name)} – EpikBlox</title><link rel="icon" href="/Epic.ico"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/community/play.css"></head><body><div id="shared-header"></div><main class="site-main" id="game-menu"><h1>${escape(game.name)}</h1><section class="panel"><h2 class="panel-title">By ${escape(game.creator)} · Single player</h2><div class="panel-body"><img class="community-thumbnail" src="/api/community-games/${game.id}/thumbnail" alt="Map preview"><p>WASD to move · Space to jump · Right drag to look · Scroll to zoom</p><button id="play-community" class="yellow">Play</button><p id="play-status" role="status"></p></div></section></main><div id="community-viewport" hidden></div><div id="community-hud" hidden><a href="/games">Games</a><button id="community-respawn" type="button">Respawn</button></div><script src="/shared-header.js" defer></script><script type="module" src="/community/entry.js"></script></body></html>`,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ });
+}

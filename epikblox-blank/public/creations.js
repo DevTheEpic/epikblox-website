@@ -1,8 +1,9 @@
+import {ACCESSORY_ATTACHMENTS} from './accessory-fit.js';
 const ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export const CREATION_ID_PATTERN = ID.source;
 export const CREATION_KINDS = Object.freeze(['accessory', 'tshirt', 'shirt', 'pants']);
 export const CLOTHING_KINDS = Object.freeze(['tshirt', 'shirt', 'pants']);
-export const ATTACH_MODES = Object.freeze(['head', 'body']);
+export const ATTACH_MODES = ACCESSORY_ATTACHMENTS;
 export const MAX_EQUIPPED_ACCESSORIES = 8;
 export const isCreationId = value => typeof value === 'string' && ID.test(value);
 export const creationImageUrl = id => '/api/catalog/creations/' + id + '/image';
@@ -14,16 +15,16 @@ const infos = new Map();
 
 export function loadCreationInfo(id) {
   if (!isCreationId(id)) return Promise.resolve(null);
-  if (!infos.has(id)) {
-    infos.set(id, fetch(creationInfoUrl(id))
+  if (!infos.has(id)||Date.now()-infos.get(id).at>60000) {
+    infos.set(id, {at:Date.now(),promise:fetch(creationInfoUrl(id))
       .then(response => response.ok ? response.json() : null)
       .catch(() => null)
       .then(info => {
         if (!info) infos.delete(id);
         return info;
-      }));
+      })});
   }
-  return infos.get(id);
+  return infos.get(id).promise;
 }
 
 export async function loadCreationInfos(ids) {

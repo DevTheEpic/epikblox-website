@@ -1,80 +1,55 @@
-const KINDS = {
-  accessories: {kind: 'accessory', one: 'Accessory', many: 'Accessories', accept: '.glb', type: 'model/gltf-binary', find: 'Find your .glb model file:', rules: 'Accessory models must be .glb files smaller than 2 MB.', max: 2 * 1024 * 1024},
-  tshirts: {kind: 'tshirt', one: 'T-Shirt', many: 'T-Shirts', accept: '.png', type: 'image/png', find: 'Find your .png image file:', rules: 'T-Shirt images must be PNG files up to 1024 by 1024 pixels and smaller than 512 KB.', max: 512 * 1024},
-  shirts: {kind: 'shirt', one: 'Shirt', many: 'Shirts', accept: '.png', type: 'image/png', find: 'Find your .png template file:', rules: 'Shirt images must use the 585 by 559 classic clothing template, saved as a PNG up to 1024 by 1024 pixels and smaller than 512 KB.', max: 512 * 1024},
-  faces: {kind: 'face', one: 'Face', many: 'Faces', accept: '.png,.webp', type: '', find: 'Find your .png or .webp face image:', rules: 'Faces must be PNG or WebP images smaller than 256 KB, ideally 256 by 256 pixels with a transparent background.', max: 256 * 1024, nameMax: 24},
-  pants: {kind: 'pants', one: 'Pants', many: 'Pants', accept: '.png', type: 'image/png', find: 'Find your .png template file:', rules: 'Pants images must use the 585 by 559 classic clothing template, saved as a PNG up to 1024 by 1024 pixels and smaller than 512 KB.', max: 512 * 1024}
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createAvatarPreview} from '/avatar-preview.js';
+import {prepareAccessoryModel} from '/accessory-anchors.js';
+import {cleanAccessoryFit,DEFAULT_FIT} from '/accessory-fit.js';
+import {inspectAccessoryFile} from '/accessory-file.js';
+const KINDS={accessories:{kind:'accessory',one:'Accessory',many:'Accessories',accept:'.glb',type:'model/gltf-binary',max:2097152,rules:'GLB, up to 2 MB and 25,000 triangles. Adjust the item here without changing your avatar.'},tshirts:{kind:'tshirt',one:'T-Shirt',many:'T-Shirts',accept:'.png',type:'image/png',max:524288,rules:'PNG up to 1024 × 1024 and 512 KB. Transparent areas show your skin.'},shirts:{kind:'shirt',one:'Shirt',many:'Shirts',accept:'.png',type:'image/png',max:524288,rules:'Use the classic 585 × 559 PNG template, up to 512 KB.'},pants:{kind:'pants',one:'Pants',many:'Pants',accept:'.png',type:'image/png',max:524288,rules:'Use the classic 585 × 559 PNG template, up to 512 KB.'},faces:{kind:'face',one:'Face',many:'Faces',accept:'.png,.webp',max:262144,rules:'Transparent PNG or WebP, up to 256 KB. A square image works best.'}};
+const cfg=KINDS[new URLSearchParams(location.search).get('c')]||KINDS.accessories,$=id=>document.getElementById(id);
+const status=(text,error=false)=>{$('create-status').textContent=text;$('create-status').className=error?'error':'';};
+const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
+let items=[],editing=null,source=null,previewTask,texture=null,fileRevision=0,validFile=false;
+const fitInputs={};
+for(const [name,label,min,max,step] of [['position','Position (studs)',-4,4,.05],['rotation','Rotation (degrees)',-180,180,5],['scale','Scale',.1,4,.05]]){
+ const group=el('div',{className:'fit-group'},el('strong',{textContent:label}));fitInputs[name]=[];
+ for(const [i,axis] of ['X','Y','Z'].entries()){const input=el('input',{type:'number',min,max,step,value:DEFAULT_FIT[name][i],ariaLabel:`${label} ${axis}`});input.oninput=updateDraft;fitInputs[name].push(input);group.append(el('label',{},axis,input));}$('fit-inputs').append(group);
+}
+const readFit=()=>cleanAccessoryFit(Object.fromEntries(Object.entries(fitInputs).map(([key,inputs])=>[key,inputs.map(input=>Number(input.value))])));
+function writeFit(value){const fit=cleanAccessoryFit(value)||DEFAULT_FIT;for(const [key,inputs] of Object.entries(fitInputs))inputs.forEach((input,i)=>input.value=fit[key][i]);}
+function getPreview(){return previewTask ||= createAvatarPreview($('create-preview'),{autoRotate:false}).then(async view=>{await view.setAppearance({},true);view.frame('full');return view;}).catch(error=>{previewTask=null;throw error;});}
+async function updateDraft(){try{const fit=readFit();if(!fit)return;if(source)(await getPreview()).setDraftAccessory(source,{id:'draft',attach:$('create-attach').value,fit});}catch(error){status('Preview: '+error.message,true);}}
+$('create-attach').onchange=updateDraft;$('reset-fit').onclick=()=>{writeFit();updateDraft();};
+for(const link of document.querySelectorAll('[data-kind]'))if(link.dataset.kind===cfg.kind)link.setAttribute('aria-current','page');
+$('create-title').textContent='Create '+cfg.one;$('create-rules').textContent=cfg.rules;$('create-file-label').textContent='Choose '+cfg.accept+' file';$('create-file').accept=cfg.accept;$('create-name').maxLength=cfg.kind==='face'?24:50;
+$('create-template').hidden=!['shirt','pants'].includes(cfg.kind);$('create-fitting').hidden=cfg.kind!=='accessory';$('create-list-title').textContent='My '+cfg.many;
+if(cfg.kind==='face'){$('create-preview').hidden=true;$('image-preview').hidden=false;}
+function renderList(){const query=$('creation-search').value.trim().toLowerCase();const found=items.filter(item=>item.name.toLowerCase().includes(query));$('create-list').replaceChildren(...found.map(row));$('create-empty').hidden=found.length>0;$('create-empty').textContent=query?'No matching creations.':'You have no '+cfg.many.toLowerCase()+' yet.';}
+function row(item){
+ const actions=el('div',{className:'create-item-actions'});
+ if(item.kind==='accessory'){const edit=el('button',{type:'button',textContent:'Edit fit'});edit.onclick=()=>editItem(item);actions.append(edit);}
+ const remove=el('button',{type:'button',textContent:'Delete'});remove.onclick=async()=>{if(!confirm(`Delete “${item.name}”? This cannot be undone.`))return;remove.disabled=true;try{const response=await fetch(item.kind==='face'?`/api/create/faces/${encodeURIComponent(item.id)}`:`/api/create/items/${item.id}`,{method:'DELETE'});if(!response.ok)throw Error('Could not delete this item.');items=items.filter(i=>i.id!==item.id);if(editing?.id===item.id)cancelEdit();renderList();status('Deleted '+item.name+'.');}catch(error){status(error.message,true);remove.disabled=false;}};actions.append(remove);
+ return el('li',{className:'create-item'},el('div',{className:'create-info'},el('strong',{textContent:item.name}),el('small',{textContent:`${new Date(item.createdAt).toLocaleDateString()}${item.attach?' · '+item.attach:''}`})),actions);
+}
+async function editItem(item){editing=item;fileRevision++;source=null;validFile=false;$('create-file').value='';$('create-file').disabled=true;$('create-name').value=item.name;$('create-attach').value=item.attach;writeFit(item.fit);$('create-upload').textContent='Save changes';$('cancel-edit').hidden=false;status('Loading accessory…');$('create-form').scrollIntoView({behavior:'smooth',block:'start'});try{const loaded=await new GLTFLoader().loadAsync(`/api/create/items/${item.id}/file`);if(editing?.id!==item.id)return;source=prepareAccessoryModel(loaded.scene);await updateDraft();status('Adjust the fit, then save.');}catch(error){status(error.message,true);}}
+function cancelEdit(){editing=null;source=null;fileRevision++;validFile=false;$('create-file').disabled=false;$('create-file').value='';$('create-name').value='';$('create-upload').textContent='Upload';$('cancel-edit').hidden=true;writeFit();previewTask?.then(view=>view.setDraftAccessory(null,{}));status('');}
+$('cancel-edit').onclick=cancelEdit;$('creation-search').oninput=renderList;
+$('create-file').onchange=async()=>{
+ const file=$('create-file').files[0],revision=++fileRevision;source=null;validFile=false;$('create-file-stats').textContent='';if(!file)return;
+ try{
+  if(!cfg.accept.split(',').some(extension=>file.name.toLowerCase().endsWith(extension))||file.size>cfg.max)throw Error(cfg.rules);
+  if(!$('create-name').value)$('create-name').value=file.name.replace(/\.[^.]+$/,'').slice(0,$('create-name').maxLength);
+  const bytes=await file.arrayBuffer();if(revision!==fileRevision)return;
+  if(cfg.kind==='accessory'){const stats=inspectAccessoryFile(new Uint8Array(bytes));$('create-file-stats').textContent=`${Math.ceil(file.size/1024)} KB · ${stats.triangles.toLocaleString()} triangles · ${stats.meshes} mesh sections`;const loaded=await new GLTFLoader().parseAsync(bytes,'');if(revision!==fileRevision)return;source=prepareAccessoryModel(loaded.scene);validFile=true;await updateDraft();}
+  else {const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(revision!==fileRevision)return;if(cfg.kind!=='face'&&(img.width>1024||img.height>1024||(['shirt','pants'].includes(cfg.kind)&&(img.width!==585||img.height!==559))))throw Error(cfg.rules);if(cfg.kind==='face'){$('image-preview').src=img.src;await $('image-preview').decode();}else{texture?.dispose();texture=new T.Texture(img);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.needsUpdate=true;(await getPreview()).setDraftClothing(texture,cfg.kind);}validFile=true;$('create-file-stats').textContent=`${img.width} × ${img.height} · ${Math.ceil(file.size/1024)} KB`;}finally{URL.revokeObjectURL(url);}}
+  status('Ready to upload.');
+ }catch(error){status(error.message,true);}
 };
-const requested = new URLSearchParams(location.search).get('c');
-const key = Object.hasOwn(KINDS, requested) ? requested : 'accessories';
-const cfg = KINDS[key];
-const $ = id => document.getElementById(id);
-const status = (text, error) => { $('create-status').textContent = text; $('create-status').className = error ? 'error' : ''; };
-
-document.querySelectorAll('.create-side a').forEach(a => { if (a.dataset.kind === cfg.kind) a.setAttribute('aria-current', 'page'); });
-$('create-title').textContent = cfg.kind === 'pants' ? 'Create Pants' : `Create ${/^[AEIOU]/i.test(cfg.one) ? 'an' : 'a'} ${cfg.one}`;
-$('create-attach-row').hidden = cfg.kind !== 'accessory';
-$('create-template').hidden = cfg.kind !== 'shirt' && cfg.kind !== 'pants';
-$('create-name').maxLength = cfg.nameMax || 50;
-$('create-rules').textContent = cfg.rules;
-$('create-file-label').textContent = cfg.find;
-$('create-file').accept = cfg.accept;
-$('create-list-title').textContent = cfg.many;
-$('create-empty').textContent = `You haven't uploaded any ${cfg.many.toLowerCase()} yet.`;
-
-const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-
-function thumb(item) {
-  const box = el('div', {className: 'create-thumb'});
-  if (item.kind === 'face') box.append(el('img', {src: `/api/faces/${encodeURIComponent(item.id)}/image`, alt: '', loading: 'lazy'}));
-  else if (item.kind !== 'accessory') box.append(el('img', {src: `/api/create/items/${item.id}/file`, alt: '', loading: 'lazy'}));
-  else box.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 34c0-9 5-18 14-18s14 9 14 18z"/><path d="M5 34h38"/></svg>';
-  return box;
-}
-
-function row(item) {
-  const menu = el('div', {className: 'create-menu', hidden: true}, el('button', {type: 'button', textContent: 'Delete'}));
-  const gear = el('button', {type: 'button', textContent: '⚙ ▾', ariaLabel: `Options for ${item.name}`});
-  gear.onclick = () => { menu.hidden = !menu.hidden; };
-  menu.firstChild.onclick = async () => {
-    if (!confirm(`Delete "${item.name}"? This can't be undone.`)) return;
-    const r = await fetch(item.kind === 'face' ? `/api/create/faces/${encodeURIComponent(item.id)}` : `/api/create/items/${item.id}`, {method: 'DELETE'});
-    if (r.ok) { li.remove(); if (!$('create-list').children.length) $('create-empty').hidden = false; status(`Deleted ${item.name}.`); }
-    else status((await r.json().catch(() => ({}))).error || 'Could not delete. Try again.', true);
-  };
-  const li = el('li', {className: 'create-item'}, thumb(item),
-    el('div', {className: 'create-info'}, el('a', {href: '#', textContent: item.name, onclick: e => e.preventDefault()}), el('small', {textContent: `Created ${new Date(item.createdAt).toLocaleDateString('en-US')}${item.kind === 'accessory' ? ` · Attaches to ${item.attach}` : ''}`})),
-    el('div', {className: 'create-sales'}, el('div', {}, el('small', {textContent: 'Total Sales: '}), el('b', {textContent: item.totalSales})), el('div', {}, el('small', {textContent: 'Last 7 days: '}), el('b', {textContent: item.lastWeekSales}))),
-    el('div', {className: 'create-gear'}, gear, menu));
-  return li;
-}
-
-async function load() {
-  const r = await fetch(`/api/create/items?kind=${cfg.kind}`);
-  if (!r.ok) { status('Could not load your creations. Try again.', true); return; }
-  const {items} = await r.json();
-  $('create-list').replaceChildren(...items.map(row));
-  $('create-empty').hidden = items.length > 0;
-}
-
-$('create-upload').onclick = async () => {
-  const file = $('create-file').files[0], name = $('create-name').value.trim();
-  const extensions = cfg.accept.split(',');
-  if (!file) return status(`Choose a ${extensions.join(' or ')} file first.`, true);
-  if (!extensions.some(extension => file.name.toLowerCase().endsWith(extension))) return status(`The file must be a ${extensions.join(' or ')} file.`, true);
-  if (file.size > cfg.max) return status(`The file is too large. ${cfg.rules}`, true);
-  if (!name) return status('Enter a name.', true);
-  $('create-upload').disabled = true; status('Uploading…');
-  try {
-    const attach = cfg.kind === 'accessory' ? `&attach=${encodeURIComponent($('create-attach').value)}` : '';
-    const r = await fetch(`/api/create/items?kind=${cfg.kind}&name=${encodeURIComponent(name)}${attach}`, {method: 'POST', headers: {'Content-Type': cfg.type || file.type}, body: file});
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) return status(data.error || 'Could not upload. Try again.', true);
-    $('create-list').prepend(row(data.item)); $('create-empty').hidden = true;
-    $('create-file').value = ''; $('create-name').value = ''; status(`Uploaded ${data.item.name}.`);
-  } catch { status('Could not upload. Check your connection and try again.', true); }
-  finally { $('create-upload').disabled = false; }
+$('create-form').onsubmit=async event=>{
+ event.preventDefault();const file=$('create-file').files[0],name=$('create-name').value.trim(),fit=readFit();
+ if(!name)return status('Enter a name.',true);if(!editing&&(!file||!validFile))return status('Choose a valid file and wait for its preview.',true);if(cfg.kind==='accessory'&&!fit)return status('Check the fit values.',true);
+ $('create-upload').disabled=true;status(editing?'Saving…':'Uploading…');
+ try{const params=new URLSearchParams({kind:cfg.kind,name});if(cfg.kind==='accessory'){params.set('attach',$('create-attach').value);params.set('fit',JSON.stringify(fit));}
+ const response=await fetch(editing?`/api/create/items/${editing.id}`:`/api/create/items?${params}`,editing?{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,attach:$('create-attach').value,fit})}:{method:'POST',headers:{'Content-Type':cfg.type||file.type},body:file});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save.');items=[result.item,...items.filter(item=>item.id!==result.item.id)];cancelEdit();renderList();status('Saved '+result.item.name+'.');
+ }catch(error){status(error.message,true);}finally{$('create-upload').disabled=false;}
 };
-
-document.addEventListener('click', e => { if (!e.target.closest('.create-gear')) document.querySelectorAll('.create-menu').forEach(m => m.hidden = true); });
-load();
+try{const response=await fetch('/api/create/items?kind='+cfg.kind);if(!response.ok)throw Error('Could not load your creations.');items=(await response.json()).items||[];renderList();}catch(error){status(error.message,true);}

@@ -40,7 +40,7 @@ function postCard(post,original=false) {
   const content=element('div','post-content');
   const header=element('div','post-meta');header.append(element('span','',original?'Original post':'Reply'),time(post.createdAt));
   content.append(header,element('p','post-message',post.body));article.append(author,content);
-  paintAvatar(avatar,post.author.bodyColors,post.author.username,post.author.material);
+  paintAvatar(avatar,post.author.bodyColors,post.author.username,post.author.material,post.author.equippedItems||[],post.author.face);
   return article;
 }
 function topicRow(topic) {

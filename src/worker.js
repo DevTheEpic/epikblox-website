@@ -1,3 +1,5 @@
+import {handleCommunityGames} from './community-games.js';
+import {handleBotCleanup} from './bot-cleanup.js';
 import {validAlphaKey} from './alpha-key.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
@@ -630,6 +632,8 @@ const worker = {
       }
       if(/^\/admin(?:\/|\/index.html)?$/.test(path))return adminPage(await getSignedInUser(request,env));
       if(path==='/api/faces'||path==='/api/admin/faces'||/^\/api\/faces\/[a-z0-9-]{1,32}\/image$/.test(path))return await handleFaces(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/community-games'||path.startsWith('/api/community-games/')||path.startsWith('/games/community/'))return await handleCommunityGames(request,env,useDatabase);
+      if(path==='/api/admin/bot-cleanup')return await handleBotCleanup(request,env,await getSignedInUser(request,env),useDatabase);
       if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase);
 
       if (path === "/api/multiplayer-ticket") {
