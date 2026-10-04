@@ -1,6 +1,6 @@
-import {attachAccessories,prepareAccessories} from './accessories.js';
+import {attachAccessories,attachCreationAccessories,prepareAccessories} from './accessories.js';
 import {materialFor} from '/avatar-materials.js?v=1';
-import {shirtIdOf} from './creations.js';
+import {loadCreationInfos} from './creations.js';
 export const palette = {
   Yellow:'#f5cd30',
   Red:'#c4281c',
@@ -120,7 +120,7 @@ async function prepare() {
   light.position.set(-3,5,8);
   scene.add(light);
 
-  const {createAvatarSurfaces,setAvatarFace,setAvatarShirt} = await import('/avatar-surfaces.js?v=5');
+  const {createAvatarSurfaces,setAvatarFace,setAvatarClothing} = await import('/avatar-surfaces.js?v=6');
   const addAvatarSurfaces = await createAvatarSurfaces();
   addAvatarSurfaces(model,parts);
 
@@ -151,14 +151,15 @@ async function prepare() {
       await bustusOverride.apply(scene,parts,username,selection);
       if(equipped.length)await prepareAccessories();
       attachAccessories(model,parts,equipped);
+      await attachCreationAccessories(model,parts,equipped);
       await setAvatarFace(parts,face);
-      await setAvatarShirt(parts,shirtIdOf(equipped));
+      await setAvatarClothing(parts,await loadCreationInfos(equipped));
       let materials;
       if(catalog){
         materials=new Map(Object.values(parts).filter(p=>p.isMesh).map(p=>[p,p.material]));
         for(const part of materials.keys())part.material=grey;
         const box=new T.Box3().setFromObject(parts.head);
-        model.traverse(part=>{if(part.userData.accessoryId)box.union(new T.Box3().setFromObject(part));});
+        model.traverse(part=>{if(part.userData.accessoryId||part.userData.creationId)box.union(new T.Box3().setFromObject(part));});
         const center=box.getCenter(new T.Vector3());
         camera.position.copy(center).add(new T.Vector3(-6,2.4,12));camera.lookAt(center);camera.updateMatrixWorld(true);
         let half=0;

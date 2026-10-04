@@ -107,17 +107,20 @@ try {
       tab.onkeydown=event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(i+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;location.hash=tabs[next].dataset.tab;selectTab(tabs[next].dataset.tab,true);};
     }
     addEventListener('hashchange',()=>selectTab(location.hash.slice(1)));selectTab(location.hash.slice(1));
-    const statusLines=[document.getElementById('wardrobe-status'),document.getElementById('shirts-status')];
+    const statusLines=[document.getElementById('wardrobe-status'),document.getElementById('shirts-status'),document.getElementById('pants-status')];
     const wardrobeStatus={set textContent(text){for(const line of statusLines)line.textContent=text;}};
     async function loadWardrobe(){
       const response=await fetch('/api/catalog');if(!response.ok)throw Error('Accessories could not load.');const catalog=await response.json();
-      let shirts=[];
-      try{const found=await fetch('/api/catalog/creations');if(found.ok)shirts=(await found.json()).items||[];}catch{}
-      const owned=catalog.items.filter(i=>catalog.owned.includes(i.id));
-      const ownedShirts=shirts.filter(i=>catalog.owned.includes(i.id));
+      let creations=[];
+      try{const found=await fetch('/api/catalog/creations');if(found.ok)creations=(await found.json()).items||[];}catch{}
+      const mine=creations.filter(i=>catalog.owned.includes(i.id));
+      const owned=[...catalog.items.filter(i=>catalog.owned.includes(i.id)),...mine.filter(i=>i.kind==='accessory')];
+      const ownedShirts=mine.filter(i=>i.kind==='shirt'||i.kind==='tshirt');
+      const ownedPants=mine.filter(i=>i.kind==='pants');
       document.getElementById('accessories-empty').hidden=owned.length>0;
       document.getElementById('shirts-empty').hidden=ownedShirts.length>0;
-      function render(){for(const [id,list] of [['owned-accessories',owned],['owned-shirts',ownedShirts]])document.getElementById(id).replaceChildren(...list.map(item=>{
+      document.getElementById('pants-empty').hidden=ownedPants.length>0;
+      function render(){for(const [id,list] of [['owned-accessories',owned],['owned-shirts',ownedShirts],['owned-pants',ownedPants]])document.getElementById(id).replaceChildren(...list.map(item=>{
         const card=document.createElement('article');card.className='accessory-card';const image=new Image(240,240);image.alt=item.name;
         const title=document.createElement('h3');title.textContent=item.name;const button=document.createElement('button');button.type='button';
         button.textContent=equipped.includes(item.id)?'Remove':'Equip';button.setAttribute('aria-pressed',String(equipped.includes(item.id)));button.setAttribute('aria-label',button.textContent+' '+item.name);
@@ -125,7 +128,7 @@ try {
           const response=await fetch('/api/avatar/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:item.id,equipped:!equipped.includes(item.id)})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save.');
           equipped=result.equipped;render();paintAvatar(avatar,colors,user.username,selectedMaterial,equipped,selectedFace);wardrobeStatus.textContent='Saved!';
         }catch(error){button.disabled=false;wardrobeStatus.textContent=error.message;}};
-        card.append(image,title,button);if(item.kind==='tshirt')image.src='/api/catalog/creations/'+item.id+'/image';else paintCatalogAccessory(image,item.id);return card;
+        card.append(image,title,button);if(['tshirt','shirt','pants'].includes(item.kind))image.src='/api/catalog/creations/'+item.id+'/image';else paintCatalogAccessory(image,item.id);return card;
       }));}render();
     }
     loadWardrobe().catch(error=>{wardrobeStatus.textContent=error.message;});

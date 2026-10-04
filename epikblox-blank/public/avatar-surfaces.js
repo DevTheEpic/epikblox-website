@@ -4,6 +4,10 @@ import {isCreationId,creationImageUrl} from './creations.js';
 
 let textureTask;
 const layouts = new WeakMap();
+const rect = (x,y,w,h) => new T.Vector4(x,y,w,h);
+const TORSO_RECTS = [rect(231,74,128,128),rect(427,74,128,128),rect(165,74,64,128),rect(361,74,64,128),rect(231,8,128,64),rect(231,204,128,64)];
+const limbRects = (x,topX) => [rect(x+66,355,64,128),rect(x+198,355,64,128),rect(x,355,64,128),rect(x+132,355,64,128),rect(topX,289,64,64),rect(topX,483,64,64)];
+const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('right') ? limbRects(19,217) : limbRects(308,308);
 
 async function loadTextures() {
   const loader = new T.TextureLoader();
@@ -70,7 +74,10 @@ function decorate(material,layout) {
       epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
       epikFace:{value:layout.face||textures.face},epikLogo:{value:textures.logo},
       epikShirt:{value:layout.shirt||textures.logo},epikShirtOn:{value:layout.shirt?1:0},
-      epikBodyKind:{value:name==='head'?1:name==='torso'?2:0},
+      epikTop:{value:layout.top||textures.logo},epikTopOn:{value:layout.top?1:0},
+      epikBottom:{value:layout.bottom||textures.logo},epikBottomOn:{value:layout.bottom?1:0},
+      epikRects:{value:layout.rects},
+      epikBodyKind:{value:name==='head'?1:name==='torso'?2:name.endsWith('arm')?3:name.endsWith('leg')?4:0},
       epikLogoSize:{value:new T.Vector2(logoWidth/size.x,logoHeight/size.y)}
     });
     layout.shader=shader;
@@ -89,8 +96,31 @@ uniform sampler2D epikShirt;
 uniform float epikShirtOn;
 uniform float epikBodyKind;
 uniform vec2 epikLogoSize;
+uniform sampler2D epikTop;
+uniform sampler2D epikBottom;
+uniform float epikTopOn;
+uniform float epikBottomOn;
+uniform vec4 epikRects[6];
 varying vec3 vEpikBodyPosition;
 varying vec3 vEpikBodyNormal;
+vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  int face = 0;
+  vec2 uv = vec2(p.x + 0.5, p.y + 0.5);
+  if (a.z >= a.x && a.z >= a.y) {
+    if (n.z < 0.0) { face = 1; uv.x = 0.5 - p.x; }
+  } else if (a.x >= a.y) {
+    if (n.x < 0.0) { face = 2; uv.x = p.z + 0.5; }
+    else { face = 3; uv.x = 0.5 - p.z; }
+  } else if (n.y > 0.0) {
+    face = 4; uv.y = 0.5 - p.z;
+  } else {
+    face = 5; uv.y = p.z + 0.5;
+  }
+  vec4 r = epikRects[face];
+  uv = clamp(uv, 0.003, 0.997);
+  return texture2D(tex, vec2((r.x + uv.x * r.z) / 585.0, 1.0 - (r.y + (1.0 - uv.y) * r.w) / 559.0));
+}
 `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 vec3 ep = vEpikBodyPosition;
 vec3 en = normalize(vEpikBodyNormal);
@@ -102,17 +132,25 @@ if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
   if (epikBodyKind == 2.0) suv.x *= 2.0;
   if (drawSurface) diffuseColor.rgb *= 2.0 * (en.y > 0.0 ? texture2D(epikStud,suv).rgb : texture2D(epikInlet,suv).rgb);
 }
+if (epikBottomOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 4.0)) {
+  vec4 pants = epikCloth(epikBottom, ep, en);
+  diffuseColor.rgb = mix(diffuseColor.rgb, pants.rgb, pants.a);
+}
+if (epikTopOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 3.0)) {
+  vec4 top = epikCloth(epikTop, ep, en);
+  diffuseColor.rgb = mix(diffuseColor.rgb, top.rgb, top.a);
+}
 if (en.z > 0.5 && ep.z > 0.25) {
   vec2 fuv = ep.xy / vec2(0.45,0.9) + 0.5;
   vec2 luv = (ep.xy - vec2(0.42-epikLogoSize.x,0.4-epikLogoSize.y)) / epikLogoSize;
   vec4 ink = vec4(0.0);
   if (epikBodyKind == 1.0 && all(greaterThanEqual(fuv,vec2(0.0))) && all(lessThanEqual(fuv,vec2(1.0)))) ink = texture2D(epikFace,fuv);
-  if (epikBodyKind == 2.0 && all(greaterThanEqual(luv,vec2(0.0))) && all(lessThanEqual(luv,vec2(1.0)))) ink = texture2D(epikLogo,luv);
+  if (epikBodyKind == 2.0 && epikTopOn < 0.5 && all(greaterThanEqual(luv,vec2(0.0))) && all(lessThanEqual(luv,vec2(1.0)))) ink = texture2D(epikLogo,luv);
   if (epikBodyKind == 2.0 && epikShirtOn > 0.5) ink = texture2D(epikShirt,ep.xy+0.5);
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-3';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-4';
   material.needsUpdate = true;
   return material;
 }
@@ -136,7 +174,7 @@ export async function createAvatarSurfaces() {
       if (!part || layouts.has(part)) continue;
       const {geometry,size} = prepareAvatarGeometry(part);
       part.geometry = geometry;geometries.push(geometry);
-      const layout = {name,size,textures};layouts.set(part,layout);
+      const layout = {name,size,textures,rects:clothRects(name)};layouts.set(part,layout);
       decorate(part.material,layout);
     }
   };
@@ -169,28 +207,39 @@ export async function setAvatarFace(parts,face){
   if(texture&&layout.requested===face)apply(texture);
 }
 
-const customShirts=new Map();
+const customClothing=new Map();
 
-function customShirt(id){
-  if(!customShirts.has(id)){
-    customShirts.set(id,new T.TextureLoader().loadAsync(creationImageUrl(id)).then(texture=>{
+function clothingTexture(id){
+  if(!customClothing.has(id)){
+    customClothing.set(id,new T.TextureLoader().loadAsync(creationImageUrl(id)).then(texture=>{
       texture.colorSpace=T.SRGBColorSpace;
       texture.anisotropy=4;
       return texture;
     }).catch(()=>null));
   }
-  return customShirts.get(id);
+  return customClothing.get(id);
 }
 
-export async function setAvatarShirt(parts,id){
-  const layout=layouts.get(parts.torso);if(!layout)return;
-  const apply=texture=>{
-    layout.shirt=texture||null;
-    const uniforms=layout.shader?.uniforms;
-    if(uniforms?.epikShirt){uniforms.epikShirt.value=texture||layout.textures.logo;uniforms.epikShirtOn.value=texture?1:0;}
-  };
-  layout.shirtRequested=id||null;
-  if(!isCreationId(id)){apply(null);return;}
-  const texture=await customShirt(id);
-  if(layout.shirtRequested===id)apply(texture);
+function wearClothing(layout,tee,top,bottom){
+  layout.shirt=tee||null;
+  layout.top=top||null;
+  layout.bottom=bottom||null;
+  const uniforms=layout.shader?.uniforms;
+  if(!uniforms?.epikShirt)return;
+  uniforms.epikShirt.value=tee||layout.textures.logo;
+  uniforms.epikShirtOn.value=tee?1:0;
+  uniforms.epikTop.value=top||layout.textures.logo;
+  uniforms.epikTopOn.value=top?1:0;
+  uniforms.epikBottom.value=bottom||layout.textures.logo;
+  uniforms.epikBottomOn.value=bottom?1:0;
+}
+
+export async function setAvatarClothing(parts,infos=[]){
+  const wanted={tshirt:null,shirt:null,pants:null};
+  for(const info of infos)if(info&&Object.hasOwn(wanted,info.kind)&&isCreationId(info.id))wanted[info.kind]=info.id;
+  const key=JSON.stringify(wanted);
+  const layoutsToDress=['torso','leftarm','rightarm','leftleg','rightleg'].map(name=>layouts.get(parts[name])).filter(Boolean);
+  for(const layout of layoutsToDress)layout.clothingKey=key;
+  const [tee,top,bottom]=await Promise.all([wanted.tshirt,wanted.shirt,wanted.pants].map(id=>id?clothingTexture(id):null));
+  for(const layout of layoutsToDress)if(layout.clothingKey===key)wearClothing(layout,tee,top,bottom);
 }

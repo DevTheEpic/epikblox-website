@@ -25,9 +25,9 @@ import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=16';
 import {addClassicTerrain} from './terrain-view.js';
-import {createAvatarSurfaces,setAvatarFace,setAvatarShirt} from './avatar-surfaces.js?v=5';
-import {shirtIdOf} from './creations.js';
-import {prepareAccessories,attachAccessories} from './accessories.js';
+import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=6';
+import {loadCreationInfos} from './creations.js';
+import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
@@ -322,8 +322,9 @@ async function main() {
 
     addAvatarSurfaces(model, parts, ownedGeometry, ownedMaterials);
     setAvatarFace(parts,profile.face);
-    setAvatarShirt(parts,shirtIdOf(profile.equippedItems));
+    loadCreationInfos(profile.equippedItems).then(infos=>setAvatarClothing(parts,infos)).catch(error=>console.warn(error.message));
     attachAccessories(model,parts,profile.equippedItems);
+    attachCreationAccessories(model,parts,profile.equippedItems).catch(error=>console.warn(error.message));
     bustusOverride.apply(root,parts,profile.name,profile.material).catch(error=>console.warn(error.message));
     const mixer=new T.AnimationMixer(model);
 

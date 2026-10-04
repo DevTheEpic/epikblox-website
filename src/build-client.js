@@ -9,9 +9,9 @@ import {attachRightDragCamera} from '../epikblox-blank/public/right-drag-camera.
 import {attachCameraZoom} from '../epikblox-blank/public/camera-zoom.js';
 import {isFirstPerson} from '../epikblox-blank/public/first-person.js';
 import {createFirstPersonToolView} from '../epikblox-blank/public/first-person-tools.js';
-import {createAvatarSurfaces,setAvatarFace,setAvatarShirt} from '../epikblox-blank/public/avatar-surfaces.js';
-import {shirtIdOf} from '../epikblox-blank/public/creations.js';
-import {prepareAccessories,attachAccessories} from '../epikblox-blank/public/accessories.js';
+import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from '../epikblox-blank/public/avatar-surfaces.js';
+import {loadCreationInfos} from '../epikblox-blank/public/creations.js';
+import {prepareAccessories,attachAccessories,attachCreationAccessories} from '../epikblox-blank/public/accessories.js';
 import {createBustusOverride} from '../epikblox-blank/public/bustus-override.js';
 import {cleanBuildWorld,MAX_PARTS,snap} from './build-model.js';
 import {partGeometry,resizeFace} from './build-geometry.js';
@@ -60,8 +60,9 @@ export async function startBuild(game,user,api) {
   }
   const actor={root,model,parts,tool:null,dead:false};
   await Promise.allSettled([
-    createAvatarSurfaces().then(add=>{add(model,parts,[],[]);return Promise.all([setAvatarFace(parts,user.data?.face),setAvatarShirt(parts,shirtIdOf(user.data?.equippedItems))]);}),
+    createAvatarSurfaces().then(add=>{add(model,parts,[],[]);return Promise.all([setAvatarFace(parts,user.data?.face),loadCreationInfos(user.data?.equippedItems).then(infos=>setAvatarClothing(parts,infos))]);}),
     prepareAccessories().then(()=>attachAccessories(model,parts,user.data?.equippedItems)),
+    attachCreationAccessories(model,parts,user.data?.equippedItems),
     createBustusOverride().then(override=>override.apply(root,parts,user.username,user.data?.avatarMaterial)),
     ...Object.entries({build:'/assets/2008/bass.wav',copy:'/build/assets/electronicpingshort.wav',delete:'/build/assets/hit.wav',equip:'/build/assets/switch.wav'}).map(async([name,url])=>{const response=await fetch(url);if(response.ok)sounds[name]=await listener.context.decodeAudioData(await response.arrayBuffer());})
   ]);

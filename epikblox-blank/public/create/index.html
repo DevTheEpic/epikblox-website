@@ -13,6 +13,8 @@
       <nav class="create-side" aria-label="Creation types">
         <a href="/create?c=accessories" data-kind="accessory">Accessories</a>
         <a href="/create?c=tshirts" data-kind="tshirt">T-Shirts</a>
+        <a href="/create?c=shirts" data-kind="shirt">Shirts</a>
+        <a href="/create?c=pants" data-kind="pants">Pants</a>
       </nav>
       <section class="create-main">
         <h1 id="create-title"></h1>
@@ -21,6 +23,7 @@
           <label for="create-file" id="create-file-label"></label>
           <input id="create-file" type="file">
           <div class="create-row"><label for="create-name">Name:</label><input id="create-name" type="text" maxlength="50" autocomplete="off"></div>
+          <div class="create-row" id="create-attach-row"><label for="create-attach">Attach to:</label><select id="create-attach"><option value="body">Body (positioned around the avatar)</option><option value="head">Head (fitted to the head)</option></select></div>
           <button id="create-upload" type="button">Upload</button>
           <p id="create-status" role="status"></p>
         </div>

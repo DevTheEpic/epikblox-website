@@ -20,7 +20,7 @@ import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
 import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
 import {cleanFace} from '../epikblox-blank/public/faces.js';
-import {shirtIdOf} from '../epikblox-blank/public/creations.js';
+import {creationIdsOf} from '../epikblox-blank/public/creations.js';
 
 const secret=process.env.MULTIPLAYER_SECRET;
 const origin=new URL(process.env.WEBSITE_ORIGIN||
@@ -120,7 +120,7 @@ function verify(token,requirePortable=false) {
     gameId:data.gameId||'crossroads',
     name:data.name,
     material:materialFor(data.name,data.material),
-    equippedItems:[...CATALOG_ITEMS.filter(item=>Array.isArray(data.equippedItems)&&data.equippedItems.includes(item.id)).map(item=>item.id),...[shirtIdOf(data.equippedItems)].filter(Boolean)],
+    equippedItems:[...CATALOG_ITEMS.filter(item=>Array.isArray(data.equippedItems)&&data.equippedItems.includes(item.id)).map(item=>item.id),...creationIdsOf(data.equippedItems)],
     face:cleanFace(data.face),
     colors
   };

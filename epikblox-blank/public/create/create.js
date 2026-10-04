@@ -1,14 +1,18 @@
 const KINDS = {
   accessories: {kind: 'accessory', one: 'Accessory', many: 'Accessories', accept: '.glb', type: 'model/gltf-binary', find: 'Find your .glb model file:', rules: 'Accessory models must be .glb files smaller than 2 MB.', max: 2 * 1024 * 1024},
-  tshirts: {kind: 'tshirt', one: 'T-Shirt', many: 'T-Shirts', accept: '.png', type: 'image/png', find: 'Find your .png image file:', rules: 'T-Shirt images must be PNG files up to 1024 by 1024 pixels and smaller than 512 KB.', max: 512 * 1024}
+  tshirts: {kind: 'tshirt', one: 'T-Shirt', many: 'T-Shirts', accept: '.png', type: 'image/png', find: 'Find your .png image file:', rules: 'T-Shirt images must be PNG files up to 1024 by 1024 pixels and smaller than 512 KB.', max: 512 * 1024},
+  shirts: {kind: 'shirt', one: 'Shirt', many: 'Shirts', accept: '.png', type: 'image/png', find: 'Find your .png template file:', rules: 'Shirt images must use the 585 by 559 classic clothing template, saved as a PNG up to 1024 by 1024 pixels and smaller than 512 KB.', max: 512 * 1024},
+  pants: {kind: 'pants', one: 'Pants', many: 'Pants', accept: '.png', type: 'image/png', find: 'Find your .png template file:', rules: 'Pants images must use the 585 by 559 classic clothing template, saved as a PNG up to 1024 by 1024 pixels and smaller than 512 KB.', max: 512 * 1024}
 };
-const key = new URLSearchParams(location.search).get('c') === 'tshirts' ? 'tshirts' : 'accessories';
+const requested = new URLSearchParams(location.search).get('c');
+const key = Object.hasOwn(KINDS, requested) ? requested : 'accessories';
 const cfg = KINDS[key];
 const $ = id => document.getElementById(id);
 const status = (text, error) => { $('create-status').textContent = text; $('create-status').className = error ? 'error' : ''; };
 
 document.querySelectorAll('.create-side a').forEach(a => { if (a.dataset.kind === cfg.kind) a.setAttribute('aria-current', 'page'); });
-$('create-title').textContent = `Create ${/^[AEIOU]/i.test(cfg.one) ? 'an' : 'a'} ${cfg.one}`;
+$('create-title').textContent = cfg.kind === 'pants' ? 'Create Pants' : `Create ${/^[AEIOU]/i.test(cfg.one) ? 'an' : 'a'} ${cfg.one}`;
+$('create-attach-row').hidden = cfg.kind !== 'accessory';
 $('create-rules').textContent = cfg.rules;
 $('create-file-label').textContent = cfg.find;
 $('create-file').accept = cfg.accept;
@@ -19,7 +23,7 @@ const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.crea
 
 function thumb(item) {
   const box = el('div', {className: 'create-thumb'});
-  if (item.kind === 'tshirt') box.append(el('img', {src: `/api/create/items/${item.id}/file`, alt: '', loading: 'lazy'}));
+  if (item.kind !== 'accessory') box.append(el('img', {src: `/api/create/items/${item.id}/file`, alt: '', loading: 'lazy'}));
   else box.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 34c0-9 5-18 14-18s14 9 14 18z"/><path d="M5 34h38"/></svg>';
   return box;
 }
@@ -35,7 +39,7 @@ function row(item) {
     else status((await r.json().catch(() => ({}))).error || 'Could not delete. Try again.', true);
   };
   const li = el('li', {className: 'create-item'}, thumb(item),
-    el('div', {className: 'create-info'}, el('a', {href: '#', textContent: item.name, onclick: e => e.preventDefault()}), el('small', {textContent: `Created ${new Date(item.createdAt).toLocaleDateString('en-US')}`})),
+    el('div', {className: 'create-info'}, el('a', {href: '#', textContent: item.name, onclick: e => e.preventDefault()}), el('small', {textContent: `Created ${new Date(item.createdAt).toLocaleDateString('en-US')}${item.kind === 'accessory' ? ` · Attaches to ${item.attach}` : ''}`})),
     el('div', {className: 'create-sales'}, el('div', {}, el('small', {textContent: 'Total Sales: '}), el('b', {textContent: item.totalSales})), el('div', {}, el('small', {textContent: 'Last 7 days: '}), el('b', {textContent: item.lastWeekSales}))),
     el('div', {className: 'create-gear'}, gear, menu));
   return li;
@@ -57,7 +61,8 @@ $('create-upload').onclick = async () => {
   if (!name) return status('Enter a name.', true);
   $('create-upload').disabled = true; status('Uploading…');
   try {
-    const r = await fetch(`/api/create/items?kind=${cfg.kind}&name=${encodeURIComponent(name)}`, {method: 'POST', headers: {'Content-Type': cfg.type}, body: file});
+    const attach = cfg.kind === 'accessory' ? `&attach=${encodeURIComponent($('create-attach').value)}` : '';
+    const r = await fetch(`/api/create/items?kind=${cfg.kind}&name=${encodeURIComponent(name)}${attach}`, {method: 'POST', headers: {'Content-Type': cfg.type}, body: file});
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return status(data.error || 'Could not upload. Try again.', true);
     $('create-list').prepend(row(data.item)); $('create-empty').hidden = true;

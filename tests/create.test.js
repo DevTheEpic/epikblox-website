@@ -24,7 +24,8 @@ test('everyone else gets a 404 on the page and API', async () => {
 test('uploads need same-origin, valid kind, name and content type', async () => {
   const bad = new Request(`${origin}/api/create/items?kind=tshirt&name=x`, {method: 'POST', headers: {Origin: 'https://evil.example', 'Content-Type': 'image/png'}, body: png(8, 8)});
   assert.equal((await handleCreate(bad, {}, as('Bob'), noDB)).status, 403);
-  assert.equal((await handleCreate(post('shirt', png(8, 8), 'image/png'), {}, as('Bob'), noDB)).status, 400);
+  assert.equal((await handleCreate(post('hat', png(8, 8), 'image/png'), {}, as('Bob'), noDB)).status, 400);
+  assert.equal((await handleCreate(new Request(`${origin}/api/create/items?kind=accessory&name=x&attach=feet`, {method: 'POST', headers: {Origin: origin, 'Content-Type': 'model/gltf-binary'}, body: glb()}), {}, as('Bob'), noDB)).status, 400);
   assert.equal((await handleCreate(post('tshirt', png(8, 8), 'image/png', '<b>'), {}, as('Bob'), noDB)).status, 400);
   assert.equal((await handleCreate(post('tshirt', png(8, 8), 'text/html'), {}, as('Bob'), noDB)).status, 415);
 });
@@ -43,10 +44,10 @@ test('a valid upload is stored under the signed-in creator only', async () => {
   assert.equal(saved.ownerId, 'u1'); assert.equal(saved.kind, 'accessory'); assert.equal(saved.name, 'Cool Hat');
 });
 
-test('t-shirts are listed publicly without the image data and with the creator', async () => {
+test('creations are listed publicly without the file data and with the creator', async () => {
   const found = [{_id: 'a1', name: 'Pumpkin Tee', kind: 'tshirt', createdAt: new Date(), ownerId: 'u1', ownerName: 'Gnarpy'}];
   const db = {collection: name => name === 'creations'
-    ? {find: (q, o) => { assert.equal(q.kind, 'tshirt'); assert.equal(o.projection.data, 0); return {sort: () => ({limit: () => ({toArray: async () => found})})}; }}
+    ? {find: (q, o) => { assert.deepEqual([...q.kind.$in].sort(), ['accessory', 'pants', 'shirt', 'tshirt']); assert.equal(o.projection.data, 0); return {sort: () => ({limit: () => ({toArray: async () => found})})}; }}
     : {find: () => ({toArray: async () => [{_id: 'u1', playerId: 7}]})}};
   const response = await handleCreations(new Request(origin + '/api/catalog/creations'), {}, (env, fn) => fn(db));
   const body = await response.json();
@@ -54,12 +55,60 @@ test('t-shirts are listed publicly without the image data and with the creator',
   assert.deepEqual(body.items[0].creator, {name: 'Gnarpy', id: 7});
   assert.equal(body.items[0].data, undefined);
 });
-test('public image route only serves t-shirts and rejects other methods', async () => {
+test('public image route only serves clothing and rejects other methods', async () => {
   let query;
   const db = {collection: () => ({findOne: async q => { query = q; return null; }})};
   const missing = await handleCreations(new Request(origin + '/api/catalog/creations/' + crypto.randomUUID() + '/image'), {}, (env, fn) => fn(db));
   assert.equal(missing.status, 404);
-  assert.equal(query.kind, 'tshirt');
+  assert.deepEqual([...query.kind.$in].sort(), ['pants', 'shirt', 'tshirt']);
   const post = await handleCreations(new Request(origin + '/api/catalog/creations', {method: 'POST'}), {}, noDB);
   assert.equal(post.status, 405);
+});
+
+test('shirts and pants accept template PNGs and are stored with their own kind', async () => {
+  for (const kind of ['shirt', 'pants']) {
+    let saved;
+    const db = {collection: () => ({countDocuments: async () => 0, insertOne: async d => { saved = d; }})};
+    const response = await handleCreate(post(kind, png(585, 559), 'image/png', 'Plain ' + kind), {}, as('Gnarpy'), (env, fn) => fn(db));
+    assert.equal(response.status, 201);
+    assert.equal(saved.kind, kind);
+    assert.equal(saved.type, 'image/png');
+    assert.equal(saved.attach, undefined);
+    assert.equal((await response.json()).item.kind, kind);
+  }
+  assert.equal((await handleCreate(post('shirt', png(2000, 2000), 'image/png'), {}, as('Gnarpy'), noDB)).status, 400);
+  assert.equal((await handleCreate(post('pants', glb(), 'model/gltf-binary'), {}, as('Gnarpy'), noDB)).status, 415);
+});
+
+test('accessories remember where they attach and default to the body', async () => {
+  const saves = [];
+  const db = {collection: () => ({countDocuments: async () => 0, insertOne: async d => { saves.push(d); }})};
+  const upload = attach => new Request(`${origin}/api/create/items?kind=accessory&name=Fur${attach ? '&attach=' + attach : ''}`, {method: 'POST', headers: {Origin: origin, 'Content-Type': 'model/gltf-binary'}, body: glb()});
+  for (const attach of [null, 'head', 'body']) assert.equal((await handleCreate(upload(attach), {}, as('Gnarpy'), (env, fn) => fn(db))).status, 201);
+  assert.deepEqual(saves.map(s => s.attach), ['body', 'head', 'body']);
+});
+
+test('uploaded accessories are served as models and described publicly', async () => {
+  const id = crypto.randomUUID();
+  const bytes = glb();
+  const stored = {_id: id, name: 'Tail', kind: 'accessory', attach: 'head', type: 'model/gltf-binary', data: btoa(String.fromCharCode(...bytes))};
+  let query;
+  const db = {collection: () => ({findOne: async (q, o) => { query = q; return o.projection.data === 1 ? stored : {...stored, data: undefined}; }})};
+  const model = await handleCreations(new Request(`${origin}/api/catalog/creations/${id}/model`), {}, (env, fn) => fn(db));
+  assert.equal(model.status, 200);
+  assert.equal(query.kind, 'accessory');
+  assert.equal(model.headers.get('Content-Type'), 'model/gltf-binary');
+  assert.deepEqual(new Uint8Array(await model.arrayBuffer()), bytes);
+  const info = await handleCreations(new Request(`${origin}/api/catalog/creations/${id}`), {}, (env, fn) => fn(db));
+  assert.deepEqual(await info.json(), {id, name: 'Tail', kind: 'accessory', attach: 'head'});
+});
+
+test('the public list can be filtered by kind and rejects unknown kinds', async () => {
+  let query;
+  const db = {collection: name => name === 'creations'
+    ? {find: q => { query = q; return {sort: () => ({limit: () => ({toArray: async () => []})})}; }}
+    : {find: () => ({toArray: async () => []})}};
+  assert.equal((await handleCreations(new Request(origin + '/api/catalog/creations?kind=pants'), {}, (env, fn) => fn(db))).status, 200);
+  assert.equal(query.kind, 'pants');
+  assert.equal((await handleCreations(new Request(origin + '/api/catalog/creations?kind=hat'), {}, noDB)).status, 400);
 });

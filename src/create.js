@@ -1,9 +1,14 @@
 import {canCreate} from '../epikblox-blank/public/creators.js';
+import {CREATION_KINDS, CLOTHING_KINDS, ATTACH_MODES} from '../epikblox-blank/public/creations.js';
 
+const IMAGE = {max: 512 * 1024, types: ['image/png']};
 const KINDS = {
   accessory: {max: 2 * 1024 * 1024, types: ['model/gltf-binary', 'application/octet-stream'], label: 'Accessories'},
-  tshirt: {max: 512 * 1024, types: ['image/png'], label: 'T-Shirts'}
+  tshirt: {...IMAGE, label: 'T-Shirts'},
+  shirt: {...IMAGE, label: 'Shirts'},
+  pants: {...IMAGE, label: 'Pants'}
 };
+const KIND_ERROR = 'Choose Accessories, T-Shirts, Shirts or Pants.';
 const MAX_ITEMS = 50;
 const MAX_SIDE = 1024;
 const PAGE_FILES = new Set(['/create/', '/create/index.html', '/create/create.css', '/create/create.js']);
@@ -17,6 +22,13 @@ const encode = bytes => {
   return btoa(text);
 };
 const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const publicItem = item => ({
+  id: item._id,
+  name: item.name,
+  kind: item.kind,
+  createdAt: item.createdAt,
+  ...(item.kind === 'accessory' ? {attach: ATTACH_MODES.includes(item.attach) ? item.attach : 'body'} : {})
+});
 
 export function checkFile(kind, bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -63,18 +75,20 @@ export async function handleCreate(request, env, getUser, useDatabase) {
 
   if (path === '/api/create/items' && method === 'GET') {
     const kind = url.searchParams.get('kind');
-    if (!KINDS[kind]) return reply({error: 'Choose Accessories or T-Shirts.'}, 400);
+    if (!KINDS[kind]) return reply({error: KIND_ERROR}, 400);
     return useDatabase(env, async db => {
       const items = await db.collection('creations').find({ownerId: user._id, kind}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
-      return reply({items: items.map(i => ({id: i._id, name: i.name, kind: i.kind, createdAt: i.createdAt, totalSales: 0, lastWeekSales: 0}))});
+      return reply({items: items.map(i => ({...publicItem(i), totalSales: 0, lastWeekSales: 0}))});
     });
   }
 
   if (path === '/api/create/items' && method === 'POST') {
     const kind = url.searchParams.get('kind'), spec = KINDS[kind];
-    if (!spec) return reply({error: 'Choose Accessories or T-Shirts.'}, 400);
+    if (!spec) return reply({error: KIND_ERROR}, 400);
     const name = (url.searchParams.get('name') || '').trim();
     if (!/^[A-Za-z0-9 _.'-]{1,50}$/.test(name)) return reply({error: 'Enter a name of 1 to 50 letters, numbers, spaces or . _ - \'.'}, 400);
+    const attach = url.searchParams.get('attach') || 'body';
+    if (kind === 'accessory' && !ATTACH_MODES.includes(attach)) return reply({error: 'Choose Head or Body.'}, 400);
     const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
     if (!spec.types.includes(type)) return reply({error: kind === 'accessory' ? 'Upload a .glb model file.' : 'Upload a PNG image.'}, 415);
     if (Number(request.headers.get('Content-Length') || 0) > spec.max) return reply({error: `The file must be ${spec.max / 1024 / 1024 >= 1 ? spec.max / 1024 / 1024 + ' MB' : spec.max / 1024 + ' KB'} or smaller.`}, 413);
@@ -86,8 +100,10 @@ export async function handleCreate(request, env, getUser, useDatabase) {
       const items = db.collection('creations');
       if (await items.countDocuments({ownerId: user._id}) >= MAX_ITEMS) return reply({error: `You can keep up to ${MAX_ITEMS} creations. Delete one first.`}, 409);
       const id = crypto.randomUUID(), createdAt = new Date();
-      await items.insertOne({_id: id, ownerId: user._id, ownerName: user.username, kind, name, type: kind === 'tshirt' ? 'image/png' : 'model/gltf-binary', size: bytes.length, data: encode(bytes), createdAt});
-      return reply({saved: true, item: {id, name, kind, createdAt, totalSales: 0, lastWeekSales: 0}}, 201);
+      const record = {_id: id, ownerId: user._id, ownerName: user.username, kind, name, type: kind === 'accessory' ? 'model/gltf-binary' : 'image/png', size: bytes.length, data: encode(bytes), createdAt};
+      if (kind === 'accessory') record.attach = attach;
+      await items.insertOne(record);
+      return reply({saved: true, item: {...publicItem(record), totalSales: 0, lastWeekSales: 0}}, 201);
     });
   }
 
@@ -102,21 +118,27 @@ export async function handleCreate(request, env, getUser, useDatabase) {
 }
 
 export async function handleCreations(request, env, useDatabase) {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url), path = url.pathname;
   if (!['GET', 'HEAD'].includes(request.method)) return reply({error: 'Use GET.'}, 405);
-  const image = /^\/api\/catalog\/creations\/([a-f0-9-]{36})\/image$/.exec(path);
-  if (image) {
+  const single = /^\/api\/catalog\/creations\/([a-f0-9-]{36})(?:\/(image|model))?$/.exec(path);
+  if (single) {
+    const [, id, part] = single;
+    const query = part === 'image' ? {_id: id, kind: {$in: CLOTHING_KINDS}} : part === 'model' ? {_id: id, kind: 'accessory'} : {_id: id};
     return useDatabase(env, async db => {
-      const item = await db.collection('creations').findOne({_id: image[1], kind: 'tshirt'}, {projection: {data: 1, type: 1}});
+      const item = await db.collection('creations').findOne(query, {projection: part ? {data: 1, type: 1} : {data: 0}});
       if (!item) return reply({error: 'Not found.'}, 404);
+      if (!part) return Response.json(publicItem(item), {headers: {'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff'}});
       return new Response(request.method === 'HEAD' ? null : decode(item.data), {headers: {'Content-Type': item.type, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff'}});
     });
   }
+  if (path !== '/api/catalog/creations') return reply({error: 'Not found.'}, 404);
+  const kind = url.searchParams.get('kind');
+  if (kind && !CREATION_KINDS.includes(kind)) return reply({error: KIND_ERROR}, 400);
   return useDatabase(env, async db => {
-    const found = await db.collection('creations').find({kind: 'tshirt'}, {projection: {data: 0}}).sort({createdAt: -1}).limit(200).toArray();
+    const found = await db.collection('creations').find({kind: kind || {$in: CREATION_KINDS}}, {projection: {data: 0}}).sort({createdAt: -1}).limit(200).toArray();
     const ids = [...new Set(found.map(item => item.ownerId))];
     const owners = ids.length ? await db.collection('users').find({_id: {$in: ids}}, {projection: {playerId: 1}}).toArray() : [];
     const playerIds = new Map(owners.map(owner => [String(owner._id), owner.playerId]));
-    return reply({items: found.map(item => ({id: item._id, name: item.name, kind: item.kind, createdAt: item.createdAt, creator: {name: item.ownerName, id: playerIds.get(String(item.ownerId)) ?? null}}))});
+    return reply({items: found.map(item => ({...publicItem(item), creator: {name: item.ownerName, id: playerIds.get(String(item.ownerId)) ?? null}}))});
   });
 }
