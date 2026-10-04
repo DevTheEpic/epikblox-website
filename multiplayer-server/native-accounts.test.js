@@ -141,7 +141,7 @@ async function portable(app, path, { method = 'GET', body, token, headers = {}, 
 async function signup(app, username = 'NativeTester') {
   const result = await portable(app, '/signup', {
     method: 'POST', contentType: 'application/x-www-form-urlencoded',
-    body: new URLSearchParams({ characterName: username, password: PASSWORD, alphaKey: 'EpikBloxOnTop!' }).toString()
+    body: new URLSearchParams({ characterName: username, password: PASSWORD, alphaKey: 'EpikBloxOnTop2026' }).toString()
   });
   assert.equal(result.status, 303);
   assert.equal(result.envelope.headers.Location, '/');
