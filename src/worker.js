@@ -15,7 +15,7 @@ import { handlePortableRequest } from "./portable-api.js";
 import { handlePortableBridge } from "./portable-bridge.js";
 
 const DATABASE_NAME = "epikblox";
-const ALPHA_KEY = "ThisKeyIsSoEpik26";
+const ALPHA_KEY = "EpikBloxOnTop!";
 const SESSION_COOKIE = "__Host-epikblox_session";
 const SESSION_LENGTH_SECONDS = 60 * 60 * 24 * 7;
 const PASSWORD_ITERATIONS = 100000;
