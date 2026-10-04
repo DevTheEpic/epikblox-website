@@ -44,8 +44,8 @@ function setup() {
   return {crossroads,doomspire,admin,friend,distant,players,cooldownScales,logs,run,last};
 }
 
-test('only the five configured account names are administrators',()=>{
-  for(const name of ['Gnarpy','gnarpy','BUSTUS','Bustus','Bob','bob','ClassicIsBetter','classicisbetter','CLASSICISBETTER','Vizarrd','vizarrd','VIZARRD'])assert.equal(isAdminName(name),true,name);
+test('configured administrator accounts are recognized',()=>{
+  for(const name of ['Gnarpy','gnarpy','BUSTUS','Bustus','Bob','bob','ClassicIsBetter','classicisbetter','CLASSICISBETTER','Vizarrd','vizarrd','VIZARRD','Blulagamer','blulagamer'])assert.equal(isAdminName(name),true,name);
   for(const name of ['Bobby','Bo','Gnarpy ',' Bob','Bus tus','GnarpyWasHere','Fox','Vizarrd ',' Vizarrd','Vizarrd2','ClassicIsBetter ',' ClassicIsBetter','Classic Is Better','ClassicIsBetter2','',null,undefined,42,{},['Bob']])assert.equal(isAdminName(name),false,String(name));
 });
 
