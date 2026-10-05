@@ -19,7 +19,7 @@ export function positionBeside(physics,actor,distance=BESIDE_DISTANCE) {
   return floor?[x,p.y+3-floor.timeOfImpact+0.1,z]:[p.x,p.y+0.1,p.z];
 }
 
-export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>{},allowed=isAdminName,channel='admin'}) {
+export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>{},allowed=isAdminName,channel='admin',extend=null}) {
   let output=send;
   const result=(admin,ok,message)=>output(admin.socket,{type:channel,op:'result',ok,message});
   const find=id=>{
@@ -124,6 +124,8 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
       return who+' '+value+'x';
     }]
   ]);
+
+  if(extend)for(const [op,handler] of extend({result,find,other,isOpen}))commands.set(op,handler);
 
   return function handle(admin,data,reply=send) {
     if(!allowed(admin.name)||typeof data.op!=='string'||!commands.has(data.op))return;

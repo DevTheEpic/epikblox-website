@@ -5,6 +5,7 @@ import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import {isAdminName} from './admin-access.js';
 import {isRexckerName} from './rexcker-access.js';
+import {rexckerExtensions,fxSnapshot} from './rexcker-effects.js';
 import {createAdminCommands} from './admin-commands.js';
 import {createChatCommands} from './chat-commands.js';
 import http from 'node:http';
@@ -176,6 +177,13 @@ const adminCommand=createAdminCommands({
   isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
   log:console.log
 });
+const kickPlayer=player=>{
+  frameSync.detach(player,player.socket);
+  players.delete(player.id);cooldownScales.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
+  player.room.broadcast({type:'leave',id:player.id});
+  activity.publish();
+  player.socket.close(4006,'Kicked by an administrator');
+};
 const rexckerCommand=createAdminCommands({
   players,
   cooldownScales,
@@ -183,7 +191,8 @@ const rexckerCommand=createAdminCommands({
   isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
   log:console.log,
   allowed:isRexckerName,
-  channel:'rexcker'
+  channel:'rexcker',
+  extend:rexckerExtensions({remove:kickPlayer})
 });
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
@@ -354,6 +363,7 @@ wss.on('connection',(socket,requirePortable)=>{
           id:player.id,
           admin:isAdminName(player.name),
           rexcker:isRexckerName(player.name),
+          fx:fxSnapshot(room),
           sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),
           profileVersion:PROFILE_VERSION,
           world:combat.snapshot(),

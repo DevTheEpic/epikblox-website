@@ -30,7 +30,8 @@ import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
-import {createRexckerPanel} from './rexcker-panel.js?v=1';
+import {createRexckerPanel} from './rexcker-panel.js?v=3';
+import {createFxView} from './fx-view.js?v=2';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
 const loading=window.epikLoading;
@@ -255,6 +256,7 @@ async function main() {
   const mapData=await loadJSON(game.map);
   const mapView=await addMap(scene,mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   const terrainView=await addClassicTerrain(scene,mapData.terrain);
+  const fxView=createFxView({skyScene,defaultSky:sky,meshes:mapView.meshes});
 
   const defaults={
     head:'#f5cd30',
@@ -815,6 +817,7 @@ async function main() {
             clearTimeout(deadline);
             selfId=data.id;
             joined=true;
+            fxView.sync(data.fx);
             samplingAllowed=data.sampling===true&&data.profileVersion===2;
             if(samplingAllowed)prepareSampling();
             if(data.admin===true&&!adminPanel) {
@@ -880,6 +883,8 @@ async function main() {
             adminPanel?.message(data);
           } else if(data.type==='rexcker') {
             rexckerPanel?.message(data);
+          } else if(data.type==='fx') {
+            fxView.apply(data);
           } else if(data.type==='join') {
             receivePlayer(data.player,now);
           } else if(data.type==='leave') {
@@ -904,7 +909,7 @@ async function main() {
         socket=null;
         joined=false;
         sampling?.dispose();sampling=null;samplingAllowed=false;
-        roster.clear();hud.players([]);boombox.clear();epikCola.clear();
+        roster.clear();hud.players([]);boombox.clear();epikCola.clear();fxView.clear();
         pending=[];
         history.clear();
 
@@ -913,7 +918,7 @@ async function main() {
         if(event.code===4003){stopped=true;location.replace('/banned');return;}
         const closedAt=performance.now();recentDisconnects.push(closedAt);
         while(recentDisconnects[0]<closedAt-60000)recentDisconnects.shift();
-        if([1008,4001,4002,4004,4005].includes(event.code)||recentDisconnects.length>=4) {
+        if([1008,4001,4002,4004,4005,4006].includes(event.code)||recentDisconnects.length>=4) {
           stopped=true;
           loading?.fail(event.reason||'The connection keeps dropping. Please retry in a moment.');
           console.warn(event.reason);
@@ -1179,7 +1184,8 @@ async function main() {
 
     camera.updateMatrixWorld();
     const firstPerson=camera.position.distanceTo(target)<=FIRST_PERSON_DISTANCE;
-    player.visible=!local.dead&&!firstPerson;
+    for(const [id,actor] of remotes)if(fxView.hidden.has(id))actor.root.visible=false;
+    player.visible=!local.dead&&!firstPerson&&!fxView.hidden.has(selfId);
     firstPersonTools.update(local,firstPerson);
 
     clockHour=mapData.clockHour??(clockHour+dt/6)%24;

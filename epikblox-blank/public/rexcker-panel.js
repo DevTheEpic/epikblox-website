@@ -1,3 +1,5 @@
+import {PANEL_SONGS} from './panel-songs.js?v=1';
+
 const CSS=`
 #rx-toggle,#rx-panel{box-sizing:border-box;font:12px Arial,sans-serif;color:#fff}
 #rx-panel[data-theme=dark]{--rx:#1e6bff;--rx-bright:#5aa2ff;--rx-fill:#001a4d;--rx-glow:none}
@@ -130,14 +132,16 @@ export function createRexckerPanel({send}) {
     pressable('Kill',()=>act('kill'))
   ];
   const flyPlayer=pressable('Fly Player',()=>act('fly'));
+  const hidePlayer=pressable('Hide Player',()=>act('invisible'));
+  const kickPlayer=pressable('Kick Player',()=>act('kick'));
   const list=make('div',{id:'rx-players'});
 
   const playerPage=make('div',{className:'rx-body'},
     make('p',{className:'rx-label',textContent:'Select a player'}),
     list,
     make('p',{className:'rx-label',textContent:'Player Commands'}),
-    make('div',{className:'rx-grid'},...playerButtons,flyPlayer,flyMe),
-    make('small',{className:'rx-note',textContent:'Teleport, bring, fling and kill work on players in your game. Fly: Space up, Shift down.'}));
+    make('div',{className:'rx-grid'},...playerButtons,flyPlayer,flyMe,hidePlayer,kickPlayer),
+    make('small',{className:'rx-note',textContent:'Teleport, bring, fling and kill work on players in your game. Fly, hide and kick work on anyone connected. Fly: Space up, Shift down.'}));
 
   const presets=[1,2,4,8].map(value=>pressable(value+'x',()=>{scale.value=String(value);}));
   const groupPage=make('div',{className:'rx-body'},
@@ -153,6 +157,38 @@ export function createRexckerPanel({send}) {
       pressable('Set For Player',()=>setCooldown(false)),
       pressable('Set For Everyone',()=>setCooldown(true))),
     make('small',{className:'rx-note',textContent:'1 resets, 2 is twice as slow. Works in every game.'}));
+
+  const SKIES=[['Default','default'],['Night','#05070f'],['Sunset','#ff7a3d'],['Blood','#5a0000'],['Toxic','#35ff4a'],['Purple','#6a1bff'],['White','#ffffff'],['Black','#000000']];
+  const TEXTURES=[['Default','default'],['Da Heckers','daheckers'],['Checker','checker'],['Brick','brick'],['Grid','grid'],['Wood','wood'],['Noise','noise']];
+  const skyInput=make('input',{type:'text',maxLength:7,placeholder:'#rrggbb'});
+  skyInput.setAttribute('aria-label','Sky colour');
+
+  function applySkyInput() {
+    const value=skyInput.value.trim();
+    if(!/^#[0-9a-fA-F]{6}$/.test(value)){setStatus('Use a colour like #1e6bff.',false);return;}
+    send({op:'sky',color:value.toLowerCase()});
+  }
+
+  const fxPage=make('div',{className:'rx-body'},
+    make('p',{className:'rx-label',textContent:'Invisibility'}),
+    make('div',{className:'rx-grid'},
+      pressable('Hide Me',()=>send({op:'invisible',on:true})),
+      pressable('Show Me',()=>send({op:'invisible',on:false})),
+      pressable('Hide Everyone',()=>send({op:'invisible',all:true,on:true})),
+      pressable('Show Everyone',()=>send({op:'invisible',all:true,on:false}))),
+    make('p',{className:'rx-label',textContent:'Sky'}),
+    make('div',{className:'rx-grid'},...SKIES.map(([label,color])=>pressable(label,()=>send({op:'sky',color})))),
+    make('div',{className:'rx-row'},skyInput,pressable('Set Sky',applySkyInput)),
+    make('p',{className:'rx-label',textContent:'Part Texture'}),
+    make('div',{className:'rx-grid'},...TEXTURES.map(([label,name])=>pressable(label,()=>send({op:'texture',name})))),
+    make('div',{className:'rx-row'},pressable('Reset Effects',()=>send({op:'reset'}))),
+    make('small',{className:'rx-note',textContent:'Effects apply to everyone in your game, never to other games.'}));
+
+  const songPage=make('div',{className:'rx-body'},
+    make('p',{className:'rx-label',textContent:'Play A Song For Everyone'}),
+    make('div',{className:'rx-grid'},...PANEL_SONGS.map(song=>pressable(song.title,()=>send({op:'song',song:song.id})))),
+    make('div',{className:'rx-row'},pressable('Stop Song',()=>send({op:'song',song:'stop'}))),
+    make('small',{className:'rx-note',textContent:'The song loops for everyone in your game and is not played in other games.'}));
 
   const toggles=[];
   function toggler(label,key,after=()=>{}) {
@@ -203,11 +239,11 @@ export function createRexckerPanel({send}) {
   }
 
   const panel=make('section',{id:'rx-panel',hidden:true},
-    pane(["rexcker' panel",'Group Commands'],[playerPage,groupPage]),
+    pane(["Da_Heckers' panel",'Group Commands','World Effects','Song'],[playerPage,groupPage,fxPage,songPage]),
     pane(['Settings','Logs'],[settingsPage,logPage]),
     make('div',{id:'rx-foot'},status,pressable('Close',()=>toggle(false))));
 
-  const toggleButton=pressable("rexcker' panel",()=>toggle(),{title:"rexcker' panel (F2)"});
+  const toggleButton=pressable("Da_Heckers' panel",()=>toggle(),{title:"Da_Heckers' panel (F2)"});
   toggleButton.id='rx-toggle';
   document.body.append(toggleButton,panel);
 
@@ -234,6 +270,8 @@ export function createRexckerPanel({send}) {
     const local=sameGame();
     for(const button of playerButtons)button.disabled=!local;
     flyPlayer.disabled=!target();
+    hidePlayer.disabled=!target();
+    kickPlayer.disabled=!target();
   }
 
   function trackJoins() {
