@@ -5,7 +5,7 @@ import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import {isAdminName} from './admin-access.js';
 import {isRexckerName} from './rexcker-access.js';
-import {rexckerExtensions,fxSnapshot,triggerPanic} from './rexcker-effects.js';
+import {rexckerExtensions,fxSnapshot} from './rexcker-effects.js';
 import {createAdminCommands} from './admin-commands.js';
 import {createChatCommands} from './chat-commands.js';
 import http from 'node:http';
@@ -42,7 +42,7 @@ const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState==
 await R.init();
 
 const rooms=new Map();
-for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json'],['speeding-wall','./maps/speeding-wall.json'],['terrian-test','./maps/terrian-test.json'],['teapots-of-doom','./maps/teapots-of-doom.json']]) {
+for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json']]) {
   const map=JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'));
   map.gameId=id;
   const room={id,map,players:new Map()};
@@ -208,7 +208,6 @@ const server=http.createServer(async(request,response)=>{
     return;
   }
   const healthy=request.url==='/health';
-  // The Cloudflare site owns accounts and pages; Render owns the live world.
   if(!healthy&&['GET','HEAD'].includes(request.method)&&!request.url.startsWith('/api/')) {
     const target=new URL(origin);
     let requested;
@@ -237,7 +236,7 @@ const server=http.createServer(async(request,response)=>{
           accounts:'cloudflare',
           website:origin,
           map:'Crossroads',
-          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
+          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,[...]]}))
           release:'social-v12',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
@@ -375,8 +374,6 @@ wss.on('connection',(socket,requirePortable)=>{
           player:publicPlayer(player)
         },player);
 
-        if(player.name.toLowerCase()==='bustus')triggerPanic(room,broadcast);
-
         return;
       }
 
@@ -446,7 +443,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
   socket.on('close',(code,reason)=>{
     if(player)frameSync.detach(player,socket);
-    const known=['Account status unavailable','Invalid traffic','Authentication required','Invalid message or login ticket','Connection too slow','Account banned','Login ticket revoked','Removed by an administrator','Refresh the game for the new version','Server full','Account opened in another game','Server restarting'];
+    const known=['Account status unavailable','Invalid traffic','Authentication required','Invalid message or login ticket','Connection too slow','Account banned','Login ticket revoked','Removed by an administrator'];
     const label=code+':'+(known.includes(String(reason))?String(reason):'other');
     connectionClosures[label]=(connectionClosures[label]||0)+1;
     clearTimeout(timeout);
