@@ -602,7 +602,7 @@ const worker = {
     }
 
     try {
-      if(path==='/api/game-transport')return await handleGameTransport(request,env);
+      if(/^\/api\/game-transport\/?$/.test(path))return await handleGameTransport(request,env);
       if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);
       if(/^\/(?:api\/)?create(?:\/|$)/i.test(path))return await handleCreate(request,env,getSignedInUser,useDatabase);
       const sharedHeaderRequest =
@@ -635,7 +635,7 @@ const worker = {
       }
 
       if(path==='/api/games/live')return handleGameActivity(request,env);
-      if(path==='/api/games/ratings')return handleRatingSummaries(request,env,useDatabase);
+      if(path==='/api/games/ratings')return await handleRatingSummaries(request,env,useDatabase);
       if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
       if(/^\/banned(?:\/|\/index.html)?$/.test(path)) {
         const user=await getSignedInUser(request,env);
@@ -705,6 +705,7 @@ if (/^\/users\/[1-9][0-9]{0,14}\/?$/.test(path) && ["GET","HEAD"].includes(reque
   const responseHeaders=new Headers(page.headers);responseHeaders.set('Cache-Control','no-store');
   return new Response(request.method==='HEAD'?null:page.body,{status:page.status,headers:responseHeaders});
 }
+if(path==='/api'||path.startsWith('/api/'))return json({error:'API endpoint not found.',code:'API_NOT_FOUND'},404);
 return await handlePageRequest(request, env);
     } catch (error) {
       safeLogError(error);
@@ -735,6 +736,7 @@ return await handlePageRequest(request, env);
         return json({ error: "Could not connect to multiplayer." }, 503);
       }
 
+      if(path==='/api'||path.startsWith('/api/'))return json({error:'The server could not complete this request. Please retry.',code:'API_UNAVAILABLE'},503);
       return new Response("Server error", { status: 500 });
     }
   }

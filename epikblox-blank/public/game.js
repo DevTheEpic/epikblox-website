@@ -1,4 +1,5 @@
-import {createGameConnection} from './game-connection.js?v=2';
+import {createGameConnection} from './game-connection.js?v=3';
+import {readJSONResponse} from './json-response.js';
 import {attachMovementInput} from './movement-input.js?v=1';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=3';
@@ -44,10 +45,10 @@ async function main() {
   hint.style.cssText='position:fixed;top:0;left:22%;right:22%;text-align:center;background:#0008;color:#fff;font:14px Arial;padding:5px;pointer-events:none;z-index:10;display:none';
   document.body.append(hint);
   const response=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});
-  if(response.status===403){const denial=await response.json();if(denial.banned){location.replace('/banned');return;}}
+  if(response.status===403){const denial=await readJSONResponse(response);if(denial.banned){location.replace('/banned');return;}}
   if(!response.ok)throw new Error('Could not load your account.');
 
-  const user=await response.json();
+  const user=await readJSONResponse(response,'The account server');
   let sampling=null,samplingLoad=null,samplingAllowed=false;
 
   if(!user.loggedIn) {
@@ -249,7 +250,7 @@ async function main() {
   async function loadJSON(url) {
     const response=await fetch(url,{signal:AbortSignal.timeout(30000)});
     if(!response.ok)throw new Error('Could not load '+url);
-    return response.json();
+    return readJSONResponse(response,'The game file server');
   }
 
   loading?.stage('Loading the game...');
@@ -743,7 +744,7 @@ async function main() {
         signal:AbortSignal.timeout(10000)
       });
 
-      const ticket=await response.json();
+      const ticket=await readJSONResponse(response,'The multiplayer server');
       if(ticket.banned){stopped=true;location.replace('/banned');return;}
 
       if(response.status===401) {
