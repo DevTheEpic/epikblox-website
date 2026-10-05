@@ -49,6 +49,30 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer,g
   let audio=null;
   let disco=false,discoTime=0;
   let baseplate=null;
+  let banner=null,bannerTimer=0;
+
+  function hideAnnouncement() {
+    clearTimeout(bannerTimer);
+    if(banner)banner.style.display='none';
+  }
+
+  function announce(text) {
+    if(!banner) {
+      banner=document.createElement('div');
+      banner.setAttribute('role','alert');
+      Object.assign(banner.style,{
+        position:'fixed',left:'50%',top:'12%',transform:'translateX(-50%)',
+        maxWidth:'min(80vw,720px)',padding:'12px 22px',background:'rgba(0,0,0,.82)',
+        border:'2px solid #1e6bff',color:'#fff',font:'bold 20px Arial,sans-serif',
+        textAlign:'center',zIndex:'30',pointerEvents:'none',display:'none'
+      });
+      document.body.append(banner);
+    }
+    banner.textContent=text;
+    banner.style.display='block';
+    clearTimeout(bannerTimer);
+    bannerTimer=setTimeout(hideAnnouncement,8000);
+  }
 
   function setBaseplate(on) {
     ground(on);
@@ -161,6 +185,7 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer,g
     disco=false;
     setBaseplate(false);
     setFog(null);
+    hideAnnouncement();
   }
 
   function apply(data) {
@@ -180,6 +205,8 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer,g
       disco=data.on===true;
     } else if(data.op==='baseplate') {
       setBaseplate(data.on===true);
+    } else if(data.op==='announce'&&typeof data.text==='string') {
+      announce(data.text.slice(0,140));
     } else if(data.op==='fog') {
       setFog(data.fog||null);
     } else if(data.op==='reset') {

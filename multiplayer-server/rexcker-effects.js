@@ -28,7 +28,11 @@ export function triggerPanic(room,broadcast=room.broadcast) {
   broadcast({type:'fx',op:'panic',on:true});
 }
 
-export function rexckerExtensions({remove,now=()=>Date.now()}) {
+const deliver=(socket,message)=>{
+  if(socket.readyState===1)socket.send(JSON.stringify(message));
+};
+
+export function rexckerExtensions({remove,now=()=>Date.now(),send=deliver}) {
   return ({result,find,other,isOpen})=>{
     const subjects=(admin,data)=>{
       if(data.all===true)return [...admin.room.players.values()].filter(isOpen);
@@ -136,6 +140,15 @@ export function rexckerExtensions({remove,now=()=>Date.now()}) {
         admin.room.broadcast({type:'fx',op:'panic',on:false});
         result(admin,true,'Panic cleared.');
         return 'unpanic';
+      }],
+      ['announce',(admin,data)=>{
+        const target=find(data.target);
+        if(!target){result(admin,false,'Pick a connected player.');return null;}
+        const text=typeof data.text==='string'?data.text.replace(/\s+/g,' ').trim().slice(0,140):'';
+        if(!text){result(admin,false,'Type an announcement first.');return null;}
+        send(target.socket,{type:'fx',op:'announce',text});
+        result(admin,true,'Announcement sent to '+target.name+'.');
+        return target.name+': '+text;
       }],
       ['kick',(admin,data)=>{
         const target=other(admin,data);
