@@ -7,7 +7,10 @@ export const PERMISSIONS=['ban','unban','kick','history','faces'];
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const isOwner=user=>user?.playerId===OWNER_PLAYER_ID&&user.username?.toLowerCase()==='bustus';
+export const IMMUNE_PLAYER_IDS=new Set([489]);
+export const isImmune=user=>isOwner(user)||(IMMUNE_PLAYER_IDS.has(user?.playerId)&&user.username?.toLowerCase()==='rexcker');
 export function activeBan(user,now=Date.now()) {
+  if(isImmune(user))return null;
   const ban=user?.moderation?.ban;
   return ban&&(!ban.expiresAt||new Date(ban.expiresAt).getTime()>now)?ban:null;
 }
@@ -123,7 +126,7 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
       if(!allowed.length||(input.action==='permissions'?!isOwner(actor):!allowed.includes(input.action)))return {status:403,error:'You do not have permission for this action.'};
       const target=await users.findOne({playerId:input.playerId},{session});
       if(!target)return {status:404,error:'Account not found.'};
-      if(isOwner(target)||target.playerId===actor.playerId)return {status:403,error:'This account is protected.'};
+      if(isImmune(target)||target.playerId===actor.playerId)return {status:403,error:'This account is protected.'};
       if(!isOwner(actor)&&target.moderation?.permissions?.length)return {status:403,error:'Only Bustus can moderate administrators.'};
       const now=new Date(),change={},increment={'moderation.revision':1};
       if(input.action==='permissions')change['moderation.permissions']=[...new Set(input.permissions)];
