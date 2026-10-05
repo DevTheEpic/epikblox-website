@@ -256,7 +256,7 @@ async function main() {
   const mapData=await loadJSON(game.map);
   const mapView=await addMap(scene,mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   const terrainView=await addClassicTerrain(scene,mapData.terrain);
-  const fxView=createFxView({skyScene,defaultSky:sky,meshes:mapView.meshes});
+  const fxView=createFxView({skyScene,defaultSky:sky,meshes:mapView.meshes,scene,camera,renderer});
 
   const defaults={
     head:'#f5cd30',
@@ -998,6 +998,7 @@ async function main() {
     );
 
     previous=now;
+    fxView.tick(dt);
 
     if(document.hidden) {
       remaining=0;
@@ -1060,7 +1061,7 @@ async function main() {
       };
 
       if(inputFrame.j||Math.hypot(inputFrame.x,inputFrame.z)>.05)local.dancePlayback.cancel();
-      if(accountPaused){inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
+      if(accountPaused||fxView.panicking){inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
       jumpRequested=false;
       physics.input(mine,inputFrame);
       physics.step();

@@ -3,7 +3,7 @@ import {isSongId} from './boombox.js';
 const TEXTURES=Object.freeze(['default','daheckers','checker','brick','grid','wood','noise']);
 const COLOR=/^#[0-9a-f]{6}$/;
 
-export const createFx=()=>({sky:'default',texture:'default',song:null,hidden:new Set()});
+export const createFx=()=>({sky:'default',texture:'default',song:null,hidden:new Set(),disco:false,baseplate:false,fog:null,panic:false});
 export const fxOf=room=>room.fx??=createFx();
 
 export function fxSnapshot(room,time=Date.now()) {
@@ -12,8 +12,18 @@ export function fxSnapshot(room,time=Date.now()) {
     sky:fx.sky,
     texture:fx.texture,
     hidden:[...fx.hidden],
+    disco:fx.disco,
+    baseplate:fx.baseplate,
+    fog:fx.fog,
+    panic:fx.panic,
     song:fx.song?{song:fx.song.song,loop:fx.song.loop,age:Math.round(Math.max(0,time-fx.song.startedAt)/100)/10}:null
   };
+}
+
+export function triggerPanic(room,broadcast=room.broadcast) {
+  const fx=fxOf(room);
+  fx.panic=true;
+  broadcast({type:'fx',op:'panic',on:true});
 }
 
 export function rexckerExtensions({remove,now=()=>Date.now()}) {
@@ -76,6 +86,50 @@ export function rexckerExtensions({remove,now=()=>Date.now()}) {
         admin.room.broadcast({type:'fx',op:'reset'});
         result(admin,true,'Effects reset.');
         return 'effects reset';
+      }],
+      ['disco',(admin,data)=>{
+        const fx=fxOf(admin.room);
+        const on=typeof data.on==='boolean'?data.on:!fx.disco;
+        fx.disco=on;
+        admin.room.broadcast({type:'fx',op:'disco',on});
+        result(admin,true,on?'Disco sky on.':'Disco sky off.');
+        return 'disco '+(on?'on':'off');
+      }],
+      ['baseplate',(admin,data)=>{
+        const fx=fxOf(admin.room);
+        const on=typeof data.on==='boolean'?data.on:!fx.baseplate;
+        fx.baseplate=on;
+        admin.room.broadcast({type:'fx',op:'baseplate',on});
+        result(admin,true,on?'Map replaced with a baseplate.':'Map restored.');
+        return 'baseplate '+(on?'on':'off');
+      }],
+      ['fog',(admin,data)=>{
+        const fx=fxOf(admin.room);
+        if(data.off===true) {
+          fx.fog=null;
+          admin.room.broadcast({type:'fx',op:'fog',fog:null});
+          result(admin,true,'Fog off.');
+          return 'fog off';
+        }
+        const color=typeof data.color==='string'?data.color.toLowerCase():'';
+        const density=Number(data.density);
+        if(!COLOR.test(color)){result(admin,false,'Use a colour like #1e6bff.');return null;}
+        if(!Number.isFinite(density)||density<0||density>100){result(admin,false,'Use a density from 0 to 100.');return null;}
+        fx.fog={color,density};
+        admin.room.broadcast({type:'fx',op:'fog',fog:fx.fog});
+        result(admin,true,'Fog set to '+density+'.');
+        return 'fog '+color+' '+density;
+      }],
+      ['panic',admin=>{
+        triggerPanic(admin.room);
+        result(admin,true,'Panic triggered.');
+        return 'panic';
+      }],
+      ['unpanic',admin=>{
+        fxOf(admin.room).panic=false;
+        admin.room.broadcast({type:'fx',op:'panic',on:false});
+        result(admin,true,'Panic cleared.');
+        return 'unpanic';
       }],
       ['kick',(admin,data)=>{
         const target=other(admin,data);

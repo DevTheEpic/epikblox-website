@@ -31,6 +31,8 @@ const CSS=`
 #rx-status{margin:0;padding:8px;min-height:1.4em;font-size:12px}
 #rx-status[data-ok=false]{color:var(--rx-bright)}
 #rx-foot button{height:100%;padding:8px 22px}
+#rx-panic-button{background:#500;border-color:#f33;color:#f33;font-weight:bold}
+#rx-panic-button:hover{background:#f33;color:#000}
 @media(max-width:560px){#rx-panel{grid-template-columns:1fr}}
 `;
 
@@ -169,6 +171,33 @@ export function createRexckerPanel({send}) {
     send({op:'sky',color:value.toLowerCase()});
   }
 
+  const discoToggle=pressable('Disco Sky: off',()=>{
+    const on=discoToggle.textContent.endsWith('off');
+    send({op:'disco',on});
+    discoToggle.textContent='Disco Sky: '+(on?'on':'off');
+    discoToggle.setAttribute('aria-pressed',String(on));
+  });
+
+  const baseplateToggle=pressable('Baseplate: off',()=>{
+    const on=baseplateToggle.textContent.endsWith('off');
+    send({op:'baseplate',on});
+    baseplateToggle.textContent='Baseplate: '+(on?'on':'off');
+    baseplateToggle.setAttribute('aria-pressed',String(on));
+  });
+
+  const fogColor=make('input',{type:'text',maxLength:7,placeholder:'#rrggbb'});
+  fogColor.setAttribute('aria-label','Fog colour');
+  const fogAmount=make('input',{type:'number',min:'0',max:'100',step:'1',value:'50'});
+  fogAmount.setAttribute('aria-label','Fog amount');
+
+  function applyFog() {
+    const color=fogColor.value.trim();
+    const density=Number(fogAmount.value);
+    if(!/^#[0-9a-fA-F]{6}$/.test(color)){setStatus('Use a colour like #1e6bff.',false);return;}
+    if(!Number.isFinite(density)||density<0||density>100){setStatus('Use a fog amount from 0 to 100.',false);return;}
+    send({op:'fog',color:color.toLowerCase(),density});
+  }
+
   const fxPage=make('div',{className:'rx-body'},
     make('p',{className:'rx-label',textContent:'Invisibility'}),
     make('div',{className:'rx-grid'},
@@ -177,12 +206,16 @@ export function createRexckerPanel({send}) {
       pressable('Hide Everyone',()=>send({op:'invisible',all:true,on:true})),
       pressable('Show Everyone',()=>send({op:'invisible',all:true,on:false}))),
     make('p',{className:'rx-label',textContent:'Sky'}),
-    make('div',{className:'rx-grid'},...SKIES.map(([label,color])=>pressable(label,()=>send({op:'sky',color})))),
+    make('div',{className:'rx-grid'},...SKIES.map(([label,color])=>pressable(label,()=>send({op:'sky',color}))),discoToggle),
     make('div',{className:'rx-row'},skyInput,pressable('Set Sky',applySkyInput)),
+    make('p',{className:'rx-label',textContent:'Fog'}),
+    make('div',{className:'rx-row'},fogColor,fogAmount,pressable('Set Fog',applyFog),pressable('Fog Off',()=>send({op:'fog',off:true}))),
     make('p',{className:'rx-label',textContent:'Part Texture'}),
     make('div',{className:'rx-grid'},...TEXTURES.map(([label,name])=>pressable(label,()=>send({op:'texture',name})))),
-    make('div',{className:'rx-row'},pressable('Reset Effects',()=>send({op:'reset'}))),
-    make('small',{className:'rx-note',textContent:'Effects apply to everyone in your game, never to other games.'}));
+    make('p',{className:'rx-label',textContent:'Map'}),
+    make('div',{className:'rx-row'},baseplateToggle),
+    make('div',{className:'rx-row'},pressable('Reset Everything',()=>send({op:'reset'}))),
+    make('small',{className:'rx-note',textContent:'Effects apply to everyone in your game, never to other games. Fog amount is 0 (none) to 100 (thickest).'}));
 
   const songPage=make('div',{className:'rx-body'},
     make('p',{className:'rx-label',textContent:'Play A Song For Everyone'}),
@@ -238,10 +271,12 @@ export function createRexckerPanel({send}) {
       ...bodies);
   }
 
+  const panicButton=pressable('PANIC',()=>{send({op:'panic'});addLog('PANIC triggered');},{id:'rx-panic-button'});
+
   const panel=make('section',{id:'rx-panel',hidden:true},
     pane(["Da_Heckers' panel",'Group Commands','World Effects','Song'],[playerPage,groupPage,fxPage,songPage]),
     pane(['Settings','Logs'],[settingsPage,logPage]),
-    make('div',{id:'rx-foot'},status,pressable('Close',()=>toggle(false))));
+    make('div',{id:'rx-foot'},status,panicButton,pressable('Close',()=>toggle(false))));
 
   const toggleButton=pressable("Da_Heckers' panel",()=>toggle(),{title:"Da_Heckers' panel (F2)"});
   toggleButton.id='rx-toggle';

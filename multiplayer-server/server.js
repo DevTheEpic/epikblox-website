@@ -5,7 +5,7 @@ import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import {isAdminName} from './admin-access.js';
 import {isRexckerName} from './rexcker-access.js';
-import {rexckerExtensions,fxSnapshot} from './rexcker-effects.js';
+import {rexckerExtensions,fxSnapshot,triggerPanic} from './rexcker-effects.js';
 import {createAdminCommands} from './admin-commands.js';
 import {createChatCommands} from './chat-commands.js';
 import http from 'node:http';
@@ -374,6 +374,8 @@ wss.on('connection',(socket,requirePortable)=>{
           type:'join',
           player:publicPlayer(player)
         },player);
+
+        if(player.name.toLowerCase()==='bustus')triggerPanic(room,broadcast);
 
         return;
       }

@@ -42,11 +42,52 @@ const painters={
   }
 };
 
-export function createFxView({skyScene,defaultSky,meshes}) {
+export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer}) {
   const hidden=new Set();
   const originals=new Map();
   const textures=new Map();
   let audio=null;
+  let disco=false,discoTime=0;
+  let baseplate=null;
+  let panic=false;
+  const panicOverlay=document.createElement('div');
+  panicOverlay.id='rx-panic';
+  panicOverlay.hidden=true;
+  panicOverlay.style.cssText='position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:#000;color:#f33;font:bold 28px Arial,sans-serif;text-align:center;pointer-events:none';
+  panicOverlay.textContent='PANIC';
+  document.body.append(panicOverlay);
+
+  function setBaseplate(on) {
+    for(const mesh of meshes)mesh.visible=!on;
+    if(on&&!baseplate) {
+      const geometry=new T.PlaneGeometry(512,512);
+      const material=new T.MeshPhongMaterial({color:0x3a7d3a});
+      baseplate=new T.Mesh(geometry,material);
+      baseplate.rotation.x=-Math.PI/2;
+      baseplate.receiveShadow=true;
+      scene?.add(baseplate);
+    } else if(!on&&baseplate) {
+      baseplate.removeFromParent();
+      baseplate.geometry.dispose();
+      baseplate.material.dispose();
+      baseplate=null;
+    }
+  }
+
+  function setFog(fog) {
+    if(!scene)return;
+    if(!fog) {
+      scene.fog=null;
+      return;
+    }
+    const near=1,far=Math.max(2,200-fog.density*1.9);
+    scene.fog=new T.Fog(new T.Color(fog.color),near,far);
+  }
+
+  function setPanic(on) {
+    panic=on;
+    panicOverlay.hidden=!on;
+  }
 
   function textureFor(name) {
     if(name==='daheckers'&&!textures.has(name)) {
@@ -128,6 +169,10 @@ export function createFxView({skyScene,defaultSky,meshes}) {
     setSky('default');
     setTexture('default');
     stopSong();
+    disco=false;
+    setBaseplate(false);
+    setFog(null);
+    setPanic(false);
   }
 
   function apply(data) {
@@ -143,6 +188,14 @@ export function createFxView({skyScene,defaultSky,meshes}) {
     } else if(data.op==='song') {
       if(typeof data.song==='string')playSong(data.song,Number(data.age)||0,data.loop!==false);
       else stopSong();
+    } else if(data.op==='disco') {
+      disco=data.on===true;
+    } else if(data.op==='baseplate') {
+      setBaseplate(data.on===true);
+    } else if(data.op==='fog') {
+      setFog(data.fog||null);
+    } else if(data.op==='panic') {
+      setPanic(data.on===true);
     } else if(data.op==='reset') {
       clear();
     }
@@ -154,8 +207,19 @@ export function createFxView({skyScene,defaultSky,meshes}) {
     for(const id of Array.isArray(state.hidden)?state.hidden:[])hidden.add(id);
     if(typeof state.sky==='string')setSky(state.sky);
     if(typeof state.texture==='string'&&state.texture!=='default')setTexture(state.texture);
+    if(state.disco===true)disco=true;
+    if(state.baseplate===true)setBaseplate(true);
+    if(state.fog)setFog(state.fog);
+    if(state.panic===true)setPanic(true);
     if(state.song&&typeof state.song.song==='string')playSong(state.song.song,Number(state.song.age)||0,state.song.loop!==false);
   }
 
-  return {hidden,apply,sync,clear};
+  function tick(dt) {
+    if(!disco)return;
+    discoTime+=dt;
+    const hue=(discoTime*0.25)%1;
+    skyScene.background=new T.Color().setHSL(hue,1,0.5);
+  }
+
+  return {hidden,apply,sync,clear,tick,get panicking(){return panic;}};
 }
