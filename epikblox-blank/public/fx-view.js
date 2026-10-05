@@ -49,13 +49,6 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer})
   let audio=null;
   let disco=false,discoTime=0;
   let baseplate=null;
-  let panic=false;
-  const panicOverlay=document.createElement('div');
-  panicOverlay.id='rx-panic';
-  panicOverlay.hidden=true;
-  panicOverlay.style.cssText='position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:#000;color:#f33;font:bold 28px Arial,sans-serif;text-align:center;pointer-events:none';
-  panicOverlay.textContent='PANIC';
-  document.body.append(panicOverlay);
 
   function setBaseplate(on) {
     for(const mesh of meshes)mesh.visible=!on;
@@ -82,11 +75,6 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer})
     }
     const near=1,far=Math.max(2,200-fog.density*1.9);
     scene.fog=new T.Fog(new T.Color(fog.color),near,far);
-  }
-
-  function setPanic(on) {
-    panic=on;
-    panicOverlay.hidden=!on;
   }
 
   function textureFor(name) {
@@ -172,7 +160,6 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer})
     disco=false;
     setBaseplate(false);
     setFog(null);
-    setPanic(false);
   }
 
   function apply(data) {
@@ -194,8 +181,6 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer})
       setBaseplate(data.on===true);
     } else if(data.op==='fog') {
       setFog(data.fog||null);
-    } else if(data.op==='panic') {
-      setPanic(data.on===true);
     } else if(data.op==='reset') {
       clear();
     }
@@ -210,7 +195,6 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer})
     if(state.disco===true)disco=true;
     if(state.baseplate===true)setBaseplate(true);
     if(state.fog)setFog(state.fog);
-    if(state.panic===true)setPanic(true);
     if(state.song&&typeof state.song.song==='string')playSong(state.song.song,Number(state.song.age)||0,state.song.loop!==false);
   }
 
@@ -221,5 +205,5 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer})
     skyScene.background=new T.Color().setHSL(hue,1,0.5);
   }
 
-  return {hidden,apply,sync,clear,tick,get panicking(){return panic;}};
+  return {hidden,apply,sync,clear,tick};
 }
