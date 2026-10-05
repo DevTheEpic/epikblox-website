@@ -100,11 +100,13 @@ export function rexckerExtensions({remove,now=()=>Date.now()}) {
       }],
       ['baseplate',(admin,data)=>{
         const fx=fxOf(admin.room);
+        const physics=admin.room.physics;
+        if(typeof physics?.setBaseplate!=='function'){result(admin,false,'Game server is outdated. Redeploy multiplayer-server/physics.js.');return null;}
         const on=typeof data.on==='boolean'?data.on:!fx.baseplate;
         fx.baseplate=on;
-        admin.room.physics?.setBaseplate?.(on);
+        physics.setBaseplate(on);
         admin.room.broadcast({type:'fx',op:'baseplate',on});
-        result(admin,true,on?'Map replaced with a baseplate.':'Map restored.');
+        result(admin,true,on?'Map removed ('+(physics.baseplate?.removed.length??0)+' parts).':'Map restored.');
         return 'baseplate '+(on?'on':'off');
       }],
       ['fog',(admin,data)=>{

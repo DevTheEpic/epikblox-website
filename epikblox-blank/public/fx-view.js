@@ -52,6 +52,7 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer,g
 
   function setBaseplate(on) {
     ground(on);
+    for(const mesh of meshes)mesh.visible=!on;
     if(on&&!baseplate) {
       const geometry=new T.PlaneGeometry(512,512);
       const material=new T.MeshPhongMaterial({color:0x3a7d3a});

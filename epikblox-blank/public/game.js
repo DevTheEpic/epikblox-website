@@ -31,7 +31,7 @@ import {prepareAccessories,attachAccessories,attachCreationAccessories} from './
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
 import {createRexckerPanel} from './rexcker-panel.js?v=4';
-import {createFxView} from './fx-view.js?v=4';
+import {createFxView} from './fx-view.js?v=5';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
 const loading=window.epikLoading;
