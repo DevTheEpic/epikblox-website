@@ -21,8 +21,9 @@ export function fxSnapshot(room,time=Date.now()) {
 }
 
 export function triggerPanic(room,broadcast=room.broadcast) {
-  const fx=fxOf(room);
-  fx.panic=true;
+  room.fx=createFx();
+  room.fx.panic=true;
+  broadcast({type:'fx',op:'reset'});
   broadcast({type:'fx',op:'panic',on:true});
 }
 
