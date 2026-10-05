@@ -203,3 +203,18 @@ test('cooldown multipliers are clamped and default to 1',()=>{
   assert.equal(cooldownScaleOf({cooldownScale:0.5}),1);
   assert.equal(cooldownScaleOf({cooldownScale:2}),2);
 });
+
+test('the rexcker channel only answers to rexcker, never to staff',async()=>{
+  const {isRexckerName}=await import('./rexcker-access.js');
+  assert.equal(isRexckerName('rexcker'),true);
+  assert.equal(isRexckerName('Rexcker'),true);
+  for(const name of ['Bustus','Gnarpy','Bob','rexcker2',' rexcker','',null])assert.equal(isRexckerName(name),false,String(name));
+  const s=setup();
+  const rex=fakePlayer('rexcker',s.crossroads);
+  s.players.set(rex.id,rex);
+  const run=createAdminCommands({players:s.players,cooldownScales:s.cooldownScales,send:(socket,m)=>socket.messages.push(m),isOpen:p=>p.socket.readyState===1,allowed:isRexckerName,channel:'rexcker'});
+  run(s.admin,{op:'roster'});
+  assert.equal(s.admin.socket.messages.length,0);
+  run(rex,{op:'roster'});
+  assert.equal(rex.socket.messages.at(-1).type,'rexcker');
+});

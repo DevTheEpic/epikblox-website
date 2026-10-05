@@ -4,6 +4,7 @@ import {verifyModerationRequest} from './moderation-auth.js';
 import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import {isAdminName} from './admin-access.js';
+import {isRexckerName} from './rexcker-access.js';
 import {createAdminCommands} from './admin-commands.js';
 import {createChatCommands} from './chat-commands.js';
 import http from 'node:http';
@@ -175,6 +176,15 @@ const adminCommand=createAdminCommands({
   isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
   log:console.log
 });
+const rexckerCommand=createAdminCommands({
+  players,
+  cooldownScales,
+  send,
+  isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
+  log:console.log,
+  allowed:isRexckerName,
+  channel:'rexcker'
+});
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
 const server=http.createServer(async(request,response)=>{
@@ -343,6 +353,7 @@ wss.on('connection',(socket,requirePortable)=>{
           version:data.version,
           id:player.id,
           admin:isAdminName(player.name),
+          rexcker:isRexckerName(player.name),
           sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),
           profileVersion:PROFILE_VERSION,
           world:combat.snapshot(),
@@ -366,6 +377,11 @@ wss.on('connection',(socket,requirePortable)=>{
 
       if(data.type==='admin') {
         adminCommand(player,data);
+        return;
+      }
+
+      if(data.type==='rexcker') {
+        rexckerCommand(player,data);
         return;
       }
 

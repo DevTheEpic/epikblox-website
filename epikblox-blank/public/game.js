@@ -30,6 +30,7 @@ import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
+import {createRexckerPanel} from './rexcker-panel.js?v=1';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
 const loading=window.epikLoading;
@@ -491,7 +492,7 @@ async function main() {
   const stickInput=new T.Vector2();
   const direction=new T.Vector3();
 
-  let adminPanel=null,accountPaused=false;
+  let adminPanel=null,rexckerPanel=null,accountPaused=false;
   let jumpRequested=false;
   let walkTarget=null,walkBlocked=0,reloadUntil=0;
 
@@ -500,6 +501,7 @@ async function main() {
   function resetInput() {
     keys.clear();
     if(adminPanel){adminPanel.keys.up=false;adminPanel.keys.down=false;}
+    if(rexckerPanel){rexckerPanel.keys.up=false;rexckerPanel.keys.down=false;}
     walkTarget=null;
     input.set(0,0);
     jumpRequested=false;
@@ -660,6 +662,7 @@ async function main() {
   function reconcile(data,force=false) {
     updateStatus(local,data);
     adminPanel?.flying(data.fly===true);
+    rexckerPanel?.flying(data.fly===true);
     if(force||data.revision!==revision) {
       const previous=player.position.clone();
 
@@ -822,6 +825,14 @@ async function main() {
               adminPanel.destroy();
               adminPanel=null;
             }
+            if(data.rexcker===true&&!rexckerPanel) {
+              rexckerPanel=createRexckerPanel({send:message=>{
+                if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'rexcker',...message}));
+              }});
+            } else if(data.rexcker!==true&&rexckerPanel) {
+              rexckerPanel.destroy();
+              rexckerPanel=null;
+            }
             attempts=0;
             sequence=0;
             pending=[];
@@ -867,6 +878,8 @@ async function main() {
             } else combatView.message(data);
           } else if(data.type==='admin') {
             adminPanel?.message(data);
+          } else if(data.type==='rexcker') {
+            rexckerPanel?.message(data);
           } else if(data.type==='join') {
             receivePlayer(data.player,now);
           } else if(data.type==='leave') {
@@ -1037,8 +1050,8 @@ async function main() {
         z:direction.z,
         j:mobile.takeJump()||jumpRequested,
         lookYaw:inFirstPerson()?Math.atan2(-Math.sin(angle),-Math.cos(angle)):undefined,
-        u:adminPanel?.keys.up===true,
-        d:adminPanel?.keys.down===true
+        u:adminPanel?.keys.up===true||rexckerPanel?.keys.up===true,
+        d:adminPanel?.keys.down===true||rexckerPanel?.keys.down===true
       };
 
       if(inputFrame.j||Math.hypot(inputFrame.x,inputFrame.z)>.05)local.dancePlayback.cancel();
