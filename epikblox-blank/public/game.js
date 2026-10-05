@@ -1,4 +1,5 @@
-import {createFirstPersonToolView} from './first-person-tools.js?v=1';
+import {createGameConnection} from './game-connection.js';
+import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=3';
 import {createRenderDistance,shadowSettings} from './render-distance.js?v=1';
 import {GAMES,gameById} from './game-definitions.js?v=4';
@@ -23,7 +24,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=16';
+import {addMap} from './map.js?v=17';
 import {addClassicTerrain} from './terrain-view.js';
 import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=6';
 import {loadCreationInfos} from './creations.js';
@@ -475,7 +476,7 @@ async function main() {
 
   loading?.stage('Building the world...');
   const {default:R}=await import(
-    'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.0/+esm'
+    '/vendor/rapier/rapier.mjs'
   );
 
   await R.init();
@@ -778,7 +779,7 @@ async function main() {
         throw new Error('Multiplayer requires a wss address.');
       }
 
-      const connection=new WebSocket(url);
+      const connection=createGameConnection(url,{onFallback:()=>loading?.stage('Connecting through HTTPS...')});
       socket=connection;
 
       const deadline=setTimeout(
@@ -1148,7 +1149,7 @@ async function main() {
 
     const distance=cameraOffset.length();
 
-    if(distance>0.001) {
+    if(distance>0.001&&!mapView.contains(camera.position)) {
       cameraOffset.divideScalar(distance);
 
       const hit=physics.ray(
@@ -1199,8 +1200,12 @@ async function main() {
     renderer.render(skyScene,camera);
     renderer.autoClear=false;
     renderer.clearDepth();
+    const restoreMap=mapView.hideContaining([camera.position,target]);
+    const hiddenActors=[];
+    for(const actor of remotes.values())if(actor.root.visible&&actor.root.position.distanceToSquared(camera.position)<144&&Object.values(actor.parts).some(part=>new T.Box3().setFromObject(part).containsPoint(camera.position))){hiddenActors.push(actor.root);actor.root.visible=false;}
     renderer.render(scene,camera);
     firstPersonTools.render(renderer);
+    restoreMap();for(const root of hiddenActors)root.visible=true;
     renderer.autoClear=true;
 
     camera.position.copy(orbitPosition);

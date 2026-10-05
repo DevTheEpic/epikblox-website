@@ -1,3 +1,4 @@
+import {createSoftwareAvatarRenderer} from './software-avatar.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -10,7 +11,8 @@ import {loadCreationInfos} from './creations.js';
 export const PREVIEW_COLORS={head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'};
 export const LOCK_ICON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/><path d="M12 14v3"/></svg>';
 export async function createAvatarPreview(host,{interactive=true,autoRotate=true}={}){
-  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:!interactive});
+  let renderer;
+  try{renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:!interactive});}catch{renderer=createSoftwareAvatarRenderer();}
   renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,1.5));renderer.outputColorSpace=T.SRGBColorSpace;
   const canvas=renderer.domElement;canvas.className='avatar-canvas';canvas.setAttribute('aria-label','3D avatar. Drag to turn.');canvas.tabIndex=interactive?0:-1;
   host.replaceChildren(canvas);
@@ -56,7 +58,7 @@ export async function createAvatarPreview(host,{interactive=true,autoRotate=true
   resize();const observer=interactive?new ResizeObserver(()=>resize()):null;observer?.observe(host);
   function draw(){renderer.render(scene,camera);}
   let last=performance.now();
-  function animate(now){if(disposed)return;frameId=requestAnimationFrame(animate);if(document.hidden)return;const dt=Math.min((now-last)/1000,.05);last=now;controls?.update(dt);draw();}
+  function animate(now){if(disposed)return;frameId=requestAnimationFrame(animate);if(document.hidden||renderer.isSoftwareRenderer&&now-last<100)return;const dt=Math.min((now-last)/1000,.05);last=now;controls?.update(dt);draw();}
   if(interactive)frameId=requestAnimationFrame(animate);
   const api={model,parts,renderer,
     setAppearance(profile={},catalog=false){

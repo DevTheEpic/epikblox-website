@@ -98,8 +98,8 @@ test('first-person tools retain grips, animate every frame, hide on death and pr
   const rendered=[],renderer={autoClear:true,clearDepth(){},render(scene,camera){scene.updateMatrixWorld(true);rendered.push({scene,camera});}};
   assert.deepEqual(heldToolRoots(actor),[tool]);view.update(actor,true);view.render(renderer);const holder=rendered.at(-1).scene.getObjectByName('FirstPersonTools'),mesh=holder.children[0];
   assert.equal(mesh.geometry,original.geometry);assert.notEqual(mesh.material,original.material);assert.equal(original.material.depthTest,true);assert.equal(mesh.material.depthTest,true);
-  const first=mesh.matrix.clone();tool.position.y+=1;view.update(actor,true);assert.ok(Math.abs(mesh.matrix.elements[13]-first.elements[13]-.38)<1e-6);
-  const posed=mesh.matrix.clone();root.position.set(20,30,40);root.rotation.y=1.5;view.update(actor,true);mesh.matrix.elements.forEach((n,i)=>assert.ok(Math.abs(n-posed.elements[i])<1e-5));
+  const first=mesh.matrix.clone();tool.position.y+=1;view.update(actor,true);assert.ok(Math.abs(mesh.matrix.elements[13]-first.elements[13]-1)<1e-6);
+  const posed=mesh.matrix.clone();root.position.set(20,30,40);root.rotation.y=1.5;view.update(actor,true);assert.deepEqual(mesh.matrix.elements,original.matrixWorld.elements);assert.notDeepEqual(mesh.matrix.elements,posed.elements);
   assert.equal(renderer.autoClear,true);view.update(actor,false);assert.equal(holder.visible,false);actor.tool=null;tool.removeFromParent();view.update(actor,true);assert.equal(holder.children.length,0);
   actor.dead=true;view.update(actor,true);assert.equal(holder.visible,false);view.dispose();
 });

@@ -265,3 +265,5 @@ export function setAvatarClothingTextures(parts,{tshirt=null,shirt=null,pants=nu
     const layout=layouts.get(parts[name]);if(layout)wearClothing(layout,tshirt,shirt,pants);
   }
 }
+
+export const avatarSurfaceLayout=part=>layouts.get(part);

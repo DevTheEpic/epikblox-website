@@ -1,3 +1,4 @@
+import {handleGameTransport} from './game-transport.js';
 import {isBotName} from './username-policy.js';
 import {applyAccountNetwork} from './account-access.js';
 import {TRUSTED_NETWORK_KEY,networkKey,findNetworkBan,networkBlockedResponse} from './network-bans.js';
@@ -601,6 +602,7 @@ const worker = {
     }
 
     try {
+      if(path==='/api/game-transport')return await handleGameTransport(request,env);
       if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);
       if(/^\/(?:api\/)?create(?:\/|$)/i.test(path))return await handleCreate(request,env,getSignedInUser,useDatabase);
       const sharedHeaderRequest =

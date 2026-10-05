@@ -1,3 +1,4 @@
+import {createHTTPTransport} from './http-transport.js';
 import {createPlayerActivity} from './player-activity.js';
 import {createModerationGate} from './moderation-gate.js';
 import {verifyModerationRequest} from './moderation-auth.js';
@@ -177,7 +178,9 @@ const adminCommand=createAdminCommands({
 });
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
+const httpTransport=createHTTPTransport({origin,verifyJoin:data=>verify(data.token),connect:socket=>wss.emit('connection',socket,false),capacity:()=>wss.clients.size+httpTransport.size<64});
 const server=http.createServer(async(request,response)=>{
+  if(request.url==='/api/game-transport')return httpTransport.handle(request,response);
   if(request.url==='/activity'&&request.method==='GET'){activity.subscribe(response);return;}
   if(request.url==='/internal/moderation'&&request.method==='POST') {
     try {
@@ -219,7 +222,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'moderation-v13',
+          release:'compatibility-v14',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -239,7 +242,7 @@ server.on('upgrade',(request,socket,head)=>{
   const portable=request.headers['sec-websocket-protocol']?.split(',').map(value=>value.trim()).includes('epikblox-portable-v1');
   if((request.headers.origin!==origin&&!portable)||
      request.url!=='/'||
-     wss.clients.size>=64) {
+     wss.clients.size+httpTransport.size>=64) {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     return;
   }
@@ -512,7 +515,7 @@ const heartbeat=setInterval(()=>{
 },20000);
 
 process.on('SIGTERM',()=>{
-  clearInterval(tick);
+  clearInterval(tick);httpTransport.dispose();
   clearInterval(heartbeat);
   clearInterval(moderationTimer);
   clearInterval(activityTimer);activity.close();

@@ -1,3 +1,4 @@
+import {containingModelParts,pointInsidePart} from './inside-models.js';
 import * as T from 'three';
 import {createMapVisibility} from './map-visibility.js?v=2';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -196,6 +197,15 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
   return {
     meshes,
     visibility,
+    contains(point){return map.parts.some((part,id)=>pointInsidePart(point,part,moving.get(id)));},
+    hideContaining(points){
+      const restore=[];
+      for(const id of containingModelParts(map,points,moving)){
+        for(const {mesh,instance} of instances.get(id)||[]){const visible=mesh.getVisibleAt(instance);mesh.setVisibleAt(instance,false);restore.push(()=>mesh.setVisibleAt(instance,visible));}
+        const mesh=dynamic.get(id);if(mesh){const visible=mesh.visible;mesh.visible=false;restore.push(()=>{mesh.visible=visible;});}
+      }
+      return ()=>{for(const reset of restore)reset();};
+    },
     apply(states,instant=false) {
       for(const state of states||[]) {
         const part=map.parts[state.id];if(!part)continue;
