@@ -21,7 +21,7 @@ import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=18';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=16';
 import {addClassicTerrain} from './terrain-view.js';
@@ -31,7 +31,7 @@ import {prepareAccessories,attachAccessories,attachCreationAccessories} from './
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
 import {createRexckerPanel} from './rexcker-panel.js?v=4';
-import {createFxView} from './fx-view.js?v=3';
+import {createFxView} from './fx-view.js?v=4';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
 const loading=window.epikLoading;
@@ -256,7 +256,8 @@ async function main() {
   const mapData=await loadJSON(game.map);
   const mapView=await addMap(scene,mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   const terrainView=await addClassicTerrain(scene,mapData.terrain);
-  const fxView=createFxView({skyScene,defaultSky:sky,meshes:mapView.meshes,scene,camera,renderer});
+  let setGround=()=>{};
+  const fxView=createFxView({skyScene,defaultSky:sky,meshes:mapView.meshes,scene,camera,renderer,ground:on=>setGround(on)});
 
   const defaults={
     head:'#f5cd30',
@@ -484,6 +485,7 @@ async function main() {
   await R.init();
 
   const physics=new Physics(R,mapData,{authoritative:false});
+  setGround=on=>physics.setBaseplate(on);
   const mine=physics.add('local');
   const body=mine.body;
 

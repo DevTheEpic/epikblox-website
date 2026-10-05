@@ -21,6 +21,7 @@ export function fxSnapshot(room,time=Date.now()) {
 }
 
 export function triggerPanic(room,broadcast=room.broadcast) {
+  room.physics?.setBaseplate?.(false);
   room.fx=createFx();
   room.fx.panic=true;
   broadcast({type:'fx',op:'reset'});
@@ -83,6 +84,7 @@ export function rexckerExtensions({remove,now=()=>Date.now()}) {
         return 'song '+data.song;
       }],
       ['reset',admin=>{
+        admin.room.physics?.setBaseplate?.(false);
         admin.room.fx=createFx();
         admin.room.broadcast({type:'fx',op:'reset'});
         result(admin,true,'Effects reset.');
@@ -100,6 +102,7 @@ export function rexckerExtensions({remove,now=()=>Date.now()}) {
         const fx=fxOf(admin.room);
         const on=typeof data.on==='boolean'?data.on:!fx.baseplate;
         fx.baseplate=on;
+        admin.room.physics?.setBaseplate?.(on);
         admin.room.broadcast({type:'fx',op:'baseplate',on});
         result(admin,true,on?'Map replaced with a baseplate.':'Map restored.');
         return 'baseplate '+(on?'on':'off');

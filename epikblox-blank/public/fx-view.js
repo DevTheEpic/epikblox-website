@@ -42,7 +42,7 @@ const painters={
   }
 };
 
-export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer}) {
+export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer,ground=()=>{}}) {
   const hidden=new Set();
   const originals=new Map();
   const textures=new Map();
@@ -51,7 +51,7 @@ export function createFxView({skyScene,defaultSky,meshes,scene,camera,renderer})
   let baseplate=null;
 
   function setBaseplate(on) {
-    for(const mesh of meshes)mesh.visible=!on;
+    ground(on);
     if(on&&!baseplate) {
       const geometry=new T.PlaneGeometry(512,512);
       const material=new T.MeshPhongMaterial({color:0x3a7d3a});

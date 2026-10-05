@@ -90,6 +90,27 @@ export class Physics {
     this.world.step();
   }
 
+  setBaseplate(on) {
+    if(on&&!this.baseplate) {
+      const removed=[];
+      if(this.authoritative) {
+        for(let id=0;id<this.map.parts.length;id++) {
+          if(!this.map.parts[id]||this.parts.changed.get(id)?.gone)continue;
+          removed.push(id);
+          this.parts.hide(id);
+        }
+      }
+      const ground=this.world.createCollider(this.R.ColliderDesc.cuboid(256,.5,256).setTranslation(0,-.5,0).setFriction(.5));
+      ground.userData={map:true,baseplate:true};
+      this.baseplate={ground,removed};
+    } else if(!on&&this.baseplate) {
+      const {ground,removed}=this.baseplate;
+      this.baseplate=null;
+      this.world.removeCollider(ground,true);
+      if(removed.length)this.parts.restoreIds(removed);
+    }
+  }
+
   spawn() {
     const candidates=this.map.spawns.map(p=>p.slice());
 
