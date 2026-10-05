@@ -1,4 +1,5 @@
-import {createGameConnection} from './game-connection.js';
+import {createGameConnection} from './game-connection.js?v=2';
+import {attachMovementInput} from './movement-input.js?v=1';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=3';
 import {createRenderDistance,shadowSettings} from './render-distance.js?v=1';
@@ -507,28 +508,13 @@ async function main() {
     mobile.reset();
   }
 
-  addEventListener('keydown',event=>{
-    if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName)||
-       event.target.isContentEditable)return;
-
-    if(/^Key[WASD]$/.test(event.code)) {
-      event.preventDefault();
-      keys.add(event.code);
-    }
-
-    if(event.code==='Space') {
-      event.preventDefault();
-      if(!event.repeat)jumpRequested=true;
-    }
-  });
-
-  addEventListener('keyup',event=>keys.delete(event.code));
+  const removeMovementInput=attachMovementInput({canvas,keys,onJump:()=>{jumpRequested=true;}});
   addEventListener('blur',resetInput);
 
   let socket=null;
   let joined=false;
   let selfId=null;
-  let reconnectTimer=null,connecting=false;
+  let reconnectTimer=null,connecting=false,useHTTP=false;
   let stopped=false;
   let attempts=0;
   let sequence=0;
@@ -779,7 +765,15 @@ async function main() {
         throw new Error('Multiplayer requires a wss address.');
       }
 
-      const connection=createGameConnection(url,{onFallback:()=>loading?.stage('Connecting through HTTPS...')});
+      // Normal browsers retain the native, direct Render WebSocket connection.
+      let connection;
+      const direct=!useHTTP;
+      if(direct){
+        try{connection=new WebSocket(url);}catch(error){useHTTP=true;throw error;}
+      }else{
+        connection=createGameConnection(url,{httpOnly:true,onFallback:()=>loading?.stage('Connecting through HTTPS...')});
+      }
+      let welcomed=false;
       socket=connection;
 
       const deadline=setTimeout(
@@ -811,6 +805,7 @@ async function main() {
             }
 
             clearTimeout(deadline);
+            welcomed=true;
             selfId=data.id;
             joined=true;
             samplingAllowed=data.sampling===true&&data.profileVersion===2;
@@ -899,6 +894,11 @@ async function main() {
         for(const id of [...remotes.keys()])removeRemote(id);
 
         if(event.code===4003){stopped=true;location.replace('/banned');return;}
+        if(direct&&!welcomed&&![1008,4001,4002,4004].includes(event.code)&&!stopped){
+          useHTTP=true;
+          loading?.stage('Direct connection unavailable. Connecting through HTTPS...');
+          retry();return;
+        }
         const closedAt=performance.now();recentDisconnects.push(closedAt);
         while(recentDisconnects[0]<closedAt-60000)recentDisconnects.shift();
         if([1008,4001,4002,4004,4005].includes(event.code)||recentDisconnects.length>=4) {
@@ -924,7 +924,7 @@ async function main() {
     stopped=true;
     joined=false;
     sampling?.dispose();sampling=null;samplingAllowed=false;
-    firstPersonTools.dispose();removeTapControls();removeRightDragCamera();removeArrowCamera();removeCameraZoom();
+    firstPersonTools.dispose();removeMovementInput();removeTapControls();removeRightDragCamera();removeArrowCamera();removeCameraZoom();
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
 

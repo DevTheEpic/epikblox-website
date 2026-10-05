@@ -1,5 +1,5 @@
 // Try WebSocket first. HTTPS batches use the same authoritative rooms and account tickets.
-export function createGameConnection(url,{WebSocketClass=WebSocket,fetcher=fetch,onFallback=()=>{}}={}){
+export function createGameConnection(url,{WebSocketClass=WebSocket,fetcher=fetch,onFallback=()=>{},httpOnly=false}={}){
  let native,mode='websocket',closed=false,welcomed=false,timer,id=null,sequence=0,pollTimer,queue=[],joining=false;
  const api={readyState:0,onopen:null,onmessage:null,onclose:null,onerror:null,
   get bufferedAmount(){return mode==='websocket'?(native?.bufferedAmount||0):queue.reduce((n,s)=>n+s.length,0);},
@@ -12,6 +12,7 @@ export function createGameConnection(url,{WebSocketClass=WebSocket,fetcher=fetch
  async function openHTTP(){joining=true;try{const join=JSON.parse(queue.shift());if(join.type!=='join')throw Error('Join first');const data=await post({join});id=data.id;if(closed)return;deliver(data);if(!closed)pollTimer=setTimeout(poll,50);}catch(error){api.onerror?.(error);finish(1006,'HTTPS connection failed.');}finally{joining=false;}}
  async function poll(){if(closed)return;try{const data=await post({sequence:++sequence,messages:queue.splice(0,24)},true);if(closed)return;deliver(data);if(!closed)pollTimer=setTimeout(poll,75);}catch(error){api.onerror?.(error);finish(1006,'HTTPS connection interrupted.');}}
  function fallback(){if(closed||mode==='http')return;mode='http';clearTimeout(timer);if(native){native.onopen=native.onmessage=native.onerror=native.onclose=null;native.close();}api.readyState=1;onFallback();queueMicrotask(()=>api.onopen?.());}
- try{native=new WebSocketClass(url);native.onopen=()=>{api.readyState=1;api.onopen?.();};native.onmessage=event=>{welcomed=true;clearTimeout(timer);api.onmessage?.(event);};native.onerror=()=>{if(!welcomed)fallback();};native.onclose=event=>{if(!closed&&!welcomed&&![4001,4002,4003,4004,1008].includes(event.code))fallback();else finish(event.code,event.reason);};timer=setTimeout(()=>{if(!welcomed)fallback();},8000);}catch{queueMicrotask(fallback);}
+ if(httpOnly){queueMicrotask(fallback);return api;}
+ try{native=new WebSocketClass(url);native.onopen=()=>{api.readyState=1;api.onopen?.();};native.onmessage=event=>{welcomed=true;clearTimeout(timer);api.onmessage?.(event);};native.onerror=()=>{if(!welcomed)fallback();};native.onclose=event=>{if(!closed&&!welcomed&&![4001,4002,4003,4004,1008].includes(event.code))fallback();else finish(event.code,event.reason);};timer=setTimeout(()=>{if(!welcomed)fallback();},25000);}catch{queueMicrotask(fallback);}
  return api;
 }
