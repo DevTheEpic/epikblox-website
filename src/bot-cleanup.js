@@ -1,16 +1,18 @@
 import {botNamePattern as pattern,botNameBan} from './username-policy.js';
 import {setNetworkBan} from './network-bans.js';
-import {isOwner,permissionsFor} from './moderation.js';
+import {isOwner,permissionsFor,activeBan} from './moderation.js';
 import {signModerationRequest} from '../multiplayer-server/moderation-auth.js';
-export const isBotCandidate=user=>Number.isSafeInteger(user?.playerId)&&pattern.test(user.username||'')&&!isOwner(user)&&!user.moderation?.permissions?.length;
+const botReason=/^\s*(?:bots?|bot accounts?|bot{1,3}ing|bottling)\s*[.!]?\s*$/i;
+export const isBotCandidate=user=>Number.isSafeInteger(user?.playerId)&&(pattern.test(user.username||'')||botReason.test(activeBan(user)?.reason||''))&&!isOwner(user)&&!user.moderation?.permissions?.length;
+const reviewedIdentity=user=>Number.isSafeInteger(user?.playerId)&&user.playerId>0&&typeof user.username==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(user.username);
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function handleBotCleanup(request,env,user,useDatabase){
  if(!isOwner(user)||!permissionsFor(user).length)return reply({error:'Not found.'},404);
- if(request.method==='GET')return useDatabase(env,async db=>{const rows=await db.collection('users').find({username:{$regex:pattern}},{projection:{username:1,playerId:1,moderation:1}}).sort({playerId:1}).limit(250).toArray();return reply({users:rows.filter(isBotCandidate).map(({playerId,username})=>({playerId,username}))});});
+ if(request.method==='GET')return useDatabase(env,async db=>{const rows=await db.collection('users').find({$or:[{username:{$regex:pattern}},{'moderation.ban.reason':{$regex:botReason},$or:[{'moderation.ban.expiresAt':null},{'moderation.ban.expiresAt':{$gt:new Date()}}]}]},{projection:{username:1,playerId:1,moderation:1}}).sort({playerId:1}).limit(250).toArray();return reply({users:rows.filter(isBotCandidate).map(({playerId,username})=>({playerId,username}))});});
  if(request.method!=='POST')return reply({error:'Use GET or POST.'},405);
  if(request.headers.get('Origin')!==new URL(request.url).origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return reply({error:'Forbidden.'},403);
  let input;try{if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')throw Error();const text=await request.text();if(text.length>24000)throw Error();input=JSON.parse(text);}catch{return reply({error:'Invalid request.'},400);}
- if(!Array.isArray(input?.users)||!input.users.length||input.users.length>250||input.users.some(u=>!isBotCandidate(u))||new Set(input.users.map(u=>u.playerId)).size!==input.users.length)return reply({error:'Review the account list first.'},400);
+ if(!Array.isArray(input?.users)||!input.users.length||input.users.length>250||input.users.some(u=>!reviewedIdentity(u))||new Set(input.users.map(u=>u.playerId)).size!==input.users.length)return reply({error:'Review the account list first.'},400);
  const result=await useDatabase(env,async db=>{const session=db.client.startSession();try{return await session.withTransaction(async()=>{
   const users=db.collection('users'),actor=await users.findOne({_id:user._id},{session});if(!isOwner(actor)||!permissionsFor(actor).length)return {error:'Owner access is required.',status:403};
   const ids=input.users.map(u=>u.playerId),found=await users.find({playerId:{$in:ids}},{session}).toArray(),names=new Map(input.users.map(u=>[u.playerId,u.username]));
