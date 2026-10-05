@@ -12,7 +12,7 @@ function matches(row,query){return Object.entries(query).every(([key,want])=>{
     if(op==='$gt')return got>value;if(op==='$gte')return got>=value;if(op==='$lt')return got<value;if(op==='$lte')return got<=value;
     if(op==='$ne')return v===null?raw!=null:got!==value;
     if(op==='$exists')return (raw!==undefined)===v;if(op==='$type')return typeof raw===v;
-    if(op==='$regex')return new RegExp(v).test(raw);if(op==='$in')return v.some(x=>Array.isArray(raw)?raw.some(item=>scalar(item)===scalar(x)):got===scalar(x));
+    if(op==='$not')return !new RegExp(v).test(raw);if(op==='$regex')return new RegExp(v).test(raw);if(op==='$in')return v.some(x=>Array.isArray(raw)?raw.some(item=>scalar(item)===scalar(x)):got===scalar(x));
     throw new Error('Unsupported fixture operation '+op);
   });
   return want===null?raw==null:got===scalar(want);

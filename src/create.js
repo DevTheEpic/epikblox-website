@@ -1,3 +1,4 @@
+import {activeBan} from './moderation.js';
 import {canCreate} from '../epikblox-blank/public/creators.js';
 import {CREATION_KINDS, CLOTHING_KINDS, ATTACH_MODES} from '../epikblox-blank/public/creations.js';
 import {cleanAccessoryFit} from '../epikblox-blank/public/accessory-fit.js';
@@ -54,7 +55,7 @@ export function checkFile(kind, bytes) {
 export async function handleCreate(request, env, getUser, useDatabase) {
   const url = new URL(request.url), path = url.pathname.replace(/\/+/g, '/'), method = request.method;
   const user = await getUser(request, env);
-  if (!user || !canCreate(user.username)) return denied();
+  if (!user || activeBan(user) || !canCreate(user.username)) return denied();
 
   if (path.startsWith('/create')) {
     if (!['GET', 'HEAD'].includes(method)) return reply({error: 'Method not allowed.'}, 405);

@@ -4,8 +4,6 @@ import {verifyModerationRequest} from './moderation-auth.js';
 import {takeInput,acknowledgeInput} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import {isAdminName} from './admin-access.js';
-import {isRexckerName} from './rexcker-access.js';
-import {rexckerExtensions,fxSnapshot} from './rexcker-effects.js';
 import {createAdminCommands} from './admin-commands.js';
 import {createChatCommands} from './chat-commands.js';
 import http from 'node:http';
@@ -42,7 +40,7 @@ const connectedPlayers=()=>[...players.values()].filter(p=>p.socket.readyState==
 await R.init();
 
 const rooms=new Map();
-for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json']]) {
+for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json'],['speeding-wall','./maps/speeding-wall.json'],['terrian-test','./maps/terrian-test.json'],['teapots-of-doom','./maps/teapots-of-doom.json']]) {
   const map=JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'));
   map.gameId=id;
   const room={id,map,players:new Map()};
@@ -177,23 +175,6 @@ const adminCommand=createAdminCommands({
   isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
   log:console.log
 });
-const kickPlayer=player=>{
-  frameSync.detach(player,player.socket);
-  players.delete(player.id);cooldownScales.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);
-  player.room.broadcast({type:'leave',id:player.id});
-  activity.publish();
-  player.socket.close(4006,'Kicked by an administrator');
-};
-const rexckerCommand=createAdminCommands({
-  players,
-  cooldownScales,
-  send,
-  isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
-  log:console.log,
-  allowed:isRexckerName,
-  channel:'rexcker',
-  extend:rexckerExtensions({remove:kickPlayer})
-});
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
 const server=http.createServer(async(request,response)=>{
@@ -208,6 +189,7 @@ const server=http.createServer(async(request,response)=>{
     return;
   }
   const healthy=request.url==='/health';
+  // The Cloudflare site owns accounts and pages; Render owns the live world.
   if(!healthy&&['GET','HEAD'].includes(request.method)&&!request.url.startsWith('/api/')) {
     const target=new URL(origin);
     let requested;
@@ -236,8 +218,8 @@ const server=http.createServer(async(request,response)=>{
           accounts:'cloudflare',
           website:origin,
           map:'Crossroads',
-          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,[...]]}))
-          release:'social-v12',
+          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
+          release:'moderation-v13',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -361,8 +343,6 @@ wss.on('connection',(socket,requirePortable)=>{
           version:data.version,
           id:player.id,
           admin:isAdminName(player.name),
-          rexcker:isRexckerName(player.name),
-          fx:fxSnapshot(room),
           sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),
           profileVersion:PROFILE_VERSION,
           world:combat.snapshot(),
@@ -386,11 +366,6 @@ wss.on('connection',(socket,requirePortable)=>{
 
       if(data.type==='admin') {
         adminCommand(player,data);
-        return;
-      }
-
-      if(data.type==='rexcker') {
-        rexckerCommand(player,data);
         return;
       }
 
@@ -443,7 +418,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
   socket.on('close',(code,reason)=>{
     if(player)frameSync.detach(player,socket);
-    const known=['Account status unavailable','Invalid traffic','Authentication required','Invalid message or login ticket','Connection too slow','Account banned','Login ticket revoked','Removed by an administrator'];
+    const known=['Account status unavailable','Invalid traffic','Authentication required','Invalid message or login ticket','Connection too slow','Account banned','Login ticket revoked','Removed by an administrator','Refresh the game for the new version','Server full','Account opened in another game','Server restarting'];
     const label=code+':'+(known.includes(String(reason))?String(reason):'other');
     connectionClosures[label]=(connectionClosures[label]||0)+1;
     clearTimeout(timeout);

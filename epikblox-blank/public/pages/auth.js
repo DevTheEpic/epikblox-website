@@ -1,7 +1,7 @@
 const messages = {
   invalid_login:'The character name or password is incorrect.',
   wrong_key:'That alpha key is incorrect.',
-  invalid_name:'Use 3–20 letters, numbers, or underscores.',
+  invalid_name:'Use 3–20 letters, numbers, or underscores. Bot names are not allowed.',
   invalid_password:'Use a password between 8 and 128 characters.',
   name_taken:'That character name is already taken.',
   server_error:'The server had a problem. Please try again.'

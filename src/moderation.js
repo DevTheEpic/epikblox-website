@@ -1,3 +1,5 @@
+import {isBotName,botNameBan,botNamePattern} from './username-policy.js';
+import {findNetworkBan,setNetworkBan} from './network-bans.js';
 import {ObjectId} from 'mongodb';
 import {renderAdminPage} from './admin-page.js';
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
@@ -7,10 +9,9 @@ export const PERMISSIONS=['ban','unban','kick','history','faces'];
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const isOwner=user=>user?.playerId===OWNER_PLAYER_ID&&user.username?.toLowerCase()==='bustus';
-export const IMMUNE_PLAYER_IDS=new Set([489]);
-export const isImmune=user=>isOwner(user)||(IMMUNE_PLAYER_IDS.has(user?.playerId)&&user.username?.toLowerCase()==='rexcker');
 export function activeBan(user,now=Date.now()) {
-  if(isImmune(user))return null;
+  if(isBotName(user?.username))return botNameBan;
+  if(user?.networkBan)return user.networkBan;
   const ban=user?.moderation?.ban;
   return ban&&(!ban.expiresAt||new Date(ban.expiresAt).getTime()>now)?ban:null;
 }
@@ -21,8 +22,9 @@ export function permissionsFor(user) {
 export const bannedResponse=user=>reply({code:'ACCOUNT_BANNED',banned:true,error:'This account is banned.',ban:publicBan(activeBan(user))},403);
 const publicBan=ban=>ban?{reason:ban.reason,note:ban.note,issuedAt:ban.issuedAt,expiresAt:ban.expiresAt}:null;
 const publicUser=user=>({playerId:user.playerId,username:user.username,owner:isOwner(user),permissions:isOwner(user)?[...PERMISSIONS]:PERMISSIONS.filter(p=>user.moderation?.permissions?.includes(p)),ban:publicBan(activeBan(user))});
-const activeBansFilter=(now=new Date())=>({'moderation.ban':{$ne:null},$or:[
-  {'moderation.ban.expiresAt':null},{'moderation.ban.expiresAt':{$gt:now}}
+const activeBansFilter=(now=new Date())=>({$or:[
+  {username:{$regex:botNamePattern}},
+  {'moderation.ban':{$ne:null},$or:[{'moderation.ban.expiresAt':null},{'moderation.ban.expiresAt':{$gt:now}}]}
 ]});
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
 const document=(title,body,script='')=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - EpikBlox</title><link rel="stylesheet" href="/moderation.css"></head><body><main>'+body+'</main>'+script+'</body></html>';
@@ -62,9 +64,9 @@ export async function handleModerationStatus(request,env,useDatabase) {
   }catch{return reply({error:'Forbidden'},403);}
   if(!Array.isArray(data.ids)||data.ids.length>64||data.ids.some(id=>typeof id!=='string'||!ObjectId.isValid(id)))return reply({error:'Invalid accounts'},400);
   return useDatabase(env,async db=>{
-    const rows=await db.collection('users').find({_id:{$in:data.ids.map(id=>new ObjectId(id))}},{projection:{'moderation.ban':1,'moderation.authVersion':1}}).toArray();
+    const rows=await db.collection('users').find({_id:{$in:data.ids.map(id=>new ObjectId(id))}},{projection:{username:1,playerId:1,networkKeys:1,'moderation.ban':1,'moderation.authVersion':1}}).toArray();
     const found=new Map(rows.map(user=>[String(user._id),user]));
-    return reply({accounts:data.ids.map(id=>{const user=found.get(id);return {id,banned:!user||Boolean(activeBan(user)),version:user?.moderation?.authVersion||0};})});
+    return reply({accounts:await Promise.all(data.ids.map(async id=>{const user=found.get(id);const networkBan=user&&!isOwner(user)?await findNetworkBan(db,user.networkKeys):null;return {id,banned:!user||Boolean(activeBan(user)||networkBan),version:user?.moderation?.authVersion||0};}))});
   });
 }
 export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify=notifyModeration) {
@@ -126,8 +128,9 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
       if(!allowed.length||(input.action==='permissions'?!isOwner(actor):!allowed.includes(input.action)))return {status:403,error:'You do not have permission for this action.'};
       const target=await users.findOne({playerId:input.playerId},{session});
       if(!target)return {status:404,error:'Account not found.'};
-      if(isImmune(target)||target.playerId===actor.playerId)return {status:403,error:'This account is protected.'};
+      if(isOwner(target)||target.playerId===actor.playerId)return {status:403,error:'This account is protected.'};
       if(!isOwner(actor)&&target.moderation?.permissions?.length)return {status:403,error:'Only Bustus can moderate administrators.'};
+      if(input.action==='unban'&&isBotName(target.username))return {status:409,error:'This name matches the bot rule and cannot be unbanned.'};
       const now=new Date(),change={},increment={'moderation.revision':1};
       if(input.action==='permissions')change['moderation.permissions']=[...new Set(input.permissions)];
       else {
@@ -137,6 +140,7 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
       }
       await users.updateOne({_id:actor._id},{$inc:{'moderation.revision':1}},{session});
       await users.updateOne({_id:target._id},{$set:change,$inc:increment},{session});
+      if(input.action==='ban'||input.action==='unban')await setNetworkBan(db,target,change['moderation.ban'],{session});
       await db.collection('moderation_log').insertOne({actorId:actor._id,actorName:actor.username,targetId:target._id,targetName:target.username,action:input.action,reason:change['moderation.ban']?.reason,note:change['moderation.ban']?.note,expiresAt:change['moderation.ban']?.expiresAt,permissions:change['moderation.permissions'],createdAt:now},{session});
       return {status:200,id:target._id};
     },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000});}finally{await session.endSession();}

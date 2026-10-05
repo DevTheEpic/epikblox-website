@@ -1,6 +1,7 @@
+import {botNamePattern as pattern,botNameBan} from './username-policy.js';
+import {setNetworkBan} from './network-bans.js';
 import {isOwner,permissionsFor} from './moderation.js';
 import {signModerationRequest} from '../multiplayer-server/moderation-auth.js';
-const pattern=/^(?:user|bot|bought|bot_user_)[0-9]+$/i;
 export const isBotCandidate=user=>Number.isSafeInteger(user?.playerId)&&pattern.test(user.username||'')&&!isOwner(user)&&!user.moderation?.permissions?.length;
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function handleBotCleanup(request,env,user,useDatabase){
@@ -15,7 +16,7 @@ export async function handleBotCleanup(request,env,user,useDatabase){
   const ids=input.users.map(u=>u.playerId),found=await users.find({playerId:{$in:ids}},{session}).toArray(),names=new Map(input.users.map(u=>[u.playerId,u.username]));
   if(found.length!==ids.length||found.some(u=>!isBotCandidate(u)||names.get(u.playerId)!==u.username))return {error:'The account list changed. Scan and review again.',status:409};
   const now=new Date(),batch=crypto.randomUUID();
-  for(const target of found){await db.collection('deletedAccounts').insertOne({_id:target._id,account:target,deletedAt:now,deletedBy:actor.playerId,batch},{session});}
+  for(const target of found){await setNetworkBan(db,target,botNameBan,{session});await db.collection('deletedAccounts').insertOne({_id:target._id,account:target,deletedAt:now,deletedBy:actor.playerId,batch},{session});}
   const objectIds=found.map(u=>u._id);await db.collection('sessions').deleteMany({userId:{$in:objectIds}},{session});
   const removed=await users.deleteMany({_id:{$in:objectIds}},{session});
   await users.updateOne({_id:actor._id},{$inc:{'moderation.revision':1}},{session});

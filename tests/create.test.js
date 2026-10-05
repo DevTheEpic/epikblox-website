@@ -10,8 +10,8 @@ const post = (kind, body, type, name = 'Cool Hat') => new Request(`${origin}/api
 const noDB = () => { throw Error('Database must not be reached'); };
 const as = username => async () => username ? {_id: 'u1', username} : null;
 
-test('only Gnarpy, Bustus, Bob and Cleetus can create (case-insensitive)', () => {
-  for (const n of ['Gnarpy', 'BUSTUS', ' bob ', 'Cleetus']) assert.equal(canCreate(n), true);
+test('the creator allowlist includes kaynem12 case-insensitively', () => {
+  for (const n of ['Gnarpy', 'BUSTUS', ' bob ', 'Cleetus', 'BluLaGamer', 'kaynem12', 'KAYNEM12']) assert.equal(canCreate(n), true);
   for (const n of ['someone', 'Bobby', '', null]) assert.equal(canCreate(n), false);
 });
 test('everyone else gets a 404 on the page and API', async () => {
@@ -165,4 +165,15 @@ test('faces are listed and deleted only for their owner', async () => {
   assert.equal(del.status, 200);
   assert.deepEqual(removed, {_id: 'big-grin', ownerId: 'u1'});
   assert.equal((await handleCreate(new Request(origin + '/api/create/faces/big-grin', {method: 'DELETE', headers: {Origin: origin}}), {}, as('someone'), noDB)).status, 404);
+});
+
+
+test('kaynem12 can upload every supported creation type and bans still apply',async()=>{
+ for(const kind of ['accessory','shirt','pants','tshirt','face']){
+  let saved;
+  const db={collection:()=>({countDocuments:async()=>0,insertOne:async d=>{saved=d;}})};
+  const response=await handleCreate(post(kind,kind==='accessory'?glb():png(kind==='shirt'||kind==='pants'?585:128,kind==='shirt'||kind==='pants'?559:128),kind==='accessory'?'model/gltf-binary':'image/png','Original Item'),{},as('kaynem12'),(_,fn)=>fn(db));
+  assert.equal(response.status,201,kind);assert.equal(saved.ownerId,'u1');
+ }
+ assert.equal((await handleCreate(new Request(origin+'/create'),{},async()=>({username:'kaynem12',moderation:{ban:{reason:'test',expiresAt:null}}}),noDB)).status,404);
 });

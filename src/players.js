@@ -1,3 +1,4 @@
+import {botNamePattern} from './username-policy.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import {filteredForumText} from './forum-filter.js';
 
@@ -71,7 +72,7 @@ export async function createPlayer(database,document) {
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const validId=value=>/^[1-9][0-9]{0,14}$/.test(value)&&Number.isSafeInteger(Number(value));
-export const publicMemberFilter=(now=new Date())=>({$or:[
+export const publicMemberFilter=(now=new Date())=>({username:{$not:botNamePattern},$or:[
   {'moderation.ban':null},
   {'moderation.ban.expiresAt':{$lte:now}}
 ]});

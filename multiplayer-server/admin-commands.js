@@ -19,9 +19,9 @@ export function positionBeside(physics,actor,distance=BESIDE_DISTANCE) {
   return floor?[x,p.y+3-floor.timeOfImpact+0.1,z]:[p.x,p.y+0.1,p.z];
 }
 
-export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>{},allowed=isAdminName,channel='admin',extend=null}) {
+export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>{}}) {
   let output=send;
-  const result=(admin,ok,message)=>output(admin.socket,{type:channel,op:'result',ok,message});
+  const result=(admin,ok,message)=>output(admin.socket,{type:'admin',op:'result',ok,message});
   const find=id=>{
     const target=typeof id==='string'?players.get(id):null;
     return target&&isOpen(target)?target:null;
@@ -43,7 +43,7 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
 
   const commands=new Map([
     ['roster',admin=>{
-      send(admin.socket,{type:channel,op:'roster',players:[...players.values()].filter(isOpen).map(player=>({
+      send(admin.socket,{type:'admin',op:'roster',players:[...players.values()].filter(isOpen).map(player=>({
         id:player.id,
         name:player.name,
         game:player.room.id,
@@ -125,14 +125,12 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
     }]
   ]);
 
-  if(extend)for(const [op,handler] of extend({result,find,other,isOpen}))commands.set(op,handler);
-
   return function handle(admin,data,reply=send) {
-    if(!allowed(admin.name)||typeof data.op!=='string'||!commands.has(data.op))return;
+    if(!isAdminName(admin.name)||typeof data.op!=='string'||!commands.has(data.op))return;
     output=reply;
     try {
       const detail=commands.get(data.op)(admin,data);
-      if(data.op!=='roster'&&detail)log('['+channel+'] '+admin.name+' '+data.op+' '+detail);
+      if(data.op!=='roster'&&detail)log('[admin] '+admin.name+' '+data.op+' '+detail);
     } catch {
       result(admin,false,'That command failed.');
     } finally {

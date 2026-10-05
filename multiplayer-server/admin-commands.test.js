@@ -204,61 +204,14 @@ test('cooldown multipliers are clamped and default to 1',()=>{
   assert.equal(cooldownScaleOf({cooldownScale:2}),2);
 });
 
-test('the rexcker channel only answers to rexcker, never to staff',async()=>{
-  const {isRexckerName}=await import('./rexcker-access.js');
-  assert.equal(isRexckerName('rexcker'),true);
-  assert.equal(isRexckerName('Rexcker'),true);
-  assert.equal(isRexckerName('crash_bot_11'),true);
-  assert.equal(isRexckerName('Crash_Bot_11'),true);
-  assert.equal(isRexckerName('crash_bot_1'),false);
-  for(const name of ['Bustus','Gnarpy','Bob','rexcker2',' rexcker','',null])assert.equal(isRexckerName(name),false,String(name));
-  const s=setup();
-  const rex=fakePlayer('rexcker',s.crossroads);
-  s.players.set(rex.id,rex);
-  const run=createAdminCommands({players:s.players,cooldownScales:s.cooldownScales,send:(socket,m)=>socket.messages.push(m),isOpen:p=>p.socket.readyState===1,allowed:isRexckerName,channel:'rexcker'});
-  run(s.admin,{op:'roster'});
-  assert.equal(s.admin.socket.messages.length,0);
-  run(rex,{op:'roster'});
-  assert.equal(rex.socket.messages.at(-1).type,'rexcker');
-});
 
-test('rexcker effects only change the room rexcker is in and kick removes a player',async()=>{
-  const {isRexckerName}=await import('./rexcker-access.js');
-  const {rexckerExtensions,fxSnapshot}=await import('./rexcker-effects.js');
-  const s=setup();
-  const sent=[];
-  const roomOf=room=>Object.assign(room,{players:new Map(),broadcast:message=>sent.push({room:room.id,message})});
-  roomOf(s.crossroads);roomOf(s.doomspire);
-  const rex=fakePlayer('rexcker',s.crossroads);
-  for(const player of [rex,s.friend,s.distant])player.room.players.set(player.id,player);
-  for(const player of [rex,s.friend,s.distant])s.players.set(player.id,player);
-  const removed=[];
-  const run=createAdminCommands({players:s.players,cooldownScales:s.cooldownScales,send:(socket,m)=>socket.messages.push(m),isOpen:p=>p.socket.readyState===1,allowed:isRexckerName,channel:'rexcker',extend:rexckerExtensions({remove:p=>removed.push(p.name),now:()=>1000})});
-  run(rex,{op:'invisible',all:true,on:true});
-  assert.deepEqual(sent.at(-1).message.ids.sort(),[rex.id,s.friend.id].sort());
-  assert.equal(sent.at(-1).room,'crossroads');
-  assert.equal(s.crossroads.fx.hidden.has(s.distant.id),false);
-  run(rex,{op:'sky',color:'#112233'});
-  assert.equal(s.crossroads.fx.sky,'#112233');
-  run(rex,{op:'sky',color:'red'});
-  assert.equal(rex.socket.messages.at(-1).ok,false);
-  run(rex,{op:'texture',name:'daheckers'});
-  assert.equal(s.crossroads.fx.texture,'daheckers');
-  run(rex,{op:'texture',name:'brick'});
-  run(rex,{op:'song',song:'cipher'});
-  const snapshot=fxSnapshot(s.crossroads,3000);
-  assert.equal(snapshot.song.song,'cipher');
-  assert.equal(snapshot.song.age,2);
-  assert.equal(snapshot.texture,'brick');
-  assert.equal(s.doomspire.fx,undefined);
-  run(rex,{op:'kick',target:s.friend.id});
-  assert.deepEqual(removed,['FixtureFriend']);
-  run(rex,{op:'kick',target:rex.id});
-  assert.deepEqual(removed,['FixtureFriend']);
-  run(s.admin,{op:'kick',target:s.distant.id});
-  run(s.admin,{op:'invisible',all:true,on:true});
-  assert.deepEqual(removed,['FixtureFriend']);
-  run(rex,{op:'reset'});
-  assert.equal(s.crossroads.fx.hidden.size,0);
-  assert.equal(s.crossroads.fx.song,null);
+test('former special-panel names cannot run administrator commands',()=>{
+ const s=setup();
+ for(const name of ['rexcker','Rexcker','crash_bot_11','IFK']){
+  assert.equal(isAdminName(name),false);
+  const player=fakePlayer(name,s.crossroads);s.players.set(player.id,player);
+  for(const op of ['roster','fly','tp','bring','fling','cooldown'])s.run(player,{op,target:s.friend.id,scale:2,all:true});
+  assert.equal(player.socket.messages.length,0);assert.equal(player.actor.fly,false);
+ }
+ assert.equal(s.crossroads.physics.placed.length,0);assert.equal(s.crossroads.physics.launched.length,0);
 });

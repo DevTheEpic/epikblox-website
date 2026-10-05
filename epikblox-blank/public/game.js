@@ -21,7 +21,7 @@ import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=18';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=16';
 import {addClassicTerrain} from './terrain-view.js';
@@ -30,8 +30,6 @@ import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js?v=4';
 import {createAdminPanel} from './admin-panel.js?v=3';
-import {createRexckerPanel} from './rexcker-panel.js?v=5';
-import {createFxView} from './fx-view.js?v=6';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
 const loading=window.epikLoading;
@@ -256,8 +254,6 @@ async function main() {
   const mapData=await loadJSON(game.map);
   const mapView=await addMap(scene,mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   const terrainView=await addClassicTerrain(scene,mapData.terrain);
-  let setGround=()=>{};
-  const fxView=createFxView({skyScene,defaultSky:sky,meshes:mapView.meshes,scene,camera,renderer,ground:on=>setGround(on)});
 
   const defaults={
     head:'#f5cd30',
@@ -485,7 +481,6 @@ async function main() {
   await R.init();
 
   const physics=new Physics(R,mapData,{authoritative:false});
-  setGround=on=>physics.setBaseplate(on);
   const mine=physics.add('local');
   const body=mine.body;
 
@@ -496,7 +491,7 @@ async function main() {
   const stickInput=new T.Vector2();
   const direction=new T.Vector3();
 
-  let adminPanel=null,rexckerPanel=null,accountPaused=false;
+  let adminPanel=null,accountPaused=false;
   let jumpRequested=false;
   let walkTarget=null,walkBlocked=0,reloadUntil=0;
 
@@ -505,7 +500,6 @@ async function main() {
   function resetInput() {
     keys.clear();
     if(adminPanel){adminPanel.keys.up=false;adminPanel.keys.down=false;}
-    if(rexckerPanel){rexckerPanel.keys.up=false;rexckerPanel.keys.down=false;}
     walkTarget=null;
     input.set(0,0);
     jumpRequested=false;
@@ -666,7 +660,6 @@ async function main() {
   function reconcile(data,force=false) {
     updateStatus(local,data);
     adminPanel?.flying(data.fly===true);
-    rexckerPanel?.flying(data.fly===true);
     if(force||data.revision!==revision) {
       const previous=player.position.clone();
 
@@ -819,7 +812,6 @@ async function main() {
             clearTimeout(deadline);
             selfId=data.id;
             joined=true;
-            fxView.sync(data.fx);
             samplingAllowed=data.sampling===true&&data.profileVersion===2;
             if(samplingAllowed)prepareSampling();
             if(data.admin===true&&!adminPanel) {
@@ -829,14 +821,6 @@ async function main() {
             } else if(data.admin!==true&&adminPanel) {
               adminPanel.destroy();
               adminPanel=null;
-            }
-            if(data.rexcker===true&&!rexckerPanel) {
-              rexckerPanel=createRexckerPanel({send:message=>{
-                if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'rexcker',...message}));
-              }});
-            } else if(data.rexcker!==true&&rexckerPanel) {
-              rexckerPanel.destroy();
-              rexckerPanel=null;
             }
             attempts=0;
             sequence=0;
@@ -883,10 +867,6 @@ async function main() {
             } else combatView.message(data);
           } else if(data.type==='admin') {
             adminPanel?.message(data);
-          } else if(data.type==='rexcker') {
-            rexckerPanel?.message(data);
-          } else if(data.type==='fx') {
-            fxView.apply(data);
           } else if(data.type==='join') {
             receivePlayer(data.player,now);
           } else if(data.type==='leave') {
@@ -911,7 +891,7 @@ async function main() {
         socket=null;
         joined=false;
         sampling?.dispose();sampling=null;samplingAllowed=false;
-        roster.clear();hud.players([]);boombox.clear();epikCola.clear();fxView.clear();
+        roster.clear();hud.players([]);boombox.clear();epikCola.clear();
         pending=[];
         history.clear();
 
@@ -920,7 +900,7 @@ async function main() {
         if(event.code===4003){stopped=true;location.replace('/banned');return;}
         const closedAt=performance.now();recentDisconnects.push(closedAt);
         while(recentDisconnects[0]<closedAt-60000)recentDisconnects.shift();
-        if([1008,4001,4002,4004,4005,4006].includes(event.code)||recentDisconnects.length>=4) {
+        if([1008,4001,4002,4004,4005].includes(event.code)||recentDisconnects.length>=4) {
           stopped=true;
           loading?.fail(event.reason||'The connection keeps dropping. Please retry in a moment.');
           console.warn(event.reason);
@@ -1000,7 +980,6 @@ async function main() {
     );
 
     previous=now;
-    fxView.tick(dt);
 
     if(document.hidden) {
       remaining=0;
@@ -1058,12 +1037,12 @@ async function main() {
         z:direction.z,
         j:mobile.takeJump()||jumpRequested,
         lookYaw:inFirstPerson()?Math.atan2(-Math.sin(angle),-Math.cos(angle)):undefined,
-        u:adminPanel?.keys.up===true||rexckerPanel?.keys.up===true,
-        d:adminPanel?.keys.down===true||rexckerPanel?.keys.down===true
+        u:adminPanel?.keys.up===true,
+        d:adminPanel?.keys.down===true
       };
 
       if(inputFrame.j||Math.hypot(inputFrame.x,inputFrame.z)>.05)local.dancePlayback.cancel();
-      if(accountPaused||fxView.panicking){inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
+      if(accountPaused){inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
       jumpRequested=false;
       physics.input(mine,inputFrame);
       physics.step();
@@ -1187,8 +1166,7 @@ async function main() {
 
     camera.updateMatrixWorld();
     const firstPerson=camera.position.distanceTo(target)<=FIRST_PERSON_DISTANCE;
-    for(const [id,actor] of remotes)if(fxView.hidden.has(id))actor.root.visible=false;
-    player.visible=!local.dead&&!firstPerson&&!fxView.hidden.has(selfId);
+    player.visible=!local.dead&&!firstPerson;
     firstPersonTools.update(local,firstPerson);
 
     clockHour=mapData.clockHour??(clockHour+dt/6)%24;

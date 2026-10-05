@@ -1,3 +1,6 @@
+import {isBotName} from './username-policy.js';
+import {applyAccountNetwork} from './account-access.js';
+import {TRUSTED_NETWORK_KEY,networkKey,findNetworkBan,networkBlockedResponse} from './network-bans.js';
 import {handleCommunityGames} from './community-games.js';
 import {handleBotCleanup} from './bot-cleanup.js';
 import {validAlphaKey} from './alpha-key.js';
@@ -216,6 +219,8 @@ async function useDatabase(env, callback) {
 
 async function ensureIndexes(database) {
   await Promise.all([
+    database.collection('networkBans').createIndex({key:1,expiresAt:1},{name:'network_ban_lookup'}),
+    database.collection('networkBans').createIndex({sourceId:1},{name:'network_ban_source'}),
     database.collection("users").createIndex(
       { usernameKey: 1 },
       {
@@ -255,6 +260,9 @@ async function handleSignup(request, env) {
     return new Response("Forbidden", { status: 403 });
   }
 
+  const key=await networkKey(request,env);
+  if(key&&await useDatabase(env,db=>findNetworkBan(db,[key])))return networkBlockedResponse();
+
   const form = await request.formData();
   const username = String(form.get("characterName") ?? "").trim();
   const usernameKey = username.toLowerCase();
@@ -265,7 +273,7 @@ async function handleSignup(request, env) {
     return redirect("/signup?error=wrong_key");
   }
 
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)||isBotName(username)) {
     return redirect("/signup?error=invalid_name");
   }
 
@@ -291,6 +299,7 @@ async function handleSignup(request, env) {
       result = await createPlayer(database, {
         username,
         usernameKey,
+        networkKeys:key?[key]:[],
         password: passwordRecord,
         data: {
           bobux: 0,
@@ -334,7 +343,7 @@ async function handleLogin(request, env) {
   return useDatabase(env, async database => {
     await ensureIndexes(database);
 
-    const user = await database.collection("users").findOne({
+    let user = await database.collection("users").findOne({
       usernameKey: username.toLowerCase()
     });
 
@@ -342,6 +351,8 @@ async function handleLogin(request, env) {
       return redirect("/login?error=invalid_login");
     }
 
+    user=await applyAccountNetwork(request,env,database,user);
+    if(!user)return redirect("/login?error=invalid_login");
     const token = await createSession(database, user._id);
 
     return redirect(activeBan(user)?"/banned":"/", createSessionCookie(token));
@@ -368,17 +379,19 @@ async function loadSignedInUser(request, env) {
 
     if (!session) return null;
 
-    return await database.collection("users").findOne(
+    const user=await database.collection("users").findOne(
       { _id: session.userId },
       {
         projection: {
           username: 1,
           playerId: 1,
           moderation: 1,
+          networkKeys: 1,
           data: 1
         }
       }
     ) ?? null;
+    return applyAccountNetwork(request,env,database,user);
   });
 }
 
@@ -581,8 +594,9 @@ const worker = {
     if (path === "/api/portable-bridge") return handlePortableBridge(request);
 
     if (path === "/api/portable") {
+      const portableNetworkKey=await networkKey(request,env);
       return handlePortableRequest(request, internal => worker.fetch(internal, {
-        ...env, PORTABLE_CLIENT: true
+        ...env, PORTABLE_CLIENT: true, [TRUSTED_NETWORK_KEY]:portableNetworkKey
       }));
     }
 
