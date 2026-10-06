@@ -6,6 +6,7 @@ import {createRenderQuality} from './render-quality.js?v=3';
 import {createRenderDistance,shadowSettings} from './render-distance.js?v=1';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=1';
+import {installCharacterShadows} from './character-shadows.js';
 import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=2';
 import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-person.js?v=1';
@@ -167,6 +168,7 @@ export async function startGame(options={}) {
   let shadowReach=142;
   sun.position.copy(lightDirection).multiplyScalar(shadowReach);
   sun.castShadow=true;
+  sun.shadow.intensity=1;
   const shadowResolution=Math.min(2048,renderer.capabilities.maxTextureSize);
   sun.shadow.mapSize.set(shadowResolution,shadowResolution);
   sun.shadow.bias=-0.0002;
@@ -438,6 +440,7 @@ export async function startGame(options={}) {
   });
 
   const player=local.root;
+  installCharacterShadows(scene,player);
   const firstPersonTools=createFirstPersonToolView(camera);
   const remotes=new Map();
 
