@@ -1,4 +1,4 @@
-// Keep the shadow pass limited to the local avatar, including attached hats/tools.
+// All player avatars cast shadows, including their attached hats/tools.
 // Watch additions so joining players, new bricks and late-loading hats obey it too.
 export function installCharacterShadows(scene,character) {
   const watched=new WeakSet(),originalCasters=new WeakMap(),originalReceivers=new WeakMap(),materials=new WeakSet();
@@ -36,7 +36,7 @@ export function installCharacterShadows(scene,character) {
     if(object.isMesh||object.isLine||object.isPoints) {
       if(!originalCasters.has(object))originalCasters.set(object,object.castShadow);
       if(!originalReceivers.has(object))originalReceivers.set(object,object.receiveShadow);
-      object.castShadow=local&&originalCasters.get(object);
+      object.castShadow=avatar&&originalCasters.get(object);
       object.receiveShadow=world&&!avatar&&originalReceivers.get(object);
       configureMaterials(object);
     }

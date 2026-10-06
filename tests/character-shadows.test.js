@@ -9,7 +9,7 @@ function mesh(material=new T.MeshPhongMaterial()) {
   result.castShadow=true;result.receiveShadow=true;return result;
 }
 
-test('only the local body and attached accessories cast; map, remote players and effects do not',()=>{
+test('local and remote avatars cast shadows; map parts and effects do not',()=>{
   const scene=new T.Scene(),local=new T.Group(),remote=new T.Group(),sun=new T.DirectionalLight();
   const body=mesh(),hat=mesh(),otherBody=mesh(),brick=mesh(),shield=mesh();
   remote.userData.avatarCharacter=true;brick.userData.worldShadowReceiver=true;
@@ -17,7 +17,7 @@ test('only the local body and attached accessories cast; map, remote players and
   local.add(body,hat,shield);remote.add(otherBody);scene.add(local,remote,brick,sun);
   installCharacterShadows(scene,local);
   assert.equal(body.castShadow,true);assert.equal(hat.castShadow,true);
-  assert.equal(otherBody.castShadow,false);assert.equal(brick.castShadow,false);
+  assert.equal(otherBody.castShadow,true);assert.equal(brick.castShadow,false);
   assert.equal(shield.castShadow,false);assert.equal(sun.castShadow,true);
   assert.equal(brick.receiveShadow,true);
   for(const part of [body,hat,otherBody,shield])assert.equal(part.receiveShadow,false);
@@ -31,13 +31,15 @@ test('late hats, joining players, Build bricks and dropped tools obey the same r
   otherHat.userData.worldShadowReceiver=true;
   local.add(hat,tool);remote.add(otherHat);scene.add(remote,brick);
   assert.equal(hat.castShadow,true);assert.equal(tool.castShadow,true);
-  assert.equal(otherHat.castShadow,false);assert.equal(brick.castShadow,false);
+  assert.equal(otherHat.castShadow,true);assert.equal(brick.castShadow,false);
   assert.equal(otherHat.receiveShadow,false);assert.equal(brick.receiveShadow,true);
   assert.equal(hat.receiveShadow,false);assert.equal(tool.receiveShadow,false);
   scene.add(tool);assert.equal(tool.castShadow,false);
   local.add(tool);assert.equal(tool.castShadow,true);
-  const lateRemoteHat=mesh();remote.add(lateRemoteHat);assert.equal(lateRemoteHat.castShadow,false);
+  const lateRemoteHat=mesh();remote.add(lateRemoteHat);assert.equal(lateRemoteHat.castShadow,true);
   assert.equal(lateRemoteHat.receiveShadow,false);
+  scene.add(lateRemoteHat);assert.equal(lateRemoteHat.castShadow,false);
+  remote.add(lateRemoteHat);assert.equal(lateRemoteHat.castShadow,true);
   const terrain=new T.Group(),ground=mesh();terrain.userData.worldShadowReceiver=true;scene.add(terrain);terrain.add(ground);
   assert.equal(ground.receiveShadow,true);assert.equal(ground.castShadow,false);
   local.add(ground);assert.equal(ground.receiveShadow,false);
