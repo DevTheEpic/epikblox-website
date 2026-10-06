@@ -199,23 +199,17 @@ function safeLogError(error) {
   );
 }
 
-async function useDatabase(env, callback) {
-  if(typeof env.USE_DATABASE==='function')return env.USE_DATABASE(callback);
-  if (!env.MONGODB_URI) {
-    throw new Error("MONGODB_URI secret is missing");
-  }
-
-  const client = new MongoClient(env.MONGODB_URI, {
-    maxPoolSize: 1,
-    serverSelectionTimeoutMS: 5000
-  });
-
-  try {
-    await client.connect();
-    return await callback(client.db(DATABASE_NAME));
-  } finally {
-    await client.close().catch(() => {});
-  }
+const REQUEST_DATABASE=Symbol('request-database');
+async function useDatabase(env,callback){
+ if(typeof env.USE_DATABASE==='function')return env.USE_DATABASE(callback);
+ if(!env.MONGODB_URI)throw Error('MONGODB_URI secret is missing');
+ const scope=env[REQUEST_DATABASE];
+ if(!scope)throw Error('Missing database request context');
+ if(!scope.promise){
+  scope.client=new MongoClient(env.MONGODB_URI,{maxPoolSize:1,minPoolSize:0,serverSelectionTimeoutMS:5000});
+  scope.promise=scope.client.connect().then(client=>client.db(DATABASE_NAME));
+ }
+ return callback(await scope.promise);
 }
 
 async function ensureIndexes(database) {
@@ -586,8 +580,7 @@ async function handleSaveBodyColors(request, env) {
   return json({ saved: true });
 }
 
-const worker = {
-  async fetch(request, env) {
+async function dispatch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     if(/^\/(?:games|play)\/buildings(?:\/|\/index.html)?$/.test(path))return redirect("/games");
@@ -641,8 +634,8 @@ const worker = {
         const user=await getSignedInUser(request,env);
         return user?banPage(user):redirect('/login');
       }
-      if(path.startsWith('/api/')||/^\/(?:play|admin)(?:\/|$)/.test(path)||
-         readCookie(request,SESSION_COOKIE)&&(['GET','HEAD'].includes(request.method))&&(!/\.[a-z0-9]+$/i.test(path)||/\.html$/i.test(path))) {
+      const publicRead=['GET','HEAD'].includes(request.method)&&(path==='/api/avatar-image'||path==='/api/avatar-profile'||path==='/api/members'||path==='/api/faces'||path.startsWith('/api/faces/')||path.startsWith('/api/catalog/creations')||path.startsWith('/api/community-games')||/^\/api\/users\/[1-9][0-9]*\/?$/.test(path));
+      if(path.startsWith('/api/')&&!publicRead||/^\/(?:play|admin)(?:\/|$)/.test(path)) {
         const user=await getSignedInUser(request,env);
         if(activeBan(user))return path.startsWith('/api/')?bannedResponse(user):redirect('/banned');
       }
@@ -739,7 +732,11 @@ return await handlePageRequest(request, env);
       if(path==='/api'||path.startsWith('/api/'))return json({error:'The server could not complete this request. Please retry.',code:'API_UNAVAILABLE'},503);
       return new Response("Server error", { status: 500 });
     }
-  }
-};
-
+}
+const worker={async fetch(request,env){
+ const scope={client:null,promise:null};
+ try{return await dispatch(request,{...env,[REQUEST_DATABASE]:scope});}
+ finally{await scope.client?.close().catch(()=>{});}
+}};
 export default worker;
+

@@ -8,7 +8,30 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": true,
+    "run_worker_first": [
+      "/api/*",
+      "/login",
+      "/signup",
+      "/logout",
+      "/build",
+      "/build/*",
+      "/create",
+      "/create/*",
+      "/admin",
+      "/admin/*",
+      "/banned",
+      "/banned/*",
+      "/users/*",
+      "/play/*",
+      "/games/*",
+      "/403",
+      "/403/*",
+      "/404",
+      "/404/*"
+    ],
     "not_found_handling": "none"
+  },
+  "observability": {
+    "enabled": true
   }
 }
