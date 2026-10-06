@@ -1,7 +1,8 @@
+import {communityGameCard} from '/pages/community-game-card.js';
 import {watchGameActivity,renderRating} from '/game-activity.js?v=1';
 import {browse} from '/pages/classic-browse.js';
 try{
- const response=await fetch('/api/community-games');if(response.ok){const {games}=await response.json();for(const game of games){const card=document.createElement('div');card.className='Game';card.dataset.name=game.name;card.dataset.category='explore';const link=document.createElement('a');link.href=game.url;const image=new Image(320,180);image.src=game.thumbnail;image.alt=game.name+' map';image.loading='lazy';link.append(image);const title=document.createElement('h3'),name=document.createElement('a');name.href=game.url;name.textContent=game.name;title.append(name);const by=document.createElement('p');by.textContent='By '+game.creator+' · Multiplayer';card.append(link,title,by);document.getElementById('game-list').append(card);}}
+ const response=await fetch('/api/community-games');if(response.ok){const {games}=await response.json();for(const game of games)document.getElementById('game-list').append(communityGameCard(game));}
 }catch(error){console.warn('Community games:',error.message);}
 const cards=[...document.querySelectorAll('#game-list .Game')];
 const modes={Featured:'Featured Games',Name:'Games A–Z'};

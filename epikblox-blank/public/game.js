@@ -3,7 +3,9 @@ import {readJSONResponse} from './json-response.js';
 import {attachMovementInput} from './movement-input.js?v=1';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=3';
-import {createRenderDistance,shadowSettings} from './render-distance.js?v=1';
+import {shadowSettings,RENDER_DISTANCES} from './render-distance.js?v=1';
+import {installGameCursor} from './game-cursor.js';
+import {createMapLoadingView} from './map-loading-view.js';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {installCharacterShadows} from './character-shadows.js';
@@ -41,6 +43,7 @@ const loading=window.epikLoading;
 
 export async function startGame(options={}) {
   const editor=options.editor===true;
+  const gameCursor=installGameCursor();
   loading?.stage('Connecting to the game...');
   let gameId=options.gameId||document.body.dataset.game||'crossroads';
   let game=options.game||gameById(gameId);
@@ -106,11 +109,11 @@ export async function startGame(options={}) {
 
   let orbitDragging=false;
   controls.addEventListener('start',()=>{
-    orbitDragging=true;canvas.style.cursor='move';
+    orbitDragging=true;
   });
 
   const stopDrag=()=>{
-    orbitDragging=false;canvas.style.cursor='default';
+    orbitDragging=false;
   };
 
   controls.addEventListener('end',stopDrag);
@@ -201,7 +204,7 @@ export async function startGame(options={}) {
     }
   }
 
-  createRenderDistance(applyRenderDistance);
+  applyRenderDistance(RENDER_DISTANCES[0]);
 
   function plastic(color) {
     return new T.MeshPhongMaterial({
@@ -265,7 +268,16 @@ export async function startGame(options={}) {
 
   loading?.stage('Loading the game...');
   const mapData=options.map||await loadJSON(game.map);
-  const mapView=await addMap(scene,editor?{...mapData,parts:[]}:mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
+  const loadingView=editor?null:createMapLoadingView(scene,mapData);
+  const renderLoading=()=>{
+    if(!loadingView)return;
+    loadingView.resize(camera.aspect);
+    updateWorldColors(scene);renderer.autoClear=true;renderer.render(skyScene,loadingView.camera);
+    renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,loadingView.camera);renderer.autoClear=true;
+  };
+  if(loadingView){controls.enabled=false;loading?.world();renderLoading();renderer.setAnimationLoop(renderLoading);}
+  const mapView=await addMap(scene,editor?{...mapData,parts:[]}:mapData,count=>{loading?.count(count);loadingView?.reveal(count);},Math.min(8,renderer.capabilities.getMaxAnisotropy()));
+  loadingView?.finish();
   const terrainView=await addClassicTerrain(scene,mapData.terrain);
 
   const defaults={
@@ -552,8 +564,8 @@ export async function startGame(options={}) {
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
-  const cursor=()=>{canvas.style.cursor=local.equipped&&local.equipped!==BOOMBOX_SLOT&&local.equipped!==EPIKCOLA_SLOT&&!local.dead?
-    'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'url(/assets/2008/ArrowCursor.png) 16 16, auto';};
+  const cursor=()=>gameCursor.set(local.equipped&&local.equipped!==BOOMBOX_SLOT&&local.equipped!==EPIKCOLA_SLOT&&!local.dead?
+    performance.now()<reloadUntil?'wait':'gun':'arrow');
   if(!editor)controls.addEventListener('end',cursor);
   function fire(event) {
     if(local.dead||!joined||accountPaused)return;
@@ -1013,6 +1025,8 @@ export async function startGame(options={}) {
     }
 
     if(stopped)return;
+    if(!editor&&(!joined||loading?.state==='loading')){remaining=0;renderLoading();return;}
+    controls.enabled=true;
     quality.sample(dt);
     remaining+=dt;
     stickInput.copy(input);
@@ -1266,19 +1280,20 @@ export async function startGame(options={}) {
     .catch(console.error);
 
   loading?.stage('Preparing the game...');
+  renderer.setAnimationLoop(null);
   await warmRenderer(renderer,scene,skyScene,camera,mapView,combatView,updateWorldColors);
   previous=performance.now();remaining=0;
   renderer.setAnimationLoop(frame);
   loading?.world();
   if(!editor)connect();
   function resetPlayer(){physics.place(mine,mapData.spawns[0]);oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();}
-  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,get mine(){return mine;},resetPlayer,
+  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,get mine(){return mine;},resetPlayer,
     replaceMap(next){
       if(!editor)throw Error('Only Build can edit the local map.');
       const position={...body.translation()},rotation={...body.rotation()};
       const replacement=new Physics(R,next,{authoritative:false});physics.world.free();Object.assign(physics,replacement);Object.assign(mapData,next);
       mine=physics.add('local');body=mine.body;physics.place(mine,[position.x,position.y,position.z],[rotation.x,rotation.y,rotation.z,rotation.w]);
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();
-    },dispose(){disconnect();renderer.setAnimationLoop(null);mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+    },dispose(){disconnect();renderer.setAnimationLoop(null);loadingView?.finish();gameCursor.dispose();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

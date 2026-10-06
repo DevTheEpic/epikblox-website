@@ -82,5 +82,5 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
   shapes.push(opacity===1?markup:`<g opacity="${n(opacity)}">${markup}</g>`);
  }
  for(const part of Object.values(parts))part.geometry.dispose();
- return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" role="img"><title>${xml(profile.username||'Catalog avatar')}</title>${warnings.length?`<desc>Some accessories could not load: ${xml(warnings.join(', '))}</desc>`:''}<defs>${defs.join('')}</defs>${shapes.join('')}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" shape-rendering="crispEdges" role="img"><title>${xml(profile.username||'Catalog avatar')}</title>${warnings.length?`<desc>Some accessories could not load: ${xml(warnings.join(', '))}</desc>`:''}<defs>${defs.join('')}</defs>${shapes.join('')}</svg>`;
 }

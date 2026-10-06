@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {avatarSurfaceLayout} from './avatar-surfaces.js';
+import {triangleOutline} from './preview-triangle.js';
 
 const faces=new WeakMap();
 function surfaceFace(n){const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);}
@@ -58,7 +59,7 @@ export function createSoftwareAvatarRenderer(){
     }
    });
    context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,width,height);triangles.sort((a,b)=>b.z-a.z);
-   for(const {p,image,uv,material} of triangles){context.beginPath();context.moveTo(p[0].x,p[0].y);context.lineTo(p[1].x,p[1].y);context.lineTo(p[2].x,p[2].y);context.closePath();context.globalAlpha=material.opacity??1;
+   for(const {p,image,uv,material} of triangles){const outline=triangleOutline(p);context.beginPath();context.moveTo(outline[0].x,outline[0].y);context.lineTo(outline[1].x,outline[1].y);context.lineTo(outline[2].x,outline[2].y);context.closePath();context.globalAlpha=material.opacity??1;
     if(!image||!material.transparent){context.fillStyle='#'+(material.color?.getHexString()||'ffffff');context.fill();}
     if(image)drawTexture(context,image,uv,p);
    }

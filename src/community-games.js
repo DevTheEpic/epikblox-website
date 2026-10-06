@@ -1,14 +1,15 @@
+import {communityGamePage} from './community-game-page.js';
 import {ensurePlaceIds,placeURL,placeSlug,placeGameId} from './place-ids.js';
 import {buildWorldToMap} from './build-model.js';
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const metadata=game=>({id:game.placeId,placeId:game.placeId,gameId:placeGameId(game),revision:game.revision||1,name:game.name,creator:game.creator,partCount:game.partCount??game.world?.parts?.length??0,publishedAt:game.publishedAt,url:placeURL(game),playURL:`/play/community/${game.placeId}/${placeSlug(game.name)}`,thumbnail:'/api/community-games/'+game.placeId+'/thumbnail'});
+const metadata=game=>({id:game.placeId,placeId:game.placeId,gameId:placeGameId(game),ratingId:'community-'+game.placeId,revision:game.revision||1,name:game.name,creator:game.creator,creatorId:Number.isSafeInteger(game.owner)&&game.owner>0?game.owner:null,description:'',partCount:game.partCount??game.world?.parts?.length??0,publishedAt:game.publishedAt,url:placeURL(game),playURL:`/play/community/${game.placeId}/${placeSlug(game.name)}`,thumbnail:'/api/community-games/'+game.placeId+'/thumbnail'});
 export async function handleCommunityGames(request,env,useDatabase){
  const url=new URL(request.url),path=url.pathname;if(!['GET','HEAD'].includes(request.method))return reply({error:'Use GET.'},405);
  return useDatabase(env,async db=>{
   await ensurePlaceIds(db);
   if(path==='/api/community-games'){
-   const games=await db.collection('publishedGames').find({},{projection:{id:1,placeId:1,revision:1,name:1,creator:1,partCount:1,publishedAt:1}}).sort({publishedAt:-1}).limit(100).toArray();return reply({games:games.map(metadata)});
+   const games=await db.collection('publishedGames').find({},{projection:{id:1,placeId:1,revision:1,name:1,creator:1,owner:1,partCount:1,publishedAt:1}}).sort({publishedAt:-1}).limit(100).toArray();return reply({games:games.map(metadata)});
   }
   const api=/^\/api\/community-games\/([1-9][0-9]{0,14}|[a-f0-9-]{36})(?:\/(thumbnail|map))?\/?$/.exec(path);
   const legacy=/^\/games\/community\/([a-f0-9-]{36})\/?$/.exec(path);
@@ -30,6 +31,6 @@ export async function handleCommunityGames(request,env,useDatabase){
    const html=(await source.text()).replace(/<title>[\s\S]*?<\/title>/,`<title>${escape(game.name)} – EpikBlox</title>`).replace(/data-game="[^"]*"/,`data-community="${game.placeId}"`).replace(/Crossroads/g,escape(game.name));
    return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
   }
-  return new Response(request.method==='HEAD'?null:`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(game.name)} – EpikBlox</title><link rel="icon" href="/Epic.ico"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/community/play.css"></head><body><div id="shared-header"></div><main class="site-main"><h1>${escape(game.name)}</h1><section class="panel"><h2 class="panel-title">By ${escape(game.creator)} · Multiplayer</h2><div class="panel-body"><img class="community-thumbnail" src="${info.thumbnail}" alt="Map preview"><p>WASD to move · Space to jump · Right drag to look · Scroll to zoom</p><a id="play-community" class="button yellow" href="${info.playURL}">Play</a></div></section></main><script src="/shared-header.js" defer></script></body></html>`,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  return new Response(request.method==='HEAD'?null:communityGamePage(info),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  });
 }

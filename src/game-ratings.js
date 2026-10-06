@@ -21,7 +21,8 @@ async function readVote(request) {
 
 export async function handleGameRatings(request,env,getSignedInUser,useDatabase) {
   const url=new URL(request.url),match=url.pathname.match(/^\/api\/games\/([a-z0-9-]+)\/rating\/?$/);
-  if(!match||!games.has(match[1]))return json({error:'Game not found.'},404);
+  const community=match&&/^community-([1-9][0-9]{0,14})$/.exec(match[1]);
+  if(!match||!games.has(match[1])&&!community)return json({error:'Game not found.'},404);
   if(!['GET','POST'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
   let vote;
   if(request.method==='POST'){
@@ -33,6 +34,7 @@ export async function handleGameRatings(request,env,getSignedInUser,useDatabase)
     const user=await getSignedInUser(request,env);
     if(request.method==='POST'&&!user)return json({error:'Please log in to rate this game.'},401);
     return await useDatabase(env,async database=>{
+      if(community&&!await database.collection('publishedGames').findOne({placeId:Number(community[1])},{projection:{_id:1}}))return json({error:'Game not found.'},404);
       const ratings=database.collection('game_ratings');
       if(!indexed){await ratings.createIndex({gameId:1,vote:1},{name:'game_rating_totals'});indexed=true;}
       const gameId=match[1],key=user?gameId+':'+String(user._id):null;
@@ -56,11 +58,13 @@ export async function handleGameRatings(request,env,getSignedInUser,useDatabase)
 export async function handleRatingSummaries(request,env,useDatabase) {
   if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
   try{return await useDatabase(env,async database=>{
+    const published=await database.collection('publishedGames').find({placeId:{$type:'number'}},{projection:{placeId:1}}).limit(1000).toArray();
+    const ids=[...games,...published.map(game=>'community-'+game.placeId)];
     const rows=await database.collection('game_ratings').aggregate([
-      {$match:{gameId:{$in:[...games]},vote:{$in:[1,-1]}}},
+      {$match:{gameId:{$in:ids},vote:{$in:[1,-1]}}},
       {$group:{_id:'$gameId',likes:{$sum:{$cond:[{$eq:['$vote',1]},1,0]}},dislikes:{$sum:{$cond:[{$eq:['$vote',-1]},1,0]}}}}
     ]).toArray();
     const byId=new Map(rows.map(row=>[row._id,row]));
-    return json({games:[...games].map(id=>{const {likes=0,dislikes=0}=byId.get(id)||{};return {id,score:ratingScore(likes,dislikes),total:likes+dislikes};})});
+    return json({games:ids.map(id=>{const {likes=0,dislikes=0}=byId.get(id)||{};return {id,score:ratingScore(likes,dislikes),total:likes+dislikes};})});
   });}catch{return json({error:'Ratings are temporarily unavailable.'},503);}
 }

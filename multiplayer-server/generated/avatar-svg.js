@@ -151,7 +151,105 @@ function fitBuiltinAccessory(model, parts, source, item) {
   mountAccessory(object, anchor);
 }
 
+// epikblox-blank/public/clothing-guide-labels.js
+var faces = [
+  [231, 74, 128, 128],
+  [427, 74, 128, 128],
+  [165, 74, 64, 128],
+  [361, 74, 64, 128],
+  [231, 8, 128, 64],
+  [231, 204, 128, 64],
+  [217, 355, 64, 128],
+  [85, 355, 64, 128],
+  [151, 355, 64, 128],
+  [19, 355, 64, 128],
+  [217, 289, 64, 64],
+  [217, 485, 64, 64],
+  [308, 355, 64, 128],
+  [440, 355, 64, 128],
+  [506, 355, 64, 128],
+  [374, 355, 64, 128],
+  [308, 289, 64, 64],
+  [308, 485, 64, 64]
+];
+var layouts = /* @__PURE__ */ new WeakMap();
+var luma = (p, i) => (p[i] + p[i + 1] + p[i + 2]) / 3;
+function layout(reference) {
+  if (layouts.has(reference)) return layouts.get(reference);
+  const groups = faces.map(([x, y, w, h]) => {
+    const background = ((y + 3) * 585 + x + 3) * 4, level = luma(reference, background), ink = [];
+    for (let yy = y + 2; yy < y + h - 2; yy++) for (let xx = x + 2; xx < x + w - 2; xx++) {
+      const i = (yy * 585 + xx) * 4;
+      if (reference[i + 3] > 220 && Math.abs(luma(reference, i) - level) > 45) ink.push(i);
+    }
+    const mask = new Set(ink);
+    const letters = ink.map((i) => {
+      const px = i / 4 % 585, py = Math.floor(i / 4 / 585), neighbors = [];
+      for (let radius = 2; radius <= 7 && neighbors.length < 12; radius++) for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        const nx = px + dx, ny = py + dy, j = (ny * 585 + nx) * 4;
+        if (nx > x + 1 && nx < x + w - 2 && ny > y + 1 && ny < y + h - 2 && !mask.has(j) && !mask.has(j - 4) && !mask.has(j + 4) && !mask.has(j - 585 * 4) && !mask.has(j + 585 * 4)) neighbors.push(j);
+      }
+      return { i, neighbors, sign: Math.sign(luma(reference, i) - level) };
+    });
+    const xs = ink.map((i) => i / 4 % 585), ys = ink.map((i) => Math.floor(i / 4 / 585));
+    return { x, y, w, h, level, background, letters, mask, bounds: ink.length ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : null };
+  });
+  layouts.set(reference, groups);
+  return groups;
+}
+function repairGuideLabels(pixels, reference) {
+  if (pixels.length !== 585 * 559 * 4 || reference.length !== pixels.length) return 0;
+  let repaired = 0;
+  for (const group of layout(reference)) {
+    const fills = [];
+    let hits = 0, valid = 0, holes = 0, matchingHoles = 0;
+    if (group.bounds) {
+      const [x1, y1, x2, y2] = group.bounds;
+      for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) {
+        const i = (y * 585 + x) * 4;
+        if (pixels[i + 3] < 100) {
+          holes++;
+          if (group.mask.has(i)) matchingHoles++;
+        }
+      }
+    }
+    for (const { i, neighbors, sign } of group.letters) {
+      const visible = neighbors.filter((j) => pixels[j + 3] > 220);
+      if (visible.length < 6) continue;
+      const color = [0, 1, 2].map((c) => visible.reduce((sum, j) => sum + pixels[j + c], 0) / visible.length), level = (color[0] + color[1] + color[2]) / 3;
+      valid++;
+      if (pixels[i + 3] < 100 || sign * (luma(pixels, i) - level) > Math.max(3, level * 0.07)) hits++;
+      fills.push({ i, color, damaged: pixels[i + 3] < 100 || sign * (luma(pixels, i) - level) > Math.max(8, level * 0.3) });
+    }
+    const partialLabel = matchingHoles >= 8 && matchingHoles >= holes * 0.9;
+    if (valid < 12 || valid < group.letters.length * 0.7 || hits / valid < 0.65 && !partialLabel) continue;
+    for (const { i, color, damaged } of fills) {
+      if (partialLabel && !damaged) continue;
+      pixels.set([...color, 255], i);
+      repaired++;
+    }
+  }
+  return repaired;
+}
+function hasTemplateBackground(pixels, reference) {
+  for (const { x, y, w, h, background } of layout(reference)) {
+    let matches = 0;
+    for (let yy = y + 3; yy < y + h - 3; yy += 3) for (let xx = x + 3; xx < x + w - 3; xx += 3) {
+      const i = (yy * 585 + xx) * 4;
+      if (pixels[i + 3] > 0 && [0, 1, 2].every((c) => Math.abs(pixels[i + c] - reference[background + c]) <= 3)) matches++;
+    }
+    if (matches > 60) return true;
+  }
+  return false;
+}
+
 // epikblox-blank/public/clothing-template.js
+var CLOTHING_TEMPLATES = ["/assets/clothing/shirt-template.png", "/assets/clothing/classic-shirt-template.png"];
+function cleanTemplateClothing(pixels, reference) {
+  if (hasTemplateBackground(pixels, reference)) return clearTemplatePixels(pixels, reference);
+  return repairGuideLabels(pixels, reference);
+}
 function clearTemplatePixels(pixels, reference) {
   if (pixels.length !== reference.length) return 0;
   let matches = 0, removed = 0;
@@ -303,15 +401,17 @@ var references = /* @__PURE__ */ new WeakMap();
 async function cleanClothingPNG(bytes, env) {
   if (bytes.length < 29 || new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(16) !== 585 || new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(20) !== 559) return bytes;
   try {
-    if (!references.has(env.ASSETS)) references.set(env.ASSETS, env.ASSETS.fetch(new Request("https://assets.local/assets/clothing/shirt-template.png")).then(async (r) => {
+    if (!references.has(env.ASSETS)) references.set(env.ASSETS, Promise.all(CLOTHING_TEMPLATES.map((path) => env.ASSETS.fetch(new Request("https://assets.local" + path)).then(async (r) => {
       if (!r.ok) throw Error("Missing template");
       return decodePNG(new Uint8Array(await r.arrayBuffer()));
-    }).catch((error) => {
+    }))).catch((error) => {
       references.delete(env.ASSETS);
       throw error;
     }));
-    const [image, reference] = await Promise.all([decodePNG(bytes), references.get(env.ASSETS)]);
-    return clearTemplatePixels(image.pixels, reference.pixels) ? encodePNG(image) : bytes;
+    const [image, templates] = await Promise.all([decodePNG(bytes), references.get(env.ASSETS)]);
+    let changed = 0;
+    for (const reference of templates) changed += cleanTemplateClothing(image.pixels, reference.pixels);
+    return changed ? encodePNG(image) : bytes;
   } catch {
     return bytes;
   }
@@ -518,7 +618,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     shapes.push(opacity === 1 ? markup : `<g opacity="${n(opacity)}">${markup}</g>`);
   }
   for (const part of Object.values(parts)) part.geometry.dispose();
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" role="img"><title>${xml(profile.username || "Catalog avatar")}</title>${warnings.length ? `<desc>Some accessories could not load: ${xml(warnings.join(", "))}</desc>` : ""}<defs>${defs.join("")}</defs>${shapes.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" shape-rendering="crispEdges" role="img"><title>${xml(profile.username || "Catalog avatar")}</title>${warnings.length ? `<desc>Some accessories could not load: ${xml(warnings.join(", "))}</desc>` : ""}<defs>${defs.join("")}</defs>${shapes.join("")}</svg>`;
 }
 export {
   loadAvatarGLB,

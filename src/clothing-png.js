@@ -1,4 +1,4 @@
-import {clearTemplatePixels} from '../epikblox-blank/public/clothing-template.js';
+import {cleanTemplateClothing,CLOTHING_TEMPLATES} from '../epikblox-blank/public/clothing-template.js';
 const signature=[137,80,78,71,13,10,26,10];
 const join=arrays=>{const out=new Uint8Array(arrays.reduce((s,a)=>s+a.length,0));let offset=0;for(const a of arrays){out.set(a,offset);offset+=a.length;}return out;};
 async function streamBytes(bytes,stream,limit){const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader(),chunks=[];let length=0;for(;;){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>limit){await reader.cancel();throw Error('Image is too large.');}chunks.push(value);}return join(chunks);}
@@ -37,8 +37,9 @@ const references=new WeakMap();
 export async function cleanClothingPNG(bytes,env){
  if(bytes.length<29||new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(16)!==585||new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(20)!==559)return bytes;
  try{
-  if(!references.has(env.ASSETS))references.set(env.ASSETS,env.ASSETS.fetch(new Request('https://assets.local/assets/clothing/shirt-template.png')).then(async r=>{if(!r.ok)throw Error('Missing template');return decodePNG(new Uint8Array(await r.arrayBuffer()));}).catch(error=>{references.delete(env.ASSETS);throw error;}));
-  const [image,reference]=await Promise.all([decodePNG(bytes),references.get(env.ASSETS)]);
-  return clearTemplatePixels(image.pixels,reference.pixels)?encodePNG(image):bytes;
+  if(!references.has(env.ASSETS))references.set(env.ASSETS,Promise.all(CLOTHING_TEMPLATES.map(path=>env.ASSETS.fetch(new Request('https://assets.local'+path)).then(async r=>{if(!r.ok)throw Error('Missing template');return decodePNG(new Uint8Array(await r.arrayBuffer()));}))).catch(error=>{references.delete(env.ASSETS);throw error;}));
+  const [image,templates]=await Promise.all([decodePNG(bytes),references.get(env.ASSETS)]);
+  let changed=0;for(const reference of templates)changed+=cleanTemplateClothing(image.pixels,reference.pixels);
+  return changed?encodePNG(image):bytes;
  }catch{return bytes;}
 }
