@@ -1,4 +1,5 @@
-import {isOwner,activeBan} from './moderation.js';
+import {canBuild} from './build-access.js';
+import {ensurePlaceIds,nextPlaceId,placeURL} from './place-ids.js';
 import {renderBuildPage} from './build-page.js';
 import {cleanBuildName,cleanBuildWorld,newBuildWorld,MAX_BUILD_BYTES} from './build-model.js';
 
@@ -21,7 +22,7 @@ async function readBody(request) {
 const publicGame=game=>({id:game.id,name:game.name,revision:game.revision,partCount:game.world?.parts?.length??game.partCount??0,updatedAt:game.updatedAt});
 export async function handleBuild(request,env,getUser,useDatabase) {
   const user=await getUser(request,env);
-  if(!isOwner(user)||activeBan(user))return denied();
+  if(!canBuild(user))return denied();
   const url=new URL(request.url),path=buildPath(url.pathname),method=request.method;
   if(!['GET','HEAD','POST','PUT'].includes(method))return reply({error:'Method not allowed.'},405);
   if(method==='POST'||method==='PUT') {
@@ -39,13 +40,15 @@ export async function handleBuild(request,env,getUser,useDatabase) {
   if(publication&&method==='POST'){
     let body,name,world,thumbnail;
     try{body=await readBody(request);name=cleanBuildName(body.name);world=cleanBuildWorld(body.world);if(!Number.isSafeInteger(body.revision)||body.revision<1)throw Error('Invalid save revision.');thumbnail=body.thumbnail;if(typeof thumbnail!=='string'||thumbnail.length>400000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(thumbnail))throw Error('A map thumbnail is required.');const bytes=Uint8Array.from(atob(thumbnail.split(',')[1]),c=>c.charCodeAt(0));if(bytes.length<24||bytes[0]!==137||String.fromCharCode(...bytes.slice(1,4))!=='PNG')throw Error('Invalid map thumbnail.');const view=new DataView(bytes.buffer);if(view.getUint32(16)>640||view.getUint32(20)>360)throw Error('Map thumbnail is too large.');thumbnail=thumbnail.split(',')[1];}catch(error){return reply({error:error.message},400);}
-    return useDatabase(env,async db=>{const session=db.client.startSession();try{return await session.withTransaction(async()=>{
-      const actor=await db.collection('users').findOne({_id:user._id},{session});if(!isOwner(actor)||activeBan(actor))return denied();
+    return useDatabase(env,async db=>{await ensurePlaceIds(db);const session=db.client.startSession();try{return await session.withTransaction(async()=>{
+      const actor=await db.collection('users').findOne({_id:user._id},{session});if(!canBuild(actor)||actor.playerId!==user.playerId)return denied();
       const id=publication[1],now=new Date(),games=db.collection('privateBuildGames');
       const changed=await games.updateOne({_id:user.playerId+':'+id,owner:user.playerId,revision:body.revision},{$set:{name,world,partCount:world.parts.length,updatedAt:now,publishedAt:now},$inc:{revision:1}},{session});
       if(!changed.matchedCount)return reply({error:'This game changed in another tab. Reopen it before publishing.',code:'SAVE_CONFLICT'},409);
-      await db.collection('publishedGames').updateOne({_id:id},{$set:{id,name,world,partCount:world.parts.length,thumbnail,owner:user.playerId,creator:user.username,publishedAt:now}},{upsert:true,session});
-      return reply({published:true,saved:true,revision:body.revision+1,url:'/games/community/'+id});
+      const existing=await db.collection('publishedGames').findOne({_id:id},{session});
+      const placeId=existing?.placeId||await nextPlaceId(db,session);
+      await db.collection('publishedGames').updateOne({_id:id},{$set:{id,placeId,revision:body.revision+1,name,world,partCount:world.parts.length,thumbnail,owner:user.playerId,creator:user.username,publishedAt:now}},{upsert:true,session});
+      return reply({published:true,saved:true,revision:body.revision+1,url:placeURL({placeId,name}),placeId});
     },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000});}finally{await session.endSession();}});
   }
   const match=/^\/api\/build\/games(?:\/([a-f0-9-]{36}))?$/.exec(path);

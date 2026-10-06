@@ -1,3 +1,5 @@
+import {handleAvatarImage} from './avatar-image.js';
+import {canBuild} from './build-access.js';
 import {handleGameTransport} from './game-transport.js';
 import {isBotName} from './username-policy.js';
 import {applyAccountNetwork} from './account-access.js';
@@ -410,6 +412,7 @@ async function handleCurrentUser(request, env) {
     admin: permissionsFor(user).length>0,
     owner: isOwner(user),
     canCreate: canCreate(user.username),
+    canBuild: canBuild(user),
     playerId: user.playerId,
     username: user.username,
     data: user.data
@@ -634,19 +637,20 @@ async function dispatch(request, env) {
         const user=await getSignedInUser(request,env);
         return user?banPage(user):redirect('/login');
       }
-      const publicRead=['GET','HEAD'].includes(request.method)&&(path==='/api/avatar-image'||path==='/api/avatar-profile'||path==='/api/members'||path==='/api/faces'||path.startsWith('/api/faces/')||path.startsWith('/api/catalog/creations')||path.startsWith('/api/community-games')||/^\/api\/users\/[1-9][0-9]*\/?$/.test(path));
+      const publicRead=['GET','HEAD'].includes(request.method)&&(path==='/api/avatar-image'||path==='/api/avatar-profile'||path==='/api/members'||path==='/api/faces'||path.startsWith('/api/faces/')||path.startsWith('/api/catalog/creations')||path.startsWith('/api/community-games'));
       if(path.startsWith('/api/')&&!publicRead||/^\/(?:play|admin)(?:\/|$)/.test(path)) {
         const user=await getSignedInUser(request,env);
         if(activeBan(user))return path.startsWith('/api/')?bannedResponse(user):redirect('/banned');
       }
       if(/^\/admin(?:\/|\/index.html)?$/.test(path))return adminPage(await getSignedInUser(request,env));
+      if(path==='/api/avatar-image'||path==='/api/avatar-profile')return await handleAvatarImage(request,env,useDatabase);
       if(path==='/api/faces'||path==='/api/admin/faces'||/^\/api\/faces\/[a-z0-9-]{1,32}\/image$/.test(path))return await handleFaces(request,env,getSignedInUser,useDatabase);
-      if(path==='/api/community-games'||path.startsWith('/api/community-games/')||path.startsWith('/games/community/'))return await handleCommunityGames(request,env,useDatabase);
+      if(path==='/api/community-games'||path.startsWith('/api/community-games/')||path.startsWith('/games/community/')||/^\/(?:games|play\/community)\/[1-9][0-9]*(?:\/|$)/.test(path))return await handleCommunityGames(request,env,useDatabase);
       if(path==='/api/admin/bot-cleanup')return await handleBotCleanup(request,env,await getSignedInUser(request,env),useDatabase);
       if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase);
 
       if (path === "/api/multiplayer-ticket") {
-        return await handleMultiplayerTicket(request, env, getSignedInUser);
+        return await handleMultiplayerTicket(request, env, getSignedInUser,useDatabase);
       }
 
       if (path === "/api/me" && request.method === "GET") {
@@ -739,4 +743,3 @@ const worker={async fetch(request,env){
  finally{await scope.client?.close().catch(()=>{});}
 }};
 export default worker;
-

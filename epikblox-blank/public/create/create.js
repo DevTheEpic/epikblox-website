@@ -1,3 +1,4 @@
+import {cleanClothingImage} from '/clothing-template.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createAvatarPreview} from '/avatar-preview.js';
@@ -8,6 +9,7 @@ const KINDS={accessories:{kind:'accessory',one:'Accessory',many:'Accessories',ac
 const cfg=KINDS[new URLSearchParams(location.search).get('c')]||KINDS.accessories,$=id=>document.getElementById(id);
 const status=(text,error=false)=>{$('create-status').textContent=text;$('create-status').className=error?'error':'';};
 const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children);return node;};
+let uploadFile=null;
 let items=[],editing=null,source=null,previewTask,texture=null,fileRevision=0,validFile=false;
 const fitInputs={};
 for(const [name,label,min,max,step] of [['position','Position (studs)',-4,4,.05],['rotation','Rotation (degrees)',-180,180,5],['scale','Scale',.1,4,.05]]){
@@ -31,16 +33,16 @@ function row(item){
  return el('li',{className:'create-item'},el('div',{className:'create-info'},el('strong',{textContent:item.name}),el('small',{textContent:`${new Date(item.createdAt).toLocaleDateString()}${item.attach?' · '+item.attach:''}`})),actions);
 }
 async function editItem(item){editing=item;fileRevision++;source=null;validFile=false;$('create-file').value='';$('create-file').disabled=true;$('create-name').value=item.name;$('create-attach').value=item.attach;writeFit(item.fit);$('create-upload').textContent='Save changes';$('cancel-edit').hidden=false;status('Loading accessory…');$('create-form').scrollIntoView({behavior:'smooth',block:'start'});try{const loaded=await new GLTFLoader().loadAsync(`/api/create/items/${item.id}/file`);if(editing?.id!==item.id)return;source=prepareAccessoryModel(loaded.scene);await updateDraft();status('Adjust the fit, then save.');}catch(error){status(error.message,true);}}
-function cancelEdit(){editing=null;source=null;fileRevision++;validFile=false;$('create-file').disabled=false;$('create-file').value='';$('create-name').value='';$('create-upload').textContent='Upload';$('cancel-edit').hidden=true;writeFit();previewTask?.then(view=>view.setDraftAccessory(null,{}));status('');}
+function cancelEdit(){uploadFile=null;editing=null;source=null;fileRevision++;validFile=false;$('create-file').disabled=false;$('create-file').value='';$('create-name').value='';$('create-upload').textContent='Upload';$('cancel-edit').hidden=true;writeFit();previewTask?.then(view=>view.setDraftAccessory(null,{}));status('');}
 $('cancel-edit').onclick=cancelEdit;$('creation-search').oninput=renderList;
 $('create-file').onchange=async()=>{
- const file=$('create-file').files[0],revision=++fileRevision;source=null;validFile=false;$('create-file-stats').textContent='';if(!file)return;
+ const file=$('create-file').files[0],revision=++fileRevision;uploadFile=file;source=null;validFile=false;$('create-file-stats').textContent='';if(!file)return;
  try{
   if(!cfg.accept.split(',').some(extension=>file.name.toLowerCase().endsWith(extension))||file.size>cfg.max)throw Error(cfg.rules);
   if(!$('create-name').value)$('create-name').value=file.name.replace(/\.[^.]+$/,'').slice(0,$('create-name').maxLength);
   const bytes=await file.arrayBuffer();if(revision!==fileRevision)return;
   if(cfg.kind==='accessory'){const stats=inspectAccessoryFile(new Uint8Array(bytes));$('create-file-stats').textContent=`${Math.ceil(file.size/1024)} KB · ${stats.triangles.toLocaleString()} triangles · ${stats.meshes} mesh sections`;const loaded=await new GLTFLoader().parseAsync(bytes,'');if(revision!==fileRevision)return;source=prepareAccessoryModel(loaded.scene);validFile=true;await updateDraft();}
-  else {const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(revision!==fileRevision)return;if(cfg.kind!=='face'&&(img.width>1024||img.height>1024||(['shirt','pants'].includes(cfg.kind)&&(img.width!==585||img.height!==559))))throw Error(cfg.rules);if(cfg.kind==='face'){$('image-preview').src=img.src;await $('image-preview').decode();}else{texture?.dispose();texture=new T.Texture(img);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.needsUpdate=true;(await getPreview()).setDraftClothing(texture,cfg.kind);}validFile=true;$('create-file-stats').textContent=`${img.width} × ${img.height} · ${Math.ceil(file.size/1024)} KB`;}finally{URL.revokeObjectURL(url);}}
+  else {const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(revision!==fileRevision)return;if(cfg.kind!=='face'&&(img.width>1024||img.height>1024||(['shirt','pants'].includes(cfg.kind)&&(img.width!==585||img.height!==559))))throw Error(cfg.rules);if(cfg.kind==='face'){$('image-preview').src=img.src;await $('image-preview').decode();}else{texture?.dispose();const cleaned=await cleanClothingImage(img);if(revision!==fileRevision)return;const cleanedFile=cleaned!==img?await new Promise(resolve=>cleaned.toBlob(resolve,'image/png')):file;if(revision!==fileRevision)return;uploadFile=cleanedFile;texture=new T.Texture(cleaned);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.needsUpdate=true;(await getPreview()).setDraftClothing(texture,cfg.kind);}validFile=true;$('create-file-stats').textContent=`${img.width} × ${img.height} · ${Math.ceil(file.size/1024)} KB`;}finally{URL.revokeObjectURL(url);}}
   status('Ready to upload.');
  }catch(error){status(error.message,true);}
 };
@@ -49,7 +51,7 @@ $('create-form').onsubmit=async event=>{
  if(!name)return status('Enter a name.',true);if(!editing&&(!file||!validFile))return status('Choose a valid file and wait for its preview.',true);if(cfg.kind==='accessory'&&!fit)return status('Check the fit values.',true);
  $('create-upload').disabled=true;status(editing?'Saving…':'Uploading…');
  try{const params=new URLSearchParams({kind:cfg.kind,name});if(cfg.kind==='accessory'){params.set('attach',$('create-attach').value);params.set('fit',JSON.stringify(fit));}
- const response=await fetch(editing?`/api/create/items/${editing.id}`:`/api/create/items?${params}`,editing?{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,attach:$('create-attach').value,fit})}:{method:'POST',headers:{'Content-Type':cfg.type||file.type},body:file});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save.');items=[result.item,...items.filter(item=>item.id!==result.item.id)];cancelEdit();renderList();status('Saved '+result.item.name+'.');
+ const response=await fetch(editing?`/api/create/items/${editing.id}`:`/api/create/items?${params}`,editing?{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,attach:$('create-attach').value,fit})}:{method:'POST',headers:{'Content-Type':cfg.type||file.type},body:uploadFile||file});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save.');items=[result.item,...items.filter(item=>item.id!==result.item.id)];cancelEdit();renderList();status('Saved '+result.item.name+'.');
  }catch(error){status(error.message,true);}finally{$('create-upload').disabled=false;}
 };
 try{const response=await fetch('/api/create/items?kind='+cfg.kind);if(!response.ok)throw Error('Could not load your creations.');items=(await response.json()).items||[];renderList();}catch(error){status(error.message,true);}

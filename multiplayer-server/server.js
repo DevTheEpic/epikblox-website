@@ -1,3 +1,6 @@
+import {createAvatarImages} from './avatar-images.js';
+import {buildWorldToMap} from '../src/build-model.js';
+import {createTicketVerifier} from './join-tickets.js';
 import {createHTTPTransport} from './http-transport.js';
 import {createPlayerActivity} from './player-activity.js';
 import {createModerationGate} from './moderation-gate.js';
@@ -9,7 +12,6 @@ import {createAdminCommands} from './admin-commands.js';
 import {createChatCommands} from './chat-commands.js';
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {createHmac,timingSafeEqual} from 'node:crypto';
 import {WebSocketServer,WebSocket} from 'ws';
 import R from '@dimforge/rapier3d-compat';
 import {Physics,STEP,VERSION} from './physics.js';
@@ -19,9 +21,6 @@ import {emoteStatus,updateEmote} from './emotes.js';
 import {createFrameSync,PROFILE_VERSION} from './frame-sync.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
-import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
-import {cleanFace} from '../epikblox-blank/public/faces.js';
-import {creationIdsOf} from '../epikblox-blank/public/creations.js';
 
 const secret=process.env.MULTIPLAYER_SECRET;
 const origin=new URL(process.env.WEBSITE_ORIGIN||
@@ -44,6 +43,10 @@ const rooms=new Map();
 for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json'],['speeding-wall','./maps/speeding-wall.json'],['terrian-test','./maps/terrian-test.json'],['teapots-of-doom','./maps/teapots-of-doom.json']]) {
   const map=JSON.parse(await readFile(new URL(file,import.meta.url),'utf8'));
   map.gameId=id;
+  createRoom(id,map);
+}
+
+function createRoom(id,map){
   const room={id,map,players:new Map()};
   room.physics=new Physics(R,map);
   room.broadcast=(message,except)=>{
@@ -52,80 +55,25 @@ for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspi
   };
   room.combat=new Combat(room.physics,room.players,room.broadcast);
   rooms.set(id,room);
+  return room;
+}
+const roomLoads=new Map();
+async function getRoom(id){
+ if(rooms.has(id))return rooms.get(id);
+ if(roomLoads.has(id))return roomLoads.get(id);
+ const match=/^community:([1-9][0-9]{0,14}):([1-9][0-9]{0,14})$/.exec(id);
+ if(!match||rooms.size+roomLoads.size>=72)throw Error('Game unavailable');
+ const pending=(async()=>{
+  const response=await fetch(`${origin}/api/community-games/${match[1]}`,{signal:AbortSignal.timeout(12000),redirect:'error'});
+  if(!response.ok)throw Error('Game unavailable');
+  const data=await response.json();
+  if(data.gameId!==id)throw Error('Game version changed');
+  const map=buildWorldToMap(data.world,{name:data.name,gameId:id});
+  const room=createRoom(id,map);room.community=true;room.lastUsed=Date.now();return room;
+ })().finally(()=>roomLoads.delete(id));roomLoads.set(id,pending);return pending;
 }
 
-const parts=[
-  'head','torso','leftarm','rightarm','leftleg','rightleg'
-];
-
-function verify(token,requirePortable=false) {
-  if(typeof token!=='string'||token.length>2400) {
-    throw new Error();
-  }
-
-  const pieces=token.split('.');
-  if(pieces.length!==2)throw new Error();
-
-  const expected=createHmac('sha256',secret)
-    .update(pieces[0])
-    .digest();
-
-  const actual=Buffer.from(pieces[1],'base64url');
-
-  if(actual.length!==expected.length||
-     !timingSafeEqual(actual,expected)) {
-    throw new Error();
-  }
-
-  const data=JSON.parse(
-    Buffer.from(pieces[0],'base64url').toString()
-  );
-
-  const now=Math.floor(Date.now()/1000);
-
-  if(data.aud!=='epikblox-test'||
-     (requirePortable&&data.portable!==true)||
-     !Number.isFinite(data.exp)||
-     data.exp<=now||
-     data.exp>now+65||
-     !Number.isFinite(data.iat)||
-     data.iat>now+5||
-     typeof data.sub!=='string'||
-     !data.sub||
-     data.sub.length>100||
-     typeof data.name!=='string'||
-     !data.name||
-     data.name.length>40||
-     typeof data.jti!=='string'||
-     usedTickets.has(data.jti)||
-     !rooms.has(data.gameId||'crossroads')) {
-    throw new Error();
-  }
-
-  const colors={};
-
-  for(const name of parts) {
-    if(!/^#[0-9a-f]{6}$/i.test(data.colors?.[name])) {
-      throw new Error();
-    }
-
-    colors[name]=data.colors[name];
-  }
-
-  usedTickets.set(data.jti,data.exp);
-
-  return {
-    id:data.sub,
-    playerId:Number.isSafeInteger(data.playerId)?data.playerId:0,
-    authVersion:Number.isSafeInteger(data.authVersion)?data.authVersion:0,
-    gameId:data.gameId||'crossroads',
-    name:data.name,
-    material:materialFor(data.name,data.material),
-    equippedItems:[...CATALOG_ITEMS.filter(item=>Array.isArray(data.equippedItems)&&data.equippedItems.includes(item.id)).map(item=>item.id),...creationIdsOf(data.equippedItems)],
-    face:cleanFace(data.face),
-    colors
-  };
-}
+const verify=createTicketVerifier({secret,usedTickets,hasGame:id=>rooms.has(id)||/^community:[1-9][0-9]{0,14}:[1-9][0-9]{0,14}$/.test(id)});
 
 function send(socket,message) {
   if(socket.readyState!==WebSocket.OPEN)return;
@@ -178,8 +126,10 @@ const adminCommand=createAdminCommands({
 });
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
-const httpTransport=createHTTPTransport({origin,verifyJoin:data=>verify(data.token),connect:socket=>wss.emit('connection',socket,false),capacity:()=>wss.clients.size+httpTransport.size<64});
+const httpTransport=createHTTPTransport({origin,verifyJoin:data=>verify(data.token,false,false),connect:socket=>wss.emit('connection',socket,false),capacity:()=>wss.clients.size+httpTransport.size<64});
+const avatarImages=createAvatarImages({origin});
 const server=http.createServer(async(request,response)=>{
+  if(request.url?.startsWith('/avatar-image?'))return avatarImages(request,response);
   if(request.url==='/api/game-transport')return httpTransport.handle(request,response);
   if(request.url==='/activity'&&request.method==='GET'){activity.subscribe(response);return;}
   if(request.url==='/internal/moderation'&&request.method==='POST') {
@@ -222,7 +172,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'compatibility-v14',
+          release:'community-v15',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -298,7 +248,8 @@ wss.on('connection',(socket,requirePortable)=>{
         if(socket.readyState!==WebSocket.OPEN)return;
         if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
 
-        room=rooms.get(identity.gameId);
+        try{room=await getRoom(identity.gameId);}catch{socket.close(1013,'Game unavailable or updated. Refresh and retry.');return;}
+        if(socket.readyState!==WebSocket.OPEN)return;
         ({physics,combat,broadcast}=room);
         if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
         let previous=players.get(identity.id);
@@ -457,7 +408,8 @@ const tick=setInterval(()=>{
     remaining-=STEP;
     ticks++;
     for(const room of rooms.values()) {
-    if(!room.players.size)continue;
+    if(!room.players.size){if(room.community&&Date.now()-room.lastUsed>300000){room.physics.world.free();rooms.delete(room.id);}continue;}
+    room.lastUsed=Date.now();
     const {physics,combat,broadcast}=room;
     for(const player of room.players.values()) {
       physics.input(player.actor,takeInput(player,Date.now()));

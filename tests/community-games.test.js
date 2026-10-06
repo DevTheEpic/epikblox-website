@@ -13,7 +13,7 @@ test('Publish atomically saves a snapshot, exposes it publicly and rejects stale
  assert.equal((await handleCommunityGames(req('/api/community-games/'+id),{},use)).status,404);
  assert.equal((await publish({name:'My Game',world,revision:1,thumbnail})).status,200);assert.equal(db.rows.privateBuildGames[0].revision,2);assert.equal(db.rows.publishedGames[0].name,'My Game');
  const publicData=await (await handleCommunityGames(req('/api/community-games/'+id),{},use)).json();assert.equal(publicData.world.version,1);assert.equal(publicData.owner,undefined);
- const page=await handleCommunityGames(req('/games/community/'+id),{},use);assert.match(await page.text(),/id="play-community"/);
+ const page=await handleCommunityGames(req('/games/community/'+id),{},use);assert.equal(page.status,302);assert.equal(page.headers.get('Location'),'/games/1/my-game');const canonical=await handleCommunityGames(req('/games/1/my-game'),{},use);assert.match(await canonical.text(),/href="\/play\/community\/1\/my-game"/);
  assert.equal((await publish({name:'Stale',world,revision:1,thumbnail})).status,409);assert.equal(db.rows.publishedGames[0].name,'My Game');
  assert.equal((await handleBuild(req('/api/build/games/'+id+'/publish',{name:'Attack',world,revision:2,thumbnail}),{},async()=>({...owner,playerId:8}),use)).status,404);
  await db.collection('privateBuildGames').updateOne({_id:'4:'+id},{$set:{name:'Unpublished draft'}});assert.equal(db.rows.publishedGames[0].name,'My Game');

@@ -1,5 +1,2 @@
-// Keep the static loading screen useful even when a game dependency cannot load.
-import('./game.js?v=38').catch(error=>{
-  console.error(error);
-  window.epikLoading?.fail('Game files could not load. Check your connection, then retry.');
-});
+// The same engine runs official games, player places, and Build.
+import('./game.js?v=39').then(({startGame})=>startGame()).catch(error=>{console.error(error);window.epikLoading?.fail(error.message||'Game files could not load. Please retry.');});

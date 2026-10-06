@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {once} from 'node:events';
+import {spawn} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import {createHmac} from 'node:crypto';
+import {WebSocket} from 'ws';
+import {newBuildWorld} from '../src/build-model.js';
+
+test('real Render server shares community rooms between native WebSocket and HTTPS, and renders avatar images off-thread', {timeout:45000},async t=>{
+ const fixture=http.createServer(async(req,res)=>{
+  if(req.url==='/api/internal/moderation'){let raw='';for await(const chunk of req)raw+=chunk;const ids=JSON.parse(raw).ids;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({accounts:ids.map(id=>({id,banned:false,version:0}))}));return;}
+  if(req.url==='/api/community-games/1'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({id:1,name:'Shared Test',gameId:'community:1:2',world:newBuildWorld()}));return;}
+  if(req.url?.startsWith('/api/avatar-profile?')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({profile:{username:'Example',equippedItems:['cone']},items:[],catalog:false}));return;}
+  try{const path=new URL(req.url,'http://local').pathname;const bytes=await readFile(new URL(path.startsWith('/src/')?'..'+path:'../epikblox-blank/public'+path,import.meta.url));res.end(bytes);}catch{res.writeHead(404);res.end();}
+ });fixture.listen(0,'127.0.0.1');await once(fixture,'listening');t.after(()=>fixture.close());
+ const origin='http://127.0.0.1:'+fixture.address().port,secret='isolated-test-secret-with-no-real-data';
+ const portProbe=http.createServer();portProbe.listen(0,'127.0.0.1');await once(portProbe,'listening');const port=portProbe.address().port;await new Promise(resolve=>portProbe.close(resolve));
+ const child=spawn(process.execPath,['multiplayer-server/server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),WEBSITE_ORIGIN:origin,MULTIPLAYER_SECRET:secret},stdio:['ignore','pipe','pipe']});let logs='';child.stdout.on('data',data=>logs+=data);child.stderr.on('data',data=>logs+=data);t.after(()=>child.kill('SIGTERM'));
+ await Promise.race([new Promise(resolve=>{child.stdout.on('data',()=>{if(logs.includes('service is ready'))resolve();});}),once(child,'exit').then(()=>{throw Error(logs);}),new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('Server start timeout: '+logs)),15000);timer.unref();})]);
+ const token=id=>{const now=Math.floor(Date.now()/1000),body=Buffer.from(JSON.stringify({sub:id,name:id,aud:'epikblox-test',iat:now,exp:now+60,jti:crypto.randomUUID(),gameId:'community:1:2',colors:Object.fromEntries(['head','torso','leftarm','rightarm','leftleg','rightleg'].map(p=>[p,'#aaaaaa']))})).toString('base64url');return body+'.'+createHmac('sha256',secret).update(body).digest('base64url');};
+ const socket=new WebSocket('ws://127.0.0.1:'+port,{origin});t.after(()=>socket.close());
+ const nativeWelcome=new Promise((resolve,reject)=>{socket.on('open',()=>socket.send(JSON.stringify({type:'join',version:10,token:token('NativePlayer')})));socket.on('message',raw=>{const data=JSON.parse(raw);if(data.type==='welcome')resolve(data);});socket.on('error',reject);});
+ const native=await nativeWelcome;assert.equal(native.gameId,'community:1:2');assert.equal(native.players[0].name,'NativePlayer');
+ const post=(data,id)=>fetch('http://127.0.0.1:'+port+'/api/game-transport',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(id?{Authorization:'Bearer '+id}:{})},body:JSON.stringify(data)}).then(r=>r.json());
+ const joined=await post({join:{type:'join',version:10,token:token('ProxyPlayer')}});assert.ok(joined.id);let messages=joined.messages,sequence=0;
+ for(let i=0;i<20&&!messages.some(raw=>JSON.parse(raw).type==='welcome');i++){const batch=await post({sequence:++sequence,messages:[]},joined.id);assert.equal(batch.closed,undefined);messages.push(...batch.messages);}
+ const welcome=messages.map(raw=>JSON.parse(raw)).find(data=>data.type==='welcome');assert.ok(welcome,'HTTPS player receives welcome');assert.equal(welcome.gameId,'community:1:2');assert.deepEqual(new Set(welcome.players.map(p=>p.name)),new Set(['NativePlayer','ProxyPlayer']));
+ const start=welcome.players.find(p=>p.name==='ProxyPlayer').p;
+ for(let i=1;i<=6;i++)await post({sequence:++sequence,messages:[JSON.stringify({type:'input',frames:[{n:i,x:1,z:0,j:false}]})]},joined.id);
+ const image=await fetch('http://127.0.0.1:'+port+'/avatar-image?user=Example');assert.equal(image.status,200);const svg=await image.text();assert.match(svg,/<svg/);assert.doesNotMatch(svg,/Some accessories/);
+ const later=await post({sequence:++sequence,messages:[]},joined.id);const states=later.messages.map(raw=>JSON.parse(raw)).filter(data=>data.type==='world');assert.ok(states.length);const moved=states.at(-1).players.find(p=>p.name==='ProxyPlayer');assert.ok(moved.p[0]>start[0], 'HTTPS input moves the player in the real shared physics simulation');
+ await post({close:true},joined.id);
+});

@@ -1,3 +1,4 @@
+import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
@@ -216,7 +217,8 @@ const customClothing=new Map();
 
 function clothingTexture(id){
   if(!customClothing.has(id)){
-    customClothing.set(id,new T.TextureLoader().loadAsync(creationImageUrl(id)).then(texture=>{
+    customClothing.set(id,new T.TextureLoader().loadAsync(creationImageUrl(id)).then(async texture=>{
+      texture.image=await cleanClothingImage(texture.image).catch(()=>texture.image);texture.needsUpdate=true;
       texture.colorSpace=T.SRGBColorSpace;
       texture.anisotropy=4;
       texture.generateMipmaps=false;
@@ -224,7 +226,7 @@ function clothingTexture(id){
       texture.magFilter=T.LinearFilter;
       texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
       return texture;
-    }).catch(()=>null));
+    }).catch(()=>{customClothing.delete(id);return null;}));
   }
   return customClothing.get(id);
 }

@@ -37,14 +37,21 @@ import {attachArrowCamera} from './arrow-camera.js?v=1';
 
 const loading=window.epikLoading;
 
-async function main() {
+export async function startGame(options={}) {
+  const editor=options.editor===true;
   loading?.stage('Connecting to the game...');
-  const gameId=document.body.dataset.game||'crossroads';
-  const game=gameById(gameId);if(!game)throw new Error('Game not found.');
+  let gameId=options.gameId||document.body.dataset.game||'crossroads';
+  let game=options.game||gameById(gameId);
+  if(document.body.dataset.community&&!editor){
+    const data=await readJSONResponse(await fetch('/api/community-games/'+document.body.dataset.community,{cache:'no-store'}),'The game server');
+    if(!data.gameId)throw Error(data.error||'Game not found.');
+    gameId=data.gameId;game={name:data.name,tools:[1,2,3,4],map:'/api/community-games/'+data.id+'/map?revision='+data.revision};
+  }
+  if(!game)throw new Error('Game not found.');
   const hint=document.createElement('div');hint.id='place-hint';hint.setAttribute('role','status');
   hint.style.cssText='position:fixed;top:0;left:22%;right:22%;text-align:center;background:#0008;color:#fff;font:14px Arial;padding:5px;pointer-events:none;z-index:10;display:none';
   document.body.append(hint);
-  const response=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const response=options.user?Response.json(options.user):await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(response.status===403){const denial=await readJSONResponse(response);if(denial.banned){location.replace('/banned');return;}}
   if(!response.ok)throw new Error('Could not load your account.');
 
@@ -68,7 +75,7 @@ async function main() {
   renderer.toneMapping=T.NoToneMapping;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
-  document.body.prepend(renderer.domElement);
+  (options.host||document.body).prepend(renderer.domElement);
 
   const canvas=renderer.domElement;
   canvas.style.filter = 'brightness(1.25)';
@@ -254,8 +261,8 @@ async function main() {
   }
 
   loading?.stage('Loading the game...');
-  const mapData=await loadJSON(game.map);
-  const mapView=await addMap(scene,mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
+  const mapData=options.map||await loadJSON(game.map);
+  const mapView=await addMap(scene,editor?{...mapData,parts:[]}:mapData,count=>loading?.count(count),Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   const terrainView=await addClassicTerrain(scene,mapData.terrain);
 
   const defaults={
@@ -326,7 +333,7 @@ async function main() {
     addAvatarSurfaces(model, parts, ownedGeometry, ownedMaterials);
     setAvatarFace(parts,profile.face);
     loadCreationInfos(profile.equippedItems).then(infos=>setAvatarClothing(parts,infos)).catch(error=>console.warn(error.message));
-    attachAccessories(model,parts,profile.equippedItems);
+    prepareAccessories(profile.equippedItems||[]).then(()=>attachAccessories(model,parts,profile.equippedItems));
     attachCreationAccessories(model,parts,profile.equippedItems).catch(error=>console.warn(error.message));
     bustusOverride.apply(root,parts,profile.name,profile.material).catch(error=>console.warn(error.message));
     const mixer=new T.AnimationMixer(model);
@@ -484,8 +491,8 @@ async function main() {
   await R.init();
 
   const physics=new Physics(R,mapData,{authoritative:false});
-  const mine=physics.add('local');
-  const body=mine.body;
+  let mine=physics.add('local');
+  let body=mine.body;
 
   player.position.copy(body.translation());
 
@@ -533,7 +540,7 @@ async function main() {
   const extras=createClassicExtras(scene,camera,local);
   const cursor=()=>{canvas.style.cursor=local.equipped&&local.equipped!==BOOMBOX_SLOT&&local.equipped!==EPIKCOLA_SLOT&&!local.dead?
     'url(/assets/2008/'+(performance.now()<reloadUntil?'GunWaitCursor.png':'GunCursor.png')+') 16 16, crosshair':'url(/assets/2008/ArrowCursor.png) 16 16, auto';};
-  controls.addEventListener('end',cursor);
+  if(!editor)controls.addEventListener('end',cursor);
   function fire(event) {
     if(local.dead||!joined||accountPaused)return;
     if(local.equipped===EPIKCOLA_SLOT){if(performance.now()>=reloadUntil)sendTool({op:'cola'});return;}
@@ -556,8 +563,8 @@ async function main() {
   const hasBoombox=canUseBoombox(user.username);
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const epikCola=await createEpikCola({listener});
-  const allowedTools=[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
-  const hud=createClassicHUD({allowedTools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>sendTool({op:'reset'}),resetInput});
+  const allowedTools=editor?[]:[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
+  const hud=createClassicHUD({allowedTools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>editor?resetPlayer():sendTool({op:'reset'}),resetInput});
   const removeTapControls=attachTapControls(canvas,fire);
   function updateStatus(actor,data) {
     if(actor.dead&&!data.dead){actor.transitions.stop();actor.action=null;actor.toolAction=null;actor.equipped=0;actor.state='';}
@@ -913,7 +920,7 @@ async function main() {
         retry();
       };
 
-      connection.onerror=()=>connection.close();
+      connection.onerror=error=>{if(direct)connection.close();else console.warn(error?.message||'HTTPS game connection failed.');};
     } catch(error) {
       console.warn(error.message);
       loading?.stage('Could not reach the server. Retrying...');
@@ -940,7 +947,7 @@ async function main() {
 
   addEventListener('pagehide',disconnect);
   document.getElementById('leave')
-    .addEventListener('click',disconnect);
+    ?.addEventListener('click',disconnect);
 
   document.addEventListener('visibilitychange',()=>{
     resetInput();
@@ -988,6 +995,7 @@ async function main() {
       return;
     }
 
+    if(stopped)return;
     quality.sample(dt);
     remaining+=dt;
     stickInput.copy(input);
@@ -1027,7 +1035,7 @@ async function main() {
       }
     }
     extras.destination(walkTarget);extras.update(now/1000);
-    if(!orbitDragging)cursor();
+    if(!editor&&!orbitDragging)cursor();
     while(remaining>=STEP) {
       remaining-=STEP;
       oldPosition.copy(body.translation());
@@ -1197,6 +1205,7 @@ async function main() {
     classicSky?.update(sunlightDirection);
     updateWorldColors(scene);
     sampling?.update(now);
+    options.onFrame?.(dt);
     renderer.autoClear=true;
     renderer.render(skyScene,camera);
     renderer.autoClear=false;
@@ -1225,7 +1234,7 @@ async function main() {
     }
   });
 
-  import('/safechat.js?v=15')
+  if(!editor)import('/safechat.js?v=15')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,
@@ -1244,7 +1253,15 @@ async function main() {
   previous=performance.now();remaining=0;
   renderer.setAnimationLoop(frame);
   loading?.world();
-  connect();
+  if(!editor)connect();
+  function resetPlayer(){physics.place(mine,mapData.spawns[0]);oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();}
+  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,get mine(){return mine;},resetPlayer,
+    replaceMap(next){
+      if(!editor)throw Error('Only Build can edit the local map.');
+      const position={...body.translation()},rotation={...body.rotation()};
+      const replacement=new Physics(R,next,{authoritative:false});physics.world.free();Object.assign(physics,replacement);Object.assign(mapData,next);
+      mine=physics.add('local');body=mine.body;physics.place(mine,[position.x,position.y,position.z],[rotation.x,rotation.y,rotation.z,rotation.w]);
+      oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();
+    },dispose(){disconnect();renderer.setAnimationLoop(null);mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+  };
 }
-
-main().catch(error=>{console.error(error);loading?.fail(error.message||'The game could not start. Please retry.');});

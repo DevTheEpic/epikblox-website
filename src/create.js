@@ -29,7 +29,7 @@ const encode = bytes => {
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(text);
 };
-const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const decode = text => typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(text):Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const publicItem = item => ({
   id: item._id,
   name: item.name,

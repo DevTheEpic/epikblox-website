@@ -68,7 +68,7 @@ export async function createAvatarPreview(host,{interactive=true,autoRotate=true
         for(const [name,color] of Object.entries(PREVIEW_COLORS))parts[name].material.color.set(blank?'#a3a3a3':profile.colors?.[name]||color);
         await override.apply(scene,parts,blank?'':profile.username||'',blank?'normal':profile.material);
         const ids=profile.equipped||[];
-        if(ids.length)await prepareAccessories();
+        if(ids.length)await prepareAccessories(ids);
         attachAccessories(model,parts,ids);await attachCreationAccessories(model,parts,ids);
         await Promise.all([setAvatarFace(parts,profile.face||'Smile'),loadCreationInfos(ids).then(infos=>setAvatarClothing(parts,infos))]);
         setAvatarBlank(parts,blank);frame(catalog===true?'accessory':catalog||'full',!interactive);draw();

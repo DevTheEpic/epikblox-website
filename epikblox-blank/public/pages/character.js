@@ -30,7 +30,7 @@ try {
 
     const avatar = document.getElementById('avatar');
     let livePreview;
-    const previewReady=createAvatarPreview(avatar).then(view=>{livePreview=view;return view;}).catch(error=>{avatar.textContent='3D avatar could not load. Reload to retry.';throw error;});
+    const previewReady=createAvatarPreview(avatar).then(view=>{livePreview=view;return view;}).catch(error=>{const image=new Image();image.src='/api/avatar-image?user='+encodeURIComponent(user.username);image.alt=user.username+' avatar';image.style.cssText='width:100%;height:100%;object-fit:contain';avatar.replaceChildren(image);throw error;});
     const updatePreview=()=>previewReady.then(view=>view.setAppearance({colors,username:user.username,material:selectedMaterial,equipped,face:selectedFace})).catch(error=>console.warn(error.message));
     const lock=document.getElementById('avatar-lock');lock.innerHTML=LOCK_ICON;
     lock.onclick=()=>{const locked=lock.getAttribute('aria-pressed')!=='true';lock.setAttribute('aria-pressed',String(locked));lock.setAttribute('aria-label',locked?'Unlock automatic rotation':'Lock automatic rotation');lock.title=lock.getAttribute('aria-label');previewReady.then(view=>view.setLocked(locked)).catch(()=>{});};

@@ -1,7 +1,7 @@
 export function renderBuildPage(){return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Build – EpikBloxBuild</title><link rel="icon" href="/Epic.ico"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/build/build.css"></head>
 <body class="build-page"><div id="hub"><div id="shared-header"></div><main class="site-main build-hub">
-<header class="build-heading"><div><h1>Build</h1><p>EpikBloxBuild · Create and publish games</p></div><span class="private-label">Bustus only</span></header>
+<header class="build-heading"><div><h1>Build</h1><p>EpikBloxBuild · Create and publish games</p></div><span class="private-label">My studio</span></header>
 <section class="panel"><h2 class="panel-title">Create a game</h2><form id="create-game" class="create-game"><label for="new-name">Game name</label><input id="new-name" maxlength="60" required placeholder="My first game" autocomplete="off"><button type="submit" class="button">Create Game</button></form></section>
 <section class="panel"><h2 class="panel-title">My Games</h2><p id="hub-status" role="status">Loading your games…</p><div id="game-list"></div></section>
 </main></div>

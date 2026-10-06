@@ -29,3 +29,9 @@ export function cleanBuildWorld(value) {
   return {version:1,spawn:[...value.spawn],parts};
 }
 
+
+// Both the editor and published places feed the same map format to the game engine.
+export function buildWorldToMap(value,{name='My game',gameId='build'}={}){
+ const world=cleanBuildWorld(value);
+ return {version:3,name,gameId,tools:[1,2,3,4],spawns:[world.spawn],parts:world.parts.map(part=>({...part,solid:true,anchored:true,alpha:1,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
+}

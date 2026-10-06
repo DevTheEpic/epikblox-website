@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 export async function buildAPI(path='',options={}) {
   const response=await fetch('/api/build/games'+path,{cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(30000)});
-  const data=await response.json().catch(()=>({error:response.status===404?'Build is only available to Bustus.':'Could not contact the server.'}));
+  const data=await response.json().catch(()=>({error:response.status===404?'Build is not available for this account.':'Could not contact the server.'}));
   if(!response.ok)throw Error(data.error||'Could not load your game.');return data;
 }
 const id=new URL(location.href).searchParams.get('game');

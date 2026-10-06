@@ -5,13 +5,16 @@ import {CATALOG_ITEMS,catalogItem} from './catalog-items.js';
 import {loadCreationInfos,creationModelUrl} from './creations.js';
 
 const models=new Map();
-let loading;
-export function prepareAccessories(){
-  return loading ||= Promise.all(CATALOG_ITEMS.map(async item=>{
-    const gltf=await new GLTFLoader().loadAsync(item.model);
-    gltf.scene.traverse(part=>{if(part.isMesh){part.castShadow=true;part.receiveShadow=true;}});
-    models.set(item.id,gltf.scene);
-  })).catch(error=>{loading=null;throw error;});
+const pending=new Map();
+export async function prepareAccessories(ids=CATALOG_ITEMS.map(item=>item.id)){
+ const wanted=CATALOG_ITEMS.filter(item=>ids.includes(item.id));
+ await Promise.all(wanted.map(item=>{
+  if(models.has(item.id))return;
+  if(!pending.has(item.id))pending.set(item.id,new GLTFLoader().loadAsync(item.model).then(gltf=>{
+   gltf.scene.traverse(part=>{if(part.isMesh){part.castShadow=true;part.receiveShadow=true;}});models.set(item.id,gltf.scene);
+  }).catch(error=>console.warn('Accessory '+item.id+':',error.message)).finally(()=>pending.delete(item.id)));
+  return pending.get(item.id);
+ }));
 }
 
 export function attachAccessories(model,parts,ids=[]){
@@ -24,8 +27,14 @@ export function attachAccessories(model,parts,ids=[]){
   for(const id of new Set(Array.isArray(ids)?ids:[])){
     const item=catalogItem(id);
     if(!item||!models.has(id))continue;
-    const object=models.get(id).clone(true);
-    object.userData.accessoryId=id;
+    fitBuiltinAccessory(model,parts,models.get(id),item);
+  }
+}
+export function fitBuiltinAccessory(model,parts,source,item){
+ const anchor=accessoryAnchors(model,parts).head,bounds=anchor.box;
+ const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
+    const object=source.clone(true);
+    object.userData.accessoryId=item.id;
     object.traverse(part=>{part.userData.avatarAccessory=true;});
     if(item.fit==='top'){
       object.scale.setScalar(size.x*.75);
@@ -42,7 +51,6 @@ export function attachAccessories(model,parts,ids=[]){
       object.position.set(center.x,bounds.max.y-size.y*.27,center.z+.1781*object.scale.z);
     }
     mountAccessory(object,anchor);
-  }
 }
 
 const creationModels=new Map();

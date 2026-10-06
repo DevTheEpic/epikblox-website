@@ -17,7 +17,7 @@ function matches(row,query){return Object.entries(query).every(([key,want])=>{
   });
   return want===null?raw==null:got===scalar(want);
 });}
-function project(row,p){if(!p)return clone(row);const result={};for(const [k,v] of Object.entries(p))if(v&&at(row,k)!==undefined)set(result,k,at(row,k));if(p._id!==0)result._id=clone(row._id);return result;}
+function project(row,p){if(!p)return clone(row);if(!Object.values(p).some(Boolean)){const result=clone(row);for(const key of Object.keys(p)){const keys=key.split('.');let target=result;for(const k of keys.slice(0,-1))target=target?.[k];if(target)delete target[keys.at(-1)];}return result;}const result={};for(const [k,v] of Object.entries(p))if(v&&at(row,k)!==undefined)set(result,k,at(row,k));if(p._id!==0)result._id=clone(row._id);return result;}
 function expression(row,value){if(value?.$eq)return scalar(expression(row,value.$eq[0]))===scalar(expression(row,value.$eq[1]));if(value?.$cond){const [condition,yes,no]=value.$cond;return expression(row,condition)?expression(row,yes):expression(row,no);}if(typeof value==='string'&&value.startsWith('$'))return at(row,value.slice(1));if(value?.$ifNull){const [a,b]=value.$ifNull;return expression(row,a)??expression(row,b);}return value;}
 const duplicate=()=>Object.assign(new Error('Duplicate key'),{code:11000});
 export function memoryDatabase(seed={}){
@@ -33,7 +33,7 @@ export function memoryDatabase(seed={}){
       const rows=options=>{const store=options?.session?.store||committed;return store[name]??=[];};
       const check=(row,documents)=>{
         if(documents.some(other=>other!==row&&(scalar(other._id)===scalar(row._id)||name==='users'&&(
-          other.usernameKey===row.usernameKey||row.playerId!==undefined&&other.playerId===row.playerId))))throw duplicate();
+          other.usernameKey===row.usernameKey||row.playerId!==undefined&&other.playerId===row.playerId)||name==='publishedGames'&&row.placeId!==undefined&&other.placeId===row.placeId)))throw duplicate();
       };
       const collection={
         async createIndex(spec,options){indexes.push({name,spec,options});return options?.name||'test';},

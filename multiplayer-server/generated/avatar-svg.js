@@ -1,0 +1,526 @@
+// src/avatar-svg.js
+import * as T4 from "three";
+import { GLTFLoader as GLTFLoader2 } from "three/addons/loaders/GLTFLoader.js";
+import { clone as clone2 } from "three/addons/utils/SkeletonUtils.js";
+
+// epikblox-blank/public/catalog-items.js
+var CATALOG_ITEMS = Object.freeze([
+  Object.freeze({ id: "2026-epikblox-visor", name: "2026 Visor", category: "accessories", slot: "hat", price: 0, model: "/assets/accessories/2026-epikblox-visor.glb", creator: Object.freeze({ name: "Bustus", id: 4 }) }),
+  Object.freeze({ id: "cone", name: "Cone", category: "accessories", slot: "hat", price: 0, model: "/assets/accessories/cone.glb", fit: "cone", creator: Object.freeze({ name: "Bob", id: 15 }) }),
+  Object.freeze({ id: "cheez-hat", name: "Cheez Hat", category: "accessories", slot: "hat", price: 0, model: "/assets/accessories/cheez-hat.glb", fit: "top", creator: Object.freeze({ name: "Bustus", id: 4 }) }),
+  Object.freeze({ id: "teapot-hat", name: "Teapot Hat", category: "accessories", slot: "hat", price: 0, model: "/assets/accessories/teapot-hat.glb", fit: "teapot", creator: Object.freeze({ name: "Bustus", id: 4 }) })
+]);
+
+// epikblox-blank/public/accessory-fit.js
+var ACCESSORY_ATTACHMENTS = Object.freeze(["head", "body", "leftarm", "rightarm", "leftleg", "rightleg"]);
+var DEFAULT_FIT = Object.freeze({ position: Object.freeze([0, 0, 0]), rotation: Object.freeze([0, 0, 0]), scale: Object.freeze([1, 1, 1]) });
+function cleanAccessoryFit(value) {
+  if (value === void 0 || value === null) return { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
+  if (typeof value !== "object" || Array.isArray(value) || Object.keys(value).some((k) => !["position", "rotation", "scale"].includes(k))) return null;
+  const result = {};
+  for (const key of ["position", "rotation", "scale"]) {
+    const a = value[key] ?? DEFAULT_FIT[key], min = key === "scale" ? 0.1 : key === "rotation" ? -180 : -4, max = key === "scale" ? 4 : key === "rotation" ? 180 : 4;
+    if (!Array.isArray(a) || a.length !== 3 || a.some((n2) => typeof n2 !== "number" || !Number.isFinite(n2) || n2 < min || n2 > max)) return null;
+    result[key] = a.map((n2) => Math.round(n2 * 1e3) / 1e3);
+  }
+  return result;
+}
+
+// epikblox-blank/public/creations.js
+var ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+var CREATION_ID_PATTERN = ID.source;
+var CREATION_KINDS = Object.freeze(["accessory", "tshirt", "shirt", "pants"]);
+var CLOTHING_KINDS = Object.freeze(["tshirt", "shirt", "pants"]);
+
+// epikblox-blank/public/faces.js
+var BUILT_IN_FACES = Object.freeze(["Smile", "Frown"]);
+function isFaceId(value) {
+  return typeof value === "string" && (BUILT_IN_FACES.includes(value) || value.length <= 32 && !["smile", "frown"].includes(value) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value));
+}
+var cleanFace = (value) => isFaceId(value) ? value : "Smile";
+
+// epikblox-blank/public/accessory-anchors.js
+import * as T from "three";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+var anchors = /* @__PURE__ */ new WeakMap();
+var bones = { head: "Neck", body: "TorsoJoint", leftarm: "LeftShoulder", rightarm: "RightShoulder", leftleg: "LeftHip", rightleg: "RightHip" };
+function measureBodyPart(part, model) {
+  model.updateWorldMatrix(true, false);
+  model.updateMatrixWorld(true);
+  if (part.isSkinnedMesh) part.skeleton.update();
+  const matrix = new T.Matrix4().copy(model.matrixWorld).invert().multiply(part.matrixWorld), box = new T.Box3(), point = new T.Vector3();
+  for (let i = 0; i < part.geometry.attributes.position.count; i++) box.expandByPoint(part.getVertexPosition(i, point).applyMatrix4(matrix));
+  return box;
+}
+function accessoryAnchors(model, parts) {
+  if (anchors.has(model)) return anchors.get(model);
+  const result = {};
+  for (const [name, boneName] of Object.entries(bones)) {
+    const part = parts[name === "body" ? "torso" : name];
+    if (!part) continue;
+    const box = measureBodyPart(part, model), bone = model.getObjectByName(boneName) || part;
+    result[name] = { box, bone, toBone: new T.Matrix4().copy(bone.matrixWorld).invert().multiply(model.matrixWorld) };
+  }
+  const full = new T.Box3();
+  for (const a of Object.values(result)) full.union(a.box);
+  result.units = full.getSize(new T.Vector3()).y / 6;
+  anchors.set(model, result);
+  return result;
+}
+function mountAccessory(object, anchor) {
+  object.updateMatrix();
+  object.applyMatrix4(anchor.toBone);
+  anchor.bone.add(object);
+  object.updateWorldMatrix(true, true);
+  return object;
+}
+function prepareAccessoryModel(root) {
+  const remove = [];
+  root.traverse((part) => {
+    if (part.isLight || part.isCamera) {
+      remove.push(part);
+      return;
+    }
+    if (!part.isMesh) return;
+    part.castShadow = true;
+    part.receiveShadow = true;
+    if (!part.isSkinnedMesh) part.frustumCulled = true;
+    for (const material of Array.isArray(part.material) ? part.material : [part.material]) {
+      if (material?.isMeshStandardMaterial || material?.isMeshPhysicalMaterial) {
+        if (!material.metalnessMap) material.metalness = Math.min(material.metalness, 0.1);
+      }
+    }
+  });
+  for (const object of remove) object.removeFromParent();
+  return root;
+}
+function fitCreationAccessory(model, parts, source, info) {
+  const cached = accessoryAnchors(model, parts), anchor = cached[info.attach] || cached.body;
+  if (!anchor) return null;
+  const fit = cleanAccessoryFit(info.fit);
+  if (!fit) return null;
+  const object = clone(source), pivot = new T.Group();
+  pivot.add(object);
+  object.updateWorldMatrix(true, true);
+  object.traverse((p) => {
+    if (p.isSkinnedMesh) p.skeleton.update();
+  });
+  const bounds = new T.Box3().setFromObject(object, true), size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3());
+  if (bounds.isEmpty() || ![...size.toArray(), ...center.toArray()].every(Number.isFinite) || Math.max(...size.toArray()) < 1e-6) return null;
+  const targetSize = anchor.box.getSize(new T.Vector3()), target = anchor.box.getCenter(new T.Vector3());
+  const scale = info.attach === "head" ? targetSize.x * 1.1 / Math.max(size.x, size.z, size.y * 0.5) : targetSize.y * 1.1 / Math.max(size.x, size.y, size.z);
+  object.position.sub(center);
+  object.updateMatrix();
+  pivot.scale.set(scale * fit.scale[0], scale * fit.scale[1], scale * fit.scale[2]);
+  pivot.rotation.set(...fit.rotation.map(T.MathUtils.degToRad));
+  if (info.attach === "head") target.y = anchor.box.max.y - targetSize.y * 0.2 + size.y * scale * fit.scale[1] / 2;
+  pivot.position.copy(target).add(new T.Vector3().fromArray(fit.position).multiplyScalar(cached.units));
+  pivot.userData.creationId = info.id || "draft";
+  pivot.userData.avatarAccessory = true;
+  object.traverse((p) => {
+    p.name = "Accessory_" + pivot.uuid + "_" + p.name;
+    p.userData.avatarAccessory = true;
+  });
+  return mountAccessory(pivot, anchor);
+}
+
+// epikblox-blank/public/accessories.js
+import * as T2 from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+function fitBuiltinAccessory(model, parts, source, item) {
+  const anchor = accessoryAnchors(model, parts).head, bounds = anchor.box;
+  const center = bounds.getCenter(new T2.Vector3()), size = bounds.getSize(new T2.Vector3());
+  const object = source.clone(true);
+  object.userData.accessoryId = item.id;
+  object.traverse((part) => {
+    part.userData.avatarAccessory = true;
+  });
+  if (item.fit === "top") {
+    object.scale.setScalar(size.x * 0.75);
+    object.position.set(center.x, bounds.max.y, center.z);
+  } else if (item.fit === "cone") {
+    object.scale.setScalar(size.x * 1.5);
+    object.position.set(center.x, bounds.max.y - size.y * 0.32, center.z);
+  } else if (item.fit === "teapot") {
+    object.scale.set(size.x * 0.65, size.y * 0.83, size.z * 0.65);
+    object.position.set(center.x, center.y + size.y * 0.26, center.z);
+  } else {
+    object.scale.set(size.x * 1.12 / 1.28793, size.x * 1.12 / 1.28793, size.z * 1.07 / 1.0158).multiplyScalar(0.92);
+    object.position.set(center.x, bounds.max.y - size.y * 0.27, center.z + 0.1781 * object.scale.z);
+  }
+  mountAccessory(object, anchor);
+}
+
+// epikblox-blank/public/clothing-template.js
+function clearTemplatePixels(pixels, reference) {
+  if (pixels.length !== reference.length) return 0;
+  let matches = 0, removed = 0;
+  const same = (i) => reference[i + 3] > 0 && pixels[i + 3] > 0 && Math.abs(pixels[i] - reference[i]) <= 3 && Math.abs(pixels[i + 1] - reference[i + 1]) <= 3 && Math.abs(pixels[i + 2] - reference[i + 2]) <= 3;
+  for (let i = 0; i < pixels.length; i += 4) if (same(i)) matches++;
+  if (matches < 32) return 0;
+  for (let i = 0; i < pixels.length; i += 4) if (same(i)) {
+    pixels[i + 3] = 0;
+    removed++;
+  }
+  return removed;
+}
+
+// epikblox-blank/public/avatar-surfaces.js
+import * as T3 from "three";
+var rect = (x, y, w, h) => new T3.Vector4(x, y, w, h);
+var TORSO_RECTS = [rect(231, 74, 128, 128), rect(427, 74, 128, 128), rect(165, 74, 64, 128), rect(361, 74, 64, 128), rect(231, 8, 128, 64), rect(231, 204, 128, 64)];
+var RIGHT_RECTS = [rect(217, 355, 64, 128), rect(85, 355, 64, 128), rect(151, 355, 64, 128), rect(19, 355, 64, 128), rect(217, 289, 64, 64), rect(217, 485, 64, 64)];
+var LEFT_RECTS = [rect(308, 355, 64, 128), rect(440, 355, 64, 128), rect(506, 355, 64, 128), rect(374, 355, 64, 128), rect(308, 289, 64, 64), rect(308, 485, 64, 64)];
+function prepareAvatarGeometry(part) {
+  part.updateWorldMatrix(true, false);
+  if (part.isSkinnedMesh) part.skeleton.update();
+  const geometry = part.geometry.clone();
+  const positions = geometry.attributes.position, normals = geometry.attributes.normal;
+  const points = new Float32Array(positions.count * 3);
+  const directions = new Float32Array(positions.count * 3);
+  const bounds = new T3.Box3(), point = new T3.Vector3(), normal = new T3.Vector3();
+  const normalMatrix = new T3.Matrix3().getNormalMatrix(part.matrixWorld);
+  for (let i = 0; i < positions.count; i++) {
+    part.getVertexPosition(i, point).applyMatrix4(part.matrixWorld);
+    bounds.expandByPoint(point);
+    point.toArray(points, i * 3);
+    normal.fromBufferAttribute(normals, i).applyNormalMatrix(normalMatrix).toArray(directions, i * 3);
+  }
+  const size = bounds.getSize(new T3.Vector3()), center = bounds.getCenter(new T3.Vector3());
+  for (let i = 0; i < positions.count; i++) {
+    for (let axis = 0; axis < 3; axis++) points[i * 3 + axis] = (points[i * 3 + axis] - center.getComponent(axis)) / Math.max(size.getComponent(axis), 1e-4);
+  }
+  geometry.setAttribute("epikBodyPosition", new T3.BufferAttribute(points, 3));
+  geometry.setAttribute("epikBodyNormal", new T3.BufferAttribute(directions, 3));
+  return { geometry, size };
+}
+
+// src/clothing-png.js
+var signature = [137, 80, 78, 71, 13, 10, 26, 10];
+var join = (arrays) => {
+  const out = new Uint8Array(arrays.reduce((s, a) => s + a.length, 0));
+  let offset = 0;
+  for (const a of arrays) {
+    out.set(a, offset);
+    offset += a.length;
+  }
+  return out;
+};
+async function streamBytes(bytes, stream, limit) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader(), chunks = [];
+  let length = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > limit) {
+      await reader.cancel();
+      throw Error("Image is too large.");
+    }
+    chunks.push(value);
+  }
+  return join(chunks);
+}
+async function decodePNG(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < 33 || !signature.every((n2, i) => bytes[i] === n2)) throw Error("Not a PNG");
+  const w = v.getUint32(16), h = v.getUint32(20), depth = bytes[24], type = bytes[25], channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type];
+  if (!w || !h || w > 1024 || h > 1024 || !channels || bytes[28] || !(depth === 8 || type === 3 && [1, 2, 4].includes(depth))) throw Error("Unsupported PNG layout");
+  const chunks = [];
+  let palette, alpha;
+  for (let p = 8; p + 12 <= bytes.length; ) {
+    const n2 = v.getUint32(p);
+    if (n2 > bytes.length - p - 12) throw Error("Invalid PNG");
+    const name = String.fromCharCode(...bytes.subarray(p + 4, p + 8)), data = bytes.subarray(p + 8, p + 8 + n2);
+    if (name === "IDAT") chunks.push(data);
+    if (name === "PLTE") palette = data;
+    if (name === "tRNS") alpha = data;
+    p += n2 + 12;
+  }
+  const stride = Math.ceil(w * channels * depth / 8), bpp = Math.max(1, Math.ceil(channels * depth / 8));
+  const raw = await streamBytes(join(chunks), new DecompressionStream("deflate"), (stride + 1) * h);
+  if (raw.length !== (stride + 1) * h) throw Error("Invalid PNG rows");
+  const scan = new Uint8Array(stride * h), pixels = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < stride; x++) {
+    const filter = raw[y * (stride + 1)], a = x >= bpp ? scan[y * stride + x - bpp] : 0, b = y ? scan[(y - 1) * stride + x] : 0, c = y && x >= bpp ? scan[(y - 1) * stride + x - bpp] : 0;
+    let prediction = 0;
+    if (filter === 1) prediction = a;
+    else if (filter === 2) prediction = b;
+    else if (filter === 3) prediction = Math.floor((a + b) / 2);
+    else if (filter === 4) {
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      prediction = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    } else if (filter !== 0) throw Error("Invalid PNG filter");
+    scan[y * stride + x] = raw[y * (stride + 1) + x + 1] + prediction & 255;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dest = (y * w + x) * 4, src = y * stride + x * channels;
+    let r, g, b, a = 255;
+    if (type === 3) {
+      const idx = scan[y * stride + Math.floor(x * depth / 8)] >> 8 - depth - x * depth % 8 & (1 << depth) - 1;
+      if (!palette || idx * 3 + 2 >= palette.length) throw Error("Invalid palette");
+      [r, g, b] = palette.subarray(idx * 3, idx * 3 + 3);
+      a = alpha?.[idx] ?? 255;
+    } else if (type === 0 || type === 4) {
+      r = g = b = scan[src];
+      if (type === 4) a = scan[src + 1];
+      else if (alpha && r === alpha[1]) a = 0;
+    } else {
+      [r, g, b] = scan.subarray(src, src + 3);
+      if (type === 6) a = scan[src + 3];
+      else if (alpha && r === alpha[1] && g === alpha[3] && b === alpha[5]) a = 0;
+    }
+    pixels.set([r, g, b, a], dest);
+  }
+  return { width: w, height: h, pixels };
+}
+var table = Array.from({ length: 256 }, (_, i) => {
+  for (let j = 0; j < 8; j++) i = i & 1 ? 3988292384 ^ i >>> 1 : i >>> 1;
+  return i >>> 0;
+});
+function chunk(type, data) {
+  const out = new Uint8Array(data.length + 12), v = new DataView(out.buffer);
+  v.setUint32(0, data.length);
+  out.set(new TextEncoder().encode(type), 4);
+  out.set(data, 8);
+  let crc = 4294967295;
+  for (const n2 of out.subarray(4, -4)) crc = table[(crc ^ n2) & 255] ^ crc >>> 8;
+  v.setUint32(out.length - 4, (crc ^ 4294967295) >>> 0);
+  return out;
+}
+async function encodePNG({ width, height, pixels }) {
+  const header = new Uint8Array(13), v = new DataView(header.buffer);
+  v.setUint32(0, width);
+  v.setUint32(4, height);
+  header[8] = 8;
+  header[9] = 6;
+  const rows = new Uint8Array((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++) rows.set(pixels.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
+  const compressed = await streamBytes(rows, new CompressionStream("deflate"), rows.length + 1e4);
+  return join([new Uint8Array(signature), chunk("IHDR", header), chunk("IDAT", compressed), chunk("IEND", new Uint8Array())]);
+}
+var references = /* @__PURE__ */ new WeakMap();
+async function cleanClothingPNG(bytes, env) {
+  if (bytes.length < 29 || new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(16) !== 585 || new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(20) !== 559) return bytes;
+  try {
+    if (!references.has(env.ASSETS)) references.set(env.ASSETS, env.ASSETS.fetch(new Request("https://assets.local/assets/clothing/shirt-template.png")).then(async (r) => {
+      if (!r.ok) throw Error("Missing template");
+      return decodePNG(new Uint8Array(await r.arrayBuffer()));
+    }).catch((error) => {
+      references.delete(env.ASSETS);
+      throw error;
+    }));
+    const [image, reference] = await Promise.all([decodePNG(bytes), references.get(env.ASSETS)]);
+    return clearTemplatePixels(image.pixels, reference.pixels) ? encodePNG(image) : bytes;
+  } catch {
+    return bytes;
+  }
+}
+
+// src/avatar-svg.js
+var defaults = { head: "#f5cd30", torso: "#0d69ac", leftarm: "#f5cd30", rightarm: "#f5cd30", leftleg: "#4b974b", rightleg: "#4b974b" };
+var torso = [[231, 74, 128, 128], [427, 74, 128, 128], [165, 74, 64, 128], [361, 74, 64, 128], [231, 8, 128, 64], [231, 204, 128, 64]];
+var right = [[217, 355, 64, 128], [85, 355, 64, 128], [151, 355, 64, 128], [19, 355, 64, 128], [217, 289, 64, 64], [217, 485, 64, 64]];
+var left = [[308, 355, 64, 128], [440, 355, 64, 128], [506, 355, 64, 128], [374, 355, 64, 128], [308, 289, 64, 64], [308, 485, 64, 64]];
+var decode = (value) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+var base64 = (bytes) => {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+};
+var dataURI = (bytes, type) => `data:${type};base64,${base64(bytes)}`;
+var xml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
+var assets = /* @__PURE__ */ new Map();
+async function asset(env, path) {
+  if (!assets.has(path)) assets.set(path, env.ASSETS.fetch(new Request("https://assets.local" + path)).then(async (r) => {
+    if (!r.ok) throw Error("Avatar asset unavailable");
+    return new Uint8Array(await r.arrayBuffer());
+  }).catch((e) => {
+    assets.delete(path);
+    throw e;
+  }));
+  return assets.get(path);
+}
+async function loadAvatarGLB(bytes) {
+  const loader = new GLTFLoader2();
+  loader.register((parser) => ({ name: "EPIK_SERVER_TEXTURES", async loadTexture(index) {
+    const definition = parser.json.textures[index], image = parser.json.images[definition.source];
+    let uri = image.uri;
+    if (!uri) {
+      const buffer = await parser.getDependency("bufferView", image.bufferView);
+      uri = dataURI(new Uint8Array(buffer), image.mimeType);
+    }
+    if (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(uri || "")) return null;
+    const texture = new T4.Texture();
+    texture.flipY = false;
+    texture.userData.svgURI = uri;
+    return texture;
+  } }));
+  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+}
+var avatarFile;
+var builtinModels = /* @__PURE__ */ new Map();
+async function baseAvatar(env) {
+  return avatarFile ||= asset(env, "/src/Avatar-2008.glb").then(loadAvatarGLB).catch((e) => {
+    avatarFile = null;
+    throw e;
+  });
+}
+async function builtinModel(env, item) {
+  if (!builtinModels.has(item.id)) builtinModels.set(item.id, asset(env, item.model).then(loadAvatarGLB).catch((e) => {
+    builtinModels.delete(item.id);
+    throw e;
+  }));
+  return builtinModels.get(item.id);
+}
+var surfaceFace = (n2) => {
+  const a = [Math.abs(n2.x), Math.abs(n2.y), Math.abs(n2.z)];
+  return a[2] >= a[0] && a[2] >= a[1] ? n2.z < 0 ? 1 : 0 : a[0] >= a[1] ? n2.x < 0 ? 2 : 3 : n2.y > 0 ? 4 : 5;
+};
+var bodyUV = (p, f) => [f === 1 ? 0.5 - p.x : f === 2 ? p.z + 0.5 : f === 3 ? 0.5 - p.z : p.x + 0.5, f === 4 ? p.z + 0.5 : f === 5 ? 0.5 - p.z : 0.5 - p.y];
+var n = (value) => Number(value.toFixed(3));
+async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
+  const model = clone2((await baseAvatar(env)).scene), parts = {}, scene = new T4.Scene(), textures = /* @__PURE__ */ new Map(), defs = [];
+  const texture = (markup) => {
+    if (!textures.has(markup)) {
+      const id = "t" + textures.size;
+      textures.set(markup, id);
+      defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);
+    }
+    return textures.get(markup);
+  };
+  model.traverse((part) => {
+    if (part.isLight) part.visible = false;
+    if (!part.isMesh) return;
+    const name = part.name.toLowerCase().replace(/[^a-z]/g, "");
+    if (!(name in defaults)) return;
+    parts[name] = part;
+    part.userData.body = name;
+    part.material = new T4.MeshBasicMaterial({ color: catalog ? "#a3a3a3" : /^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name]) ? profile.bodyColors[name] : defaults[name] });
+  });
+  const box = new T4.Box3().setFromObject(model), height = box.getSize(new T4.Vector3()).y;
+  model.scale.multiplyScalar(6 / height);
+  model.position.sub(box.setFromObject(model).getCenter(new T4.Vector3()));
+  scene.add(model);
+  scene.updateMatrixWorld(true);
+  accessoryAnchors(model, parts);
+  for (const part of Object.values(parts)) part.geometry = prepareAvatarGeometry(part).geometry;
+  const equipped = new Set(profile.equippedItems || []), warnings = [];
+  for (const item of CATALOG_ITEMS.filter((item2) => equipped.has(item2.id))) {
+    try {
+      fitBuiltinAccessory(model, parts, (await builtinModel(env, item)).scene, item);
+    } catch {
+      warnings.push(item.name);
+    }
+  }
+  for (const item of items.filter((item2) => item2.kind === "accessory")) {
+    try {
+      const file = await loadAvatarGLB(decode(item.data));
+      fitCreationAccessory(model, parts, prepareAccessoryModel(file.scene), { ...item, id: item._id });
+    } catch {
+      warnings.push(item.name);
+    }
+  }
+  const clothes = {};
+  for (const item of items.filter((item2) => ["shirt", "pants", "tshirt"].includes(item2.kind))) clothes[item.kind] = dataURI(await cleanClothingPNG(decode(item.data), env), "image/png");
+  let face;
+  if (!catalog) {
+    const id = cleanFace(profile.face);
+    const custom = items.find((item) => item.kind === "face");
+    if (custom) face = `data:${custom.type};base64,${custom.data}`;
+    else face = dataURI(await asset(env, id === "Frown" ? "/src/Frown.webp" : "/src/Face.webp"), "image/webp");
+  }
+  function bodyTexture(part, f) {
+    const name = part.userData.body, color = "#" + part.material.color.getHexString(), rect2 = (name === "torso" ? torso : name.startsWith("right") ? right : left)[f];
+    let markup = `<rect width="1" height="1" fill="${color}"/>`;
+    const layer = (uri) => {
+      if (uri) markup += `<svg width="1" height="1" viewBox="${rect2.join(" ")}" preserveAspectRatio="none"><image href="${uri}" width="585" height="559"/></svg>`;
+    };
+    if (name === "torso" || name.endsWith("leg")) layer(clothes.pants);
+    if (name === "torso" || name.endsWith("arm")) layer(clothes.shirt);
+    if (f === 0 && name === "torso" && clothes.tshirt) markup += `<image href="${clothes.tshirt}" width="1" height="1" preserveAspectRatio="none"/>`;
+    if (f === 0 && name === "head" && face) markup += `<image href="${face}" x=".275" y=".05" width=".45" height=".9" preserveAspectRatio="none"/>`;
+    return texture(markup);
+  }
+  const camera = new T4.OrthographicCamera(-2.52, 2.52, 3.6, -3.6, 0.1, 100);
+  camera.position.set(-6, 3.2, 15);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+  if (catalog) {
+    const focus = new T4.Box3();
+    for (const name of catalog === "pants" ? ["torso", "leftleg", "rightleg"] : ["shirt", "tshirt"].includes(catalog) ? ["torso", "leftarm", "rightarm"] : ["head"]) focus.union(new T4.Box3().setFromObject(parts[name]));
+    if (catalog === "accessory") model.traverse((part) => {
+      if (part.userData.accessoryId || part.userData.creationId) focus.union(new T4.Box3().setFromObject(part));
+    });
+    const center = focus.getCenter(new T4.Vector3());
+    camera.position.copy(center).add(new T4.Vector3(-6, 2.4, 12));
+    camera.lookAt(center);
+    camera.updateMatrixWorld(true);
+    let half = 0;
+    for (const x of [focus.min.x, focus.max.x]) for (const y of [focus.min.y, focus.max.y]) for (const z of [focus.min.z, focus.max.z]) {
+      const p = new T4.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      half = Math.max(half, Math.abs(p.x), Math.abs(p.y));
+    }
+    camera.left = -half * 1.1;
+    camera.right = half * 1.1;
+    camera.top = half * 1.1;
+    camera.bottom = -half * 1.1;
+  }
+  camera.updateProjectionMatrix();
+  scene.updateMatrixWorld(true);
+  const width = 280, heightPx = catalog ? 280 : 400, triangles = [];
+  scene.traverseVisible((mesh) => {
+    if (!mesh.isMesh) return;
+    if (mesh.isSkinnedMesh) mesh.skeleton.update();
+    const geometry = mesh.geometry, index = geometry.index, count = index?.count || geometry.attributes.position.count, cache = /* @__PURE__ */ new Map();
+    const vertex = (i) => {
+      if (!cache.has(i)) {
+        const p = mesh.getVertexPosition(i, new T4.Vector3()).applyMatrix4(mesh.matrixWorld).project(camera);
+        cache.set(i, { x: (p.x + 1) * width / 2, y: (1 - p.y) * heightPx / 2, z: p.z });
+      }
+      return cache.get(i);
+    };
+    for (let k = 0; k < count; k += 3) {
+      const ids = [0, 1, 2].map((j) => index ? index.getX(k + j) : k + j), p = ids.map(vertex), material = Array.isArray(mesh.material) ? mesh.material[geometry.groups.find((g) => k >= g.start && k < g.start + g.count)?.materialIndex || 0] : mesh.material;
+      if (!material || material.opacity === 0 || p.some((v) => !Number.isFinite(v.x) || v.z < -1 || v.z > 1)) continue;
+      const cross = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[1].y - p[0].y) * (p[2].x - p[0].x);
+      if (material.side !== T4.DoubleSide && cross >= 0) continue;
+      let tex, uv;
+      const normal = geometry.attributes.epikBodyNormal, body = geometry.attributes.epikBodyPosition;
+      if (mesh.userData.body && normal && body) {
+        const f = surfaceFace(new T4.Vector3().fromBufferAttribute(normal, ids[0]));
+        tex = bodyTexture(mesh, f);
+        uv = ids.map((i) => bodyUV(new T4.Vector3().fromBufferAttribute(body, i), f));
+      } else if (material.map?.userData.svgURI && geometry.attributes.uv) {
+        tex = texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);
+        uv = ids.map((i) => {
+          const v = new T4.Vector2().fromBufferAttribute(geometry.attributes.uv, i);
+          material.map.transformUv(v);
+          return [v.x, v.y];
+        });
+      }
+      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, color: "#" + (material.color?.getHexString() || "aaaaaa"), opacity: material.opacity ?? 1 });
+    }
+  });
+  triangles.sort((a, b) => b.z - a.z);
+  const shapes = [];
+  for (const [i, { p, tex, uv, color, opacity }] of triangles.entries()) {
+    const points = p.map((v) => `${n(v.x)},${n(v.y)}`).join(" ");
+    let markup = `<polygon points="${points}" fill="${color}"/>`;
+    if (tex) {
+      const [a, b, c] = uv, [v, w, u] = p, det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+      if (Math.abs(det) > 1e-10) {
+        const xx = w.x - v.x, xy = w.y - v.y, yx = u.x - v.x, yy = u.y - v.y, A = (xx * (c[1] - a[1]) - yx * (b[1] - a[1])) / det, B = (xy * (c[1] - a[1]) - yy * (b[1] - a[1])) / det, C = (yx * (b[0] - a[0]) - xx * (c[0] - a[0])) / det, D = (yy * (b[0] - a[0]) - xy * (c[0] - a[0])) / det;
+        defs.push(`<clipPath id="c${i}"><polygon points="${points}"/></clipPath>`);
+        markup += `<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${[A, B, C, D, v.x - A * a[0] - C * a[1], v.y - B * a[0] - D * a[1]].map(n).join(" ")})"/></g>`;
+      }
+    }
+    shapes.push(opacity === 1 ? markup : `<g opacity="${n(opacity)}">${markup}</g>`);
+  }
+  for (const part of Object.values(parts)) part.geometry.dispose();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" role="img"><title>${xml(profile.username || "Catalog avatar")}</title>${warnings.length ? `<desc>Some accessories could not load: ${xml(warnings.join(", "))}</desc>` : ""}<defs>${defs.join("")}</defs>${shapes.join("")}</svg>`;
+}
+export {
+  loadAvatarGLB,
+  renderAvatarSVG
+};

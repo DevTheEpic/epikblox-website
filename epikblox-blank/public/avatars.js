@@ -92,7 +92,10 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
   const revision = (revisions.get(image) || 0)+1;
 
   revisions.set(image,revision);
-  image.src = loadingImage;
+  const fallback=username?'/api/avatar-image?user='+encodeURIComponent(username):catalog&&equipped[0]?'/api/avatar-image?item='+encodeURIComponent(equipped[0]):null;
+  let fallbackAttempts=0;
+  image.onerror=fallback?()=>{if(revisions.get(image)!==revision||fallbackAttempts>=3)return;const attempt=++fallbackAttempts;setTimeout(()=>{if(revisions.get(image)===revision&&image.isConnected)image.src=fallback+'&retry='+attempt;},attempt*2500);}:null;
+  image.src = fallback||loadingImage;
   image.style.visibility = 'visible';
   image.setAttribute('aria-busy','true');
   image.removeAttribute('title');
@@ -122,12 +125,12 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
 
     if (revisions.get(image) !== revision) return;
 
-    image.src = preview.src;
+    image.onerror=null;image.src = preview.src;
   } catch (error) {
     if (revisions.get(image) !== revision) return;
 
-    image.src = unavailableImage;
-    image.title = 'Avatar could not load. Reload this page to retry.';
+    image.src = fallback||unavailableImage;
+    if(!fallback)image.title = 'Avatar could not load. Reload this page to retry.';
     console.warn('Avatar preview:',error.message);
   } finally {
     if (revisions.get(image) === revision) {

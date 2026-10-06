@@ -1,0 +1,86 @@
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
+import {creationIdsOf,isCreationId} from '../epikblox-blank/public/creations.js';
+import {BUILT_IN_FACES,cleanFace} from '../epikblox-blank/public/faces.js';
+import {accessoryAnchors,fitCreationAccessory,prepareAccessoryModel} from '../epikblox-blank/public/accessory-anchors.js';
+import {fitBuiltinAccessory} from '../epikblox-blank/public/accessories.js';
+import {prepareAvatarGeometry} from '../epikblox-blank/public/avatar-surfaces.js';
+import {cleanClothingPNG} from './clothing-png.js';
+const defaults={head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'};
+const torso=[[231,74,128,128],[427,74,128,128],[165,74,64,128],[361,74,64,128],[231,8,128,64],[231,204,128,64]];
+const right=[[217,355,64,128],[85,355,64,128],[151,355,64,128],[19,355,64,128],[217,289,64,64],[217,485,64,64]];
+const left=[[308,355,64,128],[440,355,64,128],[506,355,64,128],[374,355,64,128],[308,289,64,64],[308,485,64,64]];
+const decode=value=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+const base64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);};
+const dataURI=(bytes,type)=>`data:${type};base64,${base64(bytes)}`;
+const xml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const assets=new Map();
+async function asset(env,path){
+ if(!assets.has(path))assets.set(path,env.ASSETS.fetch(new Request('https://assets.local'+path)).then(async r=>{if(!r.ok)throw Error('Avatar asset unavailable');return new Uint8Array(await r.arrayBuffer());}).catch(e=>{assets.delete(path);throw e;}));return assets.get(path);
+}
+// Load the real GLB and skeleton without asking the server for a browser canvas.
+// Embedded textures remain data URIs in the resulting SVG.
+export async function loadAvatarGLB(bytes){
+ const loader=new GLTFLoader();loader.register(parser=>({name:'EPIK_SERVER_TEXTURES',async loadTexture(index){
+  const definition=parser.json.textures[index],image=parser.json.images[definition.source];let uri=image.uri;
+  if(!uri){const buffer=await parser.getDependency('bufferView',image.bufferView);uri=dataURI(new Uint8Array(buffer),image.mimeType);}
+  if(!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(uri||''))return null;
+  const texture=new T.Texture();texture.flipY=false;texture.userData.svgURI=uri;return texture;
+ }}));
+ return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+}
+let avatarFile;
+const builtinModels=new Map();
+async function baseAvatar(env){return avatarFile ||= asset(env,'/src/Avatar-2008.glb').then(loadAvatarGLB).catch(e=>{avatarFile=null;throw e;});}
+async function builtinModel(env,item){if(!builtinModels.has(item.id))builtinModels.set(item.id,asset(env,item.model).then(loadAvatarGLB).catch(e=>{builtinModels.delete(item.id);throw e;}));return builtinModels.get(item.id);}
+const surfaceFace=n=>{const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);};
+const bodyUV=(p,f)=>[f===1?.5-p.x:f===2?p.z+.5:f===3?.5-p.z:p.x+.5,f===4?p.z+.5:f===5?.5-p.z:.5-p.y];
+const n=value=>Number(value.toFixed(3));
+export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
+ const model=clone((await baseAvatar(env)).scene),parts={},scene=new T.Scene(),textures=new Map(),defs=[];
+ const texture=markup=>{if(!textures.has(markup)){const id='t'+textures.size;textures.set(markup,id);defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);}return textures.get(markup);};
+ model.traverse(part=>{if(part.isLight)part.visible=false;if(!part.isMesh)return;const name=part.name.toLowerCase().replace(/[^a-z]/g,'');if(!(name in defaults))return;parts[name]=part;part.userData.body=name;part.material=new T.MeshBasicMaterial({color:catalog?'#a3a3a3':/^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name])?profile.bodyColors[name]:defaults[name]});});
+ const box=new T.Box3().setFromObject(model),height=box.getSize(new T.Vector3()).y;model.scale.multiplyScalar(6/height);model.position.sub(box.setFromObject(model).getCenter(new T.Vector3()));scene.add(model);scene.updateMatrixWorld(true);accessoryAnchors(model,parts);
+ for(const part of Object.values(parts))part.geometry=prepareAvatarGeometry(part).geometry;
+ const equipped=new Set(profile.equippedItems||[]),warnings=[];
+ for(const item of CATALOG_ITEMS.filter(item=>equipped.has(item.id))){try{fitBuiltinAccessory(model,parts,(await builtinModel(env,item)).scene,item);}catch{warnings.push(item.name);}}
+ for(const item of items.filter(item=>item.kind==='accessory')){try{const file=await loadAvatarGLB(decode(item.data));fitCreationAccessory(model,parts,prepareAccessoryModel(file.scene),{...item,id:item._id});}catch{warnings.push(item.name);}}
+ const clothes={};for(const item of items.filter(item=>['shirt','pants','tshirt'].includes(item.kind)))clothes[item.kind]=dataURI(await cleanClothingPNG(decode(item.data),env),'image/png');
+ let face;if(!catalog){const id=cleanFace(profile.face);const custom=items.find(item=>item.kind==='face');if(custom)face=`data:${custom.type};base64,${custom.data}`;else face=dataURI(await asset(env,id==='Frown'?'/src/Frown.webp':'/src/Face.webp'),'image/webp');}
+ function bodyTexture(part,f){
+  const name=part.userData.body,color='#'+part.material.color.getHexString(),rect=(name==='torso'?torso:name.startsWith('right')?right:left)[f];
+  let markup=`<rect width="1" height="1" fill="${color}"/>`;
+  const layer=uri=>{if(uri)markup+=`<svg width="1" height="1" viewBox="${rect.join(' ')}" preserveAspectRatio="none"><image href="${uri}" width="585" height="559"/></svg>`;};
+  if(name==='torso'||name.endsWith('leg'))layer(clothes.pants);if(name==='torso'||name.endsWith('arm'))layer(clothes.shirt);
+  if(f===0&&name==='torso'&&clothes.tshirt)markup+=`<image href="${clothes.tshirt}" width="1" height="1" preserveAspectRatio="none"/>`;
+  if(f===0&&name==='head'&&face)markup+=`<image href="${face}" x=".275" y=".05" width=".45" height=".9" preserveAspectRatio="none"/>`;
+  return texture(markup);
+ }
+ const camera=new T.OrthographicCamera(-2.52,2.52,3.6,-3.6,.1,100);camera.position.set(-6,3.2,15);camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
+ if(catalog){const focus=new T.Box3();for(const name of catalog==='pants'?['torso','leftleg','rightleg']:['shirt','tshirt'].includes(catalog)?['torso','leftarm','rightarm']:['head'])focus.union(new T.Box3().setFromObject(parts[name]));if(catalog==='accessory')model.traverse(part=>{if(part.userData.accessoryId||part.userData.creationId)focus.union(new T.Box3().setFromObject(part));});const center=focus.getCenter(new T.Vector3());camera.position.copy(center).add(new T.Vector3(-6,2.4,12));camera.lookAt(center);camera.updateMatrixWorld(true);let half=0;for(const x of [focus.min.x,focus.max.x])for(const y of [focus.min.y,focus.max.y])for(const z of [focus.min.z,focus.max.z]){const p=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);half=Math.max(half,Math.abs(p.x),Math.abs(p.y));}camera.left=-half*1.1;camera.right=half*1.1;camera.top=half*1.1;camera.bottom=-half*1.1;}
+ camera.updateProjectionMatrix();scene.updateMatrixWorld(true);
+ const width=280,heightPx=catalog?280:400,triangles=[];
+ scene.traverseVisible(mesh=>{
+  if(!mesh.isMesh)return;if(mesh.isSkinnedMesh)mesh.skeleton.update();const geometry=mesh.geometry,index=geometry.index,count=index?.count||geometry.attributes.position.count,cache=new Map();
+  const vertex=i=>{if(!cache.has(i)){const p=mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(mesh.matrixWorld).project(camera);cache.set(i,{x:(p.x+1)*width/2,y:(1-p.y)*heightPx/2,z:p.z});}return cache.get(i);};
+  for(let k=0;k<count;k+=3){
+   const ids=[0,1,2].map(j=>index?index.getX(k+j):k+j),p=ids.map(vertex),material=Array.isArray(mesh.material)?mesh.material[geometry.groups.find(g=>k>=g.start&&k<g.start+g.count)?.materialIndex||0]:mesh.material;
+   if(!material||material.opacity===0||p.some(v=>!Number.isFinite(v.x)||v.z< -1||v.z>1))continue;
+   const cross=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x);if(material.side!==T.DoubleSide&&cross>=0)continue;
+   let tex,uv;const normal=geometry.attributes.epikBodyNormal,body=geometry.attributes.epikBodyPosition;
+   if(mesh.userData.body&&normal&&body){const f=surfaceFace(new T.Vector3().fromBufferAttribute(normal,ids[0]));tex=bodyTexture(mesh,f);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),f));}
+   else if(material.map?.userData.svgURI&&geometry.attributes.uv){tex=texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes.uv,i);material.map.transformUv(v);return [v.x,v.y];});}
+   triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,tex,uv,color:'#'+(material.color?.getHexString()||'aaaaaa'),opacity:material.opacity??1});
+  }
+ });
+ triangles.sort((a,b)=>b.z-a.z);const shapes=[];
+ for(const [i,{p,tex,uv,color,opacity}] of triangles.entries()){
+  const points=p.map(v=>`${n(v.x)},${n(v.y)}`).join(' ');let markup=`<polygon points="${points}" fill="${color}"/>`;
+  if(tex){const [a,b,c]=uv,[v,w,u]=p,det=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)>1e-10){const xx=w.x-v.x,xy=w.y-v.y,yx=u.x-v.x,yy=u.y-v.y,A=(xx*(c[1]-a[1])-yx*(b[1]-a[1]))/det,B=(xy*(c[1]-a[1])-yy*(b[1]-a[1]))/det,C=(yx*(b[0]-a[0])-xx*(c[0]-a[0]))/det,D=(yy*(b[0]-a[0])-xy*(c[0]-a[0]))/det;defs.push(`<clipPath id="c${i}"><polygon points="${points}"/></clipPath>`);markup+=`<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${[A,B,C,D,v.x-A*a[0]-C*a[1],v.y-B*a[0]-D*a[1]].map(n).join(' ')})"/></g>`;}}
+  shapes.push(opacity===1?markup:`<g opacity="${n(opacity)}">${markup}</g>`);
+ }
+ for(const part of Object.values(parts))part.geometry.dispose();
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" role="img"><title>${xml(profile.username||'Catalog avatar')}</title>${warnings.length?`<desc>Some accessories could not load: ${xml(warnings.join(', '))}</desc>`:''}<defs>${defs.join('')}</defs>${shapes.join('')}</svg>`;
+}
