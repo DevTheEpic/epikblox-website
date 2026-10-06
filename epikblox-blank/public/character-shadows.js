@@ -1,7 +1,7 @@
 // Keep the shadow pass limited to the local avatar, including attached hats/tools.
 // Watch additions so joining players, new bricks and late-loading hats obey it too.
 export function installCharacterShadows(scene,character) {
-  const watched=new WeakSet(),originalCasters=new WeakMap(),materials=new WeakSet();
+  const watched=new WeakSet(),originalCasters=new WeakMap(),originalReceivers=new WeakMap(),materials=new WeakSet();
 
   function configureMaterial(material) {
     if(!material||materials.has(material)||!(material.isMeshPhongMaterial||
@@ -24,21 +24,28 @@ export function installCharacterShadows(scene,character) {
     for(const material of Array.isArray(object.material)?object.material:[object.material])configureMaterial(material);
   }
 
-  function belongsToCharacter(object) {
-    for(let parent=object;parent;parent=parent.parent)if(parent===character)return true;
+  function ancestorMatches(object,predicate) {
+    for(let parent=object;parent;parent=parent.parent)if(predicate(parent))return true;
     return false;
   }
 
-  function watch(object,local=false) {
+  function watch(object,local=false,world=false,avatar=false) {
     local=local||object===character;
+    world=world||object.userData.worldShadowReceiver===true;
+    avatar=avatar||local||object.userData.avatarCharacter===true;
     if(object.isMesh||object.isLine||object.isPoints) {
       if(!originalCasters.has(object))originalCasters.set(object,object.castShadow);
+      if(!originalReceivers.has(object))originalReceivers.set(object,object.receiveShadow);
       object.castShadow=local&&originalCasters.get(object);
+      object.receiveShadow=world&&!avatar&&originalReceivers.get(object);
       configureMaterials(object);
     }
     if(!watched.has(object)) {
       watched.add(object);
-      object.addEventListener('childadded',event=>watch(event.child,belongsToCharacter(object)));
+      object.addEventListener('childadded',event=>watch(event.child,
+        ancestorMatches(object,parent=>parent===character),
+        ancestorMatches(object,parent=>parent.userData.worldShadowReceiver===true),
+        ancestorMatches(object,parent=>parent===character||parent.userData.avatarCharacter===true)));
       if(object.isMesh) {
         const render=object.onBeforeRender;
         object.onBeforeRender=function(...args) {
@@ -47,7 +54,7 @@ export function installCharacterShadows(scene,character) {
         };
       }
     }
-    for(const child of object.children)watch(child,local);
+    for(const child of object.children)watch(child,local,world,avatar);
   }
 
   watch(scene);

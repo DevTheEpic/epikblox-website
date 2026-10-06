@@ -12,6 +12,7 @@ function mesh(material=new T.MeshPhongMaterial()) {
 test('only the local body and attached accessories cast; map, remote players and effects do not',()=>{
   const scene=new T.Scene(),local=new T.Group(),remote=new T.Group(),sun=new T.DirectionalLight();
   const body=mesh(),hat=mesh(),otherBody=mesh(),brick=mesh(),shield=mesh();
+  remote.userData.avatarCharacter=true;brick.userData.worldShadowReceiver=true;
   shield.castShadow=false;sun.castShadow=true;
   local.add(body,hat,shield);remote.add(otherBody);scene.add(local,remote,brick,sun);
   installCharacterShadows(scene,local);
@@ -19,18 +20,28 @@ test('only the local body and attached accessories cast; map, remote players and
   assert.equal(otherBody.castShadow,false);assert.equal(brick.castShadow,false);
   assert.equal(shield.castShadow,false);assert.equal(sun.castShadow,true);
   assert.equal(brick.receiveShadow,true);
+  for(const part of [body,hat,otherBody,shield])assert.equal(part.receiveShadow,false);
 });
 
 test('late hats, joining players, Build bricks and dropped tools obey the same rule',()=>{
   const scene=new T.Scene(),local=new T.Group();scene.add(local);
   installCharacterShadows(scene,local);
   const hat=mesh(),tool=mesh(),brick=mesh(),remote=new T.Group(),otherHat=mesh();
+  remote.userData.avatarCharacter=true;brick.userData.worldShadowReceiver=true;
+  otherHat.userData.worldShadowReceiver=true;
   local.add(hat,tool);remote.add(otherHat);scene.add(remote,brick);
   assert.equal(hat.castShadow,true);assert.equal(tool.castShadow,true);
   assert.equal(otherHat.castShadow,false);assert.equal(brick.castShadow,false);
+  assert.equal(otherHat.receiveShadow,false);assert.equal(brick.receiveShadow,true);
+  assert.equal(hat.receiveShadow,false);assert.equal(tool.receiveShadow,false);
   scene.add(tool);assert.equal(tool.castShadow,false);
   local.add(tool);assert.equal(tool.castShadow,true);
   const lateRemoteHat=mesh();remote.add(lateRemoteHat);assert.equal(lateRemoteHat.castShadow,false);
+  assert.equal(lateRemoteHat.receiveShadow,false);
+  const terrain=new T.Group(),ground=mesh();terrain.userData.worldShadowReceiver=true;scene.add(terrain);terrain.add(ground);
+  assert.equal(ground.receiveShadow,true);assert.equal(ground.castShadow,false);
+  local.add(ground);assert.equal(ground.receiveShadow,false);
+  terrain.add(ground);assert.equal(ground.receiveShadow,true);
 });
 
 test('black shadows preserve texture hooks and color processing for every lit material',()=>{

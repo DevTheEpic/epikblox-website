@@ -19,17 +19,27 @@ test('real Render server shares community rooms between native WebSocket and HTT
  const portProbe=http.createServer();portProbe.listen(0,'127.0.0.1');await once(portProbe,'listening');const port=portProbe.address().port;await new Promise(resolve=>portProbe.close(resolve));
  const child=spawn(process.execPath,['multiplayer-server/server.js'],{cwd:new URL('..',import.meta.url),env:{...process.env,PORT:String(port),WEBSITE_ORIGIN:origin,MULTIPLAYER_SECRET:secret},stdio:['ignore','pipe','pipe']});let logs='';child.stdout.on('data',data=>logs+=data);child.stderr.on('data',data=>logs+=data);t.after(()=>child.kill('SIGTERM'));
  await Promise.race([new Promise(resolve=>{child.stdout.on('data',()=>{if(logs.includes('service is ready'))resolve();});}),once(child,'exit').then(()=>{throw Error(logs);}),new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('Server start timeout: '+logs)),15000);timer.unref();})]);
- const token=id=>{const now=Math.floor(Date.now()/1000),body=Buffer.from(JSON.stringify({sub:id,name:id,aud:'epikblox-test',iat:now,exp:now+60,jti:crypto.randomUUID(),gameId:'community:1:2',colors:Object.fromEntries(['head','torso','leftarm','rightarm','leftleg','rightleg'].map(p=>[p,'#aaaaaa']))})).toString('base64url');return body+'.'+createHmac('sha256',secret).update(body).digest('base64url');};
+ const customHat=crypto.randomUUID(),outfits={NativePlayer:['cone',customHat],ProxyPlayer:['2026-epikblox-visor']};
+ const token=(id,equippedItems=outfits[id])=>{const now=Math.floor(Date.now()/1000),body=Buffer.from(JSON.stringify({sub:id,name:id,equippedItems,aud:'epikblox-test',iat:now,exp:now+60,jti:crypto.randomUUID(),gameId:'community:1:2',colors:Object.fromEntries(['head','torso','leftarm','rightarm','leftleg','rightleg'].map(p=>[p,'#aaaaaa']))})).toString('base64url');return body+'.'+createHmac('sha256',secret).update(body).digest('base64url');};
  const socket=new WebSocket('ws://127.0.0.1:'+port,{origin});t.after(()=>socket.close());
  const nativeWelcome=new Promise((resolve,reject)=>{socket.on('open',()=>socket.send(JSON.stringify({type:'join',version:10,token:token('NativePlayer')})));socket.on('message',raw=>{const data=JSON.parse(raw);if(data.type==='welcome')resolve(data);});socket.on('error',reject);});
  const native=await nativeWelcome;assert.equal(native.gameId,'community:1:2');assert.equal(native.players[0].name,'NativePlayer');
+ assert.deepEqual(native.players[0].equippedItems,outfits.NativePlayer);
+ const nextProxyJoin=()=>new Promise(resolve=>{const receive=raw=>{const data=JSON.parse(raw);if(data.type==='join'&&data.player.name==='ProxyPlayer'){socket.off('message',receive);resolve(data.player);}};socket.on('message',receive);});
+ const proxySeen=nextProxyJoin();
  const post=(data,id)=>fetch('http://127.0.0.1:'+port+'/api/game-transport',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(id?{Authorization:'Bearer '+id}:{})},body:JSON.stringify(data)}).then(r=>r.json());
  const joined=await post({join:{type:'join',version:10,token:token('ProxyPlayer')}});assert.ok(joined.id);let messages=joined.messages,sequence=0;
  for(let i=0;i<20&&!messages.some(raw=>JSON.parse(raw).type==='welcome');i++){const batch=await post({sequence:++sequence,messages:[]},joined.id);assert.equal(batch.closed,undefined);messages.push(...batch.messages);}
  const welcome=messages.map(raw=>JSON.parse(raw)).find(data=>data.type==='welcome');assert.ok(welcome,'HTTPS player receives welcome');assert.equal(welcome.gameId,'community:1:2');assert.deepEqual(new Set(welcome.players.map(p=>p.name)),new Set(['NativePlayer','ProxyPlayer']));
+ assert.deepEqual(welcome.players.find(p=>p.name==='NativePlayer').equippedItems,outfits.NativePlayer);
+ assert.deepEqual((await proxySeen).equippedItems,outfits.ProxyPlayer);
  const start=welcome.players.find(p=>p.name==='ProxyPlayer').p;
  for(let i=1;i<=6;i++)await post({sequence:++sequence,messages:[JSON.stringify({type:'input',frames:[{n:i,x:1,z:0,j:false}]})]},joined.id);
  const image=await fetch('http://127.0.0.1:'+port+'/avatar-image?user=Example');assert.equal(image.status,200);const svg=await image.text();assert.match(svg,/<svg/);assert.doesNotMatch(svg,/Some accessories/);
  const later=await post({sequence:++sequence,messages:[]},joined.id);const states=later.messages.map(raw=>JSON.parse(raw)).filter(data=>data.type==='world');assert.ok(states.length);const moved=states.at(-1).players.find(p=>p.name==='ProxyPlayer');assert.ok(moved.p[0]>start[0], 'HTTPS input moves the player in the real shared physics simulation');
  await post({close:true},joined.id);
+ const changedSeen=nextProxyJoin(),changedOutfit=['cheez-hat',customHat];
+ const rejoined=await post({join:{type:'join',version:10,token:token('ProxyPlayer',changedOutfit)}});
+ assert.ok(rejoined.id);assert.deepEqual((await changedSeen).equippedItems,changedOutfit,'existing players receive the new outfit after a reconnect');
+ await post({close:true},rejoined.id);
 });

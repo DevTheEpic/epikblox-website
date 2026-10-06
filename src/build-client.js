@@ -22,7 +22,7 @@ export async function startBuild(game,user,api) {
   const studs=texture(0),inlets=texture(1),materials=new Map();
   function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:16});const make=map=>{const m=plain.clone();m.map=map;m.onBeforeCompile=shader=>shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb *= 2.0;\n#endif');m.customProgramCacheKey=()=> 'build-surfaces-1';return m;};materials.set(key,[plain,plain,part.surface==='studs'?make(studs):plain,part.surface==='studs'?make(inlets):plain,plain,plain]);}return materials.get(key);}
   function syncPart(part) {
-    let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh();mesh.userData.partId=part.id;mesh.castShadow=true;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
+    let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh();mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=true;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
     const geometryKey=part.shape+':'+part.s.join(',');if(mesh.userData.geometryKey!==geometryKey){mesh.geometry.dispose();mesh.geometry=partGeometry(part);mesh.userData.geometryKey=geometryKey;}
     const mats=brickMaterials(part);mesh.material=part.shape===1?mats:mats[0];mesh.position.fromArray(part.p);mesh.quaternion.fromArray(part.q);mesh.scale.setScalar(1);mesh.updateMatrixWorld(true);return mesh;
   }

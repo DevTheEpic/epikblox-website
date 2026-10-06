@@ -7,6 +7,7 @@ import {createRenderDistance,shadowSettings} from './render-distance.js?v=1';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=1';
 import {installCharacterShadows} from './character-shadows.js';
+import {createOutfitSync} from './outfit-sync.js';
 import {attachTapControls} from './tap-controls.js?v=1';
 import {attachRightDragCamera} from './right-drag-camera.js?v=2';
 import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-person.js?v=1';
@@ -282,10 +283,12 @@ export async function startGame(options={}) {
   const bustusOverride = await createBustusOverride();
   function makeAvatar(profile) {
     const root=new T.Group();
+    root.userData.avatarCharacter=true;
     const model=clone(avatarFile.scene);
     const parts={};
     const ownedGeometry=[];
     const ownedMaterials=[];
+    let disposed=false;
 
     model.traverse(part=>{
       if(part.isLight)part.visible=false;
@@ -334,9 +337,16 @@ export async function startGame(options={}) {
 
     addAvatarSurfaces(model, parts, ownedGeometry, ownedMaterials);
     setAvatarFace(parts,profile.face);
-    loadCreationInfos(profile.equippedItems).then(infos=>setAvatarClothing(parts,infos)).catch(error=>console.warn(error.message));
-    prepareAccessories(profile.equippedItems||[]).then(()=>attachAccessories(model,parts,profile.equippedItems));
-    attachCreationAccessories(model,parts,profile.equippedItems).catch(error=>console.warn(error.message));
+    const outfit=createOutfitSync(async ids=>{
+      const [builtins,uploaded,infos]=await Promise.all([
+        prepareAccessories(ids),attachCreationAccessories(model,parts,ids),loadCreationInfos(ids)
+      ]);
+      if(disposed)return true;
+      attachAccessories(model,parts,ids);
+      await setAvatarClothing(parts,infos);
+      return builtins&&uploaded;
+    });
+    outfit.update(profile.equippedItems||[]);
     bustusOverride.apply(root,parts,profile.name,profile.material).catch(error=>console.warn(error.message));
     const mixer=new T.AnimationMixer(model);
 
@@ -370,7 +380,7 @@ export async function startGame(options={}) {
     }
 
     const actor={
-      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,transitions:createAnimationTransitions(),
+      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,outfit,transitions:createAnimationTransitions(),
       material:profile.material,
       state:'',dead:false,equipped:0,toolAction:null,attackId:0,team:null,
       action:null,
@@ -405,6 +415,7 @@ export async function startGame(options={}) {
         this.transitions.transition('tool',next,ANIMATION_BLEND.attack);
       },
       dispose() {
+        disposed=true;outfit.dispose();model.userData.creationRevision++;
         bustusOverride.restore(root);
         for(const sound of Object.values(sounds)) {
           if(sound.isPlaying)sound.stop();
@@ -632,6 +643,8 @@ export async function startGame(options={}) {
         .catch(error=>console.warn(error.message));
     }
 
+    actor.outfit.update(data.equippedItems);
+
     const p=new T.Vector3().fromArray(data.p);
     const q=new T.Quaternion().fromArray(data.q);
 
@@ -656,6 +669,7 @@ export async function startGame(options={}) {
   }
 
   function reconcile(data,force=false) {
+    local.outfit.update(data.equippedItems);
     updateStatus(local,data);
     adminPanel?.flying(data.fly===true);
     if(force||data.revision!==revision) {

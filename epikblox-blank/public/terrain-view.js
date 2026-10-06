@@ -4,6 +4,7 @@ import {terrainFaces,waterTriangles,waterDepthAt} from './terrain-shape.js';
 export async function addClassicTerrain(scene,terrain) {
   if(!terrain)return null;
   const root=new T.Group();root.name='Classic terrain';
+  root.userData.worldShadowReceiver=true;
   const textures={},materials={},geometries=[];
   const loader=new T.TextureLoader();
   await Promise.all(Object.entries({grass:'grassTop',sand:'sandTop',rock:'graniteTop',side:'grassSide'}).map(async([key,file])=>{

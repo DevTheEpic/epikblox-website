@@ -2,7 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {accessoryAnchors,mountAccessory,prepareAccessoryModel,fitCreationAccessory,clearCreationAccessories} from './accessory-anchors.js';
 import {CATALOG_ITEMS,catalogItem} from './catalog-items.js';
-import {loadCreationInfos,creationModelUrl} from './creations.js';
+import {loadCreationInfos,creationModelUrl,creationIdsOf} from './creations.js';
 
 const models=new Map();
 const pending=new Map();
@@ -15,6 +15,7 @@ export async function prepareAccessories(ids=CATALOG_ITEMS.map(item=>item.id)){
   }).catch(error=>console.warn('Accessory '+item.id+':',error.message)).finally(()=>pending.delete(item.id)));
   return pending.get(item.id);
  }));
+ return wanted.every(item=>models.has(item.id));
 }
 
 export function attachAccessories(model,parts,ids=[]){
@@ -67,9 +68,10 @@ export async function attachCreationAccessories(model,parts,ids=[]){
   const revision=(model.userData.creationRevision||0)+1;
   model.userData.creationRevision=revision;
   accessoryAnchors(model,parts);
-  const infos=(await loadCreationInfos(ids)).filter(info=>info.kind==='accessory');
+  const allInfos=await loadCreationInfos(ids),infos=allInfos.filter(info=>info.kind==='accessory');
   const loaded=await Promise.all(infos.map(async info=>[info,await creationModel(info.id)]));
-  if(model.userData.creationRevision!==revision)return;
+  if(model.userData.creationRevision!==revision)return false;
   clearCreationAccessories(model);
   for(const [info,source] of loaded)if(source)fitCreationAccessory(model,parts,source,info);
+  return allInfos.length===creationIdsOf(ids).length&&loaded.every(([,source])=>!!source);
 }

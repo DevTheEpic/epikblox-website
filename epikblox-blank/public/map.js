@@ -172,6 +172,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
     mesh.frustumCulled=false;
     mesh.sortObjects=material.transparent;
     mesh.castShadow=cast&&!material.transparent;mesh.receiveShadow=true;
+    mesh.userData.worldShadowReceiver=true;
     mesh.onBeforeShadow=(renderer,object,camera,shadowCamera,geometry,depthMaterial,group)=>mesh.onBeforeRender(renderer,null,shadowCamera,geometry,depthMaterial,group);
     for(const {id,geometry} of combined) {
       const instance=mesh.addInstance(mesh.addGeometry(geometry));
@@ -219,6 +220,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
           if(!teapot&&d.shape===2)geometry.rotateZ(Math.PI/2);
           const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({color:d.color,shininess:18,side:teapot?T.DoubleSide:T.FrontSide}));
           mesh.castShadow=d.alpha===undefined||d.alpha>=1;
+          mesh.userData.worldShadowReceiver=true;
           mesh.scale.fromArray(d.s);mesh.position.fromArray(d.p);mesh.quaternion.fromArray(d.q);
           mesh.receiveShadow=true;mesh.userData.definition=JSON.stringify(d);scene.add(mesh);dynamic.set(state.id,mesh);moving.delete(state.id);
         }
