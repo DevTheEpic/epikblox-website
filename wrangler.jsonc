@@ -3,6 +3,7 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-09-04",
   "vars": {
+    "EMAIL_FROM": "onboarding@resend.dev",
     "MULTIPLAYER_URL": "wss://epikblox-website.onrender.com"
   },
   "assets": {

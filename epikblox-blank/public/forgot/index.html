@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <title>EpikBlox – Account Help</title>
   <link rel="icon" href="/Epic.ico">
   <link rel="stylesheet" href="/site.css">
@@ -18,8 +19,18 @@
       <h2 class="panel-title">Forgot your password?</h2>
 
       <div class="panel-body">
-        <p>Automatic password recovery is not available yet. Contact an EpikBlox administrator through your usual community contact.</p>
-        <p>Do not send anyone your password.</p>
+        <form id="reset-request" class="auth-form">
+          <p>Enter the email you verified on your Account page. We will email you a password reset link.</p>
+          <label for="reset-email">Verified email</label><input id="reset-email" type="email" autocomplete="email" maxlength="254" required>
+          <button type="submit">Send reset link</button>
+        </form>
+        <form id="reset-complete" class="auth-form" hidden>
+          <label for="new-password">New password</label><input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+          <label for="confirm-password">Confirm password</label><input id="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+          <button type="submit">Reset password</button>
+        </form>
+        <p id="reset-status" role="status" aria-live="polite"></p>
+        <p>Resetting your password signs out existing sessions. Two-factor authentication stays enabled.</p>
         <a class="button" href="/login">Return to Login</a>
       </div>
     </section>
@@ -36,5 +47,6 @@
 
   <script src="/shared-header.js" defer></script>
   <script type="module" src="/site.js"></script>
+  <script type="module" src="/password-reset.js?v=1"></script>
 </body>
 </html>

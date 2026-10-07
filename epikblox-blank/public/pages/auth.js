@@ -1,5 +1,6 @@
 const messages = {
-  invalid_login:'The character name or password is incorrect.',
+  invalid_login:'The character name, verified email, or password is incorrect.',
+  invalid_factor:'Enter a fresh 6-digit authenticator code or an unused recovery code with your password.',
   wrong_key:'That alpha key is incorrect.',
   invalid_name:'Use 3–20 letters, numbers, or underscores. Bot names are not allowed.',
   invalid_password:'Use a password between 8 and 128 characters.',

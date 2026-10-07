@@ -33,6 +33,11 @@ export function memoryDatabase(seed={}){
     collection(name){
       const rows=options=>{const store=options?.session?.store||committed;return store[name]??=[];};
       const check=(row,documents)=>{
+        for(const index of indexes.filter(index=>index.name===name&&index.options?.unique)){
+          const filter=index.options.partialFilterExpression;
+          if(filter&&!matches(row,filter))continue;
+          if(documents.some(other=>other!==row&&(!filter||matches(other,filter))&&Object.keys(index.spec).every(key=>scalar(at(other,key))===scalar(at(row,key)))))throw duplicate();
+        }
         if(documents.some(other=>other!==row&&(scalar(other._id)===scalar(row._id)||name==='users'&&(
           other.usernameKey===row.usernameKey||row.playerId!==undefined&&other.playerId===row.playerId)||name==='publishedGames'&&row.placeId!==undefined&&other.placeId===row.placeId)))throw duplicate();
       };
@@ -48,11 +53,12 @@ export function memoryDatabase(seed={}){
         async updateOne(query,update,options={}){
           db.failWrite?.(name,update);let row=rows(options).find(row=>matches(row,query));const existed=Boolean(row);
           if(!row){if(!options.upsert)return {matchedCount:0};row=clone(query);row._id??=new ObjectId();for(const [key,value] of Object.entries(update.$setOnInsert||{}))set(row,key,value);}
+          const original=row;row=clone(row);
           for(const [key,value] of Object.entries(update.$set||{}))set(row,key,value);
           for(const [key,value] of Object.entries(update.$inc||{}))set(row,key,(at(row,key)||0)+value);
           for(const [key,value] of Object.entries(update.$addToSet||{})){const array=at(row,key)||[];if(!array.some(item=>scalar(item)===scalar(value)))array.push(clone(value));set(row,key,array);}
           for(const [key,value] of Object.entries(update.$pull||{}))set(row,key,(at(row,key)||[]).filter(item=>scalar(item)!==scalar(value)));
-          check(row,rows(options));if(!existed)rows(options).push(row);return {matchedCount:existed?1:0};
+          check(row,rows(options).filter(other=>other!==original));if(!existed)rows(options).push(row);else rows(options)[rows(options).indexOf(original)]=row;return {matchedCount:existed?1:0};
         },
         async findOneAndUpdate(query,update,options={}){await collection.updateOne(query,update,options);return collection.findOne(query,options);},
         async deleteMany(query={},options={}){const documents=rows(options);let count=0;for(let i=documents.length-1;i>=0;i--)if(matches(documents[i],query)){documents.splice(i,1);count++;}return {deletedCount:count};},

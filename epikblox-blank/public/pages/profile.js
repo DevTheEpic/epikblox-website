@@ -1,6 +1,7 @@
 import {dateText} from '/site.js';
 import {paintAvatar} from '/avatars.js';
 import {$,element,api,time} from '/pages/community.js';
+import {getSession} from '/site.js';
 const playerId=location.pathname.match(/^\/users\/([1-9][0-9]*)\/?$/)?.[1];
 async function load(){
   try{
@@ -21,6 +22,15 @@ async function load(){
       item.append(link,time(topic.createdAt));$('recent-topics').append(item);
     }
     $('no-topics').hidden=Boolean(recentTopics.length);$('profile').hidden=false;$('profile-status').textContent='';
+    const button=$('add-friend'),session=await getSession();
+    if(!session.loggedIn||Number(playerId)===session.playerId){button.hidden=true;return;}
+    let friendship=await api('/api/friends?playerId='+playerId);
+    const paintFriend=()=>{button.textContent=({none:'Add Friend!',outgoing:'Cancel Request',incoming:'Accept Friend Request',friends:'Remove Friend'})[friendship.relationship];};
+    paintFriend();button.onclick=async()=>{
+      button.disabled=true;
+      try{friendship=await api('/api/friends',{playerId:Number(playerId),requestId:friendship.requestId,action:({none:'request',outgoing:'cancel',incoming:'accept',friends:'remove'})[friendship.relationship]});paintFriend();$('profile-status').textContent=friendship.relationship==='outgoing'?'Friend request sent.':'';}
+      catch(error){$('profile-status').textContent=error.message;}finally{button.disabled=false;}
+    };
   }catch(error){if(error.status===404){location.replace('/404');return;}$('profile-status').textContent=error.message;}
 }
 load();

@@ -1,0 +1,18 @@
+.account-badges { display:flex;flex-wrap:wrap;gap:24px; }
+.account-badge { width:160px;text-align:center;font:12px Verdana,Arial,sans-serif; }
+.account-badge img { display:block;width:75px;height:75px;object-fit:contain;margin:0 auto 8px; }
+.account-badge strong { display:block;margin-bottom:6px;color:#643086; }
+.account-badge p { margin:0;line-height:1.5; }
+#badges-panel { margin-top:20px; }
+#security-secret,#recovery-codes { font:13px monospace; }
+#recovery-codes { width:100%;resize:vertical; }
+#recovery-panel { padding:14px;border:1px solid #9d77b2;background:#f5eef9;margin-top:14px; }
+.friend-tabs { display:flex;flex-wrap:wrap;gap:12px;margin:14px 0; }
+.friend-tabs a { padding:6px 12px;border:1px solid #643086;background:#fff; }
+.friends-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px; }
+.friend-card { padding:14px 10px;text-align:center;border:1px solid #ccc;background:#fff; }
+.friend-card img { display:block;object-fit:contain;width:90px;height:130px;margin:0 auto 8px; }
+.friend-card strong { display:block;margin-bottom:10px;overflow-wrap:anywhere; }
+.friend-card button { margin:3px;font-size:12px; }
+.friends-empty { padding:12px;color:#666; }
+@media(max-width:520px){.account-badges{gap:12px}.account-badge{width:125px}}

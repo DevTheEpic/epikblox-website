@@ -10,6 +10,11 @@ const cors={
 const reply=(value,status=200)=>Response.json(value,{status,headers:cors});
 
 function allowed(path,method) {
+  if(path==='/api/friends')return ['GET','POST'].includes(method);
+  if(path==='/api/account/email')return method==='GET';
+  if(path==='/api/account/security')return method==='GET';
+  if(['/api/account/security/setup','/api/account/security/enable','/api/account/security/disable','/api/password-reset/request','/api/password-reset/complete'].includes(path))return method==='POST';
+  if(['/api/account/email/send','/api/account/email/verify'].includes(path))return method==='POST';
   if(path==='/api/appeals')return ['GET','POST'].includes(method);
   if(['/login','/signup','/logout','/api/avatar','/api/multiplayer-ticket'].includes(path))return method==='POST';
   if(['/api/me','/api/members','/api/db-status'].includes(path))return method==='GET';

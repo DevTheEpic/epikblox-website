@@ -9,6 +9,10 @@ import {handleCommunityGames} from './community-games.js';
 import {handleBotCleanup} from './bot-cleanup.js';
 import {validAlphaKey} from './alpha-key.js';
 import {consumeLoginAttempt,throttledLogin} from './login-throttle.js';
+import {handleAccountEmail,normalizeEmail,ensureEmailIndexes} from './account-email.js';
+import {handleAccountSecurity,handlePasswordReset} from './account-security.js';
+import {consumeSecondFactor} from './totp.js';
+import {handleFriends} from './friends.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations} from './create.js';
@@ -218,6 +222,7 @@ async function useDatabase(env,callback){
 
 async function ensureIndexes(database) {
   await Promise.all([
+    ensureEmailIndexes(database),
     database.collection('loginAttempts').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_login_attempts'}),
     database.collection('networkBans').createIndex({key:1,expiresAt:1},{name:'network_ban_lookup'}),
     database.collection('networkBans').createIndex({sourceId:1},{name:'network_ban_source'}),
@@ -238,7 +243,7 @@ async function ensureIndexes(database) {
   ]);
 }
 
-async function createSession(database, userId) {
+async function createSession(database, userId, credentialVersion=0) {
   const token = createRandomToken();
   const tokenHash = await hashSessionToken(token);
   const now = new Date();
@@ -246,6 +251,7 @@ async function createSession(database, userId) {
   await database.collection("sessions").insertOne({
     tokenHash,
     userId,
+    credentialVersion,
     createdAt: now,
     expiresAt: new Date(
       now.getTime() + SESSION_LENGTH_SECONDS * 1000
@@ -330,33 +336,38 @@ async function handleLogin(request, env) {
 
   const form = await request.formData();
 
-  const username = String(
-    form.get("characterName") ?? form.get("username") ?? ""
+  const identifier = String(
+    form.get("identifier") ?? form.get("characterName") ?? form.get("username") ?? form.get("email") ?? ""
   ).trim();
 
   const password = String(form.get("password") ?? "");
 
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(username) || !password || password.length>128) {
+  const email=normalizeEmail(identifier);
+  if ((!email&&!/^[A-Za-z0-9_]{3,20}$/.test(identifier)) || !password || password.length>128) {
     return redirect("/login?error=invalid_login");
   }
 
   return useDatabase(env, async database => {
     await ensureIndexes(database);
 
-    const attempt=await consumeLoginAttempt(database,request,env,username);
-    if(!attempt.allowed)return throttledLogin(attempt.retryAfter);
+    let user = await database.collection("users").findOne(email?
+      {emailKey:email,emailVerifiedAt:{$gt:new Date(0)}}:
+      {usernameKey:identifier.toLowerCase()}
+    );
 
-    let user = await database.collection("users").findOne({
-      usernameKey: username.toLowerCase()
-    });
+    // Username and email aliases share one account throttle.
+    const attempt=await consumeLoginAttempt(database,request,env,user?.usernameKey||user?.username||identifier);
+    if(!attempt.allowed)return throttledLogin(attempt.retryAfter);
 
     if (!user || !await verifyPassword(password, user.password)) {
       return redirect("/login?error=invalid_login");
     }
 
+    if(!await consumeSecondFactor(database,env,user,String(form.get('twoFactorCode')??'')))return redirect('/login?error=invalid_factor');
+
     user=await applyAccountNetwork(request,env,database,user);
     if(!user)return redirect("/login?error=invalid_login");
-    const token = await createSession(database, user._id);
+    const token = await createSession(database, user._id,user.credentialVersion||0);
 
     return redirect(activeBan(user)?"/banned":"/", createSessionCookie(token));
   });
@@ -388,12 +399,14 @@ async function loadSignedInUser(request, env) {
         projection: {
           username: 1,
           playerId: 1,
+          credentialVersion: 1,
           moderation: 1,
           networkKeys: 1,
           data: 1
         }
       }
     ) ?? null;
+    if(user&&(session.credentialVersion||0)!==(user.credentialVersion||0))return null;
     return applyAccountNetwork(request,env,database,user);
   });
 }
@@ -636,6 +649,8 @@ async function dispatch(request, env) {
         return await handleLogout(request, env);
       }
 
+      if(['/api/password-reset/request','/api/password-reset/complete'].includes(path))return await handlePasswordReset(request,env,useDatabase,createPasswordRecord);
+
       if(path==='/api/games/live')return handleGameActivity(request,env);
       if(path==='/api/games/ratings')return await handleRatingSummaries(request,env,useDatabase);
       if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
@@ -666,6 +681,12 @@ async function dispatch(request, env) {
       if (path === "/api/me" && request.method === "GET") {
         return await handleCurrentUser(request, env);
       }
+
+      if(['/api/account/email','/api/account/email/send','/api/account/email/verify'].includes(path)) {
+        return await handleAccountEmail(request,env,getSignedInUser,useDatabase,verifyPassword);
+      }
+      if(['/api/account/security','/api/account/security/setup','/api/account/security/enable','/api/account/security/disable'].includes(path))return await handleAccountSecurity(request,env,getSignedInUser,useDatabase,verifyPassword);
+      if(path==='/api/friends')return await handleFriends(request,env,getSignedInUser,useDatabase);
 
       if(path==='/api/catalog/creations'||/^\/api\/catalog\/creations\/[a-f0-9-]{36}(?:\/(?:image|model))?$/.test(path))return await handleCreations(request,env,useDatabase);
       if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(path))return await handleCatalog(request,env,getSignedInUser,useDatabase);
