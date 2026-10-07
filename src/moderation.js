@@ -1,14 +1,16 @@
 import {isBotName,botNameBan,botNamePattern} from './username-policy.js';
-import {findNetworkBan,setNetworkBan} from './network-bans.js';
+import {setNetworkBan} from './network-bans.js';
 import {ObjectId} from 'mongodb';
 import {renderAdminPage} from './admin-page.js';
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 
 export const OWNER_PLAYER_ID=4;
+export const COOWNER_PLAYER_ID=72;
 export const PERMISSIONS=['ban','unban','kick','history','faces'];
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const isOwner=user=>user?.playerId===OWNER_PLAYER_ID&&user.username?.toLowerCase()==='bustus';
+export const isCoOwner=user=>user?.playerId===COOWNER_PLAYER_ID&&user.username?.toLowerCase()==='kaynem12';
+export const isOwner=user=>user?.playerId===OWNER_PLAYER_ID&&user.username?.toLowerCase()==='bustus'||isCoOwner(user);
 export function activeBan(user,now=Date.now()) {
   if(isBotName(user?.username))return botNameBan;
   if(user?.networkBan)return user.networkBan;
@@ -21,7 +23,7 @@ export function permissionsFor(user) {
 }
 export const bannedResponse=user=>reply({code:'ACCOUNT_BANNED',banned:true,error:'This account is banned.',ban:publicBan(activeBan(user))},403);
 const publicBan=ban=>ban?{reason:ban.reason,note:ban.note,issuedAt:ban.issuedAt,expiresAt:ban.expiresAt}:null;
-const publicUser=user=>({playerId:user.playerId,username:user.username,owner:isOwner(user),permissions:isOwner(user)?[...PERMISSIONS]:PERMISSIONS.filter(p=>user.moderation?.permissions?.includes(p)),ban:publicBan(activeBan(user))});
+const publicUser=user=>({playerId:user.playerId,username:user.username,owner:isOwner(user),coOwner:isCoOwner(user),permissions:isOwner(user)?[...PERMISSIONS]:PERMISSIONS.filter(p=>user.moderation?.permissions?.includes(p)),ban:publicBan(activeBan(user))});
 const activeBansFilter=(now=new Date())=>({$or:[
   {username:{$regex:botNamePattern}},
   {'moderation.ban':{$ne:null},$or:[{'moderation.ban.expiresAt':null},{'moderation.ban.expiresAt':{$gt:now}}]}
@@ -66,7 +68,11 @@ export async function handleModerationStatus(request,env,useDatabase) {
   return useDatabase(env,async db=>{
     const rows=await db.collection('users').find({_id:{$in:data.ids.map(id=>new ObjectId(id))}},{projection:{username:1,playerId:1,networkKeys:1,'moderation.ban':1,'moderation.authVersion':1}}).toArray();
     const found=new Map(rows.map(user=>[String(user._id),user]));
-    return reply({accounts:await Promise.all(data.ids.map(async id=>{const user=found.get(id);const networkBan=user&&!isOwner(user)?await findNetworkBan(db,user.networkKeys):null;return {id,banned:!user||Boolean(activeBan(user)||networkBan),version:user?.moderation?.authVersion||0};}))});
+    // One indexed lookup for the entire batch instead of up to 64 serial queries.
+    const keys=[...new Set(rows.filter(user=>!isOwner(user)).flatMap(user=>user.networkKeys||[]).filter(key=>/^[a-f0-9]{64}$/.test(key)))];
+    const bans=keys.length?await db.collection('networkBans').find({key:{$in:keys},$or:[{expiresAt:null},{expiresAt:{$gt:new Date()}}]},{projection:{key:1}}).toArray():[];
+    const blocked=new Set(bans.map(ban=>ban.key));
+    return reply({accounts:data.ids.map(id=>{const user=found.get(id);const networkBan=user&&!isOwner(user)&&user.networkKeys?.some(key=>blocked.has(key));return {id,banned:!user||Boolean(activeBan(user)||networkBan),version:user?.moderation?.authVersion||0};})});
   });
 }
 export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify=notifyModeration) {
@@ -74,7 +80,7 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
   if(!permissions.length)return reply({error:'Not found'},404);
   const url=new URL(request.url);
   if(request.method==='GET') {
-    if(url.pathname==='/api/admin/me')return reply({username:user.username,owner:isOwner(user),permissions});
+    if(url.pathname==='/api/admin/me')return reply({username:user.username,owner:isOwner(user),coOwner:isCoOwner(user),permissions});
     return useDatabase(env,async db=>{
       if(url.pathname==='/api/admin/summary') {
         const now=new Date(),today=new Date(now);today.setUTCHours(0,0,0,0);
@@ -102,7 +108,7 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
         return target?reply({user:publicUser(target)}):reply({error:'Account not found.'},404);
       }
       if(url.pathname==='/api/admin/staff'&&isOwner(user)) {
-        const staff=await db.collection('users').find({$or:[{playerId:OWNER_PLAYER_ID},{'moderation.permissions':{$in:PERMISSIONS}}]},{projection:{username:1,playerId:1,moderation:1}}).sort({playerId:1}).limit(100).toArray();
+        const staff=await db.collection('users').find({$or:[{playerId:{$in:[OWNER_PLAYER_ID,COOWNER_PLAYER_ID]}},{'moderation.permissions':{$in:PERMISSIONS}}]},{projection:{username:1,playerId:1,moderation:1}}).sort({playerId:1}).limit(100).toArray();
         return reply({staff:staff.map(publicUser)});
       }
       if(url.pathname==='/api/admin/history'&&permissions.includes('history')) {
@@ -129,7 +135,7 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
       const target=await users.findOne({playerId:input.playerId},{session});
       if(!target)return {status:404,error:'Account not found.'};
       if(isOwner(target)||target.playerId===actor.playerId)return {status:403,error:'This account is protected.'};
-      if(!isOwner(actor)&&target.moderation?.permissions?.length)return {status:403,error:'Only Bustus can moderate administrators.'};
+      if(!isOwner(actor)&&target.moderation?.permissions?.length)return {status:403,error:'Only an owner can moderate administrators.'};
       if(input.action==='unban'&&isBotName(target.username))return {status:409,error:'This name matches the bot rule and cannot be unbanned.'};
       const now=new Date(),change={},increment={'moderation.revision':1};
       if(input.action==='permissions')change['moderation.permissions']=[...new Set(input.permissions)];

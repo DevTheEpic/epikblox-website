@@ -1,11 +1,22 @@
 import {EventEmitter} from 'node:events';
 import {randomBytes} from 'node:crypto';
+import {mergeWorld} from './world-delivery.js';
 
 export function createHTTPTransport({origin,verifyJoin,connect,capacity=()=>true,now=Date.now}){
  const sessions=new Map();
  class Socket extends EventEmitter{
   constructor(){super();this.readyState=1;this.bufferedAmount=0;this.out=[];this.last=now();this.sequence=0;this.cached=null;}
-  send(data){if(this.readyState!==1)return;const text=String(data);if(this.bufferedAmount+Buffer.byteLength(text)>262144){this.close(1013,'Connection too slow');return;}this.out.push(text);this.bufferedAmount+=Buffer.byteLength(text);}
+  send(data){
+   if(this.readyState!==1)return;let text=String(data);const message=JSON.parse(text);
+   if(message.type==='world'){
+    const index=this.out.findIndex(raw=>JSON.parse(raw).type==='world');
+    if(index!==-1){const old=this.out.splice(index,1)[0];this.bufferedAmount-=Buffer.byteLength(old);text=JSON.stringify(mergeWorld(JSON.parse(old),message));}
+   }else if(message.type==='combat'&&message.op==='map-reset'){
+    this.out=this.out.filter(raw=>JSON.parse(raw).type!=='world');this.bufferedAmount=this.out.reduce((size,raw)=>size+Buffer.byteLength(raw),0);
+   }
+   if(this.bufferedAmount+Buffer.byteLength(text)>2097152){this.close(1013,'Connection too slow');return;}
+   this.out.push(text);this.bufferedAmount+=Buffer.byteLength(text);
+  }
   close(code=1000,reason=''){if(this.readyState===3)return;this.readyState=3;this.closed={code,reason};this.emit('close',code,Buffer.from(reason));}
  }
  function collect(socket){const messages=socket.out.splice(0);socket.bufferedAmount=0;return {messages,...(socket.closed?{closed:socket.closed}:{})};}

@@ -45,8 +45,8 @@ function setup() {
 }
 
 test('configured administrator accounts are recognized',()=>{
-  for(const name of ['Gnarpy','gnarpy','BUSTUS','Bustus','Bob','bob','ClassicIsBetter','classicisbetter','CLASSICISBETTER','Vizarrd','vizarrd','VIZARRD','Blulagamer','blulagamer','Cleetus','cleetus'])assert.equal(isAdminName(name),true,name);
-  for(const name of ['Bobby','Bo','Gnarpy ',' Bob','Bus tus','GnarpyWasHere','Fox','Vizarrd ',' Vizarrd','Vizarrd2','ClassicIsBetter ',' ClassicIsBetter','Classic Is Better','ClassicIsBetter2','',null,undefined,42,{},['Bob']])assert.equal(isAdminName(name),false,String(name));
+  for(const name of ['Gnarpy','gnarpy','BUSTUS','Bustus','Bob','bob','Kaynem12','kaynem12','KAYNEM12','Vizarrd','vizarrd','VIZARRD','Cleetus','cleetus'])assert.equal(isAdminName(name),true,name);
+  for(const name of ['ClassicIsBetter','Blulagamer','Bobby','Bo','Gnarpy ',' Bob','Bus tus','GnarpyWasHere','Fox','Vizarrd ',' Vizarrd','Vizarrd2','ClassicIsBetter ',' ClassicIsBetter','Classic Is Better','ClassicIsBetter2','',null,undefined,42,{},['Bob']])assert.equal(isAdminName(name),false,String(name));
 });
 
 test('players who are not administrators cannot run any command',()=>{

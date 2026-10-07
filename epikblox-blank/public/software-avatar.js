@@ -6,11 +6,15 @@ const faces=new WeakMap();
 function surfaceFace(n){const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);}
 export function bodyUV(p,face){return [face===1?.5-p.x:face===2?p.z+.5:face===3?.5-p.z:p.x+.5,face===4?p.z+.5:face===5?.5-p.z:.5-p.y];}
 function bodyTexture(mesh,layout,face){
- const signature=[mesh.material.color?.getHexString(),layout.blank,layout.face?.uuid,layout.top?.uuid,layout.bottom?.uuid,layout.shirt?.uuid].join('|');
+ const signature=[mesh.material.color?.getHexString(),mesh.material.map?.uuid,layout.blank,layout.face?.uuid,layout.top?.uuid,layout.bottom?.uuid,layout.shirt?.uuid].join('|');
  let cached=faces.get(mesh);if(!cached||cached.signature!==signature){cached={signature,images:[]};faces.set(mesh,cached);}
  if(cached.images[face])return cached.images[face];
  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const c=canvas.getContext('2d');
  c.fillStyle='#'+(mesh.material.color?.getHexString()||'aaaaaa');c.fillRect(0,0,256,256);
+ if(mesh.material.map?.image){
+  const map=mesh.material.map,span=layout.size||new T.Vector3(2,2,1),w=(face<2?span.x:face<4?span.z:span.x)*map.repeat.x,h=(face<4?span.y:span.z)*map.repeat.y;
+  c.save();c.globalCompositeOperation='multiply';c.scale(256/Math.max(.01,w)/map.image.width,256/Math.max(.01,h)/map.image.height);c.fillStyle=c.createPattern(map.image,'repeat');c.fillRect(0,0,map.image.width*w,map.image.height*h);c.restore();
+ }
  const rect=layout.rects[face],image=tex=>tex?.image;
  const clothes=tex=>{if(image(tex))c.drawImage(image(tex),rect.x,rect.y,rect.z,rect.w,0,0,256,256);};
  if(layout.name==='torso'||layout.name.endsWith('leg'))clothes(layout.bottom);

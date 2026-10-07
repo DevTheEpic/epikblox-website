@@ -1,5 +1,6 @@
 const roles = new Map([
   ["bustus", { label: "Owner", color: "#ffd24a" }],
+  ["kaynem12", { label: "Co-owner", color: "#ffd24a" }],
   ["cleetus", { label: "Admin", color: "#ff3c00a4" }],
   ["gnarpy", { label: "Dev", color: "#ff6b6b" }],
   ["kodi", { label: "Dev", color: "#ff6b6b" }],

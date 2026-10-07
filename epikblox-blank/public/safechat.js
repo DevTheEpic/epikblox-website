@@ -1,5 +1,5 @@
 import {playerColor} from './player-colors.js';
-import {roleFor} from './chat-roles.js?v=1';
+import {roleFor} from './chat-roles.js';
 export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false}) {
   const response = await fetch('/safechat.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});
   if (!response.ok) throw new Error('Safe chat phrases could not load.');
@@ -211,10 +211,6 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
       if(typeof data.message==='string'&&data.message.length<=200){pending=null;notice=data.message;noticeUntil=performance.now()+6000;updateAvailability();}
       return;
     }
-    if(data?.type==='chat-command'&&data.command==='admin'){
-      if(pending&&input.value===pending.raw){input.value='';counter.textContent='0 / 160';}
-      pending=null;notice=typeof data.message==='string'?data.message.slice(0,200):'Done.';noticeUntil=performance.now()+4000;updateAvailability();return;
-    }
     if(data?.type==='chat-command'&&data.command==='dance'){
       if(pending&&input.value===pending.raw){input.value='';counter.textContent='0 / 160';}
       pending=null;notice='Dancing. Move or jump to stop.';noticeUntil=performance.now()+4000;updateAvailability();close();return;
@@ -241,10 +237,8 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
     bubble.expires = now+6000;
     const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
     const line = element('div',log);
-    const nameColor=getActor(data.id)?.nameColor||playerColor(data.name),role=roleFor(data.name);
-    const name = element('span',line,data.name);name.style.color=nameColor;name.style.textShadow='1px 1px #222';
-    if(role){const tag=element('span',line,' ['+role.label+']');tag.style.color=role.color;tag.style.textShadow='1px 1px #222';}
-    const colon=element('span',line,': ');colon.style.color=nameColor;colon.style.textShadow='1px 1px #222';
+    const role=roleFor(data.name);if(role?.label==='Co-owner'){const tag=element('span',line,'[Co-owner] ');tag.style.color=role.color;}
+    const name = element('span',line,data.name+': ');name.style.color=getActor(data.id)?.nameColor||playerColor(data.name);name.style.textShadow='1px 1px #222';
     element('span',line,text);
     entries.push({element:line,expires:now+180000});
     if(atBottom)log.scrollTop=log.scrollHeight;
@@ -286,7 +280,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   },options);
   root.addEventListener('keyup',event=>event.stopPropagation(),options);
   document.addEventListener('keydown',event=>{
-    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||!['Enter','/','-'].includes(event.key))return;
+    if(event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey||!['Enter','/'].includes(event.key))return;
     if(root.contains(event.target)||event.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
     event.preventDefault();event.stopPropagation();open('typed');
   },{...options,capture:true});

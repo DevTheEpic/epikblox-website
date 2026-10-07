@@ -417,6 +417,26 @@ async function cleanClothingPNG(bytes, env) {
   }
 }
 
+// epikblox-blank/public/avatar-materials.js
+var materialChoices = [
+  { id: "normal", label: "Normal", repeat: 0.25, shininess: 9, specular: 0.4 },
+  { id: "diamondplate", label: "Diamond Plate", color: "#929292", repeat: 0.25, shininess: 160, specular: 0.9 },
+  { id: "wood", label: "Wood", color: "#b99264", repeat: 0.25, shininess: 32, specular: 0.25 },
+  { id: "slate", label: "Slate", color: "#8b9299", repeat: 0.25, shininess: 20, specular: 0.14 },
+  { id: "concrete", label: "Concrete", color: "#b8b8b0", repeat: 0.25, shininess: 22, specular: 0.07 },
+  { id: "aluminum", label: "Aluminum", color: "#b9bdc2", repeat: 0.25, shininess: 240, specular: 0.94 },
+  { id: "ice", label: "Ice", color: "#a4ccde", repeat: 0.25, shininess: 190, specular: 1 },
+  { id: "grass", label: "Grass", color: "#60924a", repeat: 0.25, shininess: 18, specular: 0.17 }
+];
+var materialIds = materialChoices.map((material) => material.id);
+function canChooseMaterial(username) {
+  return typeof username === "string" && ["bustus", "classicisbetter"].includes(username.trim().toLowerCase());
+}
+function materialFor(username, value) {
+  if (!canChooseMaterial(username)) return "normal";
+  return materialIds.includes(value) ? value : username.trim().toLowerCase() === "bustus" ? "diamondplate" : "normal";
+}
+
 // src/avatar-svg.js
 var defaults = { head: "#f5cd30", torso: "#0d69ac", leftarm: "#f5cd30", rightarm: "#f5cd30", leftleg: "#4b974b", rightleg: "#4b974b" };
 var torso = [[231, 74, 128, 128], [427, 74, 128, 128], [165, 74, 64, 128], [361, 74, 64, 128], [231, 8, 128, 64], [231, 204, 128, 64]];
@@ -489,6 +509,14 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     }
     return textures.get(markup);
   };
+  const selection = catalog ? "normal" : materialFor(profile.username, profile.material), material = materialChoices.find((m) => m.id === selection);
+  let materialImage;
+  if (selection !== "normal") {
+    materialImage = dataURI(await asset(env, "/textures/2013/" + selection + "-diffuse.png"), "image/png");
+    defs.push(`<image id="classic-material" href="${materialImage}" width="1" height="1" preserveAspectRatio="none"/>`);
+    const tint = new T4.Color(material.color).getHexString(), rgb = [0, 2, 4].map((i) => parseInt(tint.slice(i, i + 2), 16) / 255);
+    defs.push(`<filter id="classic-tint" color-interpolation-filters="sRGB"><feComponentTransfer>${["R", "G", "B"].map((c, i) => `<feFunc${c} type="linear" slope="${rgb[i]}"/>`).join("")}</feComponentTransfer></filter>`);
+  }
   model.traverse((part) => {
     if (part.isLight) part.visible = false;
     if (!part.isMesh) return;
@@ -533,6 +561,10 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   function bodyTexture(part, f) {
     const name = part.userData.body, color = "#" + part.material.color.getHexString(), rect2 = (name === "torso" ? torso : name.startsWith("right") ? right : left)[f];
     let markup = `<rect width="1" height="1" fill="${color}"/>`;
+    if (materialImage) {
+      const width2 = (f < 2 || f > 3 ? name === "torso" ? 2 : name === "head" ? 2 : 1 : 1) * material.repeat, height2 = (f < 4 ? 2 : 1) * material.repeat;
+      markup += `<svg width="1" height="1" viewBox="0 0 ${width2} ${height2}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint)"/></svg>`;
+    }
     const layer = (uri) => {
       if (uri) markup += `<svg width="1" height="1" viewBox="${rect2.join(" ")}" preserveAspectRatio="none"><image href="${uri}" width="585" height="559"/></svg>`;
     };
@@ -581,25 +613,25 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
       return cache.get(i);
     };
     for (let k = 0; k < count; k += 3) {
-      const ids = [0, 1, 2].map((j) => index ? index.getX(k + j) : k + j), p = ids.map(vertex), material = Array.isArray(mesh.material) ? mesh.material[geometry.groups.find((g) => k >= g.start && k < g.start + g.count)?.materialIndex || 0] : mesh.material;
-      if (!material || material.opacity === 0 || p.some((v) => !Number.isFinite(v.x) || v.z < -1 || v.z > 1)) continue;
+      const ids = [0, 1, 2].map((j) => index ? index.getX(k + j) : k + j), p = ids.map(vertex), material2 = Array.isArray(mesh.material) ? mesh.material[geometry.groups.find((g) => k >= g.start && k < g.start + g.count)?.materialIndex || 0] : mesh.material;
+      if (!material2 || material2.opacity === 0 || p.some((v) => !Number.isFinite(v.x) || v.z < -1 || v.z > 1)) continue;
       const cross = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[1].y - p[0].y) * (p[2].x - p[0].x);
-      if (material.side !== T4.DoubleSide && cross >= 0) continue;
+      if (material2.side !== T4.DoubleSide && cross >= 0) continue;
       let tex, uv;
       const normal = geometry.attributes.epikBodyNormal, body = geometry.attributes.epikBodyPosition;
       if (mesh.userData.body && normal && body) {
         const f = surfaceFace(new T4.Vector3().fromBufferAttribute(normal, ids[0]));
         tex = bodyTexture(mesh, f);
         uv = ids.map((i) => bodyUV(new T4.Vector3().fromBufferAttribute(body, i), f));
-      } else if (material.map?.userData.svgURI && geometry.attributes.uv) {
-        tex = texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);
+      } else if (material2.map?.userData.svgURI && geometry.attributes.uv) {
+        tex = texture(`<image href="${material2.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);
         uv = ids.map((i) => {
           const v = new T4.Vector2().fromBufferAttribute(geometry.attributes.uv, i);
-          material.map.transformUv(v);
+          material2.map.transformUv(v);
           return [v.x, v.y];
         });
       }
-      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, color: "#" + (material.color?.getHexString() || "aaaaaa"), opacity: material.opacity ?? 1 });
+      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, color: "#" + (material2.color?.getHexString() || "aaaaaa"), opacity: material2.opacity ?? 1 });
     }
   });
   triangles.sort((a, b) => b.z - a.z);

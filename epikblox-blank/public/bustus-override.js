@@ -1,6 +1,5 @@
 import * as T from 'three';
 import {withAvatarDetails} from './avatar-surfaces.js?v=3';
-import {DDSLoader} from 'three/addons/loaders/DDSLoader.js';
 import {materialChoices,materialFor} from './avatar-materials.js?v=1';
 
 export const BUSTUS_DIAMOND = true;
@@ -70,64 +69,28 @@ async function loadMaterial(id) {
   if (loaded.has(id)) return loaded.get(id);
 
   const task = (async () => {
-    const choice = materialChoices.find(item => item.id === id);
-    if (!choice || id === 'normal') throw new Error('Unknown avatar material');
-
-    const material = new T.MeshPhongMaterial({
-      color:choice.color,
-      specular:id === 'diamondplate' ? 0x999999 : 0x555555,
-      shininess:choice.shininess,
-      emissive:choice.color,
-      emissiveIntensity:.12
-    });
-
-    try {
-      if (id === 'diamondplate') {
-        const response = await fetchFile('/textures/DPlate_Normal.dds');
-        const dds = new DDSLoader().parse(await response.arrayBuffer(),false);
-        if (dds.format !== T.RGBAFormat || !dds.mipmaps.length) {
-          throw new Error('Invalid diamond-plate normal map');
-        }
-
-        const image = dds.mipmaps[0];
-        const normal = new T.DataTexture(image.data,image.width,image.height,T.RGBAFormat);
-        normal.flipY = true;
-        normal.generateMipmaps = true;
-        material.normalMap = repeatTexture(normal,choice.repeat);
-        material.normalScale.set(.35,-.35);
-        material.onBeforeCompile = shader => {
-          shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <color_fragment>',
-            `#include <color_fragment>
-            vec3 plateDetail = texture2D(normalMap,vNormalMapUv).rgb * 2.0 - 1.0;
-            float plateShade = clamp(0.88 + dot(plateDetail.xy,vec2(0.28,-0.28))
-              - 0.12 * (1.0 - plateDetail.z),0.48,1.12);
-            diffuseColor.rgb *= plateShade;
-            totalEmissiveRadiance *= plateShade;`
-          );
-        };
-        material.customProgramCacheKey = () => 'epikblox-diamond-detail-1';
-      } else {
-        const response = await fetchFile('/textures/2012/'+choice.file);
-        const bitmap = await createImageBitmap(await response.blob());
-        const canvas = document.createElement('canvas');
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        canvas.getContext('2d').drawImage(bitmap,0,0);
-        bitmap.close();
-        const map = new T.CanvasTexture(canvas);
-        map.colorSpace = T.SRGBColorSpace;
-        material.map = repeatTexture(map,choice.repeat);
-        material.emissiveMap = material.map;
+    const choice=materialChoices.find(item=>item.id===id);
+    if(!choice)throw Error('Unknown avatar material');
+    const material=new T.MeshPhongMaterial({color:choice.color||'#ffffff',specular:new T.Color().setScalar(choice.specular),shininess:choice.shininess});
+    async function texture(file,color=false){
+      const response=await fetchFile('/textures/2013/'+file+'.png');
+      const bitmap=await createImageBitmap(await response.blob());
+      const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+      canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+      const map=new T.CanvasTexture(canvas);if(color)map.colorSpace=T.SRGBColorSpace;
+      return repeatTexture(map,choice.repeat);
+    }
+    try{
+      material.normalMap=await texture(id==='normal'?'plastic-normaldetail':id+'-normal');
+      material.normalScale.set(id==='normal'?.5:1,id==='normal'?-.5:-1);
+      if(id!=='normal'){
+        material.map=await texture(id+'-diffuse',true);
+        material.specularMap=await texture(id+'-specular');
       }
-
-      material.name = 'Bustus:'+id;
+      material.name='Classic2013:'+id;
       return material;
-    } catch (error) {
-      material.map?.dispose();
-      material.normalMap?.dispose();
-      material.dispose();
-      throw error;
+    }catch(error){
+      material.map?.dispose();material.normalMap?.dispose();material.specularMap?.dispose();material.dispose();throw error;
     }
   })();
 
@@ -159,7 +122,7 @@ export async function createBustusOverride() {
   async function apply(root,parts,username,selection) {
     restore(root);
     const id = materialFor(username,selection);
-    if (!BUSTUS_DIAMOND || id === 'normal') return;
+    if (!BUSTUS_DIAMOND) return;
 
     const bodies = names.map(name => parts[name]).filter(mesh => mesh?.isMesh);
     if (bodies.length !== 6) return;
@@ -176,6 +139,7 @@ export async function createBustusOverride() {
       for (const mesh of bodies) {
         const geometry = tiledGeometry(mesh);
         const bodyMaterial=withAvatarDetails(mesh,material);
+        if(id==='normal')bodyMaterial.color.copy(mesh.material.color);
         state.bodies.push([mesh,mesh.geometry,mesh.material,geometry,bodyMaterial]);
         mesh.geometry = geometry;
         mesh.material = bodyMaterial;

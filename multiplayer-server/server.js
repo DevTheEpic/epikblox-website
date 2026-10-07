@@ -2,6 +2,7 @@ import {createAvatarImages} from './avatar-images.js';
 import {buildWorldToMap} from '../src/build-model.js';
 import {createTicketVerifier} from './join-tickets.js';
 import {createHTTPTransport} from './http-transport.js';
+import {createSocketSender} from './world-delivery.js';
 import {createPlayerActivity} from './player-activity.js';
 import {createModerationGate} from './moderation-gate.js';
 import {verifyModerationRequest} from './moderation-auth.js';
@@ -75,18 +76,7 @@ async function getRoom(id){
 
 const verify=createTicketVerifier({secret,usedTickets,hasGame:id=>rooms.has(id)||/^community:[1-9][0-9]{0,14}:[1-9][0-9]{0,14}$/.test(id)});
 
-function send(socket,message) {
-  if(socket.readyState!==WebSocket.OPEN)return;
-
-  if(socket.bufferedAmount>262144) {
-    socket.close(1013,'Connection too slow');
-    return;
-  }
-
-  socket.send(
-    typeof message==='string'?message:JSON.stringify(message)
-  );
-}
+const send=createSocketSender();
 
 function publicPlayer(player) {
   return {
@@ -172,7 +162,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'community-v15',
+          release:'stable-join-v16',
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -208,7 +198,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
   const timeout=setTimeout(()=>{
     socket.close(1008,'Authentication required');
-  },20000);
+  },45000);
 
   socket.on('pong',()=>{
     socket.alive=true;

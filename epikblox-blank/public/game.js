@@ -1,4 +1,5 @@
 import {createGameConnection} from './game-connection.js?v=3';
+import {createJoinRetry,shouldFallbackToHTTP} from './join-retry.js';
 import {readJSONResponse} from './json-response.js';
 import {attachMovementInput} from './movement-input.js?v=1';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
@@ -739,10 +740,8 @@ export async function startGame(options={}) {
 
   function retry() {
     if(stopped||reconnectTimer)return;
-
-    const wait=Math.min(
-      15000,1000*2**Math.min(attempts++,4)
-    );
+    const wait=joinRetry.next();attempts=joinRetry.attempts;
+    if(wait===null){stopped=true;loading?.fail('The game server could not keep a connection. Please retry in a moment.');return;}
 
     reconnectTimer=setTimeout(()=>{
       reconnectTimer=null;
@@ -750,7 +749,7 @@ export async function startGame(options={}) {
     },wait);
   }
 
-  const recentDisconnects=[];
+  const joinRetry=createJoinRetry();
   async function prepareSampling(){
     if(sampling){sampling.arm();return;}
     if(samplingLoad)return;
@@ -814,7 +813,7 @@ export async function startGame(options={}) {
       socket=connection;
 
       const deadline=setTimeout(
-        ()=>connection.close(4005,'Joining timed out. Please retry.'),25000
+        ()=>connection.close(4005,'Joining timed out. Please retry.'),50000
       );
 
       connection.onopen=()=>{
@@ -855,7 +854,7 @@ export async function startGame(options={}) {
               adminPanel.destroy();
               adminPanel=null;
             }
-            attempts=0;
+            joinRetry.welcome();
             sequence=0;
             pending=[];
             history.clear();
@@ -931,14 +930,12 @@ export async function startGame(options={}) {
         for(const id of [...remotes.keys()])removeRemote(id);
 
         if(event.code===4003){stopped=true;location.replace('/banned');return;}
-        if(direct&&!welcomed&&![1008,4001,4002,4004].includes(event.code)&&!stopped){
+        if(direct&&shouldFallbackToHTTP(event)&&!stopped){
           useHTTP=true;
           loading?.stage('Direct connection unavailable. Connecting through HTTPS...');
           retry();return;
         }
-        const closedAt=performance.now();recentDisconnects.push(closedAt);
-        while(recentDisconnects[0]<closedAt-60000)recentDisconnects.shift();
-        if([1008,4001,4002,4004,4005].includes(event.code)||recentDisconnects.length>=4) {
+        if([1008,4001,4002,4004].includes(event.code)) {
           stopped=true;
           loading?.fail(event.reason||'The connection keeps dropping. Please retry in a moment.');
           console.warn(event.reason);

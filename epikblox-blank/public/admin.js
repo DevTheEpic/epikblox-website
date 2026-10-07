@@ -44,7 +44,7 @@ async function staff(){
  $('staff').replaceChildren(...data.staff.map(user=>{
   const li=make('li'),heading=make('div','staff-heading'),identity=make('div');
   identity.append(make('strong','',user.username),make('small','','Player #'+user.playerId));
-  const badge=make('span','admin-badge '+(user.ban?'badge-banned':user.owner?'badge-owner':'badge-admin'),user.ban?'Banned':user.owner?'Owner':'Admin');
+  const badge=make('span','admin-badge '+(user.ban?'badge-banned':user.owner?'badge-owner':'badge-admin'),user.ban?'Banned':user.coOwner?'Co-owner':user.owner?'Owner':'Admin');
   heading.append(identity,badge);const permissions=make('div','permission-tags');permissions.append(...tags(user.permissions));
   if(!user.permissions.length)permissions.append(make('span','','Access suspended'));
   li.append(heading,permissions);if(!user.owner)li.append(manageButton(user));return li;
@@ -91,13 +91,13 @@ function preview(){
 }
 function show(user,{resetForms=true}={}){
  target=user;$('account-empty').hidden=true;$('account').hidden=false;$('account-name').textContent=user.username;$('account-number').textContent='Player #'+user.playerId;
- const badge=$('account-badge');badge.textContent=user.ban?'Banned':user.owner?'Owner':user.permissions.length?'Administrator':'Active';
+ const badge=$('account-badge');badge.textContent=user.ban?'Banned':user.coOwner?'Co-owner':user.owner?'Owner':user.permissions.length?'Administrator':'Active';
  badge.className='admin-badge '+(user.ban?'badge-banned':user.owner?'badge-owner':user.permissions.length?'badge-admin':'badge-active');
  $('account-state').textContent=user.ban?'Game access is blocked. This player is hidden from Members and public profiles.':'This account can access EpikBlox.';
  const self=user.username.toLowerCase()===me.username.toLowerCase();
  const protectedAccount=user.owner||self||!me.owner&&user.permissions.length>0;
  $('account-protected').hidden=!protectedAccount;
- $('account-protected').textContent=user.owner?'The owner account is protected.':self?'You cannot moderate your own account.':'Only Bustus can moderate administrators.';
+ $('account-protected').textContent=user.owner?'The owner account is protected.':self?'You cannot moderate your own account.':'Only an owner can moderate administrators.';
  $('ban-form').hidden=protectedAccount||!me.permissions.includes('ban');$('unban').hidden=protectedAccount||!user.ban||!me.permissions.includes('unban');
  $('kick').hidden=protectedAccount||!!user.ban||!me.permissions.includes('kick');$('permissions-form').hidden=!me.owner||protectedAccount;
  $('profile-link').href='/users/'+user.playerId;$('profile-link').hidden=!!user.ban;
@@ -187,9 +187,9 @@ $('refresh-dashboard').onclick=async()=>{if(!busy){const failures=await refresh(
 document.addEventListener('visibilitychange',()=>document.hidden?stopLive():me&&connectLive());
 addEventListener('pagehide',()=>{disposed=true;stopLive();});
 try{
- me=await api('me');$('identity').textContent='Signed in as '+me.username+' · '+(me.owner?'Owner':'Moderator');
- $('role-label').textContent=me.owner?'Owner access':'Moderator access';$('my-permissions').append(...tags(me.permissions));
- $('access-help').textContent=me.owner?'You can manage administrators and their permissions.':'Your assigned permissions are shown above. Only Bustus can change administrator access.';
+ me=await api('me');$('identity').textContent='Signed in as '+me.username+' · '+(me.coOwner?'Co-owner':me.owner?'Owner':'Moderator');
+ $('role-label').textContent=me.coOwner?'Co-owner access':me.owner?'Owner access':'Moderator access';$('my-permissions').append(...tags(me.permissions));
+ $('access-help').textContent=me.owner?'You can manage administrators and their permissions.':'Your assigned permissions are shown above. Only an owner can change administrator access.';
  for(const [value,label] of Object.entries(labels)){
   const input=make('input');input.type='checkbox';input.value=value;const row=make('label'),text=make('span','',label);text.append(make('small','',descriptions[value]));row.append(input,text);$('permission-options').append(row);
  }

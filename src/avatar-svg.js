@@ -8,6 +8,7 @@ import {accessoryAnchors,fitCreationAccessory,prepareAccessoryModel} from '../ep
 import {fitBuiltinAccessory} from '../epikblox-blank/public/accessories.js';
 import {prepareAvatarGeometry} from '../epikblox-blank/public/avatar-surfaces.js';
 import {cleanClothingPNG} from './clothing-png.js';
+import {materialFor,materialChoices} from '../epikblox-blank/public/avatar-materials.js';
 const defaults={head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'};
 const torso=[[231,74,128,128],[427,74,128,128],[165,74,64,128],[361,74,64,128],[231,8,128,64],[231,204,128,64]];
 const right=[[217,355,64,128],[85,355,64,128],[151,355,64,128],[19,355,64,128],[217,289,64,64],[217,485,64,64]];
@@ -41,6 +42,13 @@ const n=value=>Number(value.toFixed(3));
 export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  const model=clone((await baseAvatar(env)).scene),parts={},scene=new T.Scene(),textures=new Map(),defs=[];
  const texture=markup=>{if(!textures.has(markup)){const id='t'+textures.size;textures.set(markup,id);defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);}return textures.get(markup);};
+ const selection=catalog?'normal':materialFor(profile.username,profile.material),material=materialChoices.find(m=>m.id===selection);let materialImage;
+ if(selection!=='normal'){
+  materialImage=dataURI(await asset(env,'/textures/2013/'+selection+'-diffuse.png'),'image/png');
+  defs.push(`<image id="classic-material" href="${materialImage}" width="1" height="1" preserveAspectRatio="none"/>`);
+  const tint=new T.Color(material.color).getHexString(),rgb=[0,2,4].map(i=>parseInt(tint.slice(i,i+2),16)/255);
+  defs.push(`<filter id="classic-tint" color-interpolation-filters="sRGB"><feComponentTransfer>${['R','G','B'].map((c,i)=>`<feFunc${c} type="linear" slope="${rgb[i]}"/>`).join('')}</feComponentTransfer></filter>`);
+ }
  model.traverse(part=>{if(part.isLight)part.visible=false;if(!part.isMesh)return;const name=part.name.toLowerCase().replace(/[^a-z]/g,'');if(!(name in defaults))return;parts[name]=part;part.userData.body=name;part.material=new T.MeshBasicMaterial({color:catalog?'#a3a3a3':/^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name])?profile.bodyColors[name]:defaults[name]});});
  const box=new T.Box3().setFromObject(model),height=box.getSize(new T.Vector3()).y;model.scale.multiplyScalar(6/height);model.position.sub(box.setFromObject(model).getCenter(new T.Vector3()));scene.add(model);scene.updateMatrixWorld(true);accessoryAnchors(model,parts);
  for(const part of Object.values(parts))part.geometry=prepareAvatarGeometry(part).geometry;
@@ -52,6 +60,7 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  function bodyTexture(part,f){
   const name=part.userData.body,color='#'+part.material.color.getHexString(),rect=(name==='torso'?torso:name.startsWith('right')?right:left)[f];
   let markup=`<rect width="1" height="1" fill="${color}"/>`;
+  if(materialImage){const width=(f<2||f>3?name==='torso'?2:name==='head'?2:1:1)*material.repeat,height=(f<4?2:1)*material.repeat;markup+=`<svg width="1" height="1" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint)"/></svg>`;}
   const layer=uri=>{if(uri)markup+=`<svg width="1" height="1" viewBox="${rect.join(' ')}" preserveAspectRatio="none"><image href="${uri}" width="585" height="559"/></svg>`;};
   if(name==='torso'||name.endsWith('leg'))layer(clothes.pants);if(name==='torso'||name.endsWith('arm'))layer(clothes.shirt);
   if(f===0&&name==='torso'&&clothes.tshirt)markup+=`<image href="${clothes.tshirt}" width="1" height="1" preserveAspectRatio="none"/>`;

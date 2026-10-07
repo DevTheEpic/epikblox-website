@@ -1,0 +1,358 @@
+{
+  "client": "Roblox Player 0.132.0.41338, December 11, 2013",
+  "conversion": "Original-resolution DDS decoded to PNG. DXT5 normal alpha/green channels unpacked to tangent-space RGB using the archived common.h nmapUnpack formula. Original diffuse and specular values preserved. Browser copies are resized to at most 512px for diffuse maps and 256px for normal/specular maps to limit Chromebook memory and download size.",
+  "files": [
+    {
+      "material": "aluminum",
+      "map": "diffuse",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/aluminum/diffuse.dds",
+      "sourceSHA256": "8552dc6e0cb6d92005d531258fdb0648f943c720eafff55b51659ec80b7c3e3c",
+      "file": "aluminum-diffuse.png",
+      "size": [
+        4,
+        4
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        4,
+        4
+      ]
+    },
+    {
+      "material": "aluminum",
+      "map": "normal",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/aluminum/normal.dds",
+      "sourceSHA256": "285303c5033f8d8b560251e94201766b771d00bb6184b5a04e63728d830daba5",
+      "file": "aluminum-normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "aluminum",
+      "map": "specular",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/aluminum/specular.dds",
+      "sourceSHA256": "758f4ffb0759639105b59190a51fe86a3aca80ccb8b721c15c26addf10da5b4f",
+      "file": "aluminum-specular.png",
+      "size": [
+        4,
+        4
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        4,
+        4
+      ]
+    },
+    {
+      "material": "concrete",
+      "map": "diffuse",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/concrete/diffuse.dds",
+      "sourceSHA256": "6e77d1ce2bf7f695d5ba202a9f5c20d128bf7268cf68ec68ed802bd4377f4f3e",
+      "file": "concrete-diffuse.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        512,
+        512
+      ]
+    },
+    {
+      "material": "concrete",
+      "map": "normal",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/concrete/normal.dds",
+      "sourceSHA256": "933f595ee8de76f4a140e5d3a7b5ffc403da95294239a496498bea09f3078fef",
+      "file": "concrete-normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "concrete",
+      "map": "specular",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/concrete/specular.dds",
+      "sourceSHA256": "9a1be35051a798a7bfbd104cc21bbed455a598658d4ccf2c3a688e9de1027a4a",
+      "file": "concrete-specular.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "diamondplate",
+      "map": "diffuse",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/diamondplate/diffuse.dds",
+      "sourceSHA256": "636d400e4a8bd948d2e07a7afd938265466bdc43dde3dbc76d600e1cc9d310bc",
+      "file": "diamondplate-diffuse.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        512,
+        512
+      ]
+    },
+    {
+      "material": "diamondplate",
+      "map": "normal",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/diamondplate/normal.dds",
+      "sourceSHA256": "7608396a57896015f12fc71705db2039b2ed89f933975ef04aba5e00700da9b3",
+      "file": "diamondplate-normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "diamondplate",
+      "map": "specular",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/diamondplate/specular.dds",
+      "sourceSHA256": "a101f186a3bdebfbfefb32d6ff7562b29c8c3c157a8f279a0c7620dcd0907db3",
+      "file": "diamondplate-specular.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "grass",
+      "map": "diffuse",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/grass/diffuse.dds",
+      "sourceSHA256": "6dfcca62da3bc6daea72a9902d267a69ebe83669457b52a5a34c855dc4f21ccd",
+      "file": "grass-diffuse.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        512,
+        512
+      ]
+    },
+    {
+      "material": "grass",
+      "map": "normal",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/grass/normal.dds",
+      "sourceSHA256": "6110d99540a2fe5444c58626c5e32cd7e5166d0c6e3f4b8dccfb92df88a795ae",
+      "file": "grass-normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "grass",
+      "map": "specular",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/grass/specular.dds",
+      "sourceSHA256": "8393638fa27b796e49e2b4f69dfc85758ac0ccece5d5238163ad6a3431369a5b",
+      "file": "grass-specular.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "ice",
+      "map": "diffuse",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/ice/diffuse.dds",
+      "sourceSHA256": "8552dc6e0cb6d92005d531258fdb0648f943c720eafff55b51659ec80b7c3e3c",
+      "file": "ice-diffuse.png",
+      "size": [
+        4,
+        4
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        4,
+        4
+      ]
+    },
+    {
+      "material": "ice",
+      "map": "normal",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/ice/normal.dds",
+      "sourceSHA256": "125cff5dad7ee2e3f08806245991ec741e100e0bc0bbd3893179dd81e8d0333c",
+      "file": "ice-normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "ice",
+      "map": "specular",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/ice/specular.dds",
+      "sourceSHA256": "a304c62fdb0c91a6e9a453843bc71ddcbe182274ecc07b3109f72fcedfd4f698",
+      "file": "ice-specular.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "plastic",
+      "map": "normaldetail",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/plastic/normaldetail.dds",
+      "sourceSHA256": "5cb770aedf04a1181dc3dbcea663bfbb37c7c45ae9f27d6ce65ec4ddf3a5366e",
+      "file": "plastic-normaldetail.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "slate",
+      "map": "diffuse",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/slate/diffuse.dds",
+      "sourceSHA256": "937df4f672d434655952761c7c94b0c67e2efdba9a88b510cc6efb6c3993c715",
+      "file": "slate-diffuse.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        512,
+        512
+      ]
+    },
+    {
+      "material": "slate",
+      "map": "normal",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/slate/normal.dds",
+      "sourceSHA256": "303097688496501629ffad194b442ccb7c3ac4dbdb18cc482a1ee0c2770dc5b2",
+      "file": "slate-normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "slate",
+      "map": "specular",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/slate/specular.dds",
+      "sourceSHA256": "ed1dfa553c1fe63a4a636673ab50c2f62e8bce3008cf6d53123ecda0a03963a1",
+      "file": "slate-specular.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "wood",
+      "map": "diffuse",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/wood/diffuse.dds",
+      "sourceSHA256": "aba12d5deb935c5b81444c9678aa45f2284234a2859ac1dba959a2b19ec599e1",
+      "file": "wood-diffuse.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        512,
+        512
+      ]
+    },
+    {
+      "material": "wood",
+      "map": "normal",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/wood/normal.dds",
+      "sourceSHA256": "5d2ba4b140d748eea202fd4377834b2f858aff075f59e0f40ade2b729bf37d0d",
+      "file": "wood-normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "material": "wood",
+      "map": "specular",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/wood/specular.dds",
+      "sourceSHA256": "53518365793df6e94ff032ecda6257ebabdc0fb16c9053f8bd0ec2556e517015",
+      "file": "wood-specular.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGBA",
+      "browserSize": [
+        256,
+        256
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import {playerColor} from './player-colors.js';
 import {badgeFor} from './player-badges.js';
+import {roleFor} from './chat-roles.js';
 import {EPIKCOLA_SLOT} from './epikcola-config.js';
 
 export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}) {
@@ -145,9 +146,19 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
     },
     players(players){
       const roster=players.map(p=>[p.id,p.name,p.kos||0,p.wipeouts||0,p.nameColor||playerColor(p.name)]);const key=JSON.stringify(roster);if(key===lastRoster)return;lastRoster=key;
-      rows.replaceChildren();for(const [id,name,kos,wos,color] of roster){const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}const cell=tr.firstChild;cell.style.color=color;const badge=badgeFor(name);if(badge){const box=document.createElement('div');box.className='player-cell';const label=document.createElement('span');label.className='player-name';label.textContent=name;const icon=document.createElement('img');icon.className='player-badge';icon.src=badge.src;icon.alt='';icon.title=badge.title;box.append(label,icon);cell.replaceChildren(box);}rows.append(tr);}
+      rows.replaceChildren();
+      for(const [id,name,kos,wos,color] of roster){
+        const tr=document.createElement('tr');for(const text of [name,kos,wos]){const td=document.createElement('td');td.textContent=String(text);tr.append(td);}
+        const cell=tr.firstChild;cell.style.color=color;const badge=badgeFor(name),role=roleFor(name),coOwner=role?.label==='Co-owner';
+        if(badge||coOwner){
+          const box=document.createElement('div');box.className='player-cell';const label=document.createElement('span');label.className='player-name';label.textContent=name;box.append(label);
+          if(coOwner){const tag=document.createElement('span');tag.textContent=' [Co-owner]';tag.style.cssText='color:'+role.color+';font-size:10px;white-space:nowrap;flex:none;margin-left:3px';box.append(tag);}
+          if(badge){const icon=document.createElement('img');icon.className='player-badge';icon.src=badge.src;icon.alt='';icon.title=badge.title;box.append(icon);}
+          cell.replaceChildren(box);
+        }
+        rows.append(tr);
+      }
     },
     destroy(){removeEventListener('keydown',onKey);root.remove();style.remove();}
   };
 }
-
