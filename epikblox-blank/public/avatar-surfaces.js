@@ -1,6 +1,6 @@
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
-import {surfaceHeightGLSL} from './surface-shader.js?v=4';
+import {surfaceHeightGLSL} from './surface-shader.js?v=5';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
 
@@ -136,7 +136,8 @@ vec3 epikSurfaceRelief(vec2 uv, bool top, vec3 n, vec3 surfacePosition) {
   float hy=(top?epikStudHeight(uv+dy):epikInletHeight(uv+dy))-height;
   vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition),r1=cross(sy,n),r2=cross(n,sx);
   float det=dot(sx,r1);
-  return normalize(abs(det)*n-sign(det)*(top?.15:.12)*(hx*r1+hy*r2));
+  float detail=epikSurfaceDetail(epikSurfaceFootprint(uv));
+  return normalize(abs(det)*n-sign(det)*(top?.15:.12)*detail*(hx*r1+hy*r2));
 }
 `+shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
@@ -181,7 +182,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-10';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-11';
   material.needsUpdate = true;
   return material;
 }
