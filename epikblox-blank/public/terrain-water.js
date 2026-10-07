@@ -6,7 +6,7 @@ export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDir
  const positions=[],depths=[];
  for(const tri of iterateWaterTriangles(terrain))for(const p of tri){positions.push(p[0],-p[2],0);depths.push(waterDepthAt(terrain,p[0],p[2]));}
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('waterDepth',new T.Float32BufferAttribute(depths,1));geometry.computeBoundingSphere();
- const water=new Reflector(geometry,{textureWidth:512,textureHeight:512,multisample:0,clipBias:.003,color:0x2586bb,shader:{
+ const water=new Reflector(geometry,{textureWidth:512,textureHeight:512,multisample:0,clipBias:.003,color:0x167bac,shader:{
   name:'Epik water',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},time:{value:0},lightDirection:{value:sunDirection.clone()},reflected:{value:0}},
   vertexShader:`uniform mat4 textureMatrix;uniform float time;attribute float waterDepth;varying vec4 reflectionUV;varying vec3 waterWorld;varying float depth;
    #include <common>
@@ -23,17 +23,18 @@ export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDir
    void main(){
     #include <logdepthbuf_fragment>
     float a=cos(waterWorld.x*.09+time*1.5),b=cos(waterWorld.z*.13+waterWorld.x*.025-time*1.1);
-    float micro=cos(waterWorld.x*.9+waterWorld.z*.65-time*2.2)*.008;
+    float ripple=sin(waterWorld.x*.72+waterWorld.z*.53-time*1.7)*sin(waterWorld.z*.83-waterWorld.x*.34+time*.8);
+    float micro=cos(waterWorld.x*.9+waterWorld.z*.65-time*2.2)*.019;
     float wave=smoothstep(0.0,3.0,depth);vec2 gradient=vec2(a*.0144+b*.004+micro,b*.0208+micro)*wave;
     vec3 normal=normalize(vec3(-gradient.x,1.0,-gradient.y));if(!gl_FrontFacing)normal=-normal;
     vec3 view=normalize(cameraPosition-waterWorld);
     float fresnel=.0204+.9796*pow(1.0-clamp(dot(normal,view),0.0,1.0),5.0);float shore=1.0-smoothstep(0.0,14.0,depth);
     vec4 uv=reflectionUV;uv.xy+=gradient*.025*uv.w;vec3 mirror=texture2DProj(tDiffuse,uv).rgb;
     float daylight=.18+.82*smoothstep(-.05,.3,lightDirection.y);
-    vec3 base=mix(color*.42,color,exp(-depth*.05))*daylight;float strength=fresnel*(.9+.1*shore)*reflected;
+    vec3 base=mix(color*.58,color,exp(-depth*.07))*daylight*(.97+ripple*.045);float strength=fresnel*(.9+.1*shore)*reflected;
     vec3 result=mix(base,mirror,clamp(strength,0.0,.97));
-    float glint=pow(max(0.0,dot(reflect(-normalize(lightDirection),normal),view)),220.0);result+=vec3(.9,.95,1.0)*glint*.6*daylight;
-    float opacity=mix(.30,.78,1.0-exp(-depth*.10));gl_FragColor=vec4(result,mix(opacity,1.0,fresnel));
+    float glint=pow(max(0.0,dot(reflect(-normalize(lightDirection),normal),view)),160.0);result+=vec3(.9,.95,1.0)*glint*.4*daylight;
+    float opacity=mix(.62,.92,1.0-exp(-depth*.16));gl_FragColor=vec4(result,mix(opacity,1.0,fresnel));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`

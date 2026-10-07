@@ -61,7 +61,7 @@ test('community ratings persist across republishing and reject nonexistent games
  assert.equal((await (await request(1)).json()).likes,1);assert.equal((await (await request(1)).json()).total,1);
  db.rows.publishedGames[0].revision=2;assert.equal((await (await request()).json()).myVote,1);
  const changed=await (await request(-1)).json();assert.equal(changed.likes,0);assert.equal(changed.dislikes,1);
- const summaries=await (await handleRatingSummaries(new Request('https://epik.test/api/games/ratings'),{},use)).json();assert.deepEqual(summaries.games.find(g=>g.id==='community-7'),{id:'community-7',score:0,total:1});
+ const summaries=await (await handleRatingSummaries(new Request('https://epik.test/api/games/ratings'),{},use)).json();assert.deepEqual(summaries.games.find(g=>g.id==='community-7'),{id:'community-7',score:0,total:1,plays:0});
  assert.equal((await (await request(0)).json()).total,0);
  assert.equal((await handleGameRatings(req('community-8',1),{},async()=>user,use)).status,404);
  assert.equal((await handleGameRatings(req('community-7',1),{},async()=>null,use)).status,401);assert.equal(db.rows.game_ratings.length,1);

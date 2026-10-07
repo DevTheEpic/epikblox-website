@@ -43,9 +43,10 @@ export class Combat {
     player.nextUse[slot]=state.ready[slot];
   }
 
-  constructor(physics,players,broadcast,{clock=()=>Date.now()/1000}={}) {
+  constructor(physics,players,broadcast,{clock=()=>Date.now()/1000,onDeath=()=>{}}={}) {
     this.physics=physics;this.players=players;this.broadcast=broadcast;
     this.clock=clock;this.startedAt=clock();this.nextReset=clock()+600;this.epoch=1;
+    this.onDeath=onDeath;
     this.projectiles=new Map();this.serial=0;this.time=0;
     this.beacons=(physics.map.beacons||[]).map(ids=>({ids,until:0,height:0,healAt:0}));
     this.portals=physics.map.parts.map((p,id)=>({...p,id})).filter(p=>p.behavior==='teleporter');
@@ -197,6 +198,7 @@ export class Combat {
     player.respawnAt=this.time+5;
     const killer=this.players.get(source);
     if(killer&&killer!==player)killer.kos++;
+    this.onDeath(player,killer&&killer!==player?killer:null);
     this.physics.setDead(player.actor,true);
     const q=player.actor.body.rotation();
     this.event('death',{id:player.id,p:point(player.actor.body),q:[q.x,q.y,q.z,q.w],impulse});

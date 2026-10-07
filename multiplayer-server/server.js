@@ -25,6 +25,7 @@ import {emoteStatus,updateEmote} from './emotes.js';
 import {createFrameSync,PROFILE_VERSION} from './frame-sync.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
+import {createGameStats} from './game-stats.js';
 
 const secret=process.env.MULTIPLAYER_SECRET;
 const origin=new URL(process.env.WEBSITE_ORIGIN||
@@ -35,6 +36,7 @@ if(!secret||secret.length<32) {
 }
 
 const players=new Map();
+const gameStats=createGameStats({origin,secret});
 const admission=createConnectionAdmission({players});
 const connectionClosures={};
 const usedTickets=new Map();
@@ -59,7 +61,7 @@ function createRoom(id,map){
     const text=JSON.stringify(message);
     for(const p of room.players.values())if(p!==except)send(p.socket,text);
   };
-  room.combat=new Combat(room.physics,room.players,room.broadcast);
+  room.combat=new Combat(room.physics,room.players,room.broadcast,{onDeath:(player,killer)=>gameStats.recordDeath(player,killer)});
   rooms.set(id,room);
   return room;
 }
@@ -177,7 +179,8 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'stable-join-v16',
+          release:'swimming-stats-v17',
+          profileStats:gameStats.diagnostics(),
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
       : {error:'Not found'}
@@ -302,6 +305,7 @@ wss.on('connection',(socket,requirePortable)=>{
           if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
           players.set(player.id,player);
           room.players.set(player.id,player);
+          gameStats.recordPlay(player);
           activity.publish();
           clearTimeout(timeout);
 
@@ -488,6 +492,7 @@ const heartbeat=setInterval(()=>{
 },20000);
 
 process.on('SIGTERM',()=>{
+  setTimeout(()=>process.exit(0),15000).unref();
   clearInterval(tick);httpTransport.dispose();
   clearInterval(heartbeat);
   clearInterval(moderationTimer);
@@ -498,8 +503,7 @@ process.on('SIGTERM',()=>{
     socket.close(1012,'Server restarting');
   }
 
-  server.close();
-  setTimeout(()=>process.exit(0),5000).unref();
+  gameStats.close().finally(()=>server.close(()=>process.exit(0)));
 });
 
 server.listen(

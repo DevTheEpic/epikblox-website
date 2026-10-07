@@ -1127,11 +1127,11 @@ export async function startGame(options={}) {
       remaining/STEP
     );
 
-    local.setState(mine.state);
+    local.setState(mine.swimming?'Idle':mine.state);
 
     if(local.action) {
       local.action.setEffectiveTimeScale(
-        mine.state==='Walk'
+        !mine.swimming&&mine.state==='Walk'
           ? T.MathUtils.clamp(mine.speed/WALK_SPEED,0.3,1.3)
           : 1
       );
@@ -1158,7 +1158,7 @@ export async function startGame(options={}) {
 
       actor.root.position.lerpVectors(a.p,b.p,t);
       actor.root.quaternion.slerpQuaternions(a.q,b.q,t);
-      actor.setState(b.state);
+      actor.setState(b.swimming?'Idle':b.state);
       actor.swimMotion.beforeAnimation();
       if(!actor.dead){actor.transitions.update(dt);actor.mixer.update(dt);actor.swimMotion.update(dt,b.swimming,b.speed,!!actor.equipped);}
       footsteps(actor,b.inWater?'Idle':b.state,b.speed);

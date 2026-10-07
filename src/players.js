@@ -1,6 +1,7 @@
 import {botNamePattern} from './username-policy.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import {filteredForumText} from './forum-filter.js';
+import {readPlayerStats} from './player-stats.js';
 
 const SEQUENCE='player-ids-v1';
 const transactionOptions={readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000};
@@ -97,13 +98,14 @@ export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
     if(match) {
       const user=await users.findOne({...publicMemberFilter(),playerId:Number(match[1])},{projection:publicProjection});
       if(!user)return reply({error:'Player not found.'},404);
-      const [topics,replies,recent]=await Promise.all([
+      const [topics,replies,recent,gameplayStats]=await Promise.all([
         database.collection('forum_topics').countDocuments({authorId:user._id}),
         database.collection('forum_posts').countDocuments({authorId:user._id}),
         database.collection('forum_topics').find({authorId:user._id},{projection:{title:1,createdAt:1,section:1}})
-          .sort({_id:-1}).limit(5).toArray()
+          .sort({_id:-1}).limit(5).toArray(),
+        readPlayerStats(database,user)
       ]);
-      return reply({player:publicPlayer(user),stats:{topics,replies},
+      return reply({player:publicPlayer(user),stats:{topics,replies},gameplayStats,
         recentTopics:recent.map(t=>({id:String(t._id),title:filteredForumText(t.title),createdAt:t.createdAt,section:t.section||'general'}))});
     }
     const filter={...publicMemberFilter(),...(search?{usernameKey:{$regex:'^'+search.toLowerCase()}}:{})};

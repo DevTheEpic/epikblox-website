@@ -465,10 +465,10 @@ export class Physics {
         const swimming=!a.fly&&terrain&&waterDepthAt(terrain,position.x,position.z)>3.25&&position.y<terrain.waterLevel-1.1;
         a.inWater=!!(!a.fly&&terrain&&waterDepthAt(terrain,position.x,position.z)>0&&position.y<terrain.waterLevel-.05);
         a.swimming=!!swimming;
-        const support=wasGrounded&&!a.stepTarget&&this.support(a);
+        const support=wasGrounded&&!swimming&&!a.stepTarget&&this.support(a);
         a.groundTime=support?a.groundTime+DT:0;
         if(support)a.lastGround=this.time;
-        const ladder=a.fly?null:this.ladder(a);
+        const ladder=a.fly||swimming?null:this.ladder(a);
         a.climbing=!!ladder;
         if(!a.fly&&!swimming&&a.jumpUntil>this.time&&this.time>=a.jumpCooldown&&
           (ladder||a.groundTime>=DT*2||this.time-a.lastGround<.06&&!wasGrounded)) {
@@ -494,7 +494,7 @@ export class Physics {
         }
         const m=this.move(a,desired,
           wasGrounded&&a.vy<=0&&!a.climbing&&!a.fly&&!swimming,followSlope?support:null);
-        a.grounded=m.grounded&&beforeY<=0;
+        a.grounded=!swimming&&m.grounded&&beforeY<=0;
         const decay=Math.exp(-(a.grounded?LAUNCH_GROUND_DECAY:LAUNCH_AIR_DECAY)*DT);
         launch.x*=decay;
         launch.z*=decay;

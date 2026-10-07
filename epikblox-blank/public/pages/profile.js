@@ -2,11 +2,13 @@ import {dateText} from '/site.js';
 import {paintAvatar} from '/avatars.js';
 import {$,element,api,time} from '/pages/community.js';
 import {getSession} from '/site.js';
+import {renderProfileStats} from '/profile-stats.js?v=1';
 const playerId=location.pathname.match(/^\/users\/([1-9][0-9]*)\/?$/)?.[1];
 async function load(){
   try{
     if(!playerId)throw new Error('Choose a player from the Members page to view their profile.');
-    const {player,stats,recentTopics}=await api('/api/users/'+playerId);
+    const {player,stats,recentTopics,gameplayStats}=await api('/api/users/'+playerId);
+    renderProfileStats(document,gameplayStats);
     document.title=player.username+' – EpikBlox';
     $('player-name').textContent=player.username;
     $('player-number').textContent='Player #'+player.playerId;

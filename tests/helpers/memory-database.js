@@ -50,6 +50,8 @@ export function memoryDatabase(seed={}){
         },
         async findOne(query={},options={}){const row=rows(options).find(row=>matches(row,query));return row?project(row,options.projection):null;},
         async insertOne(document,options={}){db.failWrite?.(name,document);const row=clone(document);row._id??=new ObjectId();check(row,rows(options));rows(options).push(row);return {insertedId:clone(row._id)};},
+        async insertMany(documents,options={}){for(const document of documents)await collection.insertOne(document,options);return {insertedCount:documents.length};},
+        async bulkWrite(operations,options={}){for(const {updateOne} of operations)await collection.updateOne(updateOne.filter,updateOne.update,{...options,upsert:updateOne.upsert});return {modifiedCount:operations.length};},
         async updateOne(query,update,options={}){
           db.failWrite?.(name,update);let row=rows(options).find(row=>matches(row,query));const existed=Boolean(row);
           if(!row){if(!options.upsert)return {matchedCount:0};row=clone(query);row._id??=new ObjectId();for(const [key,value] of Object.entries(update.$setOnInsert||{}))set(row,key,value);}

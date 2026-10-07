@@ -46,6 +46,7 @@ test('fall into the lake, float, and swim out onto the shore',()=>{
     const a=physics.add('a',[24,25,24]);
     for(let i=0;i<240;i++)physics.step();
     assert.ok(Math.abs(a.body.translation().y-(map.terrain.waterLevel-3.2))<.1,JSON.stringify(a.body.translation()));
+    assert.equal(a.swimming,true);assert.equal(a.grounded,false,'deep water uses buoyancy instead of standing');
     physics.input(a,{j:true});for(let i=0;i<90;i++)physics.step();
     assert.ok(a.body.translation().y>1.6,'jump raises swimmer in the water');
     physics.input(a,{x:-1});
@@ -53,6 +54,7 @@ test('fall into the lake, float, and swim out onto the shore',()=>{
     const p=a.body.translation();
     assert.ok(p.x<-40,JSON.stringify(p));assert.ok(p.y>8,JSON.stringify(p));assert.ok(a.grounded);
     assert.ok(!physics.events.some(e=>e.name==='void'));
+    assert.equal(a.swimming,false,'shore returns to normal movement');
   }finally{physics.dispose();}
 });
 

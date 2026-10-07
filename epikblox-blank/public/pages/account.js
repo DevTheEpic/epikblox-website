@@ -2,6 +2,7 @@ import {requireUser,setNames,dateText} from '/site.js';
 import {paintAvatar} from '/avatars.js';
 import {setupEmailSettings} from '/account-email.js?v=1';
 import {setupAccountSecurity} from '/account-security.js?v=1';
+import {renderProfileStats} from '/profile-stats.js?v=1';
 
 try {
   const user = await requireUser();
@@ -16,6 +17,10 @@ try {
     paintAvatar(document.getElementById('avatar'),user.data?.bodyColors,user.username,user.data?.avatarMaterial,user.data?.equippedItems,user.data?.face);
     setupEmailSettings();
     setupAccountSecurity();
+    fetch('/api/account/stats',{cache:'no-store',signal:AbortSignal.timeout(15000)})
+      .then(async response=>{if(!response.ok)throw Error();return response.json();})
+      .then(({stats})=>renderProfileStats(document,stats))
+      .catch(()=>renderProfileStats(document,null));
   }
 } catch (error) {
   document.getElementById('status').textContent = error.message;

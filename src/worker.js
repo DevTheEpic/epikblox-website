@@ -15,6 +15,8 @@ import {handleAccountEmail,normalizeEmail,ensureEmailIndexes} from './account-em
 import {handleAccountSecurity,handlePasswordReset} from './account-security.js';
 import {consumeSecondFactor} from './totp.js';
 import {handleFriends} from './friends.js';
+import {handleAccountStats} from './player-stats.js';
+import {handleStatsEvents} from './game-stats.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations} from './create.js';
@@ -656,6 +658,7 @@ async function dispatch(request, env) {
       if(path==='/api/games/live')return handleGameActivity(request,env);
       if(path==='/api/games/ratings')return await handleRatingSummaries(request,env,useDatabase);
       if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
+      if(path==='/api/internal/game-stats')return await handleStatsEvents(request,env,useDatabase);
       // Appeals must remain reachable while the account or network is banned.
       if(/^\/appeals(?:\/|\/index.html)?$/.test(path)&&request.method==='GET')return appealsPage();
       if(path==='/api/appeals')return await handleAppeals(request,env,getSignedInUser,useDatabase);
@@ -689,6 +692,7 @@ async function dispatch(request, env) {
       }
       if(['/api/account/security','/api/account/security/setup','/api/account/security/enable','/api/account/security/disable'].includes(path))return await handleAccountSecurity(request,env,getSignedInUser,useDatabase,verifyPassword);
       if(path==='/api/friends')return await handleFriends(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/account/stats')return await handleAccountStats(request,env,getSignedInUser,useDatabase);
 
       if(path==='/api/catalog/creations'||/^\/api\/catalog\/creations\/[a-f0-9-]{36}(?:\/(?:image|model))?$/.test(path))return await handleCreations(request,env,useDatabase);
       if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(path))return await handleCatalog(request,env,getSignedInUser,useDatabase);

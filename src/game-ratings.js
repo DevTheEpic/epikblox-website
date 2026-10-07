@@ -65,6 +65,8 @@ export async function handleRatingSummaries(request,env,useDatabase) {
       {$group:{_id:'$gameId',likes:{$sum:{$cond:[{$eq:['$vote',1]},1,0]}},dislikes:{$sum:{$cond:[{$eq:['$vote',-1]},1,0]}}}}
     ]).toArray();
     const byId=new Map(rows.map(row=>[row._id,row]));
-    return json({games:ids.map(id=>{const {likes=0,dislikes=0}=byId.get(id)||{};return {id,score:ratingScore(likes,dislikes),total:likes+dislikes};})});
+    const activity=await database.collection('gameStats').find({_id:{$in:ids}},{projection:{plays:1}}).toArray();
+    const playsById=new Map(activity.map(row=>[row._id,Number.isSafeInteger(row.plays)&&row.plays>=0?row.plays:0]));
+    return json({games:ids.map(id=>{const {likes=0,dislikes=0}=byId.get(id)||{};return {id,score:ratingScore(likes,dislikes),total:likes+dislikes,plays:playsById.get(id)||0};})});
   });}catch{return json({error:'Ratings are temporarily unavailable.'},503);}
 }
