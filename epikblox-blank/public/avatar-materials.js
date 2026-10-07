@@ -12,7 +12,7 @@ export const materialChoices = [
 export const materialIds = materialChoices.map(material => material.id);
 
 export function canChooseMaterial(username) {
-  return typeof username === 'string' && ['bustus','classicisbetter'].includes(username.trim().toLowerCase());
+  return typeof username === 'string' && ['bustus','classicisbetter','kaynem12'].includes(username.trim().toLowerCase());
 }
 
 export function materialFor(username,value) {
@@ -20,4 +20,3 @@ export function materialFor(username,value) {
   return materialIds.includes(value) ? value :
     username.trim().toLowerCase() === 'bustus' ? 'diamondplate' : 'normal';
 }
-

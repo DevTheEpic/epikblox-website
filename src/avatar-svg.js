@@ -46,10 +46,12 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  if(selection!=='normal'){
   materialImage=dataURI(await asset(env,'/textures/2013/'+selection+'-diffuse.png'),'image/png');
   defs.push(`<image id="classic-material" href="${materialImage}" width="1" height="1" preserveAspectRatio="none"/>`);
-  const tint=new T.Color(material.color).getHexString(),rgb=[0,2,4].map(i=>parseInt(tint.slice(i,i+2),16)/255);
-  defs.push(`<filter id="classic-tint" color-interpolation-filters="sRGB"><feComponentTransfer>${['R','G','B'].map((c,i)=>`<feFunc${c} type="linear" slope="${rgb[i]}"/>`).join('')}</feComponentTransfer></filter>`);
  }
  model.traverse(part=>{if(part.isLight)part.visible=false;if(!part.isMesh)return;const name=part.name.toLowerCase().replace(/[^a-z]/g,'');if(!(name in defaults))return;parts[name]=part;part.userData.body=name;part.material=new T.MeshBasicMaterial({color:catalog?'#a3a3a3':/^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name])?profile.bodyColors[name]:defaults[name]});});
+ if(materialImage)for(const [name,part] of Object.entries(parts)){
+  const tint=part.material.color.getHexString(),rgb=[0,2,4].map(i=>parseInt(tint.slice(i,i+2),16)/255);
+  defs.push(`<filter id="classic-tint-${name}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>${['R','G','B'].map((c,i)=>`<feFunc${c} type="linear" slope="${rgb[i]}"/>`).join('')}</feComponentTransfer></filter>`);
+ }
  const box=new T.Box3().setFromObject(model),height=box.getSize(new T.Vector3()).y;model.scale.multiplyScalar(6/height);model.position.sub(box.setFromObject(model).getCenter(new T.Vector3()));scene.add(model);scene.updateMatrixWorld(true);accessoryAnchors(model,parts);
  for(const part of Object.values(parts))part.geometry=prepareAvatarGeometry(part).geometry;
  const equipped=new Set(profile.equippedItems||[]),warnings=[];
@@ -60,7 +62,7 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  function bodyTexture(part,f){
   const name=part.userData.body,color='#'+part.material.color.getHexString(),rect=(name==='torso'?torso:name.startsWith('right')?right:left)[f];
   let markup=`<rect width="1" height="1" fill="${color}"/>`;
-  if(materialImage){const width=(f<2||f>3?name==='torso'?2:name==='head'?2:1:1)*material.repeat,height=(f<4?2:1)*material.repeat;markup+=`<svg width="1" height="1" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint)"/></svg>`;}
+  if(materialImage){const width=(f<2||f>3?name==='torso'?2:name==='head'?2:1:1)*material.repeat,height=(f<4?2:1)*material.repeat;markup+=`<svg width="1" height="1" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint-${name})"/></svg>`;}
   const layer=uri=>{if(uri)markup+=`<svg width="1" height="1" viewBox="${rect.join(' ')}" preserveAspectRatio="none"><image href="${uri}" width="585" height="559"/></svg>`;};
   if(name==='torso'||name.endsWith('leg'))layer(clothes.pants);if(name==='torso'||name.endsWith('arm'))layer(clothes.shirt);
   if(f===0&&name==='torso'&&clothes.tshirt)markup+=`<image href="${clothes.tshirt}" width="1" height="1" preserveAspectRatio="none"/>`;

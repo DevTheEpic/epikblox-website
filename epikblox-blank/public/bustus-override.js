@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {withAvatarDetails} from './avatar-surfaces.js?v=3';
-import {materialChoices,materialFor} from './avatar-materials.js?v=1';
+import {materialChoices,materialFor} from './avatar-materials.js?v=2';
 
 export const BUSTUS_DIAMOND = true;
 
@@ -71,12 +71,15 @@ async function loadMaterial(id) {
   const task = (async () => {
     const choice=materialChoices.find(item=>item.id===id);
     if(!choice)throw Error('Unknown avatar material');
-    const material=new T.MeshPhongMaterial({color:choice.color||'#ffffff',specular:new T.Color().setScalar(choice.specular),shininess:choice.shininess});
+    const material=new T.MeshPhongMaterial({color:'#ffffff',specular:new T.Color().setScalar(choice.specular),shininess:choice.shininess});
     async function texture(file,color=false){
       const response=await fetchFile('/textures/2013/'+file+'.png');
       const bitmap=await createImageBitmap(await response.blob());
       const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
-      canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
+      const context=canvas.getContext('2d');
+      // Keep the original surface detail without shifting the chosen body color.
+      if(color)context.filter='grayscale(1)';
+      context.drawImage(bitmap,0,0);context.filter='none';bitmap.close();
       const map=new T.CanvasTexture(canvas);if(color)map.colorSpace=T.SRGBColorSpace;
       return repeatTexture(map,choice.repeat);
     }
@@ -139,7 +142,7 @@ export async function createBustusOverride() {
       for (const mesh of bodies) {
         const geometry = tiledGeometry(mesh);
         const bodyMaterial=withAvatarDetails(mesh,material);
-        if(id==='normal')bodyMaterial.color.copy(mesh.material.color);
+        bodyMaterial.color.copy(mesh.material.color);
         state.bodies.push([mesh,mesh.geometry,mesh.material,geometry,bodyMaterial]);
         mesh.geometry = geometry;
         mesh.material = bodyMaterial;
@@ -157,4 +160,3 @@ export async function createBustusOverride() {
 
   return {apply,restore};
 }
-

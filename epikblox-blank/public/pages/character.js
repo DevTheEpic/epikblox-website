@@ -1,5 +1,5 @@
 import {createAvatarPreview,LOCK_ICON} from '/avatar-preview.js';
-import {materialChoices,canChooseMaterial,materialFor} from '/avatar-materials.js?v=1';
+import {materialChoices,canChooseMaterial,materialFor} from '/avatar-materials.js?v=2';
 import {requireUser} from '/site.js';
 import {palette,defaults,queueCatalogPreview} from '/avatars.js';
 import {isFaceId} from '/faces.js';

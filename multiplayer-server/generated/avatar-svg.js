@@ -430,7 +430,7 @@ var materialChoices = [
 ];
 var materialIds = materialChoices.map((material) => material.id);
 function canChooseMaterial(username) {
-  return typeof username === "string" && ["bustus", "classicisbetter"].includes(username.trim().toLowerCase());
+  return typeof username === "string" && ["bustus", "classicisbetter", "kaynem12"].includes(username.trim().toLowerCase());
 }
 function materialFor(username, value) {
   if (!canChooseMaterial(username)) return "normal";
@@ -514,8 +514,6 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   if (selection !== "normal") {
     materialImage = dataURI(await asset(env, "/textures/2013/" + selection + "-diffuse.png"), "image/png");
     defs.push(`<image id="classic-material" href="${materialImage}" width="1" height="1" preserveAspectRatio="none"/>`);
-    const tint = new T4.Color(material.color).getHexString(), rgb = [0, 2, 4].map((i) => parseInt(tint.slice(i, i + 2), 16) / 255);
-    defs.push(`<filter id="classic-tint" color-interpolation-filters="sRGB"><feComponentTransfer>${["R", "G", "B"].map((c, i) => `<feFunc${c} type="linear" slope="${rgb[i]}"/>`).join("")}</feComponentTransfer></filter>`);
   }
   model.traverse((part) => {
     if (part.isLight) part.visible = false;
@@ -526,6 +524,10 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     part.userData.body = name;
     part.material = new T4.MeshBasicMaterial({ color: catalog ? "#a3a3a3" : /^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name]) ? profile.bodyColors[name] : defaults[name] });
   });
+  if (materialImage) for (const [name, part] of Object.entries(parts)) {
+    const tint = part.material.color.getHexString(), rgb = [0, 2, 4].map((i) => parseInt(tint.slice(i, i + 2), 16) / 255);
+    defs.push(`<filter id="classic-tint-${name}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>${["R", "G", "B"].map((c, i) => `<feFunc${c} type="linear" slope="${rgb[i]}"/>`).join("")}</feComponentTransfer></filter>`);
+  }
   const box = new T4.Box3().setFromObject(model), height = box.getSize(new T4.Vector3()).y;
   model.scale.multiplyScalar(6 / height);
   model.position.sub(box.setFromObject(model).getCenter(new T4.Vector3()));
@@ -563,7 +565,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     let markup = `<rect width="1" height="1" fill="${color}"/>`;
     if (materialImage) {
       const width2 = (f < 2 || f > 3 ? name === "torso" ? 2 : name === "head" ? 2 : 1 : 1) * material.repeat, height2 = (f < 4 ? 2 : 1) * material.repeat;
-      markup += `<svg width="1" height="1" viewBox="0 0 ${width2} ${height2}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint)"/></svg>`;
+      markup += `<svg width="1" height="1" viewBox="0 0 ${width2} ${height2}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint-${name})"/></svg>`;
     }
     const layer = (uri) => {
       if (uri) markup += `<svg width="1" height="1" viewBox="${rect2.join(" ")}" preserveAspectRatio="none"><image href="${uri}" width="585" height="559"/></svg>`;

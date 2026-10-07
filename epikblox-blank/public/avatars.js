@@ -1,4 +1,4 @@
-import {materialFor} from '/avatar-materials.js?v=1';
+import {materialFor} from '/avatar-materials.js?v=2';
 export const palette = {
   Yellow:'#f5cd30',
   Red:'#c4281c',
