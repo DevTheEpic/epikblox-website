@@ -6,8 +6,11 @@ export function cubeFromCross(image,{classic=false}={}){
  const size=Math.round(image.width/4),middle=classic?Math.floor((image.height-size)/2):size;
  if(!classic&&image.height!==size*3)throw Error('Night sky must use a four by three cube cross.');
  const rows=[[0,middle],[middle,size],[middle+size,image.height-middle-size]];
- const tiles=CROSS_FACES.map(([column,row])=>{const tile=document.createElement('canvas');tile.width=tile.height=size;const [y,h]=rows[row];tile.getContext('2d').drawImage(image,column*size,y,size,h,0,0,size,size);return tile;});
- const cube=new T.CubeTexture(tiles);cube.colorSpace=T.SRGBColorSpace;cube.needsUpdate=true;return cube;
+ // The original day atlas is 1023 × 766 rather than a perfect grid. Rounding
+ // each boundary separately, with a one-pixel inset, keeps its transparent
+ // padding out of the cube's corner samples.
+ const tiles=CROSS_FACES.map(([column,row])=>{const tile=document.createElement('canvas');tile.width=tile.height=size;const [y,h]=rows[row],x=Math.round(column*image.width/4),end=Math.round((column+1)*image.width/4),inset=classic?1:0;tile.getContext('2d').drawImage(image,x+inset,y+inset,end-x-inset*2,h-inset*2,0,0,size,size);return tile;});
+ const cube=new T.CubeTexture(tiles);cube.colorSpace=T.SRGBColorSpace;cube.generateMipmaps=false;cube.minFilter=cube.magFilter=T.LinearFilter;cube.needsUpdate=true;return cube;
 }
 export async function createDayNightSky(scene,day,daylight=1){
  const image=await new T.ImageLoader().loadAsync('/textures/sky/night-cross.png?v=2'),night=cubeFromCross(image);

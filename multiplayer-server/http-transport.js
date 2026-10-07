@@ -25,8 +25,8 @@ export function createHTTPTransport({origin,verifyJoin,connect,capacity=()=>true
   if(request.method!=='POST'||request.headers.origin!==origin||request.headers['content-type']?.split(';')[0]!=='application/json'){reply({error:'Forbidden'},403);return;}
   let data;try{let text='';for await(const chunk of request){text+=chunk;if(Buffer.byteLength(text)>32768)throw Error();}data=JSON.parse(text);}catch{reply({error:'Invalid request'},400);return;}
   if(data?.join){
-   if(sessions.size>=64||!capacity()){reply({error:'Server full'},503);return;}
-   try{if(data.join.type!=='join')throw Error();verifyJoin(data.join);}catch{reply({error:'Invalid login ticket'},403);return;}
+   let identity;try{if(data.join.type!=='join')throw Error();identity=verifyJoin(data.join);}catch{reply({error:'Invalid login ticket'},403);return;}
+   if([...sessions.values()].filter(s=>s.readyState===1).length>=128||!capacity(identity)){reply({error:'Server full'},503);return;}
    const id=randomBytes(32).toString('base64url'),socket=new Socket();sessions.set(id,socket);connect(socket);socket.emit('message',Buffer.from(JSON.stringify(data.join)),false);
    reply({id,...collect(socket)});return;
   }
@@ -40,5 +40,5 @@ export function createHTTPTransport({origin,verifyJoin,connect,capacity=()=>true
   socket.cached=collect(socket);reply(socket.cached);
  }
  const timer=setInterval(()=>{for(const [id,socket] of sessions)if(now()-socket.last>45000){socket.close(1001,'Connection expired');sessions.delete(id);}},5000);timer.unref();
- return {handle,get size(){return sessions.size;},dispose(){clearInterval(timer);for(const socket of sessions.values())socket.close(1012,'Server restarting');sessions.clear();}};
+ return {handle,get size(){return [...sessions.values()].filter(s=>s.readyState===1).length;},dispose(){clearInterval(timer);for(const socket of sessions.values())socket.close(1012,'Server restarting');sessions.clear();}};
 }

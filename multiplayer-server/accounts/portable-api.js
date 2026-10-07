@@ -54,7 +54,7 @@ export async function handlePortableRequest(request,dispatch) {
     const cookie=response.headers.get('Set-Cookie');
     const issued=cookie?.match(/(?:^|,\s*)__Host-epikblox_session=([A-Za-z0-9_-]*)/);
     const responseHeaders={};
-    for(const name of ['Content-Type','Location','Allow']){
+    for(const name of ['Content-Type','Location','Allow','Retry-After']){
       const value=response.headers.get(name);if(value)responseHeaders[name]=value;
     }
     return reply({status:response.status,headers:responseHeaders,body:await response.text(),

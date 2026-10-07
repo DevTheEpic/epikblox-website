@@ -1,5 +1,6 @@
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
+import {surfaceHeightGLSL} from './surface-shader.js';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
 
@@ -14,8 +15,9 @@ const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('rig
 
 async function loadTextures() {
   const loader = new T.TextureLoader();
-  const [image,face,logo,frown] = await Promise.all([
-    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=4'),
+  const [image,relief,face,logo,frown] = await Promise.all([
+    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=5'),
+    new T.ImageLoader().loadAsync('/img/Surfaces-Relief.png?v=1'),
     loader.loadAsync('/src/Face.webp'),
     loader.loadAsync('/src/Logo.png'),
     loader.loadAsync('/src/Frown.webp')
@@ -25,10 +27,10 @@ async function loadTextures() {
   }
   frown.colorSpace = face.colorSpace = logo.colorSpace = T.SRGBColorSpace;
   face.anisotropy = logo.anisotropy = 4;
-  const tiles = [0,4].map(row => {
+  const tiles = source=>[0,4].map(row => {
     const side = image.width / 2, canvas = document.createElement('canvas');
     canvas.width = canvas.height = side;
-    canvas.getContext('2d').drawImage(image,0,row*side,side,side,0,0,side,side);
+    canvas.getContext('2d').drawImage(source,0,row*side,side,side,0,0,side,side);
     const texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.NoColorSpace;
     texture.wrapS = texture.wrapT = T.RepeatWrapping;
@@ -37,7 +39,8 @@ async function loadTextures() {
     texture.anisotropy = 4;
     return texture;
   });
-  return {stud:tiles[0],inlet:tiles[1],face,logo,frown};
+  const ink=tiles(image),height=tiles(relief);
+  return {stud:ink[0],inlet:ink[1],studRelief:height[0],inletRelief:height[1],face,logo,frown};
 }
 
 // Rest-pose coordinates belong to the body's own vertices, so skinning also
@@ -75,6 +78,7 @@ function decorate(material,layout) {
     original.call(this,shader,renderer);
     Object.assign(shader.uniforms,{
       epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
+      epikStudRelief:{value:textures.studRelief},epikInletRelief:{value:textures.inletRelief},
       epikFace:{value:layout.face||textures.face},epikLogo:{value:textures.logo},
       epikShirt:{value:layout.shirt||textures.logo},epikShirtOn:{value:layout.shirt?1:0},
       epikTop:{value:layout.top||textures.logo},epikTopOn:{value:layout.top?1:0},
@@ -92,8 +96,10 @@ varying vec3 vEpikBodyNormal;
 `+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vEpikBodyPosition = epikBodyPosition;
 vEpikBodyNormal = epikBodyNormal;`);
-    shader.fragmentShader = `uniform sampler2D epikStud;
+    shader.fragmentShader = surfaceHeightGLSL+`uniform sampler2D epikStud;
 uniform sampler2D epikInlet;
+uniform sampler2D epikStudRelief;
+uniform sampler2D epikInletRelief;
 uniform sampler2D epikFace;
 uniform sampler2D epikLogo;
 uniform sampler2D epikShirt;
@@ -129,9 +135,9 @@ vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
 }
 vec3 epikSurfaceRelief(vec2 uv, bool top, vec3 n, vec3 surfacePosition) {
   vec2 dx=dFdx(uv), dy=dFdy(uv);
-  float height=top?texture2D(epikStud,uv).r:texture2D(epikInlet,uv).r;
-  float hx=(top?texture2D(epikStud,uv+dx).r:texture2D(epikInlet,uv+dx).r)-height;
-  float hy=(top?texture2D(epikStud,uv+dy).r:texture2D(epikInlet,uv+dy).r)-height;
+  float height=top?epikSurfaceHeight(epikStudRelief,uv):epikSurfaceHeight(epikInletRelief,uv);
+  float hx=(top?epikSurfaceHeight(epikStudRelief,uv+dx):epikSurfaceHeight(epikInletRelief,uv+dx))-height;
+  float hy=(top?epikSurfaceHeight(epikStudRelief,uv+dy):epikSurfaceHeight(epikInletRelief,uv+dy))-height;
   vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition),r1=cross(sy,n),r2=cross(n,sx);
   float det=dot(sx,r1);
   return normalize(abs(det)*n-sign(det)*.12*(hx*r1+hy*r2));
@@ -154,8 +160,7 @@ if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
   if (isHead) suv = (suv - 0.5) / 0.55 + 0.5;
   if (epikBodyKind == 2.0) suv.x *= 2.0;
   if (drawSurface) {
-    float height=en.y > 0.0 ? texture2D(epikStud,suv).r : texture2D(epikInlet,suv).r;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0),smoothstep(.69,.75,height)*.22);
+    diffuseColor.rgb=en.y > 0.0 ? epikSurfaceInk(diffuseColor.rgb,epikStud,suv) : epikSurfaceInk(diffuseColor.rgb,epikInlet,suv);
   }
 }
 if (epikBottomOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 4.0)) {
@@ -176,7 +181,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-6';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-7';
   material.needsUpdate = true;
   return material;
 }

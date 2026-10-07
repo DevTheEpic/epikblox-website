@@ -8,6 +8,7 @@ import {TRUSTED_NETWORK_KEY,networkKey,findNetworkBan,networkBlockedResponse} fr
 import {handleCommunityGames} from './community-games.js';
 import {handleBotCleanup} from './bot-cleanup.js';
 import {validAlphaKey} from './alpha-key.js';
+import {consumeLoginAttempt,throttledLogin} from './login-throttle.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations} from './create.js';
@@ -217,6 +218,7 @@ async function useDatabase(env,callback){
 
 async function ensureIndexes(database) {
   await Promise.all([
+    database.collection('loginAttempts').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_login_attempts'}),
     database.collection('networkBans').createIndex({key:1,expiresAt:1},{name:'network_ban_lookup'}),
     database.collection('networkBans').createIndex({sourceId:1},{name:'network_ban_source'}),
     database.collection("users").createIndex(
@@ -267,7 +269,7 @@ async function handleSignup(request, env) {
   const password = String(form.get("password") ?? "");
   const alphaKey = String(form.get("alphaKey") ?? "");
 
-  if (!await validAlphaKey(alphaKey)) {
+  if (!await validAlphaKey(alphaKey,env)) {
     return redirect("/signup?error=wrong_key");
   }
 
@@ -334,12 +336,15 @@ async function handleLogin(request, env) {
 
   const password = String(form.get("password") ?? "");
 
-  if (!username || !password) {
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(username) || !password || password.length>128) {
     return redirect("/login?error=invalid_login");
   }
 
   return useDatabase(env, async database => {
     await ensureIndexes(database);
+
+    const attempt=await consumeLoginAttempt(database,request,env,username);
+    if(!attempt.allowed)return throttledLogin(attempt.retryAfter);
 
     let user = await database.collection("users").findOne({
       usernameKey: username.toLowerCase()

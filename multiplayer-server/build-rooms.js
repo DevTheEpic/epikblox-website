@@ -19,12 +19,14 @@ export function createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom,
     if(!response.ok)throw Error('Build server unavailable');
     const result=await response.json();if(!Array.isArray(result.games))throw Error('Invalid Build room data');return result.games;
   }
-  function apply(room,state){
-    if(state.world&&state.revision!==room.buildRevision){
+  function apply(room,state,queried){
+    if(state.world&&state.revision>room.buildRevision){
       replaceRoom(room,state);
       room.broadcast({type:'build',world:room.buildWorld,revision:room.buildRevision,name:room.buildName});
     }
-    for(const player of [...room.players.values()])if(!state.allowed?.includes(player.playerId))removePlayer(player);
+    // allowed only describes the sessions in this request, never players who
+    // joined (or reconnected) while the request was awaiting the site.
+    for(const {player,socket} of queried)if(room.players.get(player.id)===player&&player.socket===socket&&!state.allowed?.includes(player.playerId))removePlayer(player);
   }
   return {
     async join(identity){
@@ -33,7 +35,7 @@ export function createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom,
       if(state?.id!==id||!state.allowed?.includes(identity.playerId)||!state.world)throw Error('Editing access removed');
       let room=rooms.get(identity.gameId);
       if(!room){const map=expandTerrainMap(buildWorldToMap(state.world,{name:state.name,gameId:identity.gameId}));map.tools=[];room=createRoom(identity.gameId,map);room.build=true;room.buildWorld=state.world;room.buildRevision=state.revision;room.buildName=state.name;room.lastUsed=Date.now();}
-      else if(state.revision!==room.buildRevision){replaceRoom(room,state);room.broadcast({type:'build',world:room.buildWorld,revision:room.buildRevision,name:room.buildName});}
+      else if(state.revision>room.buildRevision){replaceRoom(room,state);room.broadcast({type:'build',world:room.buildWorld,revision:room.buildRevision,name:room.buildName});}
       return room;
     },
     async refresh(){
@@ -43,8 +45,9 @@ export function createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom,
         for(let start=0;start<active.length;start+=8){
           const batch=active.slice(start,start+8);
           try{
-            const states=await lookup(batch.map(r=>({id:r.id.slice(6),revision:r.buildRevision,players:[...new Set([...r.players.values()].map(p=>p.playerId))]})));
-            for(const room of batch){const state=states.find(s=>s.id===room.id.slice(6));if(state)apply(room,state);}
+            const queried=new Map(batch.map(r=>[r,[...r.players.values()].map(player=>({player,socket:player.socket}))]));
+            const states=await lookup(batch.map(r=>({id:r.id.slice(6),revision:r.buildRevision,players:[...new Set(queried.get(r).map(({player})=>player.playerId))]})));
+            for(const room of batch){const state=states.find(s=>s.id===room.id.slice(6));if(state)apply(room,state,queried.get(room));}
           }catch{ /* Keep the last valid world during a brief site outage. */ }
         }
       }finally{refreshing=false;}

@@ -4,6 +4,7 @@ import {expandTerrainMap} from '../epikblox-blank/public/procedural-terrain.js';
 import {createBuildRoomSync,replaceBuildPhysics} from './build-rooms.js';
 import {createTicketVerifier} from './join-tickets.js';
 import {createHTTPTransport} from './http-transport.js';
+import {createConnectionAdmission} from './connection-admission.js';
 import {createSocketSender} from './world-delivery.js';
 import {createPlayerActivity} from './player-activity.js';
 import {createModerationGate} from './moderation-gate.js';
@@ -34,6 +35,7 @@ if(!secret||secret.length<32) {
 }
 
 const players=new Map();
+const admission=createConnectionAdmission({players});
 const connectionClosures={};
 const usedTickets=new Map();
 const cooldownScales=new Map();
@@ -128,7 +130,7 @@ const adminCommand=createAdminCommands({
 });
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
-const httpTransport=createHTTPTransport({origin,verifyJoin:data=>verify(data.token,false,false),connect:socket=>wss.emit('connection',socket,false),capacity:()=>wss.clients.size+httpTransport.size<64});
+const httpTransport=createHTTPTransport({origin,verifyJoin:data=>verify(data.token,false,false),connect:socket=>wss.emit('connection',socket,false),capacity:identity=>admission.capacity(identity?.id)});
 const avatarImages=createAvatarImages({origin});
 const server=http.createServer(async(request,response)=>{
   if(request.url?.startsWith('/avatar-image?'))return avatarImages(request,response);
@@ -192,15 +194,21 @@ const wss=new WebSocketServer({
 });
 
 server.on('upgrade',(request,socket,head)=>{
-  const portable=request.headers['sec-websocket-protocol']?.split(',').map(value=>value.trim()).includes('epikblox-portable-v1');
+  const protocols=request.headers['sec-websocket-protocol']?.split(',').map(value=>value.trim())||[];
+  const portable=protocols.includes('epikblox-portable-v1');
+  const ticket=protocols.find(value=>value.startsWith('epikblox-ticket.'))?.slice(16);
+  let identity;
+  if(ticket){try{identity=verify(ticket,portable,false);}catch{socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}}
+  const source=request.socket.remoteAddress||'unknown';
   if((request.headers.origin!==origin&&!portable)||
      request.url!=='/'||
-     wss.clients.size+httpTransport.size>=64) {
+     !admission.canAccept(source,identity?.id)) {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     return;
   }
 
   wss.handleUpgrade(request,socket,head,connection=>{
+    if(!admission.track(connection,source,identity?.id)){connection.close(1013,'Server busy');return;}
     wss.emit('connection',connection,portable);
   });
 });
@@ -209,9 +217,9 @@ wss.on('connection',(socket,requirePortable)=>{
   let player=null,room=null,physics=null,combat=null,broadcast=null,count=0,period=Date.now(),authenticating=false;
   socket.alive=true;
 
-  const timeout=setTimeout(()=>{
+  let timeout=setTimeout(()=>{
     socket.close(1008,'Authentication required');
-  },45000);
+  },15000);
 
   socket.on('pong',()=>{
     socket.alive=true;
@@ -245,73 +253,76 @@ wss.on('connection',(socket,requirePortable)=>{
         }
 
         const identity=verify(data.token,requirePortable);
+        if(!admission.reserve(socket,identity.id)){socket.close(1013,'Server full');return;}
+        clearTimeout(timeout);timeout=setTimeout(()=>socket.close(1013,'Joining timed out'),45000);
         authenticating=true;
-        let rejected;
-        try{rejected=await moderation.join(identity);}catch{socket.close(1013,'Account status unavailable');return;}
-        if(socket.readyState!==WebSocket.OPEN)return;
-        if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
+        try{
+          let rejected;
+          try{rejected=await moderation.join(identity);}catch{socket.close(1013,'Account status unavailable');return;}
+          if(socket.readyState!==WebSocket.OPEN)return;
+          if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
 
-        try{room=await getRoom(identity.gameId,identity);}catch(error){socket.close(error.message==='Editing access removed'?4004:1013,error.message==='Editing access removed'?'Editing access removed':'Game unavailable or updated. Refresh and retry.');return;}
-        if(socket.readyState!==WebSocket.OPEN)return;
-        ({physics,combat,broadcast}=room);
-        if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
-        let previous=players.get(identity.id);
-        if(previous&&previous.room!==room) {
-          frameSync.detach(previous,previous.socket);
-          previous.socket.close(4001,'Account opened in another game');
-          previous.room.broadcast({type:'leave',id:previous.id});
-          previous.room.players.delete(previous.id);previous.room.physics.remove(previous.id);
-          players.delete(previous.id);previous=null;
-        }
+          try{room=await getRoom(identity.gameId,identity);}catch(error){socket.close(error.message==='Editing access removed'?4004:1013,error.message==='Editing access removed'?'Editing access removed':'Game unavailable or updated. Refresh and retry.');return;}
+          if(socket.readyState!==WebSocket.OPEN)return;
+          ({physics,combat,broadcast}=room);
+          if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
+          let previous=players.get(identity.id);
+          if(previous&&previous.room!==room) {
+            frameSync.detach(previous,previous.socket);
+            previous.socket.close(4001,'Account opened in another game');
+            previous.room.broadcast({type:'leave',id:previous.id});
+            previous.room.players.delete(previous.id);previous.room.physics.remove(previous.id);
+            players.delete(previous.id);previous=null;
+          }
 
-        if(!previous&&room.players.size>=24) {
-          socket.close(1013,'Server full');
-          return;
-        }
+          if(!previous&&room.players.size>=24) {
+            socket.close(1013,'Server full');
+            return;
+          }
 
-        if(previous) {
-          frameSync.detach(previous,previous.socket);
-          if(previous.socket!==socket&&previous.socket.readyState===WebSocket.OPEN)previous.socket.close(4001,'Account opened in another game');
-          player=previous;
-          Object.assign(player,identity);
-          player.socket=socket;
-          player.queue=[];player.held={x:0,z:0,j:false};
-          player.lastReceived=0;player.actor.ack=0;player.actor.ackPosition=null;
-          player.lastInput=now;player.disconnectedUntil=0;
-        } else {
-          player={
-            ...identity,room,socket,actor:physics.add(identity.id),queue:[],
-            held:{x:0,z:0,j:false},lastReceived:0,lastInput:now,disconnectedUntil:0
-          };
-          combat.add(player);
-        }
+          if(previous) {
+            frameSync.detach(previous,previous.socket);
+            if(previous.socket!==socket&&previous.socket.readyState===WebSocket.OPEN)previous.socket.close(4001,'Account opened in another game');
+            player=previous;
+            Object.assign(player,identity);
+            player.socket=socket;
+            player.queue=[];player.held={x:0,z:0,j:false};
+            player.lastReceived=0;player.actor.ack=0;player.actor.ackPosition=null;
+            player.lastInput=now;player.disconnectedUntil=0;
+          } else {
+            player={
+              ...identity,room,socket,actor:physics.add(identity.id),queue:[],
+              held:{x:0,z:0,j:false},lastReceived:0,lastInput:now,disconnectedUntil:0
+            };
+            combat.add(player);
+          }
 
-        player.moderationChecked=Date.now();player.accountPaused=false;player.actor.proxy=false;
-        frameSync.register(player);
-        if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
-        players.set(player.id,player);
-        room.players.set(player.id,player);
-        activity.publish();
-        clearTimeout(timeout);
+          player.moderationChecked=Date.now();player.accountPaused=false;player.actor.proxy=false;
+          frameSync.register(player);
+          if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
+          players.set(player.id,player);
+          room.players.set(player.id,player);
+          activity.publish();
+          clearTimeout(timeout);
 
-        send(socket,{
-          type:'welcome',
-          gameId:room.id,
-          version:data.version,
-          id:player.id,
-          admin:isAdminName(player.name),
-          sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),
-          profileVersion:PROFILE_VERSION,
-          world:combat.snapshot(),
-          ...(room.build?{build:{world:room.buildWorld,revision:room.buildRevision,name:room.buildName}}:{}),
-          players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
-        });
+          send(socket,{
+            type:'welcome',
+            gameId:room.id,
+            version:data.version,
+            id:player.id,
+            admin:isAdminName(player.name),
+            sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),
+            profileVersion:PROFILE_VERSION,
+            world:combat.snapshot(),
+            ...(room.build?{build:{world:room.buildWorld,revision:room.buildRevision,name:room.buildName}}:{}),
+            players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
+          });
 
-        broadcast({
-          type:'join',
-          player:publicPlayer(player)
-        },player);
-
+          broadcast({
+            type:'join',
+            player:publicPlayer(player)
+          },player);
+        }finally{admission.release(socket);}
         return;
       }
 

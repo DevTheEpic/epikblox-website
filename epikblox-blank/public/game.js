@@ -31,15 +31,16 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
-import {addMap} from './map.js?v=17';
+import {addMap} from './map.js?v=18';
+import {bindGameLifecycle} from './game-lifecycle.js';
 import {addClassicTerrain} from './terrain-view.js';
 import {expandTerrainMap} from './procedural-terrain.js';
 import {cubeFromCross,createDayNightSky} from './day-night-sky.js';
 import {createSwimmingMotion} from './swimming-motion.js';
-import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=7';
+import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=8';
 import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
-import {createBustusOverride} from './bustus-override.js?v=5';
+import {createBustusOverride} from './bustus-override.js?v=6';
 import {createAdminPanel} from './admin-panel.js?v=3';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
@@ -780,7 +781,7 @@ export async function startGame(options={}) {
       let connection;
       const direct=!useHTTP;
       if(direct){
-        try{connection=new WebSocket(url);}catch(error){useHTTP=true;throw error;}
+        try{connection=new WebSocket(url,['epikblox-v1','epikblox-ticket.'+ticket.token]);}catch(error){useHTTP=true;throw error;}
       }else{
         connection=createGameConnection(url,{httpOnly:true,onFallback:()=>loading?.stage('Connecting through HTTPS...')});
       }
@@ -951,7 +952,7 @@ export async function startGame(options={}) {
     }
   }
 
-  addEventListener('pagehide',disconnect);
+  const removePageLifecycle=bindGameLifecycle({disconnect});
   document.getElementById('leave')
     ?.addEventListener('click',disconnect);
 
@@ -1275,6 +1276,6 @@ export async function startGame(options={}) {
       if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);history.clear();pending=[];
-    },dispose(){disconnect();renderer.setAnimationLoop(null);terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+    },dispose(){removePageLifecycle();disconnect();renderer.setAnimationLoop(null);terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

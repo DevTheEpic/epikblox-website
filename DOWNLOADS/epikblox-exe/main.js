@@ -3,7 +3,19 @@ const path = require('path');
 const fs = require('fs');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf-8'));
-const SITE_URL = config.url;
+function safeWebURL(value) {
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) return null;
+    return url.href;
+  } catch (_) { return null; }
+}
+const SITE_URL = safeWebURL(config.url);
+if (!SITE_URL || new URL(SITE_URL).protocol !== 'https:') throw new Error('config.json must contain an HTTPS website URL.');
+function openExternal(value) {
+  const url = safeWebURL(value);
+  if (url) shell.openExternal(url).catch(() => {});
+}
 
 if (!SITE_URL || SITE_URL.includes('REPLACE-WITH-YOUR-EPIKBLOX-DOMAIN')) {
   console.error(
@@ -41,7 +53,7 @@ function createWindow() {
 
   win.loadURL(SITE_URL);
 
-  win.webContents.on('will-navigate', (event, targetUrl) => {
+  const navigate = (event, targetUrl) => {
     let targetOrigin;
     try {
       targetOrigin = new URL(targetUrl).origin;
@@ -51,12 +63,14 @@ function createWindow() {
     }
     if (targetOrigin !== allowedOrigin) {
       event.preventDefault();
-      shell.openExternal(targetUrl);
+      openExternal(targetUrl);
     }
-  });
+  };
+  win.webContents.on('will-navigate', navigate);
+  win.webContents.on('will-redirect', navigate);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openExternal(url);
     return { action: 'deny' };
   });
 }

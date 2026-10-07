@@ -5,7 +5,8 @@ import { handlePageRequest } from "./not-found.js";
 import { handlePortableRequest } from "./portable-api.js";
 import { handlePortableBridge } from "./portable-bridge.js";
 
-const ALPHA_KEY = "EpikBloxOnTop2026";
+import {validAlphaKey} from '../../src/alpha-key.js';
+import {consumeLoginAttempt,throttledLogin} from '../../src/login-throttle.js';
 const SESSION_COOKIE = "__Host-epikblox_session";
 const SESSION_LENGTH_SECONDS = 60 * 60 * 24 * 7;
 const PASSWORD_ITERATIONS = 100000;
@@ -186,6 +187,7 @@ async function useDatabase(env, callback) {
 
 async function ensureIndexes(database) {
   await Promise.all([
+    database.collection('loginAttempts').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_login_attempts'}),
     database.collection("users").createIndex(
       { usernameKey: 1 },
       {
@@ -231,7 +233,7 @@ async function handleSignup(request, env) {
   const password = String(form.get("password") ?? "");
   const alphaKey = String(form.get("alphaKey") ?? "");
 
-  if (alphaKey !== ALPHA_KEY) {
+  if (!await validAlphaKey(alphaKey,env)) {
     return redirect("/signup?error=wrong_key");
   }
 
@@ -297,12 +299,15 @@ async function handleLogin(request, env) {
 
   const password = String(form.get("password") ?? "");
 
-  if (!username || !password) {
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(username) || !password || password.length>128) {
     return redirect("/login?error=invalid_login");
   }
 
   return useDatabase(env, async database => {
     await ensureIndexes(database);
+
+    const attempt=await consumeLoginAttempt(database,request,env,username);
+    if(!attempt.allowed)return throttledLogin(attempt.retryAfter);
 
     const user = await database.collection("users").findOne({
       usernameKey: username.toLowerCase()

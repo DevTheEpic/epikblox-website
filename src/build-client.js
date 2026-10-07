@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {applySurfaceMaterial} from '../epikblox-blank/public/surface-shader.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {startGame} from '../epikblox-blank/public/game.js';
 import {cleanBuildWorld,buildWorldToMap,MAX_PARTS,snap} from './build-model.js';
@@ -23,10 +24,10 @@ export async function startBuild(game,user,api) {
   const play=name=>{if(!sounds[name]||listener.context.state!=='running')return;const source=listener.context.createBufferSource(),gain=listener.context.createGain();source.buffer=sounds[name];gain.gain.value=.3;source.connect(gain);gain.connect(listener.context.destination);source.start();source.onended=()=>{source.disconnect();gain.disconnect();};};
   const physicsMap=()=>buildWorldToMap(world);
   const textures=new T.TextureLoader();
-  const image=await new T.ImageLoader().loadAsync('/img/Surfaces.png?v=4');
-  const texture=section=>{const tile=document.createElement('canvas');tile.width=64;tile.height=128;tile.getContext('2d').drawImage(image,0,section*128,64,128,0,0,64,128);const t=new T.CanvasTexture(tile);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
-  const studs=texture(0),inlets=texture(1),materials=new Map();
-  function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:35,specular:0x777777});const make=map=>{const m=plain.clone();m.map=map;m.bumpMap=map;m.bumpScale=.12;m.onBeforeCompile=shader=>shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\nfloat height=texture2D(map,vMapUv).r;\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0),smoothstep(.69,.75,height)*.22);\n#endif');m.customProgramCacheKey=()=> 'build-surfaces-unlit-2';return m;};materials.set(key,[plain,plain,part.surface==='studs'?make(studs):plain,part.surface==='studs'?make(inlets):plain,plain,plain]);}return materials.get(key);}
+  const [image,reliefImage]=await Promise.all(['/img/Surfaces.png?v=5','/img/Surfaces-Relief.png?v=1'].map(url=>new T.ImageLoader().loadAsync(url)));
+  const texture=(section,source=image)=>{const tile=document.createElement('canvas');tile.width=source.width;tile.height=source.height/4;tile.getContext('2d').drawImage(source,0,section*tile.height,tile.width,tile.height,0,0,tile.width,tile.height);const t=new T.CanvasTexture(tile);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
+  const studs=texture(0),inlets=texture(1),studRelief=texture(0,reliefImage),inletRelief=texture(1,reliefImage),materials=new Map();
+  function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:35,specular:0x777777});const make=(map,relief)=>applySurfaceMaterial(plain.clone(),map,relief);materials.set(key,[plain,plain,part.surface==='studs'?make(studs,studRelief):plain,part.surface==='studs'?make(inlets,inletRelief):plain,plain,plain]);}return materials.get(key);}
   function syncPart(part) {
     let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh();mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=false;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
     const geometryKey=part.shape+':'+part.s.join(',');if(mesh.userData.geometryKey!==geometryKey){mesh.geometry.dispose();mesh.geometry=partGeometry(part);mesh.userData.geometryKey=geometryKey;}

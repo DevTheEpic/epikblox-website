@@ -12,7 +12,7 @@ const targetName=value=>typeof value==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(val
 let indexes=null;
 export async function ensureBuildIndexes(db){
   if(!indexes)indexes=(async()=>{
-    if((await db.collection('counters').findOne({_id:'build-collaboration-indexes-v1'}))?.ready)return;
+    if((await db.collection('counters').findOne({_id:'build-collaboration-indexes-v2'}))?.ready)return;
     await Promise.all([
       db.collection('privateBuildGames').createIndex({id:1},{unique:true,name:'private_build_id'}),
       db.collection('privateBuildGames').createIndex({owner:1,updatedAt:-1},{name:'private_build_owner'}),
@@ -20,7 +20,10 @@ export async function ensureBuildIndexes(db){
       db.collection('buildInvitations').createIndex({recipient:1,status:1,createdAt:1},{name:'build_incoming'}),
       db.collection('buildInvitations').createIndex({sender:1,status:1,createdAt:-1},{name:'build_outgoing'})
     ]);
-    await db.collection('counters').updateOne({_id:'build-collaboration-indexes-v1'},{$set:{ready:true}},{upsert:true});
+    // Pre-upgrade invitations have no revocation generation. We cannot tell
+    // which were left pending after a previous removal, so they must expire.
+    await db.collection('buildInvitations').deleteMany({status:'pending',editorVersion:{$exists:false}});
+    await db.collection('counters').updateOne({_id:'build-collaboration-indexes-v2'},{$set:{ready:true}},{upsert:true});
   })().catch(error=>{indexes=null;throw error;});
   return indexes;
 }
@@ -52,9 +55,16 @@ export async function handleBuildCollaboration(request,env,user,useDatabase,read
     }
     const removal=/^\/api\/build\/games\/([a-f0-9-]{36})\/remove-editor$/.exec(path);
     if(removal&&method==='POST'){
-      const data=await readBody(request);if(!Number.isSafeInteger(data.playerId)||data.playerId===user.playerId)return reply({error:'Choose an editor to remove.'},400);
-      const changed=await games.updateOne({id:removal[1],owner:user.playerId},{$pull:{collaborators:data.playerId},$inc:{teamVersion:1}});
-      return changed.matchedCount?reply({removed:true}):notFound();
+      const data=await readBody(request);if(!Number.isSafeInteger(data.playerId)||data.playerId<1||data.playerId===user.playerId)return reply({error:'Choose an editor to remove.'},400);
+      const session=db.client.startSession();try{return await session.withTransaction(async()=>{
+        // The per-editor generation also invalidates an invitation issued from a
+        // stale read while removal is in progress. Acceptance writes this same
+        // game document, so Mongo retries concurrent accept/remove transactions.
+        const changed=await games.updateOne({id:removal[1],owner:user.playerId},{$pull:{collaborators:data.playerId},$inc:{teamVersion:1,['editorVersions.'+data.playerId]:1}},{session});
+        if(!changed.matchedCount)return notFound();
+        await requests.deleteMany({gameId:removal[1],status:'pending',$or:[{kind:'invite',recipient:data.playerId},{kind:'request',sender:data.playerId}]},{session});
+        return reply({removed:true});
+      });}finally{await session.endSession();}
     }
     if(['/api/build/invite','/api/build/request'].includes(path)&&method==='POST'){
       const data=await readBody(request);if(!/^[a-f0-9-]{36}$/.test(data.gameId||''))return reply({error:'Choose a game.'},400);
@@ -73,7 +83,8 @@ export async function handleBuildCollaboration(request,env,user,useDatabase,read
       if((game.collaborators||[]).length>=23)return reply({error:'This game already has 24 editors.'},409);
       if(await requests.countDocuments({sender:user.playerId,status:'pending'})>=100)return reply({error:'You have too many pending requests.'},429);
       const requestId=game.id+':'+kind+':'+user.playerId+':'+target.playerId,now=new Date();
-      await requests.updateOne({_id:requestId},{$set:{kind,gameId:game.id,gameName:game.name,owner:game.owner,sender:user.playerId,senderName:user.username,recipient:target.playerId,recipientName:target.username,status:'pending',updatedAt:now},$setOnInsert:{createdAt:now}},{upsert:true});
+      const editor=kind==='invite'?target.playerId:user.playerId;
+      await requests.updateOne({_id:requestId},{$set:{kind,gameId:game.id,gameName:game.name,owner:game.owner,editorVersion:game.editorVersions?.[editor]??0,sender:user.playerId,senderName:user.username,recipient:target.playerId,recipientName:target.username,status:'pending',updatedAt:now},$setOnInsert:{createdAt:now}},{upsert:true});
       return reply({sent:true});
     }
     const response=/^\/api\/build\/invitations\/([^/]+)\/respond$/.exec(path);
@@ -85,6 +96,7 @@ export async function handleBuildCollaboration(request,env,user,useDatabase,read
         const game=await games.findOne({id:invite.gameId,owner:invite.owner},{session});if(!game)return notFound();
         const editor=invite.kind==='invite'?user.playerId:invite.sender;
         if(data.accept){
+          if(!Number.isSafeInteger(invite.editorVersion)||invite.editorVersion!==(game.editorVersions?.[editor]??0))return notFound();
           const account=await db.collection('users').findOne({playerId:editor},{session});if(!canVisitBuild(account))return reply({error:'This player cannot edit right now.'},400);
           if((game.collaborators||[]).length>=23&&!game.collaborators.includes(editor))return reply({error:'This game already has 24 editors.'},409);
           if(invite.kind==='request'&&game.owner!==user.playerId)return notFound();

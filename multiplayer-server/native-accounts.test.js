@@ -7,6 +7,7 @@ import { createNativeApp } from './native-accounts.js';
 const ORIGIN = 'https://epikblox-website.onrender.com';
 const SECRET = 'native-accounts-test-secret-0123456789abcdef';
 const COOKIE = '__Host-epikblox_session';
+const FIXTURE_ALPHA_KEY='fixture-signup-key-only';
 const PASSWORD = 'fixture-password-123';
 const colors = {
   head: '#f5cd30', torso: '#c4281c', leftarm: '#f5cd30',
@@ -95,9 +96,10 @@ function memoryDatabase() {
           };
           return cursor;
         },
-        async updateOne(query, update) {
-          const row = documents.find(value => matches(value, query));
-          if (!row) return { matchedCount: 0, modifiedCount: 0 };
+        async updateOne(query, update, options={}) {
+          let row = documents.find(value => matches(value, query));
+          if (!row){if(!options.upsert)return {matchedCount:0,modifiedCount:0};row=clone(query);for(const [key,value] of Object.entries(update.$setOnInsert??{}))setAt(row,key,value);documents.push(row);}
+          for(const [key,value] of Object.entries(update.$inc??{}))setAt(row,key,(at(row,key)||0)+value);
           for (const [key, value] of Object.entries(update.$set ?? {})) setAt(row, key, value);
           return { matchedCount: 1, modifiedCount: 1 };
         },
@@ -119,7 +121,7 @@ function setup(t) {
   t.after(() => assert.equal(outbound.mock.callCount(), 0, 'No Cloudflare or other HTTP calls'));
   const database = memoryDatabase();
   const app = createNativeApp({
-    env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET },
+    env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET, ALPHA_KEY_SHA256:createHash('sha256').update(FIXTURE_ALPHA_KEY).digest('hex') },
     useDatabase: callback => callback(database)
   });
   return { app, database };
@@ -141,7 +143,7 @@ async function portable(app, path, { method = 'GET', body, token, headers = {}, 
 async function signup(app, username = 'NativeTester') {
   const result = await portable(app, '/signup', {
     method: 'POST', contentType: 'application/x-www-form-urlencoded',
-    body: new URLSearchParams({ characterName: username, password: PASSWORD, alphaKey: 'EpikBloxOnTop2026' }).toString()
+    body: new URLSearchParams({ characterName: username, password: PASSWORD, alphaKey: FIXTURE_ALPHA_KEY }).toString()
   });
   assert.equal(result.status, 303);
   assert.equal(result.envelope.headers.Location, '/');
@@ -269,7 +271,7 @@ test('native session expiration prevents account access and multiplayer ticket i
 
 test('native missing database configuration returns an actionable 503 and never contacts an upstream', async t => {
   const outbound = t.mock.method(globalThis, 'fetch', async () => { throw new Error('No upstream permitted'); });
-  const app = createNativeApp({ env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET } });
+  const app = createNativeApp({ env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET, ALPHA_KEY_SHA256:createHash('sha256').update(FIXTURE_ALPHA_KEY).digest('hex') } });
   const response = await app(new Request(`${ORIGIN}/api/db-status`));
   assert.equal(response.status, 503);
   assert.equal((await response.json()).code, 'DATABASE_NOT_CONFIGURED');
@@ -282,7 +284,7 @@ test('native missing database configuration returns an actionable 503 and never 
 test('native database outage stays a 503 across account operations without issuing a session or ticket', async t => {
   const outbound = t.mock.method(globalThis, 'fetch', async () => { throw new Error('No upstream permitted'); });
   const app = createNativeApp({
-    env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET },
+    env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET, ALPHA_KEY_SHA256:createHash('sha256').update(FIXTURE_ALPHA_KEY).digest('hex') },
     useDatabase: async () => {
       throw Object.assign(new Error('Render could not reach MongoDB.'), { code: 'DATABASE_UNAVAILABLE', status: 503 });
     }
