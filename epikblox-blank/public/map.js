@@ -1,6 +1,6 @@
 import {containingModelParts,pointInsidePart} from './inside-models.js';
 import * as T from 'three';
-import {applySurfaceMaterial} from './surface-shader.js?v=2';
+import {applySurfaceMaterial} from './surface-shader.js?v=3';
 import {createMapVisibility} from './map-visibility.js?v=2';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';

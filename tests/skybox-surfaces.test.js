@@ -6,6 +6,7 @@ import {applySurfaceMaterial,surfaceHeightGLSL,STUD_PROFILE} from '../epikblox-b
 import {addMap} from '../epikblox-blank/public/map.js';
 import {buildWorldToMap,newBuildWorld} from '../src/build-model.js';
 import {partGeometry} from '../src/build-geometry.js';
+import {createStudLetterTexture} from '../epikblox-blank/public/stud-letter.js';
 
 test('irregular classic sky atlas crops every cube face inside its opaque region, without mipmap padding bleed',()=>{
  const previous=globalThis.document,draws=[];globalThis.document={createElement:()=>({getContext:()=>({drawImage:(...args)=>draws.push(args.slice(1,5))})})};
@@ -34,6 +35,32 @@ test('round studs keep a thicker outline than the bevel and leave a gap beyond t
  assert.match(shader.fragmentShader,/epikStudHeight\(uv\*vec2\(2\.0,4\.0\)\)/);
  assert.match(shader.fragmentShader,/epikStudShadow\(epikStudUv,-vViewPosition,directionalLights\[0\]\.direction\)/);
  studs.dispose();inlets.dispose();
+});
+test('the standard B has a straight stem, one connected glyph and exactly two open counters',()=>{
+ const texture=createStudLetterTexture(),{data,width,height}=texture.image;
+ assert.equal(width,64);assert.equal(height,64);assert.equal(data.length,width*height);
+ assert.equal(texture,createStudLetterTexture(),'all parts use the same letter field');
+ const seen=new Set(),components=[];
+ for(let start=0;start<data.length;start++){
+  if(seen.has(start))continue;
+  const filled=data[start]<128,queue=[start];seen.add(start);
+  for(let i=0;i<queue.length;i++){
+   const n=queue[i],x=n%width,y=Math.floor(n/width);
+   for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
+    const next=b*width+a;
+    if(a<0||a>=width||b<0||b>=height||seen.has(next)||(data[next]<128)!==filled)continue;
+    seen.add(next);queue.push(next);
+   }
+  }
+  components.push({filled,edge:queue.some(n=>n%width===0||n%width===width-1||n<width||n>=width*(height-1))});
+ }
+ assert.equal(components.filter(c=>c.filled).length,1);
+ assert.equal(components.filter(c=>!c.filled&&!c.edge).length,2);
+ const left=[];
+ for(let y=26;y<=37;y++)left.push(Array.from({length:width},(_,x)=>x).find(x=>data[y*width+x]<128));
+ assert.equal(new Set(left).size,1,'the left side stays vertical through the middle of the B');
+ const material=applySurfaceMaterial(new T.MeshPhongMaterial(),new T.Texture(),new T.Texture()),shader={fragmentShader:T.ShaderLib.phong.fragmentShader};
+ material.onBeforeCompile(shader);assert.equal(shader.uniforms.epikLetterField.value,texture);material.dispose();
 });
 test('the editable Build baseplate and published map use identical stud density and surface types',async t=>{
  t.mock.method(T.ImageLoader.prototype,'loadAsync',async()=>({width:128,height:1024}));

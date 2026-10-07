@@ -1,3 +1,5 @@
+import {createStudLetterTexture} from './stud-letter.js';
+
 // One cell is one stud. Draw its edges analytically: mipmapped atlas outlines
 // otherwise disappear on distant baseplates. Inlets retain the original atlas.
 export const STUD_PROFILE=Object.freeze({radius:.315,outline:.018,bevel:.012,shadowLength:.11});
@@ -6,17 +8,9 @@ const float epikStudRadius=${STUD_PROFILE.radius};
 const float epikStudOutline=${STUD_PROFILE.outline};
 const float epikStudBevel=${STUD_PROFILE.bevel};
 const float epikStudShadowLength=${STUD_PROFILE.shadowLength};
-float epikBoxDistance(vec2 p,vec2 size){
- vec2 d=abs(p)-size;return length(max(d,0.0))+min(max(d.x,d.y),0.0);
-}
-float epikOvalDistance(vec2 p,vec2 size){return (length(p/size)-1.0)*min(size.x,size.y);}
+uniform sampler2D epikLetterField;
 float epikStudLetter(vec2 p){
- // Small, slightly slanted raised B, with two open counters.
- p.x-=.16*p.y;
- float stem=epikBoxDistance(p-vec2(-.073,0.0),vec2(.022,.151));
- float bowls=min(epikOvalDistance(p-vec2(-.005,.074),vec2(.095,.078)),epikOvalDistance(p-vec2(.003,-.069),vec2(.104,.087)));
- float holes=min(epikOvalDistance(p-vec2(-.007,.074),vec2(.043,.035)),epikOvalDistance(p-vec2(.001,-.069),vec2(.051,.039)));
- return max(min(stem,bowls),-holes);
+ return (texture2D(epikLetterField,p+.5).r-.5)*.25;
 }
 float epikStudHeight(vec2 uv){
  vec2 p=fract(uv)-.5;float edge=length(p)-epikStudRadius;
@@ -71,6 +65,7 @@ export function applySurfaceMaterial(material,outline,relief,kind='studs'){
  material.map=outline;material.bumpMap=relief;material.bumpScale=kind==='studs'?.55:.12;
  if(kind==='studs')material.defines={...material.defines,EPIK_ROUND_STUDS:1};
  material.onBeforeCompile=shader=>{
+  (shader.uniforms||={}).epikLetterField={value:createStudLetterTexture()};
   shader.fragmentShader=surfaceHeightGLSL+shader.fragmentShader
    .replace('#include <map_fragment>',`#ifdef USE_MAP
 #ifdef EPIK_ROUND_STUDS
@@ -107,7 +102,7 @@ vec3 perturbNormalArb(vec3 surf_pos,vec3 surf_norm,vec2 dHdxy,float faceDirectio
 }
 #endif`);
  };
- material.customProgramCacheKey=()=> 'epik-surfaces-clear-studs-2|'+kind;
+ material.customProgramCacheKey=()=> 'epik-surfaces-standard-B-3|'+kind;
  material.needsUpdate=true;
  return material;
 }

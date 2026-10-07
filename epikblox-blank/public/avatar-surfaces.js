@@ -1,6 +1,7 @@
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
-import {surfaceHeightGLSL} from './surface-shader.js?v=2';
+import {surfaceHeightGLSL} from './surface-shader.js?v=3';
+import {createStudLetterTexture} from './stud-letter.js';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
 
@@ -77,6 +78,7 @@ function decorate(material,layout) {
   material.onBeforeCompile = function(shader,renderer) {
     original.call(this,shader,renderer);
     Object.assign(shader.uniforms,{
+      epikLetterField:{value:createStudLetterTexture()},
       epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
       epikStudRelief:{value:textures.studRelief},epikInletRelief:{value:textures.inletRelief},
       epikFace:{value:layout.face||textures.face},epikLogo:{value:textures.logo},
@@ -185,7 +187,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-8';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-9';
   material.needsUpdate = true;
   return material;
 }
