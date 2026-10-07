@@ -1,16 +1,13 @@
 import {signModerationRequest} from './moderation-auth.js';
 import {buildWorldToMap} from '../src/build-model.js';
+import {expandTerrainMap} from '../epikblox-blank/public/procedural-terrain.js';
 
 export function replaceBuildPhysics(room,R,Physics,state){
-  const snapshots=[...room.players.values()].map(player=>({player,p:room.physics.snapshot(player.actor),vy:player.actor.vy,yaw:player.actor.yaw,fly:player.actor.fly,dead:player.actor.dead}));
-  const map=buildWorldToMap(state.world,{name:state.name,gameId:room.id});map.tools=[];
-  const next=new Physics(R,map);
-  room.physics.world.free();Object.assign(room.physics,next);room.map=map;
-  for(const {player,p,vy,yaw,fly,dead} of snapshots){
-    player.actor=room.physics.add(player.id,p.p);
-    room.physics.place(player.actor,p.p,p.q);
-    Object.assign(player.actor,{vy,yaw,fly,dead,revision:p.revision+1});
-    player.queue=[];player.held={x:0,z:0,j:false};player.lastReceived=0;
+  const map=expandTerrainMap(buildWorldToMap(state.world,{name:state.name,gameId:room.id}));map.tools=[];
+  room.map=room.physics.replaceMap(map);
+  for(const player of room.players.values()){
+    player.actor.revision++;
+    player.queue=[];player.lastReceived=0;
   }
   room.buildWorld=state.world;room.buildRevision=state.revision;room.buildName=state.name;
 }
@@ -35,7 +32,7 @@ export function createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom,
       const [state]=await lookup([{id,revision:0,players:[identity.playerId]}]);
       if(state?.id!==id||!state.allowed?.includes(identity.playerId)||!state.world)throw Error('Editing access removed');
       let room=rooms.get(identity.gameId);
-      if(!room){const map=buildWorldToMap(state.world,{name:state.name,gameId:identity.gameId});map.tools=[];room=createRoom(identity.gameId,map);room.build=true;room.buildWorld=state.world;room.buildRevision=state.revision;room.buildName=state.name;room.lastUsed=Date.now();}
+      if(!room){const map=expandTerrainMap(buildWorldToMap(state.world,{name:state.name,gameId:identity.gameId}));map.tools=[];room=createRoom(identity.gameId,map);room.build=true;room.buildWorld=state.world;room.buildRevision=state.revision;room.buildName=state.name;room.lastUsed=Date.now();}
       else if(state.revision!==room.buildRevision){replaceRoom(room,state);room.broadcast({type:'build',world:room.buildWorld,revision:room.buildRevision,name:room.buildName});}
       return room;
     },

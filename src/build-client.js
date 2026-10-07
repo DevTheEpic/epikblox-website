@@ -5,6 +5,7 @@ import {cleanBuildWorld,buildWorldToMap,MAX_PARTS,snap} from './build-model.js';
 import {partGeometry,resizeFace} from './build-geometry.js';
 import {buildChanges,applyBuildChanges,reverseBuildChanges} from './build-operations.js';
 import {createBuildSync} from './build-sync.js';
+import {newTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
 import {mountBuildDashboard} from '/build/dashboard.js';
 
 const $=id=>document.getElementById(id),Y=new T.Vector3(0,1,0);
@@ -22,10 +23,10 @@ export async function startBuild(game,user,api) {
   const play=name=>{if(!sounds[name]||listener.context.state!=='running')return;const source=listener.context.createBufferSource(),gain=listener.context.createGain();source.buffer=sounds[name];gain.gain.value=.3;source.connect(gain);gain.connect(listener.context.destination);source.start();source.onended=()=>{source.disconnect();gain.disconnect();};};
   const physicsMap=()=>buildWorldToMap(world);
   const textures=new T.TextureLoader();
-  const image=await new T.ImageLoader().loadAsync('/img/Surfaces.png');
+  const image=await new T.ImageLoader().loadAsync('/img/Surfaces.png?v=2');
   const texture=section=>{const tile=document.createElement('canvas');tile.width=64;tile.height=128;tile.getContext('2d').drawImage(image,0,section*128,64,128,0,0,64,128);const t=new T.CanvasTexture(tile);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
   const studs=texture(0),inlets=texture(1),materials=new Map();
-  function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:16});const make=map=>{const m=plain.clone();m.map=map;m.onBeforeCompile=shader=>shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb *= 2.0;\n#endif');m.customProgramCacheKey=()=> 'build-surfaces-1';return m;};materials.set(key,[plain,plain,part.surface==='studs'?make(studs):plain,part.surface==='studs'?make(inlets):plain,plain,plain]);}return materials.get(key);}
+  function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:35,specular:0x777777});const make=map=>{const m=plain.clone();m.map=map;m.bumpMap=map;m.bumpScale=.12;m.onBeforeCompile=shader=>shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb *= 2.0;\n#endif');m.customProgramCacheKey=()=> 'build-surfaces-1';return m;};materials.set(key,[plain,plain,part.surface==='studs'?make(studs):plain,part.surface==='studs'?make(inlets):plain,plain,plain]);}return materials.get(key);}
   function syncPart(part) {
     let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh();mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=false;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
     const geometryKey=part.shape+':'+part.s.join(',');if(mesh.userData.geometryKey!==geometryKey){mesh.geometry.dispose();mesh.geometry=partGeometry(part);mesh.userData.geometryKey=geometryKey;}
@@ -68,7 +69,7 @@ export async function startBuild(game,user,api) {
   transform.addEventListener('mouseUp',()=>{orbit.enabled=true;if(gizmoBefore){const before=gizmoBefore;gizmoBefore=null;commit(before);sharedSync?.resume();}});
   const raycaster=new T.Raycaster(),pointer=new T.Vector2();
   function ray(event){const rect=canvas.getBoundingClientRect();if(document.pointerLockElement===canvas)pointer.set(0,0);else pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);raycaster.setFromCamera(pointer,camera);return raycaster;}
-  const hitWorld=(event,exclude=null)=>ray(event).intersectObjects([...meshes.entries()].filter(([id])=>id!==exclude).map(([,mesh])=>mesh),false)[0];
+  const hitWorld=(event,exclude=null)=>ray(event).intersectObjects([...meshes.entries()].filter(([id])=>id!==exclude).map(([,mesh])=>mesh).concat(engine.terrainSurfaces),false)[0];
   function stackPoint(event,part,offset=new T.Vector3()) {
     const hit=hitWorld(event,part.id);if(!hit)return null;
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);if(normal.y<.65)return null;
@@ -100,15 +101,15 @@ export async function startBuild(game,user,api) {
       }
     }
     const hit=hitWorld(event);if(!hit){select(null);return;}
-    const part=world.parts.find(p=>p.id===hit.object.userData.partId);if(!part)return;
-    if(tool==='delete'){if(part.locked)return;world.parts=world.parts.filter(p=>p!==part);select(null);syncAll();commit(before);play('delete');return;}
+    const part=world.parts.find(p=>p.id===hit.object.userData.partId);
+    if(tool==='delete'){if(!part||part.locked)return;world.parts=world.parts.filter(p=>p!==part);select(null);syncAll();commit(before);play('delete');return;}
     if(tool==='build'){
       if(world.parts.length>=MAX_PARTS){status('This game has reached its brick limit.',true);return;}
       const block={id:crypto.randomUUID(),name:shape===1?'Brick':shape===0?'Ball':'Cylinder',p:[0,0,0],s:shape===1?[4,1.2,2]:[2,2,2],q:[0,0,0,1],shape,color,surface,locked:false};
       const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);if(normal.y<.65)return;
       block.p=[snap(hit.point.x,grid),+(hit.point.y+block.s[1]/2).toFixed(4),snap(hit.point.z,grid)];world.parts.push(block);syncPart(block);if(tap){select(block.id);commit(before);play('build');}else startDrag(event,block,before,hit,true);return;
     }
-    if(part.locked){select(null);return;}
+    if(!part||part.locked){select(null);return;}
     if(tool==='copy'){
       if(world.parts.length>=MAX_PARTS)return;const copy=structuredClone(part);copy.id=crypto.randomUUID();if(tap){copy.p[1]+=copy.s[1];world.parts.push(copy);syncPart(copy);select(copy.id);commit(before);play('copy');}else{world.parts.push(copy);syncPart(copy);startDrag(event,copy,before,hit,true);}return;
     }
@@ -142,20 +143,30 @@ export async function startBuild(game,user,api) {
   $('rotate-brick').addEventListener('click',()=>{const part=getPart();if(!part||part.locked||drag)return;const before=serialize();part.q=new T.Quaternion().setFromAxisAngle(Y,Math.PI/2).multiply(new T.Quaternion().fromArray(part.q)).toArray();syncPart(part);commit(before);});
   function history(back){if(drag||transform.dragging)return;const from=back?undo:redo,to=back?redo:undo;if(!from.length)return;const edits=from.at(-1),change=back?reverseBuildChanges(edits):edits;try{world=applyBuildChanges(world,change);from.pop();to.push(edits);sharedSync.submit(change);selected=null;syncAll();rebuildPhysics();updateSelection();buttons();}catch(error){status('Cannot '+(back?'undo':'redo')+' because another editor changed that brick.',true);}}
   $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
+  $('terrain-toggle').onclick=()=>{$('terrain-panel').hidden=!$('terrain-panel').hidden;$('terrain-toggle').setAttribute('aria-expanded',String(!$('terrain-panel').hidden));};
+  $('close-terrain').onclick=()=>{$('terrain-panel').hidden=true;$('terrain-toggle').setAttribute('aria-expanded','false');};
+  $('generate-terrain').onclick=async()=>{
+    if(drag||transform.dragging||busy)return;
+    if(!engine.joined){status('Waiting for the multiplayer connection…',true);return;}
+    const button=$('generate-terrain');button.disabled=true;status('Generating 3000 × 3000 terrain…');
+    try{const before=serialize();world={...world,terrain:newTerrainSpec()};commit(before);await engine.terrainReady;await sharedSync.flush();status('3000 × 3000 terrain generated and saved.');}
+    catch(error){status(error.message,true);}finally{button.disabled=false;}
+  };
   $('game-name').value=game.name;$('game-name').disabled=!game.canPublish;$('game-name').addEventListener('input',()=>status('Name will update when you publish.'));
   sharedSync=createBuildSync({game,api,onStatus:status,editing:()=>!!drag||!!gizmoBefore,onState:state=>{const next=cleanBuildWorld(state.world);game.revision=state.revision;if($('game-name').value===game.name||!game.canPublish)$('game-name').value=state.name;game.name=state.name;if(serialize()!==JSON.stringify(next)){world=next;syncAll();rebuildPhysics();updateSelection();}saved=JSON.stringify({name:state.name,world:next});}});
   if(buildState)sharedSync.receive(buildState);
   function thumbnail(){
-    const originalPosition=camera.position.clone(),originalQuaternion=camera.quaternion.clone(),originalAspect=camera.aspect,visible=root.visible;
+    const originalPosition=camera.position.clone(),originalQuaternion=camera.quaternion.clone(),originalAspect=camera.aspect,originalFar=camera.far,visible=root.visible;
     const bounds=new T.Box3();for(const [id,mesh] of meshes)if(id!=='baseplate')bounds.expandByObject(mesh);
+    if(engine.terrainRoot)bounds.expandByObject(engine.terrainRoot);
     if(bounds.isEmpty())bounds.setFromCenterAndSize(new T.Vector3(),new T.Vector3(16,8,16));
     const center=bounds.getCenter(new T.Vector3()),radius=Math.max(12,bounds.getSize(new T.Vector3()).length());
-    camera.position.copy(center).add(new T.Vector3(-.7,.65,1).normalize().multiplyScalar(radius));camera.aspect=16/9;camera.lookAt(center);camera.updateProjectionMatrix();root.visible=false;renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;
+    camera.position.copy(center).add(new T.Vector3(-.7,.65,1).normalize().multiplyScalar(radius));camera.aspect=16/9;camera.far=Math.max(originalFar,radius*2.5);camera.lookAt(center);camera.updateProjectionMatrix();root.visible=false;renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;
     const image=document.createElement('canvas');image.width=320;image.height=180;image.getContext('2d').drawImage(canvas,0,0,320,180);const data=image.toDataURL('image/png');
-    camera.position.copy(originalPosition);camera.quaternion.copy(originalQuaternion);camera.aspect=originalAspect;camera.updateProjectionMatrix();root.visible=visible;renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;return data;
+    camera.position.copy(originalPosition);camera.quaternion.copy(originalQuaternion);camera.aspect=originalAspect;camera.far=originalFar;camera.updateProjectionMatrix();root.visible=visible;renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;return data;
   }
   $('save-game').hidden=!game.canPublish;
-  $('save-game').onclick=async()=>{if(busy||drag||transform.dragging||!game.canPublish)return;busy=true;$('save-game').disabled=true;status('Publishing…');try{await sharedSync.flush();const latest=await api('/'+game.id);sharedSync.receive(latest);const name=$('game-name').value,worldCopy=structuredClone(latest.world);const result=await api('/'+game.id+'/publish',{method:'POST',body:JSON.stringify({name,world:worldCopy,revision:latest.revision,thumbnail:thumbnail()})});game.revision=result.revision;game.name=name;sharedSync.receive({...latest,name,revision:result.revision});status('Published to Games!');const link=document.createElement('a');link.href=result.url;link.target='_blank';link.rel='noopener';link.textContent='Open game';$('build-status').append(' ',link);}catch(error){status(error.message,true);}finally{busy=false;$('save-game').disabled=false;}};
+  $('save-game').onclick=async()=>{if(busy||drag||transform.dragging||!game.canPublish)return;busy=true;$('save-game').disabled=true;status('Publishing…');try{await sharedSync.flush();const latest=await api('/'+game.id);sharedSync.receive(latest);await engine.terrainReady;const name=$('game-name').value,worldCopy=structuredClone(latest.world);const result=await api('/'+game.id+'/publish',{method:'POST',body:JSON.stringify({name,world:worldCopy,revision:latest.revision,thumbnail:thumbnail()})});game.revision=result.revision;game.name=name;sharedSync.receive({...latest,name,revision:result.revision});status('Published to Games!');const link=document.createElement('a');link.href=result.url;link.target='_blank';link.rel='noopener';link.textContent='Open game';$('build-status').append(' ',link);}catch(error){status(error.message,true);}finally{busy=false;$('save-game').disabled=false;}};
   $('export-game').onclick=()=>{const blob=new Blob([JSON.stringify({name:$('game-name').value,world},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=($('game-name').value.replace(/[^a-z0-9_-]/gi,'_')||'game')+'.epikblox.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   $('back-build').onclick=event=>{if(dirty()&&!confirm('Leave without saving your changes?'))event.preventDefault();};
   addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});

@@ -15,7 +15,7 @@ const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('rig
 async function loadTextures() {
   const loader = new T.TextureLoader();
   const [image,face,logo,frown] = await Promise.all([
-    new T.ImageLoader().loadAsync('/img/Surfaces.png'),
+    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=2'),
     loader.loadAsync('/src/Face.webp'),
     loader.loadAsync('/src/Logo.png'),
     loader.loadAsync('/src/Frown.webp')
@@ -127,7 +127,24 @@ vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
   // Sample pixel centers inside each face, keeping the atlas gutters out.
   return texture2D(tex, vec2((r.x + 0.5 + uv.x * (r.z - 1.0)) / 585.0, 1.0 - (r.y + 0.5 + (1.0 - uv.y) * (r.w - 1.0)) / 559.0));
 }
-`+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+vec3 epikSurfaceRelief(vec2 uv, bool top, vec3 n, vec3 surfacePosition) {
+  vec2 dx=dFdx(uv), dy=dFdy(uv);
+  float height=top?texture2D(epikStud,uv).r:texture2D(epikInlet,uv).r;
+  float hx=(top?texture2D(epikStud,uv+dx).r:texture2D(epikInlet,uv+dx).r)-height;
+  float hy=(top?texture2D(epikStud,uv+dy).r:texture2D(epikInlet,uv+dy).r)-height;
+  vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition),r1=cross(sy,n),r2=cross(n,sx);
+  float det=dot(sx,r1);
+  return normalize(abs(det)*n-sign(det)*.12*(hx*r1+hy*r2));
+}
+`+shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
+ vec3 p=vEpikBodyPosition; vec3 n=normalize(vEpikBodyNormal); bool head=epikBodyKind==1.0;
+ bool surface=!head||(n.y<0.0&&abs(p.x)<.275&&abs(p.z)<.275);
+ vec2 uv=vec2(p.x+.5,p.z*-sign(n.y)+.5);
+ if(head)uv=(uv-.5)/.55+.5;if(epikBodyKind==2.0)uv.x*=2.0;
+ if(surface)normal=epikSurfaceRelief(uv,n.y>0.0,normal,-vViewPosition);
+}
+`).replace('#include <color_fragment>',`#include <color_fragment>
 vec3 ep = vEpikBodyPosition;
 vec3 en = normalize(vEpikBodyNormal);
 if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {

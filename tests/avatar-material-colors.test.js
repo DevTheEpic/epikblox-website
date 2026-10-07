@@ -41,7 +41,7 @@ test('changing materials preserves all six body colors, neutralizes diffuse tint
    if(id==='normal'){assert.equal(parts[name].material,originals[name]);assert.equal(parts[name].material.normalMap,null);}else assert.equal(parts[name].material.name,'Classic2013:'+id);
   }
  }
- for(const draw of draws)assert.equal(draw.filter,draw.url.endsWith('-diffuse.png')?'grayscale(1)':'none');
+ for(const draw of draws)assert.equal(draw.filter,draw.url.endsWith('-diffuse.png')||draw.url.endsWith('/sandTop.png')?'grayscale(1)':'none');
  override.restore(root);
  for(const name of Object.keys(colors))assert.equal(parts[name].material,originals[name]);
  parts.head.material.color.set('#ff00ff');

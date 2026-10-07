@@ -1,3 +1,4 @@
+import {cleanTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
 export const MAX_PARTS = 1500;
 export const MAX_BUILD_BYTES = 1500000;
 export const snap = (value, step = 1) => Math.round(value / step) * step;
@@ -26,12 +27,13 @@ export function cleanBuildWorld(value) {
     if(![0,1,3].includes(part.shape)||!/^#[0-9a-f]{6}$/i.test(part.color)||!['studs','smooth'].includes(part.surface)) fail('Invalid brick appearance.');
     return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60):'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='baseplate'||part.id==='spawn'};
   });
-  return {version:1,spawn:[...value.spawn],parts};
+  const terrain=cleanTerrainSpec(value.terrain);
+  return {version:1,spawn:[...value.spawn],parts,...(terrain?{terrain}:{})};
 }
 
 
 // Both the editor and published places feed the same map format to the game engine.
 export function buildWorldToMap(value,{name='My game',gameId='build'}={}){
  const world=cleanBuildWorld(value);
- return {version:3,name,gameId,tools:[1,2,3,4],spawns:[world.spawn],parts:world.parts.map(part=>({...part,solid:true,anchored:true,alpha:1,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
+ return {version:3,name,gameId,tools:[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({...part,solid:true,anchored:true,alpha:1,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
 }

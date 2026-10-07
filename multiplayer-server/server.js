@@ -1,5 +1,6 @@
 import {createAvatarImages} from './avatar-images.js';
 import {buildWorldToMap} from '../src/build-model.js';
+import {expandTerrainMap} from '../epikblox-blank/public/procedural-terrain.js';
 import {createBuildRoomSync,replaceBuildPhysics} from './build-rooms.js';
 import {createTicketVerifier} from './join-tickets.js';
 import {createHTTPTransport} from './http-transport.js';
@@ -49,6 +50,7 @@ for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspi
 }
 
 function createRoom(id,map){
+  map=expandTerrainMap(map);
   const room={id,map,players:new Map()};
   room.physics=new Physics(R,map);
   room.broadcast=(message,except)=>{

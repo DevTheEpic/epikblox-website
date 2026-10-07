@@ -1,5 +1,5 @@
 import {createAvatarPreview,LOCK_ICON} from '/avatar-preview.js';
-import {materialChoices,canChooseMaterial,materialFor} from '/avatar-materials.js?v=2';
+import {materialChoices,canChooseMaterial,materialFor} from '/avatar-materials.js?v=3';
 import {requireUser} from '/site.js';
 import {palette,defaults,queueCatalogPreview} from '/avatars.js';
 import {isFaceId} from '/faces.js';
@@ -181,4 +181,3 @@ try {
 } catch (error) {
   status.textContent = error.message;
 }
-

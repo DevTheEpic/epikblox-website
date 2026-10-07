@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {withAvatarDetails} from './avatar-surfaces.js?v=3';
-import {materialChoices,materialFor} from './avatar-materials.js?v=2';
+import {withAvatarDetails} from './avatar-surfaces.js?v=7';
+import {materialChoices,materialFor} from './avatar-materials.js?v=3';
 
 export const BUSTUS_DIAMOND = true;
 
@@ -65,15 +65,15 @@ function repeatTexture(texture,repeat) {
   return texture;
 }
 
-async function loadMaterial(id) {
+export async function loadClassicMaterial(id) {
   if (loaded.has(id)) return loaded.get(id);
 
   const task = (async () => {
     const choice=materialChoices.find(item=>item.id===id);
     if(!choice)throw Error('Unknown avatar material');
     const material=new T.MeshPhongMaterial({color:'#ffffff',specular:new T.Color().setScalar(choice.specular),shininess:choice.shininess});
-    async function texture(file,color=false){
-      const response=await fetchFile('/textures/2013/'+file+'.png');
+    async function texture(file,color=false,url=null){
+      const response=await fetchFile(url||'/textures/2013/'+file+'.png');
       const bitmap=await createImageBitmap(await response.blob());
       const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
       const context=canvas.getContext('2d');
@@ -84,11 +84,11 @@ async function loadMaterial(id) {
       return repeatTexture(map,choice.repeat);
     }
     try{
-      material.normalMap=await texture(id==='normal'?'plastic-normaldetail':id+'-normal');
+      material.normalMap=await texture(id==='normal'||id==='sand'?'plastic-normaldetail':id+'-normal');
       material.normalScale.set(id==='normal'?.5:1,id==='normal'?-.5:-1);
       if(id!=='normal'){
-        material.map=await texture(id+'-diffuse',true);
-        material.specularMap=await texture(id+'-specular');
+        material.map=await texture(id+'-diffuse',true,id==='sand'?'/assets/terrain/sandTop.png':null);
+        if(id!=='sand')material.specularMap=await texture(id+'-specular');
       }
       material.name='Classic2013:'+id;
       return material;
@@ -131,7 +131,7 @@ export async function createBustusOverride() {
     const bodies = names.map(name => parts[name]).filter(mesh => mesh?.isMesh);
     if (bodies.length !== 6) return;
     const revision = revisions.get(root);
-    const material = await loadMaterial(id);
+    const material = await loadClassicMaterial(id);
     if (revisions.get(root) !== revision) return;
 
     root.updateWorldMatrix(true,true);

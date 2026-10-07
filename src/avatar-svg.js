@@ -44,7 +44,7 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  const texture=markup=>{if(!textures.has(markup)){const id='t'+textures.size;textures.set(markup,id);defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);}return textures.get(markup);};
  const selection=catalog?'normal':materialFor(profile.username,profile.material),material=materialChoices.find(m=>m.id===selection);let materialImage;
  if(selection!=='normal'){
-  materialImage=dataURI(await asset(env,'/textures/2013/'+selection+'-diffuse.png'),'image/png');
+  materialImage=dataURI(await asset(env,selection==='sand'?'/assets/terrain/sandTop.png':'/textures/2013/'+selection+'-diffuse.png'),'image/png');
   defs.push(`<image id="classic-material" href="${materialImage}" width="1" height="1" preserveAspectRatio="none"/>`);
  }
  model.traverse(part=>{if(part.isLight)part.visible=false;if(!part.isMesh)return;const name=part.name.toLowerCase().replace(/[^a-z]/g,'');if(!(name in defaults))return;parts[name]=part;part.userData.body=name;part.material=new T.MeshBasicMaterial({color:catalog?'#a3a3a3':/^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name])?profile.bodyColors[name]:defaults[name]});});

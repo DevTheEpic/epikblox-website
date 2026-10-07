@@ -33,10 +33,14 @@ import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=17';
 import {addClassicTerrain} from './terrain-view.js';
-import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=6';
+import {expandTerrainMap} from './procedural-terrain.js';
+import {cubeFromCross,createDayNightSky} from './day-night-sky.js';
+import {createSwimmingMotion} from './swimming-motion.js';
+import {createWaterAudio} from './water-audio.js';
+import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=7';
 import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
-import {createBustusOverride} from './bustus-override.js?v=4';
+import {createBustusOverride} from './bustus-override.js?v=5';
 import {createAdminPanel} from './admin-panel.js?v=3';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
@@ -142,6 +146,7 @@ export async function startGame(options={}) {
   resize();
 
   const listener=new T.AudioListener();
+  const waterAudio=createWaterAudio(listener);
   camera.add(listener);
   scene.add(camera);
 
@@ -225,38 +230,10 @@ export async function startGame(options={}) {
 
 
   const danceClips=danceFile.clips.map(c=>T.AnimationClip.parse(c));
-  const skySize=Math.round(skyImage.width/4);
-  const middle=Math.floor((skyImage.height-skySize)/2);
-
-  const rows=[
-    [0,middle],
-    [middle,skySize],
-    [middle+skySize,skyImage.height-middle-skySize]
-  ];
-
-  const faces=[
-    [3,1],[1,1],[2,0],[2,2],[2,1],[0,1]
-  ].map(([column,row])=>{
-    const tile=document.createElement('canvas');
-    tile.width=tile.height=skySize;
-
-    const [y,height]=rows[row];
-    const x=column*skySize;
-
-    tile.getContext('2d').drawImage(
-      skyImage,x,y,
-      Math.min(skySize,skyImage.width-x),height,
-      0,0,skySize,skySize
-    );
-
-    return tile;
-  });
-
-  const sky=new T.CubeTexture(faces);
-  sky.colorSpace=T.SRGBColorSpace;
-  sky.needsUpdate=true;
+  const sky=cubeFromCross(skyImage,{classic:true});
   skyScene.background=sky;
   skyScene.backgroundIntensity=T.MathUtils.lerp(.08,1,daylight);
+  const dayNightSky=await createDayNightSky(skyScene,sky,daylight);
   let classicSky=null;
   createClassicSky(skyScene,camera,renderer,sunlightDirection,scene)
     .then(value=>{classicSky=value;})
@@ -269,7 +246,7 @@ export async function startGame(options={}) {
   }
 
   loading?.stage('Loading the game...');
-  const mapData=options.map||await loadJSON(game.map);
+  const mapData=expandTerrainMap(options.map||await loadJSON(game.map));
   const loadingView=editor?null:createMapLoadingView(scene,mapData);
   const renderLoading=()=>{
     if(!loadingView)return;
@@ -280,7 +257,7 @@ export async function startGame(options={}) {
   if(loadingView){controls.enabled=false;loading?.world();renderLoading();renderer.setAnimationLoop(renderLoading);}
   const mapView=await addMap(scene,editor?{...mapData,parts:[]}:mapData,count=>{loading?.count(count);loadingView?.reveal(count);},Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   loadingView?.finish();
-  const terrainView=await addClassicTerrain(scene,mapData.terrain);
+  let terrainView=await addClassicTerrain(scene,mapData.terrain,{getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}),terrainReady=Promise.resolve(),terrainGeneration=0;
 
   const defaults={
     head:'#f5cd30',
@@ -394,7 +371,7 @@ export async function startGame(options={}) {
     }
 
     const actor={
-      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,outfit,transitions:createAnimationTransitions(),
+      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,outfit,transitions:createAnimationTransitions(),swimMotion:createSwimmingMotion(R,model),
       material:profile.material,
       state:'',dead:false,equipped:0,toolAction:null,attackId:0,team:null,
       action:null,
@@ -430,6 +407,7 @@ export async function startGame(options={}) {
       },
       dispose() {
         disposed=true;outfit.dispose();model.userData.creationRevision++;
+        this.swimMotion.dispose();waterAudio.remove(this);
         bustusOverride.restore(root);
         for(const sound of Object.values(sounds)) {
           if(sound.isPlaying)sound.stop();
@@ -456,6 +434,8 @@ export async function startGame(options={}) {
     return actor;
   }
 
+  const {default:R}=await import('/vendor/rapier/rapier.mjs');
+  await R.init();
   const local=makeAvatar({
     name:user.username,
     colors:user.data?.bodyColors,
@@ -512,12 +492,6 @@ export async function startGame(options={}) {
   }
 
   loading?.stage('Building the world...');
-  const {default:R}=await import(
-    '/vendor/rapier/rapier.mjs'
-  );
-
-  await R.init();
-
   const physics=new Physics(R,mapData,{authoritative:false});
   let mine=physics.add('local');
   let body=mine.body;
@@ -674,6 +648,7 @@ export async function startGame(options={}) {
       time:now,p,q,
       state:data.state,
       speed:data.speed,
+      inWater:!!data.inWater,swimming:!!data.swimming,
       v:data.v||[0,0,0]
     });
 
@@ -1151,8 +1126,10 @@ export async function startGame(options={}) {
       );
     }
 
-    if(!local.dead){local.transitions.update(dt);local.mixer.update(dt);}
-    footsteps(local,mine.state,mine.speed);
+    waterAudio.tick(dt);local.swimMotion.beforeAnimation();
+    if(!local.dead){local.transitions.update(dt);local.mixer.update(dt);local.swimMotion.update(dt,mine.swimming,mine.speed,!!local.equipped);}
+    waterAudio.update(local,mine.inWater,mine.speed,mine.velocity.y);
+    footsteps(local,mine.inWater?'Idle':mine.state,mine.speed);
 
     for(const actor of remotes.values()) {
       const samples=actor.samples;
@@ -1172,8 +1149,10 @@ export async function startGame(options={}) {
       actor.root.position.lerpVectors(a.p,b.p,t);
       actor.root.quaternion.slerpQuaternions(a.q,b.q,t);
       actor.setState(b.state);
-      if(!actor.dead){actor.transitions.update(dt);actor.mixer.update(dt);}
-      footsteps(actor,b.state,b.speed);
+      actor.swimMotion.beforeAnimation();
+      if(!actor.dead){actor.transitions.update(dt);actor.mixer.update(dt);actor.swimMotion.update(dt,b.swimming,b.speed,!!actor.equipped);}
+      waterAudio.update(actor,b.inWater,b.speed,b.v[1]);
+      footsteps(actor,b.inWater?'Idle':b.state,b.speed);
     }
 
     epikCola.update();
@@ -1222,6 +1201,7 @@ export async function startGame(options={}) {
     sun.intensity=T.MathUtils.lerp(.25,1.65,daylight);
     sun.color.set(daylight>0?0xffffff:0xc9dcff);
     skyScene.backgroundIntensity=T.MathUtils.lerp(.08,1,daylight);
+    dayNightSky.update(dt,daylight);
     shadowOffset.copy(lightDirection).multiplyScalar(shadowReach);
     shadowBasis.lookAt(shadowOffset,new T.Vector3(),new T.Vector3(0,1,0));
     shadowView.copy(shadowBasis).invert();
@@ -1291,14 +1271,14 @@ export async function startGame(options={}) {
   loading?.world();
   if(multiplayer)connect();
   function resetPlayer(){physics.place(mine,mapData.spawns[0]);oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();}
-  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,hud,get joined(){return joined;},get mine(){return mine;},resetPlayer:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),editorEquip(tool){if(editor&&joined&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'editor-tool',tool}));},
+  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,hud,get terrainRoot(){return terrainView?.root;},get terrainSurfaces(){return terrainView?.surfaces||[];},get terrainReady(){return terrainReady;},get joined(){return joined;},get mine(){return mine;},resetPlayer:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),editorEquip(tool){if(editor&&joined&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'editor-tool',tool}));},
     replaceMap(next){
       if(!editor)throw Error('Only Build can edit the local map.');
-      const snapshots=[...physics.players.values()].map(a=>({id:a.id,p:{...a.body.translation()},q:{...a.body.rotation()},proxy:a.proxy,vy:a.vy,yaw:a.yaw,dead:a.dead,fly:a.fly}));
-      const replacement=new Physics(R,next,{authoritative:false});physics.world.free();Object.assign(physics,replacement);Object.assign(mapData,next);
-      for(const a of snapshots){const restored=physics.add(a.id,[a.p.x,a.p.y,a.p.z],a.proxy);physics.place(restored,[a.p.x,a.p.y,a.p.z],[a.q.x,a.q.y,a.q.z,a.q.w]);Object.assign(restored,{vy:a.vy,yaw:a.yaw,dead:a.dead,fly:a.fly});}
+      next=expandTerrainMap(next);const changed=mapData.terrain!==next.terrain;
+      physics.replaceMap(next);Object.assign(mapData,next);if(!next.terrain)delete mapData.terrain;if(!next.terrainSpec)delete mapData.terrainSpec;
+      if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);history.clear();pending=[];
-    },dispose(){disconnect();renderer.setAnimationLoop(null);loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+    },dispose(){disconnect();renderer.setAnimationLoop(null);terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();waterAudio.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

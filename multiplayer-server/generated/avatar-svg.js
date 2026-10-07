@@ -426,7 +426,8 @@ var materialChoices = [
   { id: "concrete", label: "Concrete", color: "#b8b8b0", repeat: 0.25, shininess: 22, specular: 0.07 },
   { id: "aluminum", label: "Aluminum", color: "#b9bdc2", repeat: 0.25, shininess: 240, specular: 0.94 },
   { id: "ice", label: "Ice", color: "#a4ccde", repeat: 0.25, shininess: 190, specular: 1 },
-  { id: "grass", label: "Grass", color: "#60924a", repeat: 0.25, shininess: 18, specular: 0.17 }
+  { id: "grass", label: "Grass", color: "#60924a", repeat: 0.25, shininess: 18, specular: 0.17 },
+  { id: "sand", label: "Sand", color: "#d7c59a", repeat: 0.125, shininess: 3, specular: 0.04 }
 ];
 var materialIds = materialChoices.map((material) => material.id);
 function canChooseMaterial(username) {
@@ -512,7 +513,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   const selection = catalog ? "normal" : materialFor(profile.username, profile.material), material = materialChoices.find((m) => m.id === selection);
   let materialImage;
   if (selection !== "normal") {
-    materialImage = dataURI(await asset(env, "/textures/2013/" + selection + "-diffuse.png"), "image/png");
+    materialImage = dataURI(await asset(env, selection === "sand" ? "/assets/terrain/sandTop.png" : "/textures/2013/" + selection + "-diffuse.png"), "image/png");
     defs.push(`<image id="classic-material" href="${materialImage}" width="1" height="1" preserveAspectRatio="none"/>`);
   }
   model.traverse((part) => {

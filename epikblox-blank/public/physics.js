@@ -1,6 +1,7 @@
 import {detectLadders} from './ladders.js';
 import {PartWorld} from './part-world.js?v=3';
-import {terrainCollider,waterDepthAt} from './terrain-shape.js';
+import {terrainCollider,terrainHeightAt,waterDepthAt} from './terrain-shape.js';
+import {expandTerrainMap} from './procedural-terrain.js';
 
 export const STEP=1/60;
 export const VERSION=10;
@@ -63,6 +64,7 @@ export function roundedPoints(shape,size) {
 
 export class Physics {
   constructor(R,map,{authoritative=true}={}) {
+    map=expandTerrainMap(map);
     this.R=R;
     this.map=map;
     this.ladders=detectLadders(map);
@@ -81,13 +83,39 @@ export class Physics {
     this.controller.setApplyImpulsesToDynamicBodies(false);
 
     this.parts=new PartWorld(R,this.world,map,roundedPoints,authoritative);
-    if(map.terrain) {
-      const {vertices,indices}=terrainCollider(map.terrain);
-      this.terrain=this.world.createCollider(R.ColliderDesc.trimesh(vertices,indices).setFriction(0));
-      this.terrain.userData={map:true,terrain:true};
-    }
+    this.installTerrain(map.terrain);
 
     this.world.step();
+  }
+
+  installTerrain(t){
+    if(this.terrain){this.world.removeCollider(this.terrain,true);this.terrain=null;}
+    if(!t)return;
+    let shape;
+    if(t.classicMaterials){
+      // Native heightfields avoid hundreds of thousands of duplicated vertices.
+      const heights=new Float32Array((t.rows+1)*(t.columns+1));
+      for(let i=0;i<=t.columns;i++)for(let j=0;j<=t.rows;j++)heights[i*(t.rows+1)+j]=t.heights[j*(t.columns+1)+i];
+      shape=this.R.ColliderDesc.heightfield(t.rows,t.columns,heights,{x:t.columns*t.cell,y:1,z:t.rows*t.cell},this.R.HeightFieldFlags.FIX_INTERNAL_EDGES)
+        .setTranslation(t.origin[0]+t.columns*t.cell/2,0,t.origin[1]+t.rows*t.cell/2);
+    }else{const {vertices,indices}=terrainCollider(t);shape=this.R.ColliderDesc.trimesh(vertices,indices);}
+    this.terrain=this.world.createCollider(shape.setFriction(0));this.terrain.userData={map:true,terrain:true};
+  }
+
+  replaceMap(value){
+    const map=expandTerrainMap(value),changed=this.map.terrain!==map.terrain;
+    for(const id of [...this.parts.colliders.keys()])this.parts.erase(id);
+    this.map=map;this.ladders=detectLadders(map);
+    this.parts=new PartWorld(this.R,this.world,map,roundedPoints,this.authoritative);
+    if(changed){
+      this.installTerrain(map.terrain);
+      for(const a of this.players.values()){
+        const p=a.body.translation(),h=terrainHeightAt(map.terrain,p.x,p.z);
+        if(h!==null&&p.y<h+.1)this.place(a,[p.x,h+.1,p.z]);
+      }
+    }
+    this.world.propagateModifiedBodyPositionsToColliders();this.world.step();
+    return map;
   }
 
   spawn() {
@@ -171,7 +199,7 @@ export class Physics {
       ack:0,
       revision:0,
       velocity:{x:0,y:0,z:0},
-      fly:false,
+      fly:false,inWater:false,swimming:false,
       launch:{x:0,z:0},
       input:{x:0,z:0,j:false,u:false,d:false}
     };
@@ -212,7 +240,7 @@ export class Physics {
     a.grounded=false;
     a.velocity={x:0,y:0,z:0};
     a.speed=0;
-    a.state='Idle';
+    a.state='Idle';a.inWater=false;a.swimming=false;
     a.ackPosition=null;
     a.launch={x:0,z:0};
 
@@ -422,7 +450,7 @@ export class Physics {
 
   setDead(a,dead) {
     a.dead=dead; a.collider.setEnabled(!dead);
-    if(dead) {a.input={x:0,z:0,j:false};a.vy=0;a.speed=0;a.state='Dead';a.stepTarget=null;}
+    if(dead) {a.input={x:0,z:0,j:false};a.vy=0;a.speed=0;a.state='Dead';a.stepTarget=null;a.inWater=false;a.swimming=false;}
   }
 
   step() {
@@ -435,6 +463,8 @@ export class Physics {
         const input=a.input;
         const position=a.body.translation(),terrain=this.map.terrain;
         const swimming=!a.fly&&terrain&&waterDepthAt(terrain,position.x,position.z)>3.25&&position.y<terrain.waterLevel-1.1;
+        a.inWater=!!(!a.fly&&terrain&&waterDepthAt(terrain,position.x,position.z)>0&&position.y<terrain.waterLevel-.05);
+        a.swimming=!!swimming;
         const support=wasGrounded&&!a.stepTarget&&this.support(a);
         a.groundTime=support?a.groundTime+DT:0;
         if(support)a.lastGround=this.time;
@@ -447,7 +477,7 @@ export class Physics {
           a.lastGround=-100;a.jumpUntil=0;a.jumpCooldown=this.time+.2;
           this.events.push({id:a.id,name:'jump'});
         }
-        const floatY=swimming?terrain.waterLevel-3.2+(input.j?1:0):0;
+        const floatY=swimming?terrain.waterLevel-3.2+(input.j?1.5:0):0;
         a.vy=a.fly?(input.u?FLY_VERTICAL:0)-(input.d?FLY_VERTICAL:0):
           swimming?clamp(a.vy+((floatY-position.y)*30-a.vy*9)*DT,-18,12):
           a.climbing?Math.hypot(input.x,input.z)*9:
@@ -463,7 +493,7 @@ export class Physics {
           desired.y=-(support.x*desired.x+support.z*desired.z)/support.y;
         }
         const m=this.move(a,desired,
-          wasGrounded&&a.vy<=0&&!a.climbing&&!a.fly,followSlope?support:null);
+          wasGrounded&&a.vy<=0&&!a.climbing&&!a.fly&&!swimming,followSlope?support:null);
         a.grounded=m.grounded&&beforeY<=0;
         const decay=Math.exp(-(a.grounded?LAUNCH_GROUND_DECAY:LAUNCH_AIR_DECAY)*DT);
         launch.x*=decay;
@@ -513,6 +543,7 @@ export class Physics {
       revision:a.revision,
       grounded:a.grounded,
       fly:!!a.fly,
+      inWater:!!a.inWater,swimming:!!a.swimming,
       l:[a.launch.x,a.launch.z]
     };
   }

@@ -1,17 +1,27 @@
 import {cleanBuildWorld} from './build-model.js';
+import {cleanTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
 
 const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 export function buildChanges(before,after){
+  before=cleanBuildWorld(before);after=cleanBuildWorld(after);
   const a=new Map(before.parts.map(p=>[p.id,p])),b=new Map(after.parts.map(p=>[p.id,p]));
-  return [...new Set([...a.keys(),...b.keys()])].filter(id=>!same(a.get(id),b.get(id))).map(id=>({id,before:a.get(id)||null,after:b.get(id)||null}));
+  const changes=[...new Set([...a.keys(),...b.keys()])].filter(id=>!same(a.get(id),b.get(id))).map(id=>({id,before:a.get(id)||null,after:b.get(id)||null}));
+  if(!same(before.terrain,after.terrain))changes.push({id:'$terrain',before:before.terrain||null,after:after.terrain||null});
+  return changes;
 }
 export function applyBuildChanges(value,edits){
   const world=cleanBuildWorld(value);
-  if(!Array.isArray(edits)||!edits.length||edits.length>1500)throw Error('Invalid brick changes.');
+  if(!Array.isArray(edits)||!edits.length||edits.length>1501)throw Error('Invalid brick changes.');
   const parts=new Map(world.parts.map(p=>[p.id,p])),seen=new Set();
   for(const edit of edits){
     if(!edit||typeof edit.id!=='string'||seen.has(edit.id)||edit.id==='baseplate'||edit.id==='spawn')throw Error('That brick cannot be edited.');
     seen.add(edit.id);
+    if(edit.id==='$terrain'){
+      const before=cleanTerrainSpec(edit.before),after=cleanTerrainSpec(edit.after);
+      if(!same(world.terrain,before)){const error=Error('Another editor changed the terrain. Their map was kept.');error.code='BRICK_CONFLICT';throw error;}
+      if(after)world.terrain=after;else delete world.terrain;
+      continue;
+    }
     const normalize=part=>{
       if(part===null)return null;
       if(!part||part.id!==edit.id)throw Error('Invalid brick change.');

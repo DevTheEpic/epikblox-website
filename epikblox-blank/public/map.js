@@ -7,7 +7,7 @@ import {createTeapotHazardGeometry} from './teapot-geometry.js';
 
 export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
   const image=await new T.ImageLoader()
-    .loadAsync('/img/Surfaces.png');
+    .loadAsync('/img/Surfaces.png?v=2');
 
   if(image.height!==image.width*8) {
     throw new Error('Surfaces.png must be the 64 by 512 strip.');
@@ -60,12 +60,13 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
     if(!groups.has(key)) {
       const material=new T.MeshPhongMaterial({
         color:0xffffff,
-        shininess:18,
-        specular:0x333333,
+        shininess:35,
+        specular:0x777777,
         transparent:alpha<1,
         opacity:alpha,
         depthWrite:alpha===1,
-        map:kind===3?studs:kind===4?inlets:null
+        map:kind===3?studs:kind===4?inlets:null,
+        bumpMap:kind===3?studs:kind===4?inlets:null,bumpScale:.12
       });
 
       if(kind) {
