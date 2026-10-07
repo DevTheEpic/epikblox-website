@@ -3,15 +3,20 @@ import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {startGame} from '../epikblox-blank/public/game.js';
 import {cleanBuildWorld,buildWorldToMap,MAX_PARTS,snap} from './build-model.js';
 import {partGeometry,resizeFace} from './build-geometry.js';
+import {buildChanges,applyBuildChanges,reverseBuildChanges} from './build-operations.js';
+import {createBuildSync} from './build-sync.js';
+import {mountBuildDashboard} from '/build/dashboard.js';
 
 const $=id=>document.getElementById(id),Y=new T.Vector3(0,1,0);
 export async function startBuild(game,user,api) {
   let world=cleanBuildWorld(game.world),saved=JSON.stringify({name:game.name,world}),busy=false,tool='move',selected=null,shape=1,color='#c4281c',surface='studs',grid=1;
-  let drag=null,gizmoBefore=null,changing=false,stopped=false;
+  let drag=null,gizmoBefore=null,changing=false,stopped=false,sharedSync=null;
   const undo=[],redo=[],meshes=new Map(),handles=[];
   const status=(message,error=false)=>{$('build-status').textContent=message;$('build-status').classList.toggle('error',error);};
-  let updateEditor=()=>{};
-  const engine=await startGame({editor:true,gameId:'build',game:{name:game.name,tools:[]},map:buildWorldToMap(world),user,host:$('viewport'),onFrame:()=>updateEditor()});
+  let updateEditor=()=>{},editorTap=()=>{},editorEquip=()=>{},editorStatus=()=>{},buildState=null;
+  const toolNames=['move','scale','build','copy','delete','walk'];
+  const editorTools=[{name:'Move',icon:'/assets/2008/GameTool.png'},{name:'Scale',icon:'/build/assets/scale.svg'},{name:'Build',icon:'/assets/2008/Wall.png'},{name:'Copy',icon:'/assets/2008/Clone.png'},{name:'Delete',icon:'/assets/2008/Hammer.png'},{name:'Walk',icon:'/build/assets/walk.svg'}];
+  const engine=await startGame({editor:true,multiplayer:true,gameId:'build:'+game.id,game:{name:game.name,tools:[]},map:buildWorldToMap(world),user,host:$('viewport'),editorTools,onEditorEquip:slot=>editorEquip(slot),onEditorStatus:(...args)=>editorStatus(...args),onEditorTap:event=>{if(event.pointerType!=='mouse')editorTap(event);},canWalkClick:()=>tool==='walk',cameraEnabled:()=>!drag&&!gizmoBefore,onBuildState:state=>{if(sharedSync)sharedSync.receive(state);else buildState=state;},onConnection:(connected,reason)=>{$('edit-presence').textContent=connected?'Live editing':'Reconnecting…';if(connected)engine.editorEquip(tool);else if(reason)status(reason,true);},onFrame:()=>updateEditor()});
   const {scene,skyScene,renderer,canvas,camera,listener,local:actor}=engine,orbit=engine.controls,root=actor.root,model=actor.model;
   const sounds={};
   const play=name=>{if(!sounds[name]||listener.context.state!=='running')return;const source=listener.context.createBufferSource(),gain=listener.context.createGain();source.buffer=sounds[name];gain.gain.value=.3;source.connect(gain);gain.connect(listener.context.destination);source.start();source.onended=()=>{source.disconnect();gain.disconnect();};};
@@ -22,16 +27,24 @@ export async function startBuild(game,user,api) {
   const studs=texture(0),inlets=texture(1),materials=new Map();
   function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:16});const make=map=>{const m=plain.clone();m.map=map;m.onBeforeCompile=shader=>shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb *= 2.0;\n#endif');m.customProgramCacheKey=()=> 'build-surfaces-1';return m;};materials.set(key,[plain,plain,part.surface==='studs'?make(studs):plain,part.surface==='studs'?make(inlets):plain,plain,plain]);}return materials.get(key);}
   function syncPart(part) {
-    let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh();mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=true;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
+    let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh();mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=false;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
     const geometryKey=part.shape+':'+part.s.join(',');if(mesh.userData.geometryKey!==geometryKey){mesh.geometry.dispose();mesh.geometry=partGeometry(part);mesh.userData.geometryKey=geometryKey;}
     const mats=brickMaterials(part);mesh.material=part.shape===1?mats:mats[0];mesh.position.fromArray(part.p);mesh.quaternion.fromArray(part.q);mesh.scale.setScalar(1);mesh.updateMatrixWorld(true);return mesh;
   }
   function syncAll(){const ids=new Set(world.parts.map(p=>p.id));for(const [id,mesh] of meshes)if(!ids.has(id)){mesh.removeFromParent();mesh.geometry.dispose();meshes.delete(id);}world.parts.forEach(syncPart);}
   syncAll();
-  await Promise.allSettled(Object.entries({build:'/assets/2008/bass.wav',copy:'/build/assets/electronicpingshort.wav',delete:'/build/assets/hit.wav',equip:'/build/assets/switch.wav'}).map(async([name,url])=>{const response=await fetch(url);if(response.ok)sounds[name]=await listener.context.decodeAudioData(await response.arrayBuffer());}));
+  await Promise.allSettled(Object.entries({build:'/assets/2008/bass.wav',copy:'/assets/2008/bass.wav',delete:'/assets/2008/collide.wav',equip:'/assets/2008/unsheath.wav'}).map(async([name,url])=>{const response=await fetch(url);if(response.ok)sounds[name]=await listener.context.decodeAudioData(await response.arrayBuffer());}));
   const tools={};
   await Promise.allSettled([['build','trowel','TrowelTexture.png'],['copy','clonewand','CloneWandTexture.png']].map(async([key,name,file])=>{const [data,map]=await Promise.all([fetch('/assets/2008/'+name+'.json').then(r=>r.json()),textures.loadAsync('/assets/2008/'+file)]);const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2));map.colorSpace=T.SRGBColorSpace;tools[key]=new T.Mesh(geometry,new T.MeshPhongMaterial({map,shininess:20}));}));
   const setHeldTool=()=>{actor.tool?.removeFromParent();actor.tool=null;const template=tools[tool],bone=model.getObjectByName('RightShoulder');if(template&&bone){const held=template.clone();held.userData.gameTool=true;held.position.set(-.5,-1.5,0);held.castShadow=true;bone.add(held);actor.tool=held;}actor.setEquipment(actor.tool?1:0);};
+  editorStatus=(remote,data,self)=>{
+    const name=self?tool:data.editorTool;
+    if(remote.dead)return;
+    if(self){if(tools[name]&&!remote.tool)setHeldTool();return;}
+    if(remote.editorTool===name&&(!tools[name]||remote.tool))return;
+    remote.editorTool=name;remote.tool?.removeFromParent();remote.tool=null;
+    const bone=remote.model.getObjectByName('RightShoulder'),template=tools[name];if(bone&&template){remote.tool=template.clone();remote.tool.userData.gameTool=true;remote.tool.position.set(-.5,-1.5,0);remote.tool.castShadow=true;bone.add(remote.tool);}remote.setEquipment(remote.tool?1:0);
+  };
   const outline=new T.BoxHelper(undefined,0xffff00);outline.material.depthTest=false;outline.renderOrder=999;outline.visible=false;scene.add(outline);
   const transform=new TransformControls(camera,canvas);transform.setMode('translate');transform.setTranslationSnap(null);transform.setSize(.7);const transformHelper=transform.getHelper();scene.add(transformHelper);
   const scaleRoot=new T.Group();scene.add(scaleRoot);
@@ -45,14 +58,14 @@ export async function startBuild(game,user,api) {
     if(outline.visible&&tool==='move'&&!drag){if(transform.object!==mesh)transform.attach(mesh);}else transform.detach();
   }
   const serialize=()=>JSON.stringify(world);
-  const dirty=()=>JSON.stringify({name:$('game-name').value,world})!==saved;
-  function record(before){if(before===serialize())return;undo.push(before);if(undo.length>70)undo.shift();redo.length=0;status('Unsaved changes');buttons();}
+  const dirty=()=>sharedSync?.pending||$('game-name').value!==game.name;
+  function record(before){const edits=buildChanges(JSON.parse(before),world);if(!edits.length)return;undo.push(edits);if(undo.length>70)undo.shift();redo.length=0;sharedSync?.submit(edits);buttons();}
   const buttons=()=>{$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;};
   function rebuildPhysics(){engine.replaceMap(physicsMap());}
   function commit(before){rebuildPhysics();record(before);updateSelection();}
   transform.addEventListener('mouseDown',()=>{gizmoBefore=serialize();orbit.enabled=false;});
   transform.addEventListener('objectChange',()=>{if(changing||!transform.object)return;const part=getPart();if(!part)return;const original=gizmoBefore?JSON.parse(gizmoBefore).parts.find(p=>p.id===part.id):part;part.p=transform.object.position.toArray().map((n,i)=>original.p[i]+snap(n-original.p[i],i===1?.4:grid));transform.object.position.fromArray(part.p);outline.setFromObject(transform.object);});
-  transform.addEventListener('mouseUp',()=>{orbit.enabled=true;if(gizmoBefore){commit(gizmoBefore);gizmoBefore=null;}});
+  transform.addEventListener('mouseUp',()=>{orbit.enabled=true;if(gizmoBefore){const before=gizmoBefore;gizmoBefore=null;commit(before);sharedSync?.resume();}});
   const raycaster=new T.Raycaster(),pointer=new T.Vector2();
   function ray(event){const rect=canvas.getBoundingClientRect();if(document.pointerLockElement===canvas)pointer.set(0,0);else pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);raycaster.setFromCamera(pointer,camera);return raycaster;}
   const hitWorld=(event,exclude=null)=>ray(event).intersectObjects([...meshes.entries()].filter(([id])=>id!==exclude).map(([,mesh])=>mesh),false)[0];
@@ -68,7 +81,14 @@ export async function startBuild(game,user,api) {
     drag={kind:'move',id:part.id,before,original:structuredClone(part),offset,plane:new T.Plane(Y.clone(),-part.p[1]),startX:event.clientX,startY:event.clientY,moved:created,created};
     canvas.setPointerCapture(event.pointerId);orbit.enabled=false;select(part.id);
   }
-  canvas.addEventListener('pointerdown',event=>{
+  function editPointer(event,tap=false){
+    if(!engine.joined){status('Waiting for the multiplayer connection…',true);return;}
+    if(event.pointerType!=='mouse'&&!tap){
+      // One-finger drags keep the game's camera behavior. Drag a selected brick or scale handle to edit it.
+      const handle=tool==='scale'&&getPart()?ray(event).intersectObjects(handles,false)[0]:null;
+      const hit=tool==='move'&&selected?hitWorld(event):null;
+      if(!handle&&hit?.object.userData.partId!==selected)return;
+    }
     if(event.button!==0||transform.dragging||transform.axis||drag||tool==='walk')return;
     const before=serialize();
     if(tool==='scale'&&getPart()&&!getPart().locked){
@@ -86,14 +106,16 @@ export async function startBuild(game,user,api) {
       if(world.parts.length>=MAX_PARTS){status('This game has reached its brick limit.',true);return;}
       const block={id:crypto.randomUUID(),name:shape===1?'Brick':shape===0?'Ball':'Cylinder',p:[0,0,0],s:shape===1?[4,1.2,2]:[2,2,2],q:[0,0,0,1],shape,color,surface,locked:false};
       const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);if(normal.y<.65)return;
-      block.p=[snap(hit.point.x,grid),+(hit.point.y+block.s[1]/2).toFixed(4),snap(hit.point.z,grid)];world.parts.push(block);syncPart(block);startDrag(event,block,before,hit,true);return;
+      block.p=[snap(hit.point.x,grid),+(hit.point.y+block.s[1]/2).toFixed(4),snap(hit.point.z,grid)];world.parts.push(block);syncPart(block);if(tap){select(block.id);commit(before);play('build');}else startDrag(event,block,before,hit,true);return;
     }
     if(part.locked){select(null);return;}
     if(tool==='copy'){
-      if(world.parts.length>=MAX_PARTS)return;const copy=structuredClone(part);copy.id=crypto.randomUUID();world.parts.push(copy);syncPart(copy);startDrag(event,copy,before,hit,true);return;
+      if(world.parts.length>=MAX_PARTS)return;const copy=structuredClone(part);copy.id=crypto.randomUUID();if(tap){copy.p[1]+=copy.s[1];world.parts.push(copy);syncPart(copy);select(copy.id);commit(before);play('copy');}else{world.parts.push(copy);syncPart(copy);startDrag(event,copy,before,hit,true);}return;
     }
-    select(part.id);if(tool==='move')startDrag(event,part,before,hit);
-  });
+    select(part.id);if(tool==='move'&&!tap)startDrag(event,part,before,hit);
+  }
+  canvas.addEventListener('pointerdown',event=>editPointer(event),{capture:true});
+  editorTap=event=>editPointer(event,true);
   canvas.addEventListener('pointermove',event=>{
     if(!drag)return;const part=world.parts.find(p=>p.id===drag.id);if(!part)return;
     if(drag.kind==='scale'){
@@ -107,20 +129,22 @@ export async function startBuild(game,user,api) {
     }
     syncPart(part);updateSelection();
   });
-  function endDrag(event,cancel=false){if(!drag)return;const old=drag;drag=null;orbit.enabled=true;if(event.pointerId!=null&&canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(cancel){world=JSON.parse(old.before);syncAll();rebuildPhysics();}else{commit(old.before);if(old.created)play(tool==='copy'?'copy':'build');}updateSelection();}
+  function endDrag(event,cancel=false){if(!drag)return;const old=drag;drag=null;orbit.enabled=true;if(event.pointerId!=null&&canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(cancel){world=JSON.parse(old.before);syncAll();rebuildPhysics();}else{commit(old.before);if(old.created)play(tool==='copy'?'copy':'build');}updateSelection();sharedSync?.resume();}
   canvas.addEventListener('pointerup',event=>endDrag(event));canvas.addEventListener('pointercancel',event=>endDrag(event,true));
   canvas.addEventListener('contextmenu',event=>event.preventDefault());
-  function setTool(next){if(drag||transform.dragging)return;tool=next;for(const button of document.querySelectorAll('[data-tool]'))button.setAttribute('aria-pressed',String(button.dataset.tool===tool));engine.gameCursor.set('url(/'+(tool==='delete'?'build/assets/HammerCursor.png':tool==='copy'?'build/assets/CloneCursor.png':tool==='scale'?'build/assets/ResizeCursor.png':tool==='move'?'build/assets/DragCursor.png':'assets/2008/ArrowCursor.png')+') 40 40, default');orbit.touches.ONE=tool==='walk'?T.TOUCH.ROTATE:null;setHeldTool();updateSelection();play('equip');}
-  document.querySelectorAll('[data-tool]').forEach(button=>button.addEventListener('click',()=>setTool(button.dataset.tool)));
+  function setTool(next){if(drag||transform.dragging)return;tool=next;engine.hud.select(toolNames.indexOf(tool)+1);engine.gameCursor.set('arrow');setHeldTool();engine.editorEquip(tool);updateSelection();play('equip');}
+  editorEquip=slot=>setTool(slot?toolNames[slot-1]:'walk');
   document.querySelectorAll('[data-shape]').forEach(button=>button.addEventListener('click',()=>{shape=Number(button.dataset.shape);for(const item of document.querySelectorAll('[data-shape]'))item.setAttribute('aria-pressed',String(item===button));setTool('build');}));
   const palette={'Bright red':'#c4281c','Bright blue':'#0d69ac','Bright yellow':'#f5cd30','Bright green':'#4b974b','Orange':'#da8541','Purple':'#7b2e8d','White':'#f2f3f3','Gray':'#a3a2a5','Black':'#1b2a35','Brown':'#7c5c46','Pink':'#ff98dc','Sand':'#d7c59a'};
   for(const [name,value] of Object.entries(palette)){const button=document.createElement('button');button.title=name;button.setAttribute('aria-label',name);button.style.background=value;button.setAttribute('aria-pressed',String(value===color));button.addEventListener('click',()=>{color=value;for(const item of $('colors').children)item.setAttribute('aria-pressed',String(item===button));const part=getPart();if(part&&!part.locked){const before=serialize();part.color=color;syncPart(part);record(before);}});$('colors').append(button);}
   $('surface').addEventListener('change',()=>{surface=$('surface').value;const part=getPart();if(part&&!part.locked){const before=serialize();part.surface=surface;syncPart(part);record(before);}});
   $('snap').addEventListener('change',()=>{grid=Number($('snap').value);transform.setTranslationSnap(null);});
   $('rotate-brick').addEventListener('click',()=>{const part=getPart();if(!part||part.locked||drag)return;const before=serialize();part.q=new T.Quaternion().setFromAxisAngle(Y,Math.PI/2).multiply(new T.Quaternion().fromArray(part.q)).toArray();syncPart(part);commit(before);});
-  function history(back){if(drag||transform.dragging)return;const from=back?undo:redo,to=back?redo:undo;if(!from.length)return;to.push(serialize());world=JSON.parse(from.pop());selected=null;syncAll();rebuildPhysics();updateSelection();buttons();status('Unsaved changes');}
+  function history(back){if(drag||transform.dragging)return;const from=back?undo:redo,to=back?redo:undo;if(!from.length)return;const edits=from.at(-1),change=back?reverseBuildChanges(edits):edits;try{world=applyBuildChanges(world,change);from.pop();to.push(edits);sharedSync.submit(change);selected=null;syncAll();rebuildPhysics();updateSelection();buttons();}catch(error){status('Cannot '+(back?'undo':'redo')+' because another editor changed that brick.',true);}}
   $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
-  $('game-name').value=game.name;$('game-name').addEventListener('input',()=>status('Unsaved changes'));
+  $('game-name').value=game.name;$('game-name').disabled=!game.canPublish;$('game-name').addEventListener('input',()=>status('Name will update when you publish.'));
+  sharedSync=createBuildSync({game,api,onStatus:status,editing:()=>!!drag||!!gizmoBefore,onState:state=>{const next=cleanBuildWorld(state.world);game.revision=state.revision;if($('game-name').value===game.name||!game.canPublish)$('game-name').value=state.name;game.name=state.name;if(serialize()!==JSON.stringify(next)){world=next;syncAll();rebuildPhysics();updateSelection();}saved=JSON.stringify({name:state.name,world:next});}});
+  if(buildState)sharedSync.receive(buildState);
   function thumbnail(){
     const originalPosition=camera.position.clone(),originalQuaternion=camera.quaternion.clone(),originalAspect=camera.aspect,visible=root.visible;
     const bounds=new T.Box3();for(const [id,mesh] of meshes)if(id!=='baseplate')bounds.expandByObject(mesh);
@@ -130,7 +154,8 @@ export async function startBuild(game,user,api) {
     const image=document.createElement('canvas');image.width=320;image.height=180;image.getContext('2d').drawImage(canvas,0,0,320,180);const data=image.toDataURL('image/png');
     camera.position.copy(originalPosition);camera.quaternion.copy(originalQuaternion);camera.aspect=originalAspect;camera.updateProjectionMatrix();root.visible=visible;renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;return data;
   }
-  $('save-game').onclick=async()=>{if(busy||drag||transform.dragging)return;busy=true;$('save-game').disabled=true;const name=$('game-name').value,worldCopy=structuredClone(world);status('Publishing…');try{const result=await api('/'+game.id+'/publish',{method:'POST',body:JSON.stringify({name,world:worldCopy,revision:game.revision,thumbnail:thumbnail()})});game.revision=result.revision;saved=JSON.stringify({name,world:worldCopy});status(dirty()?'Published. New changes are not published yet.':'Published to Games!');const link=document.createElement('a');link.href=result.url;link.target='_blank';link.rel='noopener';link.textContent='Open game';$('build-status').append(' ',link);}catch(error){status(error.message,true);}finally{busy=false;$('save-game').disabled=false;}};
+  $('save-game').hidden=!game.canPublish;
+  $('save-game').onclick=async()=>{if(busy||drag||transform.dragging||!game.canPublish)return;busy=true;$('save-game').disabled=true;status('Publishing…');try{await sharedSync.flush();const latest=await api('/'+game.id);sharedSync.receive(latest);const name=$('game-name').value,worldCopy=structuredClone(latest.world);const result=await api('/'+game.id+'/publish',{method:'POST',body:JSON.stringify({name,world:worldCopy,revision:latest.revision,thumbnail:thumbnail()})});game.revision=result.revision;game.name=name;sharedSync.receive({...latest,name,revision:result.revision});status('Published to Games!');const link=document.createElement('a');link.href=result.url;link.target='_blank';link.rel='noopener';link.textContent='Open game';$('build-status').append(' ',link);}catch(error){status(error.message,true);}finally{busy=false;$('save-game').disabled=false;}};
   $('export-game').onclick=()=>{const blob=new Blob([JSON.stringify({name:$('game-name').value,world},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=($('game-name').value.replace(/[^a-z0-9_-]/gi,'_')||'game')+'.epikblox.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   $('back-build').onclick=event=>{if(dirty()&&!confirm('Leave without saving your changes?'))event.preventDefault();};
   addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});
@@ -138,9 +163,12 @@ export async function startBuild(game,user,api) {
   $('options-toggle').onclick=()=>{$('brick-panel').hidden=!$('brick-panel').hidden;$('options-toggle').setAttribute('aria-expanded',String(!$('brick-panel').hidden));};
   if(innerWidth<800){$('brick-panel').hidden=true;$('options-toggle').setAttribute('aria-expanded','false');}
   const typing=()=>['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
-  addEventListener('keydown',event=>{if(typing())return;if((event.ctrlKey||event.metaKey)&&event.code==='KeyS'){event.preventDefault();$('save-game').click();return;}if((event.ctrlKey||event.metaKey)&&['KeyZ','KeyY'].includes(event.code)){event.preventDefault();history(event.code==='KeyZ'&&!event.shiftKey);return;}if(/^Digit[1-6]$/.test(event.code))setTool(['move','scale','build','copy','delete','walk'][Number(event.code.slice(-1))-1]);});
+  addEventListener('keydown',event=>{if(typing())return;if((event.ctrlKey||event.metaKey)&&event.code==='KeyS'){event.preventDefault();$('save-game').click();return;}if((event.ctrlKey||event.metaKey)&&['KeyZ','KeyY'].includes(event.code)){event.preventDefault();history(event.code==='KeyZ'&&!event.shiftKey);return;}});
   addEventListener('blur',()=>endDrag({},true));
   updateEditor=updateSelection;setTool('move');buttons();
   $('build-loading').hidden=true;status('Game loaded. Choose Build to add bricks.');
-  addEventListener('pagehide',()=>{stopped=true;transform.dispose();engine.dispose();},{once:true});
+  const dashboard=mountBuildDashboard($('editor-dashboard'),{game});
+  $('edit-together').onclick=()=>{const open=$('team-panel').hidden;$('team-panel').hidden=!open;$('edit-together').setAttribute('aria-expanded',String(open));if(open)dashboard.refresh();};
+  $('close-team').onclick=()=>{$('team-panel').hidden=true;$('edit-together').setAttribute('aria-expanded','false');$('edit-together').focus();};
+  addEventListener('pagehide',()=>{stopped=true;sharedSync.dispose();dashboard.destroy();transform.dispose();engine.dispose();},{once:true});
 }

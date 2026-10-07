@@ -3,7 +3,7 @@ import {badgeFor} from './player-badges.js';
 import {roleFor} from './chat-roles.js';
 import {EPIKCOLA_SLOT} from './epikcola-config.js';
 
-export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}) {
+export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4],customTools=null}) {
   const style=document.createElement('style');
   style.textContent=`
     @font-face{font-family:EpikFont;src:url('/font.ttf')}
@@ -53,7 +53,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
   root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><nav id="classic-tools" aria-label="Tools"></nav></section><button id="classic-reset" type="button">Reset</button>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
-  const names=['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
+  const names=customTools?customTools.map(t=>t.name):['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=customTools?customTools.map(t=>t.icon):['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
   let selection=0,dead=false;
   const inventory=root.querySelector('#classic-inventory'),toggle=root.querySelector('#inventory-toggle'),backpack=root.querySelector('#classic-backpack'),grid=root.querySelector('#backpack-grid'),search=root.querySelector('#backpack-search');
   const buttons=new Map(),hotbarOrder=allowedTools.slice(0,10);
@@ -127,9 +127,10 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
   let lastRoster='';
   return {
     get slot(){return selection;},
+    select(slot){selection=allowedTools.includes(slot)?slot:0;paint();},
     status(own){
       if(!own)return;
-      if(typeof own.epikColaAllowed==='boolean'&&own.epikColaAllowed!==allowedTools.includes(EPIKCOLA_SLOT)){
+      if(!customTools&&typeof own.epikColaAllowed==='boolean'&&own.epikColaAllowed!==allowedTools.includes(EPIKCOLA_SLOT)){
         allowedTools=allowedTools.filter(slot=>slot!==EPIKCOLA_SLOT);
         if(own.epikColaAllowed){
           allowedTools.push(EPIKCOLA_SLOT);
@@ -139,7 +140,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4]}
         }
         arrange();
       }
-      dead=!!own.dead;if(dead&&backpackOpen)setBackpack(false);resetButton.disabled=dead;selection=own.equipped??selection;paint();
+      dead=!!own.dead;if(dead&&backpackOpen)setBackpack(false);resetButton.disabled=dead;if(!customTools)selection=own.equipped??selection;paint();
       const max=Math.max(1,own.maxHealth||100),amount=Math.min(max,Math.max(0,own.health??100));
       health.setAttribute('aria-valuenow',String(Math.round(amount)));health.setAttribute('aria-valuemax',String(max));
       fill.style.height=(100*amount/max)+'%';

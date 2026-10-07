@@ -7,25 +7,17 @@ import {newBuildWorld,cleanBuildWorld,cleanBuildName} from '../src/build-model.j
 import {partGeometry,resizeFace} from '../src/build-geometry.js';
 import {Physics} from '../epikblox-blank/public/physics.js';
 import {heldToolRoots,createFirstPersonToolView} from '../epikblox-blank/public/first-person-tools.js';
+import {memoryDatabase} from './helpers/memory-database.js';
 
 const owner={playerId:4,username:'Bustus'},origin='https://example.test';
 function database(){
-  const rows=[];
-  const matches=(row,query)=>Object.entries(query).every(([k,v])=>row[k]===v);
-  const games={
-    find(query){return {sort(){return this;},limit(){return this;},async toArray(){return rows.filter(row=>matches(row,query)).map(({world,...rest})=>rest);}};},
-    async findOne(query){return rows.find(row=>matches(row,query));},
-    async countDocuments(query){return rows.filter(row=>matches(row,query)).length;},
-    async insertOne(row){rows.push(structuredClone(row));},
-    async updateOne(query,update){const row=rows.find(row=>matches(row,query));if(!row)return {matchedCount:0};Object.assign(row,structuredClone(update.$set));row.revision+=update.$inc.revision;return {matchedCount:1};}
-  };
-  return {rows,collection(name){assert.equal(name,'privateBuildGames');return games;}};
+  const db=memoryDatabase({privateBuildGames:[]});return {collection:db.collection,get rows(){return db.rows.privateBuildGames;}};
 }
 const req=(path,method='GET',data,requestOrigin=origin)=>new Request(origin+path,{method,headers:{Origin:requestOrigin,'Content-Type':'application/json'},...(data===undefined?{}:{body:JSON.stringify(data)})});
 
-test('Build denies guests, other accounts, name/id impersonation, admins and banned owner before reading assets or games',async()=>{
+test('Build denies guests, unnumbered accounts and banned users before reading assets or games',async()=>{
   const denied=()=>{throw Error('Private data was accessed');};
-  const users=[null,{playerId:5,username:'Bustus'},{playerId:4,username:'Other'},{playerId:8,username:'Admin',moderation:{permissions:['ban']}},{...owner,moderation:{ban:{reason:'test'}}}];
+  const users=[null,{playerId:0,username:'Other'},{...owner,moderation:{ban:{reason:'test'}}}];
   for(const user of users)for(const path of ['/build','/build/client.js','/api/build/games','/%62uild/assets/hit.wav','/build%252fclient.js']){
     assert.ok(buildPath(new URL(origin+path).pathname));
     const response=await handleBuild(req(path),{ASSETS:{fetch:denied}},async()=>user,denied);

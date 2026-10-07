@@ -1,5 +1,6 @@
 import {createAvatarImages} from './avatar-images.js';
 import {buildWorldToMap} from '../src/build-model.js';
+import {createBuildRoomSync,replaceBuildPhysics} from './build-rooms.js';
 import {createTicketVerifier} from './join-tickets.js';
 import {createHTTPTransport} from './http-transport.js';
 import {createSocketSender} from './world-delivery.js';
@@ -59,7 +60,11 @@ function createRoom(id,map){
   return room;
 }
 const roomLoads=new Map();
-async function getRoom(id){
+async function getRoom(id,identity){
+ if(/^build:[a-f0-9-]{36}$/.test(id)){
+  if(!rooms.has(id)&&rooms.size+roomLoads.size>=72)throw Error('Game unavailable');
+  return buildRooms.join(identity);
+ }
  if(rooms.has(id))return rooms.get(id);
  if(roomLoads.has(id))return roomLoads.get(id);
  const match=/^community:([1-9][0-9]{0,14}):([1-9][0-9]{0,14})$/.exec(id);
@@ -74,9 +79,13 @@ async function getRoom(id){
  })().finally(()=>roomLoads.delete(id));roomLoads.set(id,pending);return pending;
 }
 
-const verify=createTicketVerifier({secret,usedTickets,hasGame:id=>rooms.has(id)||/^community:[1-9][0-9]{0,14}:[1-9][0-9]{0,14}$/.test(id)});
+const verify=createTicketVerifier({secret,usedTickets,hasGame:id=>rooms.has(id)||/^build:[a-f0-9-]{36}$/.test(id)||/^community:[1-9][0-9]{0,14}:[1-9][0-9]{0,14}$/.test(id)});
 
 const send=createSocketSender();
+const removeBuildPlayer=player=>{
+ frameSync.detach(player,player.socket);players.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);player.room.broadcast({type:'leave',id:player.id});player.socket.close(4004,'Editing access removed');
+};
+const buildRooms=createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom:(room,state)=>replaceBuildPhysics(room,R,Physics,state),removePlayer:removeBuildPlayer});
 
 function publicPlayer(player) {
   return {
@@ -87,6 +96,7 @@ function publicPlayer(player) {
     equippedItems:player.equippedItems,
     face:player.face,
     accountPaused:!!player.accountPaused,
+    ...(player.room.build?{editorTool:player.editorTool||'walk'}:{}),
     ...player.room.combat.status(player),
     ...emoteStatus(player),
     ...player.room.physics.snapshot(player.actor)
@@ -158,6 +168,7 @@ const server=http.createServer(async(request,response)=>{
           version:VERSION,
           tools:TOOL_GRIPS.length,
           portable:1,
+          buildMultiplayer:1,
           accounts:'cloudflare',
           website:origin,
           map:'Crossroads',
@@ -238,7 +249,7 @@ wss.on('connection',(socket,requirePortable)=>{
         if(socket.readyState!==WebSocket.OPEN)return;
         if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
 
-        try{room=await getRoom(identity.gameId);}catch{socket.close(1013,'Game unavailable or updated. Refresh and retry.');return;}
+        try{room=await getRoom(identity.gameId,identity);}catch(error){socket.close(error.message==='Editing access removed'?4004:1013,error.message==='Editing access removed'?'Editing access removed':'Game unavailable or updated. Refresh and retry.');return;}
         if(socket.readyState!==WebSocket.OPEN)return;
         ({physics,combat,broadcast}=room);
         if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
@@ -290,6 +301,7 @@ wss.on('connection',(socket,requirePortable)=>{
           sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),
           profileVersion:PROFILE_VERSION,
           world:combat.snapshot(),
+          ...(room.build?{build:{world:room.buildWorld,revision:room.buildRevision,name:room.buildName}}:{}),
           players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
         });
 
@@ -306,6 +318,11 @@ wss.on('connection',(socket,requirePortable)=>{
       if(player.accountPaused)return;
       player.lastInput=now;
 
+      if(data.type==='editor-tool'&&room.build){
+        if(['move','scale','build','copy','delete','walk'].includes(data.tool))player.editorTool=data.tool;
+        return;
+      }
+
       if(data.type==='sample'){frameSync.handle(player,data);return;}
 
       if(data.type==='admin') {
@@ -314,7 +331,7 @@ wss.on('connection',(socket,requirePortable)=>{
       }
 
       if(data.type==='tool') {
-        combat.command(player,data);
+        if(!room.build||data.op==='reset')room.combat.command(player,data);
         return;
       }
 
@@ -398,7 +415,7 @@ const tick=setInterval(()=>{
     remaining-=STEP;
     ticks++;
     for(const room of rooms.values()) {
-    if(!room.players.size){if(room.community&&Date.now()-room.lastUsed>300000){room.physics.world.free();rooms.delete(room.id);}continue;}
+    if(!room.players.size){if((room.community||room.build)&&Date.now()-room.lastUsed>300000){room.physics.world.free();rooms.delete(room.id);}continue;}
     room.lastUsed=Date.now();
     const {physics,combat,broadcast}=room;
     for(const player of room.players.values()) {
@@ -437,6 +454,7 @@ const tick=setInterval(()=>{
 
 const activityTimer=setInterval(()=>activity.publish(true),15000);
 const moderationTimer=setInterval(()=>moderation.refresh(),5000);
+const buildTimer=setInterval(()=>buildRooms.refresh(),1000);
 
 const heartbeat=setInterval(()=>{
   for(const socket of wss.clients) {
@@ -460,6 +478,7 @@ process.on('SIGTERM',()=>{
   clearInterval(tick);httpTransport.dispose();
   clearInterval(heartbeat);
   clearInterval(moderationTimer);
+  clearInterval(buildTimer);
   clearInterval(activityTimer);activity.close();
 
   for(const socket of wss.clients) {

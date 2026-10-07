@@ -2,6 +2,8 @@ import {canBuild} from './build-access.js';
 import {ensurePlaceIds,nextPlaceId,placeURL} from './place-ids.js';
 import {renderBuildPage} from './build-page.js';
 import {cleanBuildName,cleanBuildWorld,newBuildWorld,MAX_BUILD_BYTES} from './build-model.js';
+import {canVisitBuild,buildAccessQuery,buildSummary,handleBuildCollaboration,handleBuildStatus,ensureBuildIndexes} from './build-collaboration.js';
+import {applyBuildChanges} from './build-operations.js';
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
 const reply=(data,status=200)=>Response.json(data,{status,headers});
@@ -19,10 +21,11 @@ async function readBody(request) {
   const data=new Uint8Array(length);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.length;}
   return JSON.parse(new TextDecoder().decode(data));
 }
-const publicGame=game=>({id:game.id,name:game.name,revision:game.revision,partCount:game.world?.parts?.length??game.partCount??0,updatedAt:game.updatedAt});
-export async function handleBuild(request,env,getUser,useDatabase) {
+export async function handleBuild(request,env,getUser,database) {
+  const useDatabase=(env,callback)=>database(env,async db=>{await ensureBuildIndexes(db);return callback(db);});
+  if(new URL(request.url).pathname==='/api/build/internal/status')return handleBuildStatus(request,env,useDatabase,readBody);
   const user=await getUser(request,env);
-  if(!canBuild(user))return denied();
+  if(!canVisitBuild(user))return denied();
   const url=new URL(request.url),path=buildPath(url.pathname),method=request.method;
   if(!['GET','HEAD','POST','PUT'].includes(method))return reply({error:'Method not allowed.'},405);
   if(method==='POST'||method==='PUT') {
@@ -30,19 +33,42 @@ export async function handleBuild(request,env,getUser,useDatabase) {
   }
   if(path.startsWith('/build')) {
     if(!['GET','HEAD'].includes(method))return reply({error:'Method not allowed.'},405);
-    if(/^\/build(?:\/|\/index.html)?$/.test(path))return new Response(method==='HEAD'?null:renderBuildPage(),{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}});
-    if(!/^\/build\/(?:hub\.js|client\.js|build\.css|assets\/[\w.-]+)$/.test(path))return denied();
+    if(/^\/build(?:\/|\/index.html)?$/.test(path)){
+      let server='';try{const value=new URL(env.MULTIPLAYER_URL);if(value.protocol==='wss:'&&!value.username&&!value.password)server=value.origin;}catch{}
+      return new Response(method==='HEAD'?null:renderBuildPage(),{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: "+server+"; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}});
+    }
+    if(!/^\/build\/(?:hub\.js|client\.js|dashboard\.js|build\.css|assets\/[\w.-]+)$/.test(path))return denied();
     const response=await env.ASSETS.fetch(new Request(new URL(path,url),request));
     const h=new Headers(response.headers);for(const [key,value] of Object.entries(headers))h.set(key,value);
     return new Response(method==='HEAD'?null:response.body,{status:response.status,headers:h});
+  }
+  if(/^\/api\/build\/(?:dashboard|requestable|invite|request|invitations\/[^/]+\/respond)$/.test(path)||/^\/api\/build\/games\/[a-f0-9-]{36}\/(?:team|remove-editor)$/.test(path)){
+    try{return await handleBuildCollaboration(request,env,user,useDatabase,readBody);}catch(error){if(error instanceof SyntaxError)return reply({error:'Invalid request.'},400);throw error;}
+  }
+  const changes=/^\/api\/build\/games\/([a-f0-9-]{36})\/edits$/.exec(path);
+  if(changes&&method==='POST'){
+    let body;try{body=await readBody(request);if(!/^[a-zA-Z0-9_-]{1,64}$/.test(body.operationId||''))throw Error('Invalid edit ID.');}catch(error){return reply({error:error.message},400);}
+    return useDatabase(env,async db=>{
+      const games=db.collection('privateBuildGames');
+      for(let attempt=0;attempt<4;attempt++){
+        const current=await games.findOne({id:changes[1],...buildAccessQuery(user)});if(!current)return denied();
+        const operationId=user.playerId+':'+body.operationId;
+        if(current.operations?.includes(operationId))return reply({...buildSummary(current,user),world:current.world,saved:true});
+        let world;try{world=applyBuildChanges(current.world,body.edits);}catch(error){return reply({error:error.message,code:error.code||'INVALID_EDIT'},error.code?409:400);}
+        const now=new Date(),result=await games.updateOne({_id:current._id,revision:current.revision,...buildAccessQuery(user)},{$set:{world,partCount:world.parts.length,updatedAt:now,operations:[...(current.operations||[]).slice(-99),operationId]},$inc:{revision:1}});
+        if(result.matchedCount)return reply({...buildSummary({...current,world,revision:current.revision+1,updatedAt:now},user),world,saved:true});
+      }
+      return reply({error:'Other editors are saving. Please retry.',code:'SAVE_BUSY'},409);
+    });
   }
   const publication=/^\/api\/build\/games\/([a-f0-9-]{36})\/publish$/.exec(path);
   if(publication&&method==='POST'){
     let body,name,world,thumbnail;
     try{body=await readBody(request);name=cleanBuildName(body.name);world=cleanBuildWorld(body.world);if(!Number.isSafeInteger(body.revision)||body.revision<1)throw Error('Invalid save revision.');thumbnail=body.thumbnail;if(typeof thumbnail!=='string'||thumbnail.length>400000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(thumbnail))throw Error('A map thumbnail is required.');const bytes=Uint8Array.from(atob(thumbnail.split(',')[1]),c=>c.charCodeAt(0));if(bytes.length<24||bytes[0]!==137||String.fromCharCode(...bytes.slice(1,4))!=='PNG')throw Error('Invalid map thumbnail.');const view=new DataView(bytes.buffer);if(view.getUint32(16)>640||view.getUint32(20)>360)throw Error('Map thumbnail is too large.');thumbnail=thumbnail.split(',')[1];}catch(error){return reply({error:error.message},400);}
     return useDatabase(env,async db=>{await ensurePlaceIds(db);const session=db.client.startSession();try{return await session.withTransaction(async()=>{
-      const actor=await db.collection('users').findOne({_id:user._id},{session});if(!canBuild(actor)||actor.playerId!==user.playerId)return denied();
+      const actor=await db.collection('users').findOne({_id:user._id},{session});if(!canVisitBuild(actor)||actor.playerId!==user.playerId)return denied();
       const id=publication[1],now=new Date(),games=db.collection('privateBuildGames');
+      if(!await games.findOne({_id:user.playerId+':'+id,owner:user.playerId},{session,projection:{id:1}}))return denied();
       const changed=await games.updateOne({_id:user.playerId+':'+id,owner:user.playerId,revision:body.revision},{$set:{name,world,partCount:world.parts.length,updatedAt:now,publishedAt:now},$inc:{revision:1}},{session});
       if(!changed.matchedCount)return reply({error:'This game changed in another tab. Reopen it before publishing.',code:'SAVE_CONFLICT'},409);
       const existing=await db.collection('publishedGames').findOne({_id:id},{session});
@@ -56,9 +82,12 @@ export async function handleBuild(request,env,getUser,useDatabase) {
   const id=match[1],owner=user.playerId;
   if(method==='GET'||method==='HEAD')return useDatabase(env,async db=>{
     const games=db.collection('privateBuildGames');
-    if(!id){const list=await games.find({owner},{projection:{world:0}}).sort({updatedAt:-1}).limit(100).toArray();return reply({games:list.map(publicGame)});}
-    const game=await games.findOne({_id:owner+':'+id,owner});
-    return game?reply({...publicGame(game),world:game.world}):denied();
+    if(!id){const list=await games.find({owner},{projection:{world:0}}).sort({updatedAt:-1}).limit(100).toArray();return reply({games:list.map(g=>buildSummary(g,user)),canCreate:canBuild(user)});}
+    const game=await games.findOne({id,...buildAccessQuery(user)},{projection:{world:0}});
+    if(!game)return denied();
+    if(Number(url.searchParams.get('revision'))===game.revision)return reply({...buildSummary(game,user),changed:false});
+    const full=await games.findOne({id,...buildAccessQuery(user)});
+    return full?reply({...buildSummary(full,user),world:full.world}):denied();
   });
   let body,name,world;
   try{body=await readBody(request);name=cleanBuildName(body.name);if(method==='PUT'){world=cleanBuildWorld(body.world);if(!Number.isSafeInteger(body.revision)||body.revision<1)throw Error('Invalid save revision.');}}
@@ -66,10 +95,11 @@ export async function handleBuild(request,env,getUser,useDatabase) {
   return useDatabase(env,async db=>{
     const games=db.collection('privateBuildGames'),now=new Date();
     if(method==='POST'&&!id){
+      if(!canBuild(user))return reply({error:'You can edit games you are invited to. Creating a new game is not enabled for this account.'},403);
       if(await games.countDocuments({owner})>=100)return reply({error:'You can keep up to 100 private games.'},409);
       const newId=crypto.randomUUID(),world=newBuildWorld();
-      const game={_id:owner+':'+newId,id:newId,owner,name,world,partCount:world.parts.length,revision:1,createdAt:now,updatedAt:now};
-      await games.insertOne(game);return reply({...publicGame(game),world},201);
+      const game={_id:owner+':'+newId,id:newId,owner,creator:user.username,collaborators:[],name,world,partCount:world.parts.length,revision:1,createdAt:now,updatedAt:now};
+      await games.insertOne(game);return reply({...buildSummary(game,user),world},201);
     }
     if(method==='PUT'&&id){
       const result=await games.updateOne({_id:owner+':'+id,owner,revision:body.revision},{$set:{name,world,partCount:world.parts.length,updatedAt:now},$inc:{revision:1}});
@@ -79,4 +109,3 @@ export async function handleBuild(request,env,getUser,useDatabase) {
     return reply({error:'Method not allowed.'},405);
   });
 }
-

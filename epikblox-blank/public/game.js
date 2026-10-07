@@ -44,6 +44,7 @@ const loading=window.epikLoading;
 
 export async function startGame(options={}) {
   const editor=options.editor===true;
+  const multiplayer=!editor||options.multiplayer===true;
   const gameCursor=installGameCursor();
   loading?.stage('Connecting to the game...');
   let gameId=options.gameId||document.body.dataset.game||'crossroads';
@@ -590,15 +591,16 @@ export async function startGame(options={}) {
   const hasBoombox=canUseBoombox(user.username);
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const epikCola=await createEpikCola({listener});
-  const allowedTools=editor?[]:[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
-  const hud=createClassicHUD({allowedTools,equip:slot=>sendTool({op:'equip',slot}),reset:()=>editor?resetPlayer():sendTool({op:'reset'}),resetInput});
-  const removeTapControls=attachTapControls(canvas,fire);
+  const allowedTools=editor?(options.editorTools||[]).map((_,i)=>i+1):[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
+  const hud=createClassicHUD({allowedTools,customTools:editor?options.editorTools:null,equip:slot=>editor?options.onEditorEquip?.(slot):sendTool({op:'equip',slot}),reset:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),resetInput});
+  const removeTapControls=attachTapControls(canvas,event=>{if(!editor||options.canWalkClick?.())fire(event);else options.onEditorTap?.(event);});
   function updateStatus(actor,data) {
     if(actor.dead&&!data.dead){actor.transitions.stop();actor.action=null;actor.toolAction=null;actor.equipped=0;actor.state='';}
     actor.dead=!!data.dead;actor.nameColor=data.nameColor;
     actor.dancePlayback.sync(data.emote);
     extras.status(actor,data);
-    actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);
+    if(!editor){actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);}
+    else options.onEditorStatus?.(actor,data,actor===local);
     actor.root.visible=!actor.dead;
     if(actor.dead) {actor.transitions.stop();actor.action=null;actor.toolAction=null;footsteps(actor,'Idle',0);}
     if(!actor.dead&&data.attack&&data.attack!==actor.attackId)actor.swing(data.attackName,data.attack);
@@ -625,7 +627,7 @@ export async function startGame(options={}) {
     if(initial||data.epoch!==undefined&&data.epoch!==worldEpoch) {
       mapView.reset();physics.parts.reset();combatView.reset();worldEpoch=data.epoch;
     }
-    if(data.parts){physics.parts.apply(data.parts);mapView.apply(data.parts,initial);}
+    if(data.parts&&!editor){physics.parts.apply(data.parts);mapView.apply(data.parts,initial);}
     if(data.projectiles)combatView.states(data.projectiles);
   }
 
@@ -845,8 +847,8 @@ export async function startGame(options={}) {
             selfId=data.id;
             joined=true;
             samplingAllowed=data.sampling===true&&data.profileVersion===2;
-            if(samplingAllowed)prepareSampling();
-            if(data.admin===true&&!adminPanel) {
+            if(samplingAllowed&&!editor)prepareSampling();
+            if(data.admin===true&&!adminPanel&&!editor) {
               adminPanel=createAdminPanel({send:message=>{
                 if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
               }});
@@ -861,6 +863,7 @@ export async function startGame(options={}) {
 
             for(const id of [...remotes.keys()])removeRemote(id);
 
+            if(editor&&data.build)options.onBuildState?.(data.build);
             worldState(data.world||{},true);
             const own=data.players.find(p=>p.id===selfId);
             if(!own){stopped=true;loading?.fail('The server did not send your character. Please retry.');connection.close(4002,'Missing character');return;}
@@ -868,7 +871,10 @@ export async function startGame(options={}) {
 
             for(const p of data.players)receivePlayer(p,now);
             resetInput();
+            options.onConnection?.(true);
             requestAnimationFrame(()=>requestAnimationFrame(()=>{if(joined)loading?.ready();}));
+          } else if(data.type==='build'&&editor) {
+            options.onBuildState?.(data);
           } else if(data.type==='sample') {
             sampling?.receive(data);
           } else if(data.type==='world') {
@@ -918,6 +924,7 @@ export async function startGame(options={}) {
 
       connection.onclose=event=>{
         clearTimeout(deadline);
+        options.onConnection?.(false,event.reason);
         if(socket!==connection)return;
 
         socket=null;
@@ -1022,8 +1029,8 @@ export async function startGame(options={}) {
     }
 
     if(stopped)return;
-    if(!editor&&(!joined||loading?.state==='loading')){remaining=0;renderLoading();return;}
-    controls.enabled=true;
+    if(multiplayer&&(!joined||loading?.state==='loading')){remaining=0;if(editor){renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;}else renderLoading();return;}
+    controls.enabled=options.cameraEnabled?.()!==false;
     quality.sample(dt);
     remaining+=dt;
     stickInput.copy(input);
@@ -1282,15 +1289,16 @@ export async function startGame(options={}) {
   previous=performance.now();remaining=0;
   renderer.setAnimationLoop(frame);
   loading?.world();
-  if(!editor)connect();
+  if(multiplayer)connect();
   function resetPlayer(){physics.place(mine,mapData.spawns[0]);oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();}
-  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,get mine(){return mine;},resetPlayer,
+  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,hud,get joined(){return joined;},get mine(){return mine;},resetPlayer:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),editorEquip(tool){if(editor&&joined&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'editor-tool',tool}));},
     replaceMap(next){
       if(!editor)throw Error('Only Build can edit the local map.');
-      const position={...body.translation()},rotation={...body.rotation()};
+      const snapshots=[...physics.players.values()].map(a=>({id:a.id,p:{...a.body.translation()},q:{...a.body.rotation()},proxy:a.proxy,vy:a.vy,yaw:a.yaw,dead:a.dead,fly:a.fly}));
       const replacement=new Physics(R,next,{authoritative:false});physics.world.free();Object.assign(physics,replacement);Object.assign(mapData,next);
-      mine=physics.add('local');body=mine.body;physics.place(mine,[position.x,position.y,position.z],[rotation.x,rotation.y,rotation.z,rotation.w]);
-      oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();
-    },dispose(){disconnect();renderer.setAnimationLoop(null);loadingView?.finish();gameCursor.dispose();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+      for(const a of snapshots){const restored=physics.add(a.id,[a.p.x,a.p.y,a.p.z],a.proxy);physics.place(restored,[a.p.x,a.p.y,a.p.z],[a.q.x,a.q.y,a.q.z,a.q.w]);Object.assign(restored,{vy:a.vy,yaw:a.yaw,dead:a.dead,fly:a.fly});}
+      mine=physics.players.get('local');body=mine.body;
+      oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);history.clear();pending=[];
+    },dispose(){disconnect();renderer.setAnimationLoop(null);loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

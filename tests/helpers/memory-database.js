@@ -16,7 +16,7 @@ function matches(row,query){return Object.entries(query).every(([key,want])=>{
     if(op==='$not')return !new RegExp(v).test(raw);if(op==='$regex')return new RegExp(v).test(raw);if(op==='$in')return v.some(x=>Array.isArray(raw)?raw.some(item=>scalar(item)===scalar(x)):got===scalar(x));
     throw new Error('Unsupported fixture operation '+op);
   });
-  return want===null?raw==null:got===scalar(want);
+  return want===null?raw==null:Array.isArray(raw)?raw.some(item=>scalar(item)===scalar(want)):got===scalar(want);
 });}
 function project(row,p){if(!p)return clone(row);if(!Object.values(p).some(Boolean)){const result=clone(row);for(const key of Object.keys(p)){const keys=key.split('.');let target=result;for(const k of keys.slice(0,-1))target=target?.[k];if(target)delete target[keys.at(-1)];}return result;}const result={};for(const [k,v] of Object.entries(p))if(v&&at(row,k)!==undefined)set(result,k,at(row,k));if(p._id!==0)result._id=clone(row._id);return result;}
 function expression(row,value){if(value?.$eq)return scalar(expression(row,value.$eq[0]))===scalar(expression(row,value.$eq[1]));if(value?.$cond){const [condition,yes,no]=value.$cond;return expression(row,condition)?expression(row,yes):expression(row,no);}if(typeof value==='string'&&value.startsWith('$'))return at(row,value.slice(1));if(value?.$ifNull){const [a,b]=value.$ifNull;return expression(row,a)??expression(row,b);}return value;}
@@ -50,6 +50,8 @@ export function memoryDatabase(seed={}){
           if(!row){if(!options.upsert)return {matchedCount:0};row=clone(query);row._id??=new ObjectId();for(const [key,value] of Object.entries(update.$setOnInsert||{}))set(row,key,value);}
           for(const [key,value] of Object.entries(update.$set||{}))set(row,key,value);
           for(const [key,value] of Object.entries(update.$inc||{}))set(row,key,(at(row,key)||0)+value);
+          for(const [key,value] of Object.entries(update.$addToSet||{})){const array=at(row,key)||[];if(!array.some(item=>scalar(item)===scalar(value)))array.push(clone(value));set(row,key,array);}
+          for(const [key,value] of Object.entries(update.$pull||{}))set(row,key,(at(row,key)||[]).filter(item=>scalar(item)!==scalar(value)));
           check(row,rows(options));if(!existed)rows(options).push(row);return {matchedCount:existed?1:0};
         },
         async findOneAndUpdate(query,update,options={}){await collection.updateOne(query,update,options);return collection.findOne(query,options);},

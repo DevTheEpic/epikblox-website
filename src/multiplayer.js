@@ -4,6 +4,7 @@ import {gameById} from '../epikblox-blank/public/game-definitions.js';
 import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
 import {cleanFace} from '../epikblox-blank/public/faces.js';
 import {creationIdsOf} from '../epikblox-blank/public/creations.js';
+import {buildAccessQuery} from './build-collaboration.js';
 export async function handleMultiplayerTicket(request, env, getSignedInUser,useDatabase) {
   const reply = (body, status = 200) => Response.json(body, {
     status,
@@ -47,7 +48,11 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
   if(activeBan(user))return bannedResponse(user);
 
   const gameId=new URL(request.url).searchParams.get('game')||'crossroads';
-  if(!gameById(gameId)){
+  const build=/^build:([a-f0-9-]{36})$/.exec(gameId);
+  if(build){
+    const place=useDatabase&&await useDatabase(env,db=>db.collection('privateBuildGames').findOne({id:build[1],...buildAccessQuery(user)},{projection:{id:1}}));
+    if(!place)return reply({error:'You do not have editing access to this game.'},404);
+  }else if(!gameById(gameId)){
     const match=/^community:([1-9][0-9]{0,14}):([1-9][0-9]{0,14})$/.exec(gameId);
     const place=match&&useDatabase&&await useDatabase(env,db=>db.collection('publishedGames').findOne({placeId:Number(match[1])},{projection:{revision:1}}));
     if(!place)return reply({error:'Game not found.'},404);
