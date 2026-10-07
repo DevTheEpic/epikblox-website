@@ -1,4 +1,4 @@
-import {isBotName,botNameBan,botNamePattern} from './username-policy.js';
+import {isBotPolicyBanned,botNameBan,botNamePattern} from './username-policy.js';
 import {setNetworkBan} from './network-bans.js';
 import {ObjectId} from 'mongodb';
 import {renderAdminPage} from './admin-page.js';
@@ -11,21 +11,21 @@ const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Contro
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const isCoOwner=user=>user?.playerId===COOWNER_PLAYER_ID&&user.username?.toLowerCase()==='kaynem12';
 export const isOwner=user=>user?.playerId===OWNER_PLAYER_ID&&user.username?.toLowerCase()==='bustus'||isCoOwner(user);
-export function activeBan(user,now=Date.now()) {
-  if(isBotName(user?.username))return botNameBan;
-  if(user?.networkBan)return user.networkBan;
+export function accountBan(user,now=Date.now()) {
+  if(isBotPolicyBanned(user))return botNameBan;
   const ban=user?.moderation?.ban;
   return ban&&(!ban.expiresAt||new Date(ban.expiresAt).getTime()>now)?ban:null;
 }
+export const activeBan=(user,now=Date.now())=>accountBan(user,now)||user?.networkBan||null;
 export function permissionsFor(user) {
   if(!user||activeBan(user))return [];
   return isOwner(user)?[...PERMISSIONS]:PERMISSIONS.filter(p=>user.moderation?.permissions?.includes(p));
 }
-export const bannedResponse=user=>reply({code:'ACCOUNT_BANNED',banned:true,error:'This account is banned.',ban:publicBan(activeBan(user))},403);
+export const bannedResponse=user=>reply({code:'ACCOUNT_BANNED',banned:true,error:'This account is banned.',ban:publicBan(activeBan(user)),appealUrl:'/appeals'},403);
 const publicBan=ban=>ban?{reason:ban.reason,note:ban.note,issuedAt:ban.issuedAt,expiresAt:ban.expiresAt}:null;
 const publicUser=user=>({playerId:user.playerId,username:user.username,owner:isOwner(user),coOwner:isCoOwner(user),permissions:isOwner(user)?[...PERMISSIONS]:PERMISSIONS.filter(p=>user.moderation?.permissions?.includes(p)),ban:publicBan(activeBan(user))});
 const activeBansFilter=(now=new Date())=>({$or:[
-  {username:{$regex:botNamePattern}},
+  {username:{$regex:botNamePattern},'moderation.botNameApproved':{$ne:true}},
   {'moderation.ban':{$ne:null},$or:[{'moderation.ban.expiresAt':null},{'moderation.ban.expiresAt':{$gt:now}}]}
 ]});
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
@@ -33,8 +33,8 @@ const document=(title,body,script='')=>'<!doctype html><html lang="en"><head><me
 export function banPage(user) {
   const ban=activeBan(user);
   if(!ban)return new Response(null,{status:303,headers:{Location:'/', 'Cache-Control':'no-store'}});
-  const date=value=>new Date(value).toUTCString();
-  return new Response(document('Account Banned','<h1>Account Banned</h1><p>Hello, <strong>'+escape(user.username)+'</strong>.</p><p>Your EpikBlox account has been suspended. You cannot play games while this ban is active.</p><dl><dt>Reviewed</dt><dd>'+escape(date(ban.issuedAt))+'</dd><dt>Reason</dt><dd>'+escape(ban.reason)+'</dd><dt>Moderator note</dt><dd class="note">'+escape(ban.note||'No additional note.')+'</dd><dt>Account access</dt><dd>'+escape(ban.expiresAt?'Available after '+date(ban.expiresAt):'Permanently banned')+'</dd></dl><form action="/logout" method="post"><button type="submit">Logout</button></form>'),{status:403,headers});
+  const date=value=>new Date(value).toUTCString(),ipOnly=!accountBan(user),title=ipOnly?'IP Ban':'Account Banned';
+  return new Response(document(title,'<h1>'+title+'</h1><p>Hello, <strong>'+escape(user.username)+'</strong>.</p><p>'+(ipOnly?'A network associated with your account is banned. You can request an IP ban review.':'Your EpikBlox account has been suspended.')+' You cannot play games while this ban is active.</p><dl><dt>Reviewed</dt><dd>'+escape(date(ban.issuedAt))+'</dd><dt>Reason</dt><dd>'+escape(ban.reason)+'</dd><dt>Moderator note</dt><dd class="note">'+escape(ban.note||'No additional note.')+'</dd><dt>Account access</dt><dd>'+escape(ban.expiresAt?'Available after '+date(ban.expiresAt):'Permanently banned')+'</dd></dl><p><a href="/appeals">Appeal this account or IP ban</a></p><form action="/logout" method="post"><button type="submit">Logout</button></form>'),{status:403,headers});
 }
 export function adminPage(user) {
   if(!permissionsFor(user).length)return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});
@@ -66,7 +66,7 @@ export async function handleModerationStatus(request,env,useDatabase) {
   }catch{return reply({error:'Forbidden'},403);}
   if(!Array.isArray(data.ids)||data.ids.length>64||data.ids.some(id=>typeof id!=='string'||!ObjectId.isValid(id)))return reply({error:'Invalid accounts'},400);
   return useDatabase(env,async db=>{
-    const rows=await db.collection('users').find({_id:{$in:data.ids.map(id=>new ObjectId(id))}},{projection:{username:1,playerId:1,networkKeys:1,'moderation.ban':1,'moderation.authVersion':1}}).toArray();
+    const rows=await db.collection('users').find({_id:{$in:data.ids.map(id=>new ObjectId(id))}},{projection:{username:1,playerId:1,networkKeys:1,'moderation.ban':1,'moderation.botNameApproved':1,'moderation.authVersion':1}}).toArray();
     const found=new Map(rows.map(user=>[String(user._id),user]));
     // One indexed lookup for the entire batch instead of up to 64 serial queries.
     const keys=[...new Set(rows.filter(user=>!isOwner(user)).flatMap(user=>user.networkKeys||[]).filter(key=>/^[a-f0-9]{64}$/.test(key)))];
@@ -136,7 +136,7 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
       if(!target)return {status:404,error:'Account not found.'};
       if(isOwner(target)||target.playerId===actor.playerId)return {status:403,error:'This account is protected.'};
       if(!isOwner(actor)&&target.moderation?.permissions?.length)return {status:403,error:'Only an owner can moderate administrators.'};
-      if(input.action==='unban'&&isBotName(target.username))return {status:409,error:'This name matches the bot rule and cannot be unbanned.'};
+      if(input.action==='unban'&&isBotPolicyBanned(target))return {status:409,error:'This name matches the bot rule. Review an account appeal to approve an exception.'};
       const now=new Date(),change={},increment={'moderation.revision':1};
       if(input.action==='permissions')change['moderation.permissions']=[...new Set(input.permissions)];
       else {

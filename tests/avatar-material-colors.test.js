@@ -32,11 +32,13 @@ test('changing materials preserves all six body colors, neutralizes diffuse tint
   root.add(part);parts[name]=part;originals[name]=part.material;
  }
  const override=await createBustusOverride();
+ await override.apply(root,parts,'OrdinaryPlayer','concrete');
+ assert.equal(draws.length,0,'Normal avatars must not load material textures');
  for(const id of materialIds){
   await override.apply(root,parts,'Kaynem12',id);
   for(const [name,color] of Object.entries(colors)){
    assert.equal('#'+parts[name].material.color.getHexString(),color,id+': '+name);
-   assert.equal(parts[name].material.name,'Classic2013:'+id);
+   if(id==='normal'){assert.equal(parts[name].material,originals[name]);assert.equal(parts[name].material.normalMap,null);}else assert.equal(parts[name].material.name,'Classic2013:'+id);
   }
  }
  for(const draw of draws)assert.equal(draw.filter,draw.url.endsWith('-diffuse.png')?'grayscale(1)':'none');

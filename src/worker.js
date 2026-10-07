@@ -1,4 +1,5 @@
 import {handleAvatarImage} from './avatar-image.js';
+import {appealsPage,handleAppeals,handleAdminAppeals} from './appeals.js';
 import {canBuild} from './build-access.js';
 import {handleGameTransport} from './game-transport.js';
 import {isBotName} from './username-policy.js';
@@ -258,7 +259,7 @@ async function handleSignup(request, env) {
   }
 
   const key=await networkKey(request,env);
-  if(key&&await useDatabase(env,db=>findNetworkBan(db,[key])))return networkBlockedResponse();
+  if(key&&await useDatabase(env,db=>findNetworkBan(db,[key])))return networkBlockedResponse(request);
 
   const form = await request.formData();
   const username = String(form.get("characterName") ?? "").trim();
@@ -633,6 +634,9 @@ async function dispatch(request, env) {
       if(path==='/api/games/live')return handleGameActivity(request,env);
       if(path==='/api/games/ratings')return await handleRatingSummaries(request,env,useDatabase);
       if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
+      // Appeals must remain reachable while the account or network is banned.
+      if(/^\/appeals(?:\/|\/index.html)?$/.test(path)&&request.method==='GET')return appealsPage();
+      if(path==='/api/appeals')return await handleAppeals(request,env,getSignedInUser,useDatabase);
       if(/^\/banned(?:\/|\/index.html)?$/.test(path)) {
         const user=await getSignedInUser(request,env);
         return user?banPage(user):redirect('/login');
@@ -647,6 +651,7 @@ async function dispatch(request, env) {
       if(path==='/api/faces'||path==='/api/admin/faces'||/^\/api\/faces\/[a-z0-9-]{1,32}\/image$/.test(path))return await handleFaces(request,env,getSignedInUser,useDatabase);
       if(path==='/api/community-games'||path.startsWith('/api/community-games/')||path.startsWith('/games/community/')||/^\/(?:games|play\/community)\/[1-9][0-9]*(?:\/|$)/.test(path))return await handleCommunityGames(request,env,useDatabase);
       if(path==='/api/admin/bot-cleanup')return await handleBotCleanup(request,env,await getSignedInUser(request,env),useDatabase);
+      if(path==='/api/admin/appeals'||path==='/api/admin/appeals/action')return await handleAdminAppeals(request,env,getSignedInUser,useDatabase);
       if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase);
 
       if (path === "/api/multiplayer-ticket") {

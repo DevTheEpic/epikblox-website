@@ -38,3 +38,6 @@
 .admin-help{color:#5b5263}.admin-notice{background:#fff5e9;color:#49245f;border-color:#ad7ebc}.permission-tags span{background:#f5eaff;color:#512573}.admin-page .site-footer{font-size:11px}
 #cleanup-list{max-height:320px;overflow-y:auto;columns:3;padding-left:22px;font-size:12px}
 @media(max-width:650px){.admin-main[data-panel="overview"] .admin-sidebar{grid-template-columns:1fr}.admin-heading{align-items:center}.admin-heading>div:first-child{max-width:none}.admin-heading p:last-child{font-size:11px}#cleanup-list{columns:2}.admin-nav a{padding:9px}.admin-stat p{font-size:10px}}
+
+.admin-main[data-panel="appeals-section"] > #appeals-section{display:block}
+.appeal-card{border:1px solid #b9a3c6;padding:12px;margin:12px 0;background:#fff}.appeal-card h3{margin:0 0 8px;font-size:16px}.appeal-card p{margin:7px 0;overflow-wrap:anywhere}.appeal-card .note{white-space:pre-wrap}.appeal-overdue{border-left:5px solid #bb4d00}.appeal-overdue>strong{color:#8c3300}.appeal-card textarea{width:100%}

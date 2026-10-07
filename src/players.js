@@ -72,7 +72,7 @@ export async function createPlayer(database,document) {
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const validId=value=>/^[1-9][0-9]{0,14}$/.test(value)&&Number.isSafeInteger(Number(value));
-export const publicMemberFilter=(now=new Date())=>({username:{$not:botNamePattern},$or:[
+export const publicMemberFilter=(now=new Date())=>({$and:[{$or:[{username:{$not:botNamePattern}},{'moderation.botNameApproved':true}]}],$or:[
   {'moderation.ban':null},
   {'moderation.ban.expiresAt':{$lte:now}}
 ]});

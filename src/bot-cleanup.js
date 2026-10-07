@@ -1,9 +1,9 @@
-import {botNamePattern as pattern,botNameBan} from './username-policy.js';
+import {botNamePattern as pattern,botNameBan,isBotPolicyBanned} from './username-policy.js';
 import {setNetworkBan} from './network-bans.js';
 import {isOwner,permissionsFor,activeBan} from './moderation.js';
 import {signModerationRequest} from '../multiplayer-server/moderation-auth.js';
 const botReason=/^\s*(?:bots?|bot accounts?|bot{1,3}ing|bottling)\s*[.!]?\s*$/i;
-export const isBotCandidate=user=>Number.isSafeInteger(user?.playerId)&&(pattern.test(user.username||'')||botReason.test(activeBan(user)?.reason||''))&&!isOwner(user)&&!user.moderation?.permissions?.length;
+export const isBotCandidate=user=>Number.isSafeInteger(user?.playerId)&&(isBotPolicyBanned(user)||botReason.test(activeBan(user)?.reason||''))&&!isOwner(user)&&!user.moderation?.permissions?.length;
 const reviewedIdentity=user=>Number.isSafeInteger(user?.playerId)&&user.playerId>0&&typeof user.username==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(user.username);
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function handleBotCleanup(request,env,user,useDatabase){

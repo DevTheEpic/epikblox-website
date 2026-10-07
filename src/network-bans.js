@@ -41,7 +41,9 @@ export async function setNetworkBan(db,user,ban,options={}){
   await db.collection('networkBans').deleteMany({sourceId},options);
   if(!ban)return;
   for(const key of new Set((user.networkKeys||[]).filter(validKey))){
-    await db.collection('networkBans').updateOne({_id:sourceId+':'+key},{$set:{sourceId,key,reason:ban.reason,note:ban.note||'',issuedAt:ban.issuedAt,expiresAt:ban.expiresAt||null}},{...options,upsert:true});
+    const id=sourceId+':'+key,exception=await db.collection('networkBanExceptions').findOne({_id:id},options);
+    if(exception?.banVersion===networkBanVersion(ban))continue;
+    await db.collection('networkBans').updateOne({_id:id},{$set:{sourceId,key,reason:ban.reason,note:ban.note||'',issuedAt:ban.issuedAt,expiresAt:ban.expiresAt||null,by:ban.by||null}},{...options,upsert:true});
   }
 }
 export async function rememberNetwork(db,user,key,options={}){
@@ -50,4 +52,8 @@ export async function rememberNetwork(db,user,key,options={}){
   user.networkKeys=[...(user.networkKeys||[]).filter(validKey).filter(k=>k!==key).slice(-9),key];
   await db.collection('users').updateOne({_id:user._id},{$set:{networkKeys:user.networkKeys}},options);
 }
-export const networkBlockedResponse=()=>Response.json({code:'NETWORK_BANNED',banned:true,error:'This network is banned.'},{status:403,headers:{'Cache-Control':'no-store'}});
+export const networkBanVersion=ban=>JSON.stringify([ban?.issuedAt?new Date(ban.issuedAt).toISOString():null,ban?.expiresAt?new Date(ban.expiresAt).toISOString():null,ban?.reason||'',ban?.note||'']);
+export function networkBlockedResponse(request){
+  if(request?.headers.get('Accept')?.includes('text/html'))return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IP ban - EpikBlox</title><link rel="stylesheet" href="/moderation.css"></head><body><main><h1>IP ban</h1><p>This network is currently blocked from creating accounts.</p><p><a href="/appeals">Appeal this IP ban</a> — no login is required.</p><p><a href="/login">Log in to an existing account</a></p></main></body></html>',{status:403,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  return Response.json({code:'NETWORK_BANNED',banned:true,error:'This network is banned. You can appeal at /appeals.',appealUrl:'/appeals'},{status:403,headers:{'Cache-Control':'no-store'}});
+}

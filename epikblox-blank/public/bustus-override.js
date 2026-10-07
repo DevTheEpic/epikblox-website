@@ -125,7 +125,8 @@ export async function createBustusOverride() {
   async function apply(root,parts,username,selection) {
     restore(root);
     const id = materialFor(username,selection);
-    if (!BUSTUS_DIAMOND) return;
+    // Normal keeps the avatar's original smooth plastic, artwork, and geometry.
+    if (!BUSTUS_DIAMOND || id === 'normal') return;
 
     const bodies = names.map(name => parts[name]).filter(mesh => mesh?.isMesh);
     if (bodies.length !== 6) return;

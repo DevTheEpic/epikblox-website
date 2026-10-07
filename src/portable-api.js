@@ -10,6 +10,7 @@ const cors={
 const reply=(value,status=200)=>Response.json(value,{status,headers:cors});
 
 function allowed(path,method) {
+  if(path==='/api/appeals')return ['GET','POST'].includes(method);
   if(['/login','/signup','/logout','/api/avatar','/api/multiplayer-ticket'].includes(path))return method==='POST';
   if(['/api/me','/api/members','/api/db-status'].includes(path))return method==='GET';
   return /^\/api\/forums(?:\/[A-Za-z0-9_-]+){0,3}$/.test(path)&&['GET','POST'].includes(method);

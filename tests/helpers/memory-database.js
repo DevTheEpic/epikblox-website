@@ -5,6 +5,7 @@ const clone=v=>v instanceof ObjectId?new ObjectId(v):v instanceof Date?new Date(
 function set(row,key,value){const parts=key.split('.');let target=row;for(const part of parts.slice(0,-1))target=target[part]??={};target[parts.at(-1)]=clone(value);}
 function matches(row,query){return Object.entries(query).every(([key,want])=>{
   if(key==='$or')return want.some(q=>matches(row,q));
+  if(key==='$and')return want.every(q=>matches(row,q));
   const raw=at(row,key),got=scalar(raw);
   if(want&&typeof want==='object'&&!(want instanceof ObjectId)&&!(want instanceof Date))return Object.entries(want).every(([op,v])=>{
     const value=scalar(v);

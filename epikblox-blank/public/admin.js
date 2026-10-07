@@ -1,3 +1,4 @@
+import {createAppealQueue} from '/admin-appeals.js?v=1';
 import {GAMES} from '/game-definitions.js?v=2';
 const $=id=>document.getElementById(id);
 const labels={ban:'Ban accounts',unban:'Remove bans',kick:'Remove from game',history:'View history',faces:'Add faces'};
@@ -5,6 +6,7 @@ const descriptions={ban:'Suspend game access',unban:'Restore account access',kic
 const actionLabels={ban:'Ban',unban:'Unban',kick:'Game removal',permissions:'Permissions'};
 const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const date=value=>value?new Date(value).toLocaleString():'Permanent';
+let appeals=async()=>{};
 let me,target,busy=false,searchRevision=0,records=[],source=null,retry=null,disposed=false,refreshing=false;
 const status=(message,error=false)=>{$('status').textContent=message;$('status').className='admin-notice'+(error?' error':message?' success':'');};
 async function api(path,body){
@@ -119,7 +121,7 @@ async function findAccount(query){
 }
 async function refresh(){
  if(refreshing)return;refreshing=true;$('refresh-dashboard').disabled=true;$('updated').textContent='Refreshing…';
- const tasks=[['Overview',summary,'metric-users'],['Active bans',bans,'bans-message'],['Administrators',staff,'staff-message'],['History',history,'history-count'],['Faces',faces,'faces-count']];
+ const tasks=[['Overview',summary,'metric-users'],['Active bans',bans,'bans-message'],['Administrators',staff,'staff-message'],['History',history,'history-count'],['Faces',faces,'faces-count'],['Appeals',appeals,'appeals-message']];
  const results=await Promise.allSettled(tasks.map(async([name,load])=>{await load();return name;}));
  const failures=[];results.forEach((result,i)=>{if(result.status==='rejected'){failures.push(tasks[i][0]);if(i)$(tasks[i][2]).textContent=result.reason.message;}});
  $('updated').textContent=(failures.length?'Some panels could not refresh · ':'Updated ')+new Date().toLocaleTimeString();
@@ -187,7 +189,7 @@ $('refresh-dashboard').onclick=async()=>{if(!busy){const failures=await refresh(
 document.addEventListener('visibilitychange',()=>document.hidden?stopLive():me&&connectLive());
 addEventListener('pagehide',()=>{disposed=true;stopLive();});
 try{
- me=await api('me');$('identity').textContent='Signed in as '+me.username+' · '+(me.coOwner?'Co-owner':me.owner?'Owner':'Moderator');
+ me=await api('me');appeals=createAppealQueue({me,api,status,setBusy,isBusy:()=>busy});$('identity').textContent='Signed in as '+me.username+' · '+(me.coOwner?'Co-owner':me.owner?'Owner':'Moderator');
  $('role-label').textContent=me.coOwner?'Co-owner access':me.owner?'Owner access':'Moderator access';$('my-permissions').append(...tags(me.permissions));
  $('access-help').textContent=me.owner?'You can manage administrators and their permissions.':'Your assigned permissions are shown above. Only an owner can change administrator access.';
  for(const [value,label] of Object.entries(labels)){
