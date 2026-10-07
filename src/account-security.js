@@ -1,5 +1,6 @@
 import {normalizeEmail,emailDeliveryAvailable,ensureEmailIndexes,consumeEmailSend,deliverAccountEmail,inputOf} from './account-email.js';
 import {brandedMessage,SITE_ORIGIN} from './account-mail.js';
+import {ensureDatabaseSetup} from './database-setup.js';
 import {consumeLoginAttempt} from './login-throttle.js';
 import {newAuthenticatorSecret,encryptSecret,decryptSecret,matchingCounter,consumeSecondFactor,tokenHash,randomToken,securitySecret} from './totp.js';
 
@@ -14,7 +15,7 @@ async function otherSessions(db,request,user,session){
   }
 }
 async function indexes(db){
-  await Promise.all(['twoFactorSetups','passwordResets'].map(name=>db.collection(name).createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_'+name})));
+  await ensureDatabaseSetup(db,'security-indexes-v1',()=>Promise.all(['twoFactorSetups','passwordResets'].map(name=>db.collection(name).createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_'+name}))));
 }
 export async function handleAccountSecurity(request,env,getUser,useDatabase,verifyPassword){
   const path=new URL(request.url).pathname;

@@ -1,5 +1,6 @@
 import {ensurePlayerIds,publicMemberFilter,publicProjection,publicPlayer} from './players.js';
 import {inputOf} from './account-email.js';
+import {ensureDatabaseSetup} from './database-setup.js';
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...headers}});
 const pair=(a,b)=>[a,b].sort((x,y)=>x-y).join(':');
 const validId=n=>Number.isSafeInteger(n)&&n>0;
@@ -18,7 +19,7 @@ export async function handleFriends(request,env,getUser,useDatabase){
     if(!user.playerId){await ensurePlayerIds(db);user.playerId=(await db.collection('users').findOne({_id:user._id},{projection:{playerId:1}}))?.playerId;}
     if(!validId(user.playerId))return reply({error:'Your player number could not load.'},503);
     const friends=db.collection('friendships'),url=new URL(request.url);
-    await Promise.all([friends.createIndex({members:1,_id:1},{name:'friend_list'}),db.collection('friendAttempts').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_friend_attempts'})]);
+    await ensureDatabaseSetup(db,'friend-indexes-v1',()=>Promise.all([friends.createIndex({members:1,_id:1},{name:'friend_list'}),db.collection('friendAttempts').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_friend_attempts'})]));
     if(request.method==='GET'){
       if(url.searchParams.has('playerId')){
         const target=Number(url.searchParams.get('playerId'));if(!validId(target))return reply({error:'Invalid player.'},400);

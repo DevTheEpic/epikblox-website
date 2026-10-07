@@ -2,6 +2,7 @@ import {consumeLoginAttempt} from './login-throttle.js';
 import {networkKey} from './network-bans.js';
 import {consumeSecondFactor} from './totp.js';
 import {brandedMessage} from './account-mail.js';
+import {ensureDatabaseSetup} from './database-setup.js';
 
 const encoder=new TextEncoder(),LIFETIME=15*60*1000,COOLDOWN=60000,HOUR=3600000;
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...headers}});
@@ -19,11 +20,11 @@ export function normalizeEmail(value){
 }
 
 export async function ensureEmailIndexes(db){
-  await Promise.all([
+  await ensureDatabaseSetup(db,'email-indexes-v1',()=>Promise.all([
     db.collection('users').createIndex({emailKey:1},{unique:true,partialFilterExpression:{emailKey:{$type:'string'}},name:'unique_verified_email'}),
     db.collection('emailVerifications').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_email_verifications'}),
     db.collection('emailAttempts').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_email_attempts'})
-  ]);
+  ]));
 }
 
 function verificationSecret(env){return env.EMAIL_VERIFICATION_SECRET||env.MULTIPLAYER_SECRET;}

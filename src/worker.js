@@ -1,4 +1,6 @@
 import {handleAvatarImage} from './avatar-image.js';
+import {DatabasePool} from './database-pool.js';
+import {ensureDatabaseSetup} from './database-setup.js';
 import {appealsPage,handleAppeals,handleAdminAppeals} from './appeals.js';
 import {canBuild} from './build-access.js';
 import {handleGameTransport} from './game-transport.js';
@@ -221,7 +223,7 @@ async function useDatabase(env,callback){
 }
 
 async function ensureIndexes(database) {
-  await Promise.all([
+  await ensureDatabaseSetup(database,'account-indexes-v1',()=>Promise.all([
     ensureEmailIndexes(database),
     database.collection('loginAttempts').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_login_attempts'}),
     database.collection('networkBans').createIndex({key:1,expiresAt:1},{name:'network_ban_lookup'}),
@@ -240,7 +242,7 @@ async function ensureIndexes(database) {
         name: "expire_sessions"
       }
     )
-  ]);
+  ]));
 }
 
 async function createSession(database, userId, credentialVersion=0) {
@@ -769,8 +771,35 @@ return await handlePageRequest(request, env);
     }
 }
 const worker={async fetch(request,env){
+ // Keep the edge handler small: the database driver, password checks, uploads
+ // and Build serialization run with the Durable Object's CPU allowance.
+ if(env.API_BACKEND&&typeof env.USE_DATABASE!=='function'){
+  const path=new URL(request.url).pathname;
+  const light=new Set(['/api/game-transport','/api/game-transport/','/api/games/live','/api/avatar-image','/api/portable-bridge']);
+  if(!light.has(path)&&(path.startsWith('/api/')||!['GET','HEAD'].includes(request.method)||buildPath(path)||/^\/(?:create|admin|banned|users|play)(?:\/|$)/i.test(path)||/^\/games\/(?:community\/|[1-9][0-9]*)/.test(path))){
+   const headers=new Headers(request.headers);
+   // Never accept a browser's claimed network hash. Derive it from trusted
+   // Cloudflare metadata before crossing the private service binding.
+   headers.delete('X-Epik-Network-Key');
+   const key=await networkKey(request,env);
+   if(key)headers.set('X-Epik-Network-Key',key);
+   try{return await env.API_BACKEND.get(env.API_BACKEND.idFromName('epikblox-api-v1')).fetch(new Request(request,{headers}));}
+   catch(error){safeLogError(error);return json({error:'The server is temporarily unavailable. Please retry.',code:'API_UNAVAILABLE'},503);}
+  }
+ }
  const scope={client:null,promise:null};
  try{return await dispatch(request,{...env,[REQUEST_DATABASE]:scope});}
  finally{await scope.client?.close().catch(()=>{});}
 }};
+// The namespace is private to this Worker; accounts remain in MongoDB.
+export class EpikApi {
+ constructor(state,env){this.env=env;this.database=new DatabasePool(env,state);}
+ async fetch(request){
+  return worker.fetch(request,{...this.env,API_BACKEND:undefined,
+   [TRUSTED_NETWORK_KEY]:request.headers.get('X-Epik-Network-Key')||null,
+   USE_DATABASE:typeof this.env.USE_DATABASE==='function'?this.env.USE_DATABASE:callback=>this.database.use(callback)
+  });
+ }
+ async alarm(){await this.database.alarm();}
+}
 export default worker;
