@@ -7,4 +7,18 @@ export function createJoinRetry({maxAttempts=5,stableMs=30000,now=()=>performanc
   return Math.min(15000,1000*2**attempts++);
  },get attempts(){return attempts;}};
 }
-export const shouldFallbackToHTTP=event=>[0,1005,1006,4005].includes(event.code);
+export const shouldFallbackToHTTP=(event,{welcomed=false}={})=>[0,1005,1006,4005].includes(event.code)||!welcomed&&event.code===1000;
+
+// Some proxy WebSockets never report a close after failing. Release the join
+// independently, so the caller can obtain a fresh ticket for HTTPS.
+export function watchDirectJoin(connection,onUnavailable,{timeoutMs=6000}={}){
+ let done=false;
+ const timer=setTimeout(fail,timeoutMs);
+ function dispose(){done=true;clearTimeout(timer);}
+ function fail(){
+  if(done)return;
+  dispose();onUnavailable();
+  try{connection.close();}catch{}
+ }
+ return {fail,welcome:dispose,dispose};
+}

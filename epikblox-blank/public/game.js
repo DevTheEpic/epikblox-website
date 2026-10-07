@@ -1,5 +1,5 @@
-import {createGameConnection} from './game-connection.js?v=3';
-import {createJoinRetry,shouldFallbackToHTTP} from './join-retry.js';
+import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=4';
+import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin} from './join-retry.js?v=2';
 import {readJSONResponse} from './json-response.js';
 import {attachMovementInput} from './movement-input.js?v=1';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
@@ -21,9 +21,9 @@ import {createClassicHUD} from './classic-hud.js?v=9';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
-import {createEpikCola} from './epikcola.js?v=4';
+import {createEpikCola} from './epikcola.js?v=5';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
-import {createCombatView} from './combat-view.js?v=6';
+import {createCombatView} from './combat-view.js?v=7';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -73,6 +73,11 @@ export async function startGame(options={}) {
     location.replace('/login');
     return;
   }
+
+  const physicsReady=import('/vendor/rapier/rapier.mjs').then(async({default:R})=>{await R.init();return R;});
+  const mapReady=Promise.resolve(options.map||loadJSON(game.map)).then(expandTerrainMap);
+  const surfacesReady=createAvatarSurfaces();
+  for(const task of [physicsReady,mapReady,surfacesReady])task.catch(()=>{});
 
   const scene=new T.Scene();
   const skyScene=new T.Scene();
@@ -148,6 +153,7 @@ export async function startGame(options={}) {
   const listener=new T.AudioListener();
   camera.add(listener);
   scene.add(camera);
+  const epikCola=createEpikCola({listener});
 
   const buffers={};
 
@@ -166,7 +172,7 @@ export async function startGame(options={}) {
       const file=await fetch(files[name]);if(!file.ok)throw new Error(name);
       buffers[name]=await listener.context.decodeAudioData(await file.arrayBuffer());
     })
-  ));
+  )).catch(error=>{console.warn('Movement sounds:',error.message);return [];});
 
   const sunlightDirection=classicSunDirection();
   let daylight=T.MathUtils.smoothstep(sunlightDirection.y,-.05,.3);
@@ -245,7 +251,7 @@ export async function startGame(options={}) {
   }
 
   loading?.stage('Loading the game...');
-  const mapData=expandTerrainMap(options.map||await loadJSON(game.map));
+  const mapData=await mapReady;
   const loadingView=editor?null:createMapLoadingView(scene,mapData);
   const renderLoading=()=>{
     if(!loadingView)return;
@@ -268,8 +274,7 @@ export async function startGame(options={}) {
   };
 
   const normalize=name=>name.toLowerCase().replace(/[^a-z]/g,'');
-  const addAvatarSurfaces = await createAvatarSurfaces();
-  await prepareAccessories().catch(error=>console.warn('Accessories:',error.message));
+  const addAvatarSurfaces = await surfacesReady;
   const bustusOverride = await createBustusOverride();
   function makeAvatar(profile) {
     const root=new T.Group();
@@ -433,8 +438,7 @@ export async function startGame(options={}) {
     return actor;
   }
 
-  const {default:R}=await import('/vendor/rapier/rapier.mjs');
-  await R.init();
+  const R=await physicsReady;
   const local=makeAvatar({
     name:user.username,
     colors:user.data?.bodyColors,
@@ -535,7 +539,7 @@ export async function startGame(options={}) {
   let worldEpoch=0,clockHour=14;
   const roster=new Map();
   function sendTool(message) {
-    if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'tool',...message}));
+    if(joined&&!accountPaused&&socket?.readyState===CONNECTION_OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'tool',...message}));
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
@@ -563,7 +567,6 @@ export async function startGame(options={}) {
   }
   const hasBoombox=canUseBoombox(user.username);
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
-  const epikCola=await createEpikCola({listener});
   const allowedTools=editor?(options.editorTools||[]).map((_,i)=>i+1):[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
   const hud=createClassicHUD({allowedTools,customTools:editor?options.editorTools:null,equip:slot=>editor?options.onEditorEquip?.(slot):sendTool({op:'equip',slot}),reset:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),resetInput});
   const removeTapControls=attachTapControls(canvas,event=>{if(!editor||options.canWalkClick?.())fire(event);else options.onEditorTap?.(event);});
@@ -734,8 +737,8 @@ export async function startGame(options={}) {
       const basis=await loadViewBasis();
       if(stopped||!joined||!samplingAllowed||socket!==connection){disposeViewBasis(basis);return;}
       sampling=createViewProfile({basis,scene,camera,physics,mine,local,
-        connected:()=>joined&&socket?.readyState===WebSocket.OPEN,
-        send:message=>{if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify(message));}
+        connected:()=>joined&&socket?.readyState===CONNECTION_OPEN,
+        send:message=>{if(joined&&!accountPaused&&socket?.readyState===CONNECTION_OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify(message));}
       });
     }).catch(error=>console.warn('Render profile unavailable:',error.message)).finally(()=>{
       samplingLoad=null;
@@ -743,7 +746,7 @@ export async function startGame(options={}) {
     });
   }
   async function connect() {
-    if(stopped||connecting||socket?.readyState===WebSocket.OPEN||socket?.readyState===WebSocket.CONNECTING)return;
+    if(stopped||connecting||socket?.readyState===CONNECTION_OPEN||socket?.readyState===CONNECTION_CONNECTING)return;
     connecting=true;
     loading?.stage(attempts?'Reconnecting to the game...':'Connecting to the server...');
 
@@ -779,16 +782,22 @@ export async function startGame(options={}) {
 
       // Normal browsers retain the native, direct Render WebSocket connection.
       let connection;
-      const direct=!useHTTP;
+      const direct=!useHTTP&&typeof globalThis.WebSocket==='function';
       if(direct){
         try{connection=new WebSocket(url,['epikblox-v1','epikblox-ticket.'+ticket.token]);}catch(error){useHTTP=true;throw error;}
       }else{
+        useHTTP=true;
         connection=createGameConnection(url,{httpOnly:true,onFallback:()=>loading?.stage('Connecting through HTTPS...')});
       }
       let welcomed=false;
       socket=connection;
 
-      const deadline=setTimeout(
+      const directJoin=direct?watchDirectJoin(connection,()=>{
+        if(socket!==connection||stopped)return;
+        useHTTP=true;
+        connection.onclose?.({code:4005,reason:'Direct connection unavailable.'});
+      }):null;
+      const deadline=direct?null:setTimeout(
         ()=>connection.close(4005,'Joining timed out. Please retry.'),50000
       );
 
@@ -817,6 +826,7 @@ export async function startGame(options={}) {
             }
 
             clearTimeout(deadline);
+            directJoin?.welcome();
             welcomed=true;
             selfId=data.id;
             joined=true;
@@ -824,7 +834,7 @@ export async function startGame(options={}) {
             if(samplingAllowed&&!editor)prepareSampling();
             if(data.admin===true&&!adminPanel&&!editor) {
               adminPanel=createAdminPanel({send:message=>{
-                if(joined&&!accountPaused&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
+                if(joined&&!accountPaused&&socket?.readyState===CONNECTION_OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
               }});
             } else if(data.admin!==true&&adminPanel) {
               adminPanel.destroy();
@@ -898,8 +908,9 @@ export async function startGame(options={}) {
 
       connection.onclose=event=>{
         clearTimeout(deadline);
-        options.onConnection?.(false,event.reason);
+        directJoin?.dispose();
         if(socket!==connection)return;
+        options.onConnection?.(false,event.reason);
 
         socket=null;
         joined=false;
@@ -911,7 +922,7 @@ export async function startGame(options={}) {
         for(const id of [...remotes.keys()])removeRemote(id);
 
         if(event.code===4003){stopped=true;location.replace('/banned');return;}
-        if(direct&&shouldFallbackToHTTP(event)&&!stopped){
+        if(direct&&shouldFallbackToHTTP(event,{welcomed})&&!stopped){
           useHTTP=true;
           loading?.stage('Direct connection unavailable. Connecting through HTTPS...');
           retry();return;
@@ -927,7 +938,7 @@ export async function startGame(options={}) {
         retry();
       };
 
-      connection.onerror=error=>{if(direct)connection.close();else console.warn(error?.message||'HTTPS game connection failed.');};
+      connection.onerror=error=>{if(direct){if(!welcomed)directJoin.fail();else connection.close();}else console.warn(error?.message||'HTTPS game connection failed.');};
     } catch(error) {
       console.warn(error.message);
       loading?.stage('Could not reach the server. Retrying...');
@@ -944,6 +955,7 @@ export async function startGame(options={}) {
     clearTimeout(reconnectTimer);
 
     if(socket)socket.close();
+    epikCola.destroy();
 
     for(const actor of [local,...remotes.values()]) {
       for(const sound of Object.values(actor.sounds)) {
@@ -1084,7 +1096,7 @@ export async function startGame(options={}) {
     }
 
     if(joined&&
-       socket?.readyState===WebSocket.OPEN&&
+       socket?.readyState===CONNECTION_OPEN&&
        now-lastSent>=45&&
        pending.length) {
 
@@ -1268,7 +1280,7 @@ export async function startGame(options={}) {
   loading?.world();
   if(multiplayer)connect();
   function resetPlayer(){physics.place(mine,mapData.spawns[0]);oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();}
-  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,hud,get terrainRoot(){return terrainView?.root;},get terrainSurfaces(){return terrainView?.surfaces||[];},get terrainReady(){return terrainReady;},get joined(){return joined;},get mine(){return mine;},resetPlayer:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),editorEquip(tool){if(editor&&joined&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'editor-tool',tool}));},
+  return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,hud,get terrainRoot(){return terrainView?.root;},get terrainSurfaces(){return terrainView?.surfaces||[];},get terrainReady(){return terrainReady;},get joined(){return joined;},get mine(){return mine;},resetPlayer:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),editorEquip(tool){if(editor&&joined&&socket?.readyState===CONNECTION_OPEN)socket.send(JSON.stringify({type:'editor-tool',tool}));},
     replaceMap(next){
       if(!editor)throw Error('Only Build can edit the local map.');
       next=expandTerrainMap(next);const changed=mapData.terrain!==next.terrain;

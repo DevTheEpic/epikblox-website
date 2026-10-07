@@ -6,7 +6,7 @@ export async function createCombatView({scene,physics,listener,getActor,environm
   const allowedTools=new Set(physics.map.tools||[1,2,3,4]);
   const loader=new GLTFLoader(),textures=new T.TextureLoader();
   const configs=[['rocketlauncher','rocketlaunchertex.png',.75],['sword','SwordTexture.png',1],['slingshot','SlingshotTexture.png',.5]];
-  const weapons=await Promise.all(configs.map(async ([name,file,scale],index)=>{
+  const weaponsReady=Promise.all(configs.map(async ([name,file,scale],index)=>{
     if(!allowedTools.has(index+1))return new T.Group();
     const [gltf,map]=await Promise.all([loader.loadAsync('/assets/2008/'+name+'.glb'),textures.loadAsync('/assets/2008/'+file)]);
     map.colorSpace=T.SRGBColorSpace;
@@ -15,24 +15,28 @@ export async function createCombatView({scene,physics,listener,getActor,environm
     mesh.scale.setScalar(scale);mesh.castShadow=true;mesh.receiveShadow=true;
     return mesh;
   }));
-  const modelResponse=await fetch('/assets/2008/superball.json');
-  if(!modelResponse.ok)throw new Error('Superball model could not load.');
-  const superballModel=await modelResponse.json();
+  const ballReady=fetch('/assets/2008/superball.json').then(response=>{
+    if(!response.ok)throw new Error('Superball model could not load.');
+    return response.json();
+  });
+  const [weapons,superballModel]=await Promise.all([weaponsReady,ballReady]);
   const ballGeometry=new T.SphereGeometry(superballModel.size[0]/2,24,16);
   const ballMaterial=new T.MeshPhongMaterial({color:superballModel.color,shininess:35,specular:0x777777,
     envMap:environment,reflectivity:superballModel.reflectance});
   const ball=new T.Mesh(ballGeometry,ballMaterial);ball.name=superballModel.name;ball.castShadow=true;ball.receiveShadow=true;weapons.push(ball);
-  for(const [name,file] of [['timebomb','bombtex.png'],['PaintballGun','PaintballGunTex128.png'],['trowel','TrowelTexture.png']]) {
-    if(!allowedTools.has(weapons.length+1)){weapons.push(new T.Group());continue;}
-    const response=await fetch('/assets/2008/'+name+'.json');
-    if(!response.ok)throw new Error('Could not load '+name);
-    const data=await response.json(),geometry=new T.BufferGeometry();
+  weapons.push(...await Promise.all([['timebomb','bombtex.png'],['PaintballGun','PaintballGunTex128.png'],['trowel','TrowelTexture.png']].map(async([name,file],index)=>{
+    if(!allowedTools.has(index+5))return new T.Group();
+    const [data,map]=await Promise.all([
+      fetch('/assets/2008/'+name+'.json').then(response=>{if(!response.ok)throw new Error('Could not load '+name);return response.json();}),
+      textures.loadAsync('/assets/2008/'+file)
+    ]);
+    const geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));
     geometry.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3));
     geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2));
-    const map=await textures.loadAsync('/assets/2008/'+file);map.colorSpace=T.SRGBColorSpace;
-    const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({map,shininess:28}));mesh.castShadow=true;weapons.push(mesh);
-  }
+    map.colorSpace=T.SRGBColorSpace;
+    const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial({map,shininess:28}));mesh.castShadow=true;return mesh;
+  })));
   // HopperBins are cursor tools in the original engine: they have no held Handle.
   for(let i=0;i<3;i++)weapons.push(new T.Group());
   const ballMaterials=new Map();
@@ -40,7 +44,7 @@ export async function createCombatView({scene,physics,listener,getActor,environm
   const sounds={};
   const audioFiles={rocket:'RocketWhoosh.wav',explosion:'collide.wav',pellet:'SlingshotFire.wav',boing:superballModel.sound,slash:'swordslash.wav',lunge:'swordlunge.wav',equip:'unsheath.wav',death:'uuhhh.wav',paint:'paintball.wav',build:'bass.wav',tick:'clickfast.wav',moon:'Rocket-shot.wav'};
   const soundSlots={rocket:[1],explosion:[1,5],pellet:[3],boing:[4],slash:[2],lunge:[2],equip:[2],paint:[6],build:[7],tick:[5]};
-  await Promise.allSettled(Object.entries(audioFiles).filter(([key])=>key==='death'||key==='moon'&&physics.map.gameId==='moon-falling'||soundSlots[key]?.some(slot=>allowedTools.has(slot))).map(async ([key,file])=>{
+  Promise.allSettled(Object.entries(audioFiles).filter(([key])=>key==='death'||key==='moon'&&physics.map.gameId==='moon-falling'||soundSlots[key]?.some(slot=>allowedTools.has(slot))).map(async ([key,file])=>{
     const response=await fetch('/assets/2008/'+file);if(!response.ok)return;
     sounds[key]=await listener.context.decodeAudioData(await response.arrayBuffer());
   }));

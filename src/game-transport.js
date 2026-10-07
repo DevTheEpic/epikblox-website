@@ -9,7 +9,13 @@ export async function handleGameTransport(request,env,fetchGame=fetch){
  const body=new Uint8Array(size);let offset=0;for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.length;}
  let url;try{url=new URL(env.MULTIPLAYER_URL);if(url.protocol!=='wss:'||url.username||url.password)throw Error();}catch{return reply({error:'The multiplayer server is not configured.',code:'GAME_SERVER_CONFIG'},503);}
  url.protocol='https:';url.pathname='/api/game-transport';url.search='';url.hash='';
- const headers={'Content-Type':'application/json',Accept:'application/json',Origin:origin};const authorization=request.headers.get('Authorization');
+ let requestData;try{requestData=JSON.parse(new TextDecoder().decode(body));}catch{return reply({error:'Invalid request.'},400);}
+ if(!requestData||typeof requestData!=='object'||Array.isArray(requestData))return reply({error:'Invalid request.'},400);
+ const session=requestData.session;
+ if(session!==undefined&&(typeof session!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(session)))return reply({error:'Invalid connection.'},401);
+ const headers={'Content-Type':'application/json',Accept:'application/json',Origin:origin};let authorization=request.headers.get('Authorization');
+ if(session&&authorization&&authorization!=='Bearer '+session)return reply({error:'Invalid connection.'},401);
+ if(!authorization&&session)authorization='Bearer '+session;
  if(authorization){if(!/^Bearer [A-Za-z0-9_-]{43}$/.test(authorization))return reply({error:'Invalid connection.'},401);headers.Authorization=authorization;}
  let response;
  try{response=await fetchGame(url.href,{method:'POST',headers,body,redirect:'manual',signal:AbortSignal.timeout(12000)});}catch(error){

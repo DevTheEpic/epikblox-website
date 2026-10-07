@@ -88,7 +88,8 @@ test('network throttling survives username changes and global account throttling
  const accounts=memoryDatabase();for(let i=0;i<30;i++)assert.ok((await consumeLoginAttempt(accounts,request,{[TRUSTED_NETWORK_KEY]:String(i).padStart(64,'0')},'Example',now)).allowed);
  assert.equal((await consumeLoginAttempt(accounts,request,{[TRUSTED_NETWORK_KEY]:'f'.repeat(64)},'Example',now)).allowed,false);
 });
-test('real login and portable login return 429 before checking a password when throttled, and valid login works',async()=>{
+test('real login and portable login return 429 before checking a password when throttled, and valid login works',async t=>{
+ const now=Math.floor(Date.now()/300000)*300000+60000;t.mock.method(Date,'now',()=>now);
  const password='fixture-password-123',salt=Buffer.alloc(16,1),hash=pbkdf2Sync(password,salt,100000,32,'sha256');
  const db=memoryDatabase({users:[{...editor,usernameKey:'example',password:{algorithm:'PBKDF2-HMAC-SHA256',iterations:100000,salt:salt.toString('base64'),hash:hash.toString('base64')}}]}),env={USE_DATABASE:cb=>cb(db),MULTIPLAYER_SECRET:secret,[TRUSTED_NETWORK_KEY]:'c'.repeat(64)};
  const form=p=>new URLSearchParams({username:'Example',password:p}).toString();

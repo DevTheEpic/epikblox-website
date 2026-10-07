@@ -1,6 +1,7 @@
 import {readJSONResponse} from './json-response.js';
 // Try WebSocket first. HTTPS batches use the same authoritative rooms and account tickets.
-export function createGameConnection(url,{WebSocketClass=WebSocket,fetcher=fetch,onFallback=()=>{},httpOnly=false}={}){
+export const CONNECTION_OPEN=1,CONNECTION_CONNECTING=0;
+export function createGameConnection(url,{WebSocketClass=globalThis.WebSocket,fetcher=fetch,onFallback=()=>{},httpOnly=false}={}){
  let native,mode='websocket',closed=false,welcomed=false,timer,id=null,sequence=0,pollTimer,queue=[],joining=false;
  const api={readyState:0,onopen:null,onmessage:null,onclose:null,onerror:null,
   get bufferedAmount(){return mode==='websocket'?(native?.bufferedAmount||0):queue.reduce((n,s)=>n+s.length,0);},
@@ -12,18 +13,20 @@ export function createGameConnection(url,{WebSocketClass=WebSocket,fetcher=fetch
    }
    if(queue.length>=128){finish(1013,'Connection too slow');return;}queue.push(text);if(!id&&!joining)openHTTP();
   }},
-  close(code=1000,reason=''){if(closed)return;closed=true;clearTimeout(timer);clearTimeout(pollTimer);if(mode==='websocket')native?.close(code,reason);else{if(id)fetcher('/api/game-transport',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+id},body:JSON.stringify({close:true}),keepalive:true}).catch(()=>{});finish(code,reason);}}
+  close(code=1000,reason=''){if(closed)return;closed=true;clearTimeout(timer);clearTimeout(pollTimer);if(mode==='websocket')native?.close(code,reason);else{if(id)fetcher('/api/game-transport',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+id},body:JSON.stringify({close:true,session:id}),keepalive:true}).catch(()=>{});finish(code,reason);}}
  };
  function finish(code,reason){const was=api.readyState;closed=true;api.readyState=3;clearTimeout(timer);clearTimeout(pollTimer);if(was!==3)api.onclose?.({code,reason});}
  function deliver(data){for(const text of data.messages||[]){try{if(JSON.parse(text).type==='welcome')welcomed=true;}catch{}api.onmessage?.({data:text});}if(data.closed)finish(data.closed.code,data.closed.reason);}
  async function post(data,retry=false){
-  const body=JSON.stringify(data),options={method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...(id?{Authorization:'Bearer '+id}:{})},body,cache:'no-store'};
+  const body=JSON.stringify({...data,...(id?{session:id}:{})}),options={method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',...(id?{Authorization:'Bearer '+id}:{})},body,cache:'no-store'};
   for(let attempt=0;;attempt++){
    let response;
    try{response=await fetcher('/api/game-transport',{...options,signal:AbortSignal.timeout(15000)});}
    catch(error){if(!retry||attempt||closed)throw error;continue;}
    if(retry&&!attempt&&!closed&&[429,502,503,504].includes(response.status)){await response.body?.cancel();continue;}
-   const result=await readJSONResponse(response,'The game server');
+   let result;
+   try{result=await readJSONResponse(response,'The game server');}
+   catch(error){if(retry&&!attempt&&!closed)continue;throw error;}
    if(!response.ok)throw Error(result.error||'Game connection failed ('+response.status+').');return result;
   }
  }
