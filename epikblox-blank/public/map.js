@@ -1,13 +1,13 @@
 import {containingModelParts,pointInsidePart} from './inside-models.js';
 import * as T from 'three';
-import {applySurfaceMaterial} from './surface-shader.js?v=3';
+import {applySurfaceMaterial} from './surface-shader.js?v=4';
 import {createMapVisibility} from './map-visibility.js?v=2';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createTeapotHazardGeometry} from './teapot-geometry.js';
 
 export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
-  const [image,reliefImage]=await Promise.all(['/img/Surfaces.png?v=5','/img/Surfaces-Relief.png?v=1'].map(url=>new T.ImageLoader().loadAsync(url)));
+  const image=await new T.ImageLoader().loadAsync('/img/Surfaces.png?v=6');
 
   if(image.height!==image.width*8) {
     throw new Error('Surfaces.png must use the 1:8 strip layout.');
@@ -36,7 +36,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
 
   const studs=tile(0);
   const inlets=tile(1);
-  const studRelief=tile(0,reliefImage),inletRelief=tile(1,reliefImage);
+  const studRelief=studs,inletRelief=inlets;
   const groups=new Map();
   const meshes=[];
   const instances=new Map(), moving=new Map();

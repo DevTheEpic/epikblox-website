@@ -1,7 +1,6 @@
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
-import {surfaceHeightGLSL} from './surface-shader.js?v=3';
-import {createStudLetterTexture} from './stud-letter.js';
+import {surfaceHeightGLSL} from './surface-shader.js?v=4';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
 
@@ -16,9 +15,8 @@ const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('rig
 
 async function loadTextures() {
   const loader = new T.TextureLoader();
-  const [image,relief,face,logo,frown] = await Promise.all([
-    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=5'),
-    new T.ImageLoader().loadAsync('/img/Surfaces-Relief.png?v=1'),
+  const [image,face,logo,frown] = await Promise.all([
+    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=6'),
     loader.loadAsync('/src/Face.webp'),
     loader.loadAsync('/src/Logo.png'),
     loader.loadAsync('/src/Frown.webp')
@@ -40,8 +38,8 @@ async function loadTextures() {
     texture.anisotropy = 4;
     return texture;
   });
-  const ink=tiles(image),height=tiles(relief);
-  return {stud:ink[0],inlet:ink[1],studRelief:height[0],inletRelief:height[1],face,logo,frown};
+  const ink=tiles(image);
+  return {stud:ink[0],inlet:ink[1],face,logo,frown};
 }
 
 // Rest-pose coordinates belong to the body's own vertices, so skinning also
@@ -78,9 +76,7 @@ function decorate(material,layout) {
   material.onBeforeCompile = function(shader,renderer) {
     original.call(this,shader,renderer);
     Object.assign(shader.uniforms,{
-      epikLetterField:{value:createStudLetterTexture()},
       epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
-      epikStudRelief:{value:textures.studRelief},epikInletRelief:{value:textures.inletRelief},
       epikFace:{value:layout.face||textures.face},epikLogo:{value:textures.logo},
       epikShirt:{value:layout.shirt||textures.logo},epikShirtOn:{value:layout.shirt?1:0},
       epikTop:{value:layout.top||textures.logo},epikTopOn:{value:layout.top?1:0},
@@ -100,8 +96,6 @@ vEpikBodyPosition = epikBodyPosition;
 vEpikBodyNormal = epikBodyNormal;`);
     shader.fragmentShader = surfaceHeightGLSL+`uniform sampler2D epikStud;
 uniform sampler2D epikInlet;
-uniform sampler2D epikStudRelief;
-uniform sampler2D epikInletRelief;
 uniform sampler2D epikFace;
 uniform sampler2D epikLogo;
 uniform sampler2D epikShirt;
@@ -137,12 +131,12 @@ vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
 }
 vec3 epikSurfaceRelief(vec2 uv, bool top, vec3 n, vec3 surfacePosition) {
   vec2 dx=dFdx(uv), dy=dFdy(uv);
-  float height=top?epikStudHeight(uv):epikSurfaceHeight(epikInletRelief,uv);
-  float hx=(top?epikStudHeight(uv+dx):epikSurfaceHeight(epikInletRelief,uv+dx))-height;
-  float hy=(top?epikStudHeight(uv+dy):epikSurfaceHeight(epikInletRelief,uv+dy))-height;
+  float height=top?epikStudHeight(uv):epikInletHeight(uv);
+  float hx=(top?epikStudHeight(uv+dx):epikInletHeight(uv+dx))-height;
+  float hy=(top?epikStudHeight(uv+dy):epikInletHeight(uv+dy))-height;
   vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition),r1=cross(sy,n),r2=cross(n,sx);
   float det=dot(sx,r1);
-  return normalize(abs(det)*n-sign(det)*(top?.55:.12)*(hx*r1+hy*r2));
+  return normalize(abs(det)*n-sign(det)*(top?.15:.12)*(hx*r1+hy*r2));
 }
 `+shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
@@ -150,7 +144,7 @@ if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
  bool surface=!head||(n.y<0.0&&abs(p.x)<.275&&abs(p.z)<.275);
  vec2 uv=vec2(p.x+.5,p.z*-sign(n.y)+.5);
  if(head)uv=(uv-.5)/.55+.5;if(epikBodyKind==2.0)uv.x*=2.0;
- if(surface)normal=epikSurfaceRelief(uv,n.y>0.0,normal,-vViewPosition);
+ if(surface){normal=epikSurfaceRelief(uv,n.y>0.0,normal,-vViewPosition);specularStrength*=.18;}
 }
 `).replace('#include <color_fragment>',`#include <color_fragment>
 vec3 ep = vEpikBodyPosition;
@@ -166,7 +160,7 @@ if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
 #if NUM_DIR_LIGHTS > 0
     if(en.y>0.0)studShade=epikStudShadow(suv,-vViewPosition,directionalLights[0].direction);
 #endif
-    diffuseColor.rgb=en.y > 0.0 ? epikStudInk(diffuseColor.rgb,suv,studShade) : epikSurfaceInk(diffuseColor.rgb,epikInlet,suv);
+    diffuseColor.rgb=en.y > 0.0 ? epikSquareInk(diffuseColor.rgb,epikStud,suv,suv,true,studShade) : epikSquareInk(diffuseColor.rgb,epikInlet,suv,suv,false,0.0);
   }
 }
 if (epikBottomOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 4.0)) {
@@ -187,7 +181,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-9';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-10';
   material.needsUpdate = true;
   return material;
 }

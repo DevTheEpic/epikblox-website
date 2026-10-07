@@ -1,35 +1,44 @@
-import {createStudLetterTexture} from './stud-letter.js';
-
-// One cell is one stud. Draw its edges analytically: mipmapped atlas outlines
-// otherwise disappear on distant baseplates. Inlets retain the original atlas.
-export const STUD_PROFILE=Object.freeze({radius:.315,outline:.018,bevel:.012,shadowLength:.11});
+// The supplied atlas supplies the B artwork. Analytic square edges keep the
+// buttons legible at distance, without changing their lettering.
+export const STUD_PROFILE=Object.freeze({halfWidth:.28,cornerRadius:.065,outline:.018,bevel:.012,shadowLength:.11});
 export const surfaceHeightGLSL=`
-const float epikStudRadius=${STUD_PROFILE.radius};
+const float epikStudHalfWidth=${STUD_PROFILE.halfWidth};
+const float epikStudCorner=${STUD_PROFILE.cornerRadius};
 const float epikStudOutline=${STUD_PROFILE.outline};
 const float epikStudBevel=${STUD_PROFILE.bevel};
 const float epikStudShadowLength=${STUD_PROFILE.shadowLength};
-uniform sampler2D epikLetterField;
-float epikStudLetter(vec2 p){
- return (texture2D(epikLetterField,p+.5).r-.5)*.25;
+float epikSquareDistance(vec2 p,float size,float corner){
+ vec2 q=abs(p)-vec2(size-corner);
+ return length(max(q,0.0))+min(max(q.x,q.y),0.0)-corner;
 }
 float epikStudHeight(vec2 uv){
- vec2 p=fract(uv)-.5;float edge=length(p)-epikStudRadius;
- float top=1.0-smoothstep(-epikStudBevel,epikStudBevel,edge);
- float letter=1.0-smoothstep(-.006,.006,epikStudLetter(p));
- return .5+top*(.127+.025*letter);
+ float edge=epikSquareDistance(fract(uv)-.5,epikStudHalfWidth,epikStudCorner);
+ return .5+.127*(1.0-smoothstep(-epikStudBevel,epikStudBevel,edge));
 }
-vec3 epikStudInk(vec3 color,vec2 uv,float baseShadow){
+float epikInletHeight(vec2 uv){
  vec2 p=fract(uv)-.5;
- float circle=length(p)-epikStudRadius,letter=epikStudLetter(p);
- // Keep an approximately one-pixel edge at distance; never cull by range.
+ float outer=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner);
+ float inner=epikSquareDistance(p,.20,.04);
+ return .5+.035*(1.0-smoothstep(-.012,.012,outer))-.15*(1.0-smoothstep(-.02,.02,inner));
+}
+vec3 epikSurfaceInk(vec3 color,sampler2D tex,vec2 uv){
+ float tone=texture2D(tex,uv).r;
+ // Smooth neutral background, colored plastic, and restrained bright edges.
+ tone=.5+(tone-.5)*smoothstep(.035,.085,abs(tone-.5));
+ return color*clamp(1.0+(tone-.5)*3.0,.35,1.10);
+}
+vec3 epikSquareInk(vec3 color,sampler2D tex,vec2 atlasUv,vec2 uv,bool stud,float baseShadow){
+ vec2 p=fract(uv)-.5;
+ float edge=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner);
  float pixel=max(length(dFdx(uv)),length(dFdy(uv)));
  float width=max(epikStudOutline,min(.045,.5*pixel));
- float aa=max(.002,.55*fwidth(circle));
- float ring=1.0-smoothstep(width-aa,width+aa,abs(circle));
- float letterAA=max(.002,.55*fwidth(letter));
- float lettering=1.0-smoothstep(width*.65-letterAA,width*.65+letterAA,abs(letter));
- lettering*=1.0-smoothstep(.1,.25,pixel);
- return color*(1.0-baseShadow)*mix(1.0,.38,max(ring,lettering));
+ float aa=max(.002,.55*fwidth(edge));
+ float outline=1.0-smoothstep(width-aa,width+aa,abs(edge));
+ if(!stud){
+  float inner=epikSquareDistance(p,.20,.04),ia=max(.002,.55*fwidth(inner));
+  outline=max(outline,1.0-smoothstep(width-ia,width+ia,abs(inner)));
+ }
+ return epikSurfaceInk(color,tex,atlasUv)*(1.0-baseShadow)*mix(1.0,.65,outline);
 }
 float epikStudShadow(vec2 uv,vec3 surfacePosition,vec3 lightDirection){
  vec2 dx=dFdx(uv),dy=dFdy(uv);vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition);
@@ -39,70 +48,53 @@ float epikStudShadow(vec2 uv,vec3 surfacePosition,vec3 lightDirection){
  vec2 l=vec2(dot(normalize(tu),lightDirection),dot(normalize(tv),lightDirection));
  float vertical=max(0.0,dot(n,lightDirection)),horizontal=length(l);
  if(horizontal<.001||vertical<.001)return 0.0;
- // A short extrusion at the base, capped inside its own cell even at sunset.
  vec2 offset=-l/horizontal*min(epikStudShadowLength,.06*horizontal/max(.25,vertical));
- vec2 p=fract(uv)-.5;
- float t=clamp(dot(p,offset)/max(dot(offset,offset),1e-8),0.0,1.0);
- float capsule=length(p-t*offset)-epikStudRadius,circle=length(p)-epikStudRadius;
- float aa=max(.002,.55*fwidth(circle));
- return .24*(1.0-smoothstep(-aa,aa,capsule))*smoothstep(-aa,aa,circle)*min(1.0,vertical*2.0);
-}
-// Quantized plateaus discard grain in the legacy inlet relief.
-float epikSurfaceHeight(sampler2D tex,vec2 uv){
- float h=texture2D(tex,uv).r;
- if(h>.43&&h<.57)return .5;
- if(h>=.57&&h<.69)return .627;
- if(h>=.69)return .745;
- if(h>.36)return .4;
- return .3;
-}
-vec3 epikSurfaceInk(vec3 color,sampler2D tex,vec2 uv){
- float outline=1.0-smoothstep(.25,.38,texture2D(tex,uv).r);
- return color*mix(1.0,.35,outline);
+ vec2 p=fract(uv)-.5;float t=clamp(dot(p,offset)/max(dot(offset,offset),1e-8),0.0,1.0);
+ float shifted=epikSquareDistance(p-t*offset,epikStudHalfWidth,epikStudCorner);
+ float edge=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner),aa=max(.002,.55*fwidth(edge));
+ return .18*(1.0-smoothstep(-aa,aa,shifted))*smoothstep(-aa,aa,edge)*min(1.0,vertical*2.0);
 }
 `;
 export function applySurfaceMaterial(material,outline,relief,kind='studs'){
- material.map=outline;material.bumpMap=relief;material.bumpScale=kind==='studs'?.55:.12;
- if(kind==='studs')material.defines={...material.defines,EPIK_ROUND_STUDS:1};
+ material.map=outline;material.bumpMap=relief;material.bumpScale=kind==='studs'?.15:.12;
+ material.shininess=8;material.specular.setHex(0x151515);
+ material.defines={...material.defines};delete material.defines.EPIK_ROUND_STUDS;
+ if(kind==='studs')material.defines.EPIK_SQUARE_STUDS=1;else delete material.defines.EPIK_SQUARE_STUDS;
  material.onBeforeCompile=shader=>{
-  (shader.uniforms||={}).epikLetterField={value:createStudLetterTexture()};
   shader.fragmentShader=surfaceHeightGLSL+shader.fragmentShader
    .replace('#include <map_fragment>',`#ifdef USE_MAP
-#ifdef EPIK_ROUND_STUDS
 vec2 epikStudUv=vMapUv*vec2(2.0,4.0);
 float epikStudShade=0.0;
+#ifdef EPIK_SQUARE_STUDS
 #if NUM_DIR_LIGHTS > 0
 epikStudShade=epikStudShadow(epikStudUv,-vViewPosition,directionalLights[0].direction);
 #endif
-diffuseColor.rgb=epikStudInk(diffuseColor.rgb,epikStudUv,epikStudShade);
+diffuseColor.rgb=epikSquareInk(diffuseColor.rgb,map,vMapUv,epikStudUv,true,epikStudShade);
 #else
-diffuseColor.rgb=epikSurfaceInk(diffuseColor.rgb,map,vMapUv);
+diffuseColor.rgb=epikSquareInk(diffuseColor.rgb,map,vMapUv,epikStudUv,false,0.0);
 #endif
 #endif`)
    .replace('#include <bumpmap_pars_fragment>',`#ifdef USE_BUMPMAP
 uniform sampler2D bumpMap;uniform float bumpScale;
 float epikBrickHeight(vec2 uv){
-#ifdef EPIK_ROUND_STUDS
+#ifdef EPIK_SQUARE_STUDS
  return epikStudHeight(uv*vec2(2.0,4.0));
 #else
- return epikSurfaceHeight(bumpMap,uv);
+ return epikInletHeight(uv*vec2(2.0,4.0));
 #endif
 }
 vec2 dHdxy_fwd(){
- vec2 dx=dFdx(vBumpMapUv),dy=dFdy(vBumpMapUv);
- float h=epikBrickHeight(vBumpMapUv);
+ vec2 dx=dFdx(vBumpMapUv),dy=dFdy(vBumpMapUv);float h=epikBrickHeight(vBumpMapUv);
  return bumpScale*vec2(epikBrickHeight(vBumpMapUv+dx)-h,epikBrickHeight(vBumpMapUv+dy)-h);
 }
 vec3 perturbNormalArb(vec3 surf_pos,vec3 surf_norm,vec2 dHdxy,float faceDirection){
- // Heights are in world units; preserve the pixel's physical surface span.
- vec3 sx=dFdx(surf_pos),sy=dFdy(surf_pos);
- vec3 r1=cross(sy,surf_norm),r2=cross(surf_norm,sx);
+ vec3 sx=dFdx(surf_pos),sy=dFdy(surf_pos),r1=cross(sy,surf_norm),r2=cross(surf_norm,sx);
  float det=dot(sx,r1)*faceDirection;
  return normalize(abs(det)*surf_norm-sign(det)*(dHdxy.x*r1+dHdxy.y*r2));
 }
 #endif`);
  };
- material.customProgramCacheKey=()=> 'epik-surfaces-standard-B-3|'+kind;
+ material.customProgramCacheKey=()=> 'epik-surfaces-matte-square-4|'+kind;
  material.needsUpdate=true;
  return material;
 }

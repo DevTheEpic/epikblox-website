@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {withAvatarDetails} from './avatar-surfaces.js?v=10';
+import {withAvatarDetails} from './avatar-surfaces.js?v=11';
 import {materialChoices,materialFor} from './avatar-materials.js?v=3';
 
 export const BUSTUS_DIAMOND = true;
