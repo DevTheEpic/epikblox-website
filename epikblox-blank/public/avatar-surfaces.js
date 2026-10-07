@@ -1,6 +1,6 @@
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
-import {surfaceHeightGLSL} from './surface-shader.js';
+import {surfaceHeightGLSL} from './surface-shader.js?v=2';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
 
@@ -135,12 +135,12 @@ vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
 }
 vec3 epikSurfaceRelief(vec2 uv, bool top, vec3 n, vec3 surfacePosition) {
   vec2 dx=dFdx(uv), dy=dFdy(uv);
-  float height=top?epikSurfaceHeight(epikStudRelief,uv):epikSurfaceHeight(epikInletRelief,uv);
-  float hx=(top?epikSurfaceHeight(epikStudRelief,uv+dx):epikSurfaceHeight(epikInletRelief,uv+dx))-height;
-  float hy=(top?epikSurfaceHeight(epikStudRelief,uv+dy):epikSurfaceHeight(epikInletRelief,uv+dy))-height;
+  float height=top?epikStudHeight(uv):epikSurfaceHeight(epikInletRelief,uv);
+  float hx=(top?epikStudHeight(uv+dx):epikSurfaceHeight(epikInletRelief,uv+dx))-height;
+  float hy=(top?epikStudHeight(uv+dy):epikSurfaceHeight(epikInletRelief,uv+dy))-height;
   vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition),r1=cross(sy,n),r2=cross(n,sx);
   float det=dot(sx,r1);
-  return normalize(abs(det)*n-sign(det)*.12*(hx*r1+hy*r2));
+  return normalize(abs(det)*n-sign(det)*(top?.55:.12)*(hx*r1+hy*r2));
 }
 `+shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
@@ -160,7 +160,11 @@ if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
   if (isHead) suv = (suv - 0.5) / 0.55 + 0.5;
   if (epikBodyKind == 2.0) suv.x *= 2.0;
   if (drawSurface) {
-    diffuseColor.rgb=en.y > 0.0 ? epikSurfaceInk(diffuseColor.rgb,epikStud,suv) : epikSurfaceInk(diffuseColor.rgb,epikInlet,suv);
+    float studShade=0.0;
+#if NUM_DIR_LIGHTS > 0
+    if(en.y>0.0)studShade=epikStudShadow(suv,-vViewPosition,directionalLights[0].direction);
+#endif
+    diffuseColor.rgb=en.y > 0.0 ? epikStudInk(diffuseColor.rgb,suv,studShade) : epikSurfaceInk(diffuseColor.rgb,epikInlet,suv);
   }
 }
 if (epikBottomOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 4.0)) {
@@ -181,7 +185,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-7';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-8';
   material.needsUpdate = true;
   return material;
 }

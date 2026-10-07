@@ -1,6 +1,6 @@
 import {containingModelParts,pointInsidePart} from './inside-models.js';
 import * as T from 'three';
-import {applySurfaceMaterial} from './surface-shader.js';
+import {applySurfaceMaterial} from './surface-shader.js?v=2';
 import {createMapVisibility} from './map-visibility.js?v=2';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -70,7 +70,7 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
         bumpMap:kind===3?studs:kind===4?inlets:null,bumpScale:.12
       });
 
-      if(kind===3||kind===4)applySurfaceMaterial(material,kind===3?studs:inlets,kind===3?studRelief:inletRelief);
+      if(kind===3||kind===4)applySurfaceMaterial(material,kind===3?studs:inlets,kind===3?studRelief:inletRelief,kind===3?'studs':'inlets');
 
       groups.set(key,{geometries:[],ids:[],material,cast});
     }
