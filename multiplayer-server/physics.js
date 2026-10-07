@@ -92,7 +92,7 @@ export class Physics {
     if(this.terrain){this.world.removeCollider(this.terrain,true);this.terrain=null;}
     if(!t)return;
     let shape;
-    if(t.classicMaterials){
+    if(t.heightfield||t.classicMaterials){
       // Native heightfields avoid hundreds of thousands of duplicated vertices.
       const heights=new Float32Array((t.rows+1)*(t.columns+1));
       for(let i=0;i<=t.columns;i++)for(let j=0;j<=t.rows;j++)heights[i*(t.rows+1)+j]=t.heights[j*(t.columns+1)+i];

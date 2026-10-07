@@ -15,13 +15,13 @@ const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('rig
 async function loadTextures() {
   const loader = new T.TextureLoader();
   const [image,face,logo,frown] = await Promise.all([
-    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=2'),
+    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=4'),
     loader.loadAsync('/src/Face.webp'),
     loader.loadAsync('/src/Logo.png'),
     loader.loadAsync('/src/Frown.webp')
   ]);
   if (image.height !== image.width * 8 || image.width % 2) {
-    throw new Error('Surfaces.png must use the 64x512 strip layout.');
+    throw new Error('Surfaces.png must use the 1:8 strip layout.');
   }
   frown.colorSpace = face.colorSpace = logo.colorSpace = T.SRGBColorSpace;
   face.anisotropy = logo.anisotropy = 4;
@@ -153,7 +153,10 @@ if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
   bool drawSurface = !isHead || (en.y < 0.0 && abs(ep.x) < 0.275 && abs(ep.z) < 0.275);
   if (isHead) suv = (suv - 0.5) / 0.55 + 0.5;
   if (epikBodyKind == 2.0) suv.x *= 2.0;
-  if (drawSurface) diffuseColor.rgb *= 2.0 * (en.y > 0.0 ? texture2D(epikStud,suv).rgb : texture2D(epikInlet,suv).rgb);
+  if (drawSurface) {
+    float height=en.y > 0.0 ? texture2D(epikStud,suv).r : texture2D(epikInlet,suv).r;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0),smoothstep(.69,.75,height)*.22);
+  }
 }
 if (epikBottomOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 4.0)) {
   vec4 pants = epikCloth(epikBottom, ep, en);
@@ -173,7 +176,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-5';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-6';
   material.needsUpdate = true;
   return material;
 }

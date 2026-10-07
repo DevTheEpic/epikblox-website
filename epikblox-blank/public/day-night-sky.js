@@ -10,7 +10,7 @@ export function cubeFromCross(image,{classic=false}={}){
  const cube=new T.CubeTexture(tiles);cube.colorSpace=T.SRGBColorSpace;cube.needsUpdate=true;return cube;
 }
 export async function createDayNightSky(scene,day,daylight=1){
- const image=await new T.ImageLoader().loadAsync('/textures/sky/night-cross.png'),night=cubeFromCross(image);
+ const image=await new T.ImageLoader().loadAsync('/textures/sky/night-cross.png?v=2'),night=cubeFromCross(image);
  const uniforms={dayMap:{value:day},nightMap:{value:night},nightAmount:{value:nightSkyAmount(daylight)}};
  const material=new T.ShaderMaterial({name:'Day and night cross skyboxes',uniforms,side:T.BackSide,depthWrite:false,depthTest:false,fog:false,
   vertexShader:'varying vec3 skyDirection;void main(){skyDirection=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.0);gl_Position=p.xyww;}',

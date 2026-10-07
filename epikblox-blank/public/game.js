@@ -36,7 +36,6 @@ import {addClassicTerrain} from './terrain-view.js';
 import {expandTerrainMap} from './procedural-terrain.js';
 import {cubeFromCross,createDayNightSky} from './day-night-sky.js';
 import {createSwimmingMotion} from './swimming-motion.js';
-import {createWaterAudio} from './water-audio.js';
 import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=7';
 import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
@@ -146,7 +145,6 @@ export async function startGame(options={}) {
   resize();
 
   const listener=new T.AudioListener();
-  const waterAudio=createWaterAudio(listener);
   camera.add(listener);
   scene.add(camera);
 
@@ -257,7 +255,7 @@ export async function startGame(options={}) {
   if(loadingView){controls.enabled=false;loading?.world();renderLoading();renderer.setAnimationLoop(renderLoading);}
   const mapView=await addMap(scene,editor?{...mapData,parts:[]}:mapData,count=>{loading?.count(count);loadingView?.reveal(count);},Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   loadingView?.finish();
-  let terrainView=await addClassicTerrain(scene,mapData.terrain,{getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}),terrainReady=Promise.resolve(),terrainGeneration=0;
+  let terrainView=await addClassicTerrain(scene,mapData.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}),terrainReady=Promise.resolve(),terrainGeneration=0;
 
   const defaults={
     head:'#f5cd30',
@@ -407,7 +405,7 @@ export async function startGame(options={}) {
       },
       dispose() {
         disposed=true;outfit.dispose();model.userData.creationRevision++;
-        this.swimMotion.dispose();waterAudio.remove(this);
+        this.swimMotion.dispose();
         bustusOverride.restore(root);
         for(const sound of Object.values(sounds)) {
           if(sound.isPlaying)sound.stop();
@@ -1126,9 +1124,8 @@ export async function startGame(options={}) {
       );
     }
 
-    waterAudio.tick(dt);local.swimMotion.beforeAnimation();
+    local.swimMotion.beforeAnimation();
     if(!local.dead){local.transitions.update(dt);local.mixer.update(dt);local.swimMotion.update(dt,mine.swimming,mine.speed,!!local.equipped);}
-    waterAudio.update(local,mine.inWater,mine.speed,mine.velocity.y);
     footsteps(local,mine.inWater?'Idle':mine.state,mine.speed);
 
     for(const actor of remotes.values()) {
@@ -1151,7 +1148,6 @@ export async function startGame(options={}) {
       actor.setState(b.state);
       actor.swimMotion.beforeAnimation();
       if(!actor.dead){actor.transitions.update(dt);actor.mixer.update(dt);actor.swimMotion.update(dt,b.swimming,b.speed,!!actor.equipped);}
-      waterAudio.update(actor,b.inWater,b.speed,b.v[1]);
       footsteps(actor,b.inWater?'Idle':b.state,b.speed);
     }
 
@@ -1276,9 +1272,9 @@ export async function startGame(options={}) {
       if(!editor)throw Error('Only Build can edit the local map.');
       next=expandTerrainMap(next);const changed=mapData.terrain!==next.terrain;
       physics.replaceMap(next);Object.assign(mapData,next);if(!next.terrain)delete mapData.terrain;if(!next.terrainSpec)delete mapData.terrainSpec;
-      if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
+      if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);history.clear();pending=[];
-    },dispose(){disconnect();renderer.setAnimationLoop(null);terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();waterAudio.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+    },dispose(){disconnect();renderer.setAnimationLoop(null);terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

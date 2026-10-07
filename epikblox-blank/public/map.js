@@ -7,10 +7,10 @@ import {createTeapotHazardGeometry} from './teapot-geometry.js';
 
 export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
   const image=await new T.ImageLoader()
-    .loadAsync('/img/Surfaces.png?v=2');
+    .loadAsync('/img/Surfaces.png?v=4');
 
   if(image.height!==image.width*8) {
-    throw new Error('Surfaces.png must be the 64 by 512 strip.');
+    throw new Error('Surfaces.png must use the 1:8 strip layout.');
   }
 
   function tile(section) {
@@ -73,11 +73,11 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
         material.onBeforeCompile=shader=>{
           shader.fragmentShader=shader.fragmentShader.replace(
             '#include <map_fragment>',
-            '#include <map_fragment>\n#ifdef USE_MAP\ndiffuseColor.rgb *= 2.0;\n#endif'
+            '#ifdef USE_MAP\nfloat height=texture2D(map,vMapUv).r;\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0),smoothstep(.69,.75,height)*.22);\n#endif'
           );
         };
 
-        material.customProgramCacheKey=()=> 'epik-surfaces-1';
+        material.customProgramCacheKey=()=> 'epik-surfaces-unlit-2';
       }
 
       groups.set(key,{geometries:[],ids:[],material,cast});

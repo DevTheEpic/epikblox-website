@@ -3,23 +3,26 @@ import assert from 'node:assert/strict';
 import R from '@dimforge/rapier3d-compat';
 import * as T from 'three';
 import {generateTerrain,expandTerrainMap,TERRAIN_MATERIALS,cleanTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
-import {terrainHeightAt,waterDepthAt} from '../epikblox-blank/public/terrain-shape.js';
+import {terrainHeightAt,waterDepthAt,iterateTerrainFaces,iterateWaterTriangles} from '../epikblox-blank/public/terrain-shape.js';
 import {createTerrainWater} from '../epikblox-blank/public/terrain-water.js';
+import {addClassicTerrain} from '../epikblox-blank/public/terrain-view.js';
 import {createSwimmingMotion} from '../epikblox-blank/public/swimming-motion.js';
-import {waterSoundBuffers} from '../epikblox-blank/public/water-audio.js';
 import {nightSkyAmount} from '../epikblox-blank/public/day-night-sky.js';
 import {Physics} from '../epikblox-blank/public/physics.js';
 import {Physics as ServerPhysics} from '../multiplayer-server/physics.js';
 import {newBuildWorld,cleanBuildWorld,buildWorldToMap} from '../src/build-model.js';
 import {buildChanges,applyBuildChanges,reverseBuildChanges} from '../src/build-operations.js';
-const spec=seed=>({version:1,size:3000,cell:12,seed});
+const spec=seed=>({version:2,size:3000,cell:4,seed});
 
-test('3000-stud maps repeat exactly by seed, vary by seed, include beaches and all shared materials, and keep spawn dry',()=>{
+test('3000-stud maps match Terrain Test four-stud wedges, use only grass, sand and rock, repeat by seed, and keep spawn dry',()=>{
  const a=generateTerrain(spec(42)),b=generateTerrain(spec(42)),c=generateTerrain(spec(9021));
  assert.deepEqual(a,b);assert.notDeepEqual(a.heights,c.heights);assert.equal(a.columns*a.cell,3000);assert.equal(a.rows*a.cell,3000);
- assert.equal(a.heights.length,251*251);assert.equal(a.materials.length,250*250);assert.equal(terrainHeightAt(a,0,0),0);assert.equal(waterDepthAt(a,0,0),0);
+ assert.equal(a.heights.length,751*751);assert.equal(a.materials.length,750*750);assert.equal(terrainHeightAt(a,0,0),0);assert.equal(waterDepthAt(a,0,0),0);
+ assert.equal(a.cell,4);assert.ok(a.heights.every(h=>h%4===0));
+ for(let j=0;j<751;j++)for(let i=0;i<751;i++){const k=j*751+i;if(i)assert.ok(Math.abs(a.heights[k]-a.heights[k-1])<=4);if(j)assert.ok(Math.abs(a.heights[k]-a.heights[k-751])<=4);}
  assert.ok(a.heights.some(h=>h<a.waterLevel-4));assert.ok(a.heights.some(h=>h>60));
  assert.deepEqual(new Set(a.materials),new Set(TERRAIN_MATERIALS));
+ assert.deepEqual(cleanTerrainSpec({version:1,size:3000,cell:12,seed:42}),{version:1,size:3000,cell:12,seed:42},'existing saved maps remain readable');
  for(const bad of [{...spec(2),size:30000},{...spec(2),cell:.1},{...spec(2),seed:-1},{...spec(2),seed:NaN}])assert.throws(()=>cleanTerrainSpec(bad));
 });
 test('terrain uses a small saved descriptor, survives publish conversion, merges with other bricks, and can undo without deleting teammate edits',()=>{
@@ -68,8 +71,34 @@ test('water geometry stops at the shore, stays horizontal, has animated-wave uni
   water.update(.5);assert.equal(water.mesh.material.uniforms.time.value,.5);assert.equal(water.mesh.material.transparent,true);
  }finally{water.dispose();}
 });
-test('water buffers are finite, non-silent, have soft loop edges, and night blend fades continuously through dusk',()=>{
- const context={sampleRate:12000,createBuffer(channels,count,rate){const samples=new Float32Array(count);return {duration:count/rate,getChannelData:()=>samples};}},buffers=waterSoundBuffers(context);
- for(const buffer of Object.values(buffers)){const data=buffer.getChannelData(0);assert.ok(data.some(v=>Math.abs(v)>.04));assert.ok(data.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));assert.ok(Math.abs(data[0])<.005);assert.ok(Math.abs(data.at(-1))<.02);}
+test('night blend fades continuously through dusk',()=>{
  assert.equal(nightSkyAmount(0),1);assert.equal(nightSkyAmount(1),0);assert.ok(nightSkyAmount(.3)>nightSkyAmount(.6));assert.ok(nightSkyAmount(.3)<1);
+});
+test('water mirrors the real map and blended sky from the reflected camera, scales detail, and throttles only a still camera',()=>{
+ const terrain={origin:[0,0],cell:4,columns:1,rows:1,heights:[-4,-4,-4,-4],materials:['sand'],waterLevel:0,bottom:-8},skyScene=new T.Scene(),scene=new T.Scene(),water=createTerrainWater(terrain,{skyScene});
+ const camera=new T.PerspectiveCamera(60,16/9,.1,1000);camera.position.set(2,10,2);camera.lookAt(2,0,2);camera.updateMatrixWorld();scene.add(water.mesh);scene.updateMatrixWorld();
+ const calls=[],renderer={autoClear:false,xr:{enabled:true},shadowMap:{autoUpdate:true},state:{buffers:{depth:{setMask(){}}}},getDrawingBufferSize:out=>out.set(1280,720),getRenderTarget:()=>null,setRenderTarget(){},clear(){},render(world,view){calls.push({world,y:view.position.y,hidden:!water.mesh.visible});}};
+ try{
+  water.mesh.onBeforeRender(renderer,scene,camera);assert.deepEqual(calls.map(c=>c.world),[skyScene,scene]);assert.ok(calls.every(c=>Math.abs(c.y+9.95)<.001&&c.hidden));
+  assert.equal(renderer.autoClear,false);assert.equal(renderer.xr.enabled,true);assert.equal(renderer.shadowMap.autoUpdate,true);assert.equal(water.mesh.getRenderTarget().width,768);assert.equal(water.mesh.getRenderTarget().height,432);
+  water.mesh.onBeforeRender(renderer,scene,camera);assert.equal(calls.length,2);
+  camera.position.x+=1;camera.updateMatrixWorld();water.mesh.onBeforeRender(renderer,scene,camera);assert.equal(calls.length,4,'camera movement updates perspective immediately');
+  camera.position.y=-1;water.mesh.onBeforeRender(renderer,scene,camera);assert.equal(water.mesh.material.uniforms.reflected.value,0);
+ }finally{water.dispose();}
+});
+test('flat terrain merging preserves coverage and wedge heights, and water excludes raised cells',()=>{
+ const t={origin:[0,0],cell:4,columns:6,rows:1,heights:[0,0,0,0,4,4,4,0,0,0,0,4,4,4],materials:['grass','grass','grass','grass','rock','rock'],waterLevel:2,bottom:-8,heightfield:true};
+ const land=[...iterateTerrainFaces(t,{mergeFlat:true})].filter(f=>f.material!=='side');
+ assert.equal(land.length,6,'three flat cells share a rectangle, slope stays a wedge, and rock cells merge separately');
+ let area=0;for(const f of land){const [a,b,c]=f.points;area+=Math.abs((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]))/2;for(const p of f.points)assert.equal(p[1],terrainHeightAt(t,p[0],p[2]));}
+ assert.equal(area,96);
+ for(const tri of iterateWaterTriangles(t))for(const p of tri){assert.ok(p[0]<=14);assert.ok(Math.abs(p[1]-2.025)<1e-9);}
+});
+test('generated terrain uses Terrain Test textures and indexed geometry while preserving faceted shading',async t=>{
+ const loaded=[];t.mock.method(T.TextureLoader.prototype,'loadAsync',async url=>{loaded.push(url);return new T.Texture();});
+ const terrain={origin:[0,0],cell:4,columns:2,rows:1,heights:[4,4,4,4,4,4],materials:['grass','sand'],waterLevel:0,bottom:-8,heightfield:true},scene=new T.Scene(),view=await addClassicTerrain(scene,terrain);
+ try{
+  assert.deepEqual(new Set(loaded),new Set(['/assets/terrain/grassTop.png','/assets/terrain/sandTop.png','/assets/terrain/grassSide.png']));
+  for(const mesh of view.surfaces){assert.ok(mesh.geometry.index);assert.equal(mesh.material.flatShading,true);assert.equal(mesh.material.map.colorSpace,T.SRGBColorSpace);assert.ok(mesh.geometry.attributes.normal.array.every(Number.isFinite));}
+ }finally{view.dispose();}
 });

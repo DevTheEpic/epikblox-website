@@ -1,12 +1,12 @@
 import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
-import {waterTriangles,waterDepthAt} from './terrain-shape.js';
+import {iterateWaterTriangles,waterDepthAt} from './terrain-shape.js';
 
-export function createTerrainWater(terrain,{getSky=()=>null,sunDirection=new T.Vector3(.4,.8,.3)}={}){
+export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDirection=new T.Vector3(.4,.8,.3)}={}){
  const positions=[],depths=[];
- for(const tri of waterTriangles(terrain))for(const p of tri){positions.push(p[0],-p[2],0);depths.push(waterDepthAt(terrain,p[0],p[2]));}
+ for(const tri of iterateWaterTriangles(terrain))for(const p of tri){positions.push(p[0],-p[2],0);depths.push(waterDepthAt(terrain,p[0],p[2]));}
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('waterDepth',new T.Float32BufferAttribute(depths,1));geometry.computeBoundingSphere();
- const water=new Reflector(geometry,{textureWidth:256,textureHeight:256,multisample:0,clipBias:.003,color:0x2586bb,shader:{
+ const water=new Reflector(geometry,{textureWidth:512,textureHeight:512,multisample:0,clipBias:.003,color:0x2586bb,shader:{
   name:'Epik water',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},time:{value:0},lightDirection:{value:sunDirection.clone()},reflected:{value:0}},
   vertexShader:`uniform mat4 textureMatrix;uniform float time;attribute float waterDepth;varying vec4 reflectionUV;varying vec3 waterWorld;varying float depth;
    #include <common>
@@ -22,15 +22,18 @@ export function createTerrainWater(terrain,{getSky=()=>null,sunDirection=new T.V
    #include <logdepthbuf_pars_fragment>
    void main(){
     #include <logdepthbuf_fragment>
-    vec2 ripple=vec2(cos(waterWorld.x*.09+time*1.5),sin(waterWorld.z*.13+waterWorld.x*.025-time*1.1));
-    vec3 normal=normalize(vec3(-ripple.x*.11,1.0,-ripple.y*.09));vec3 view=normalize(cameraPosition-waterWorld);
-    float fresnel=pow(1.0-clamp(dot(normal,view),0.0,1.0),3.0);float shore=1.0-smoothstep(0.0,14.0,depth);
-    vec4 uv=reflectionUV;uv.xy+=ripple*.002*uv.w;vec3 mirror=texture2DProj(tDiffuse,uv).rgb;
+    float a=cos(waterWorld.x*.09+time*1.5),b=cos(waterWorld.z*.13+waterWorld.x*.025-time*1.1);
+    float micro=cos(waterWorld.x*.9+waterWorld.z*.65-time*2.2)*.008;
+    float wave=smoothstep(0.0,3.0,depth);vec2 gradient=vec2(a*.0144+b*.004+micro,b*.0208+micro)*wave;
+    vec3 normal=normalize(vec3(-gradient.x,1.0,-gradient.y));if(!gl_FrontFacing)normal=-normal;
+    vec3 view=normalize(cameraPosition-waterWorld);
+    float fresnel=.0204+.9796*pow(1.0-clamp(dot(normal,view),0.0,1.0),5.0);float shore=1.0-smoothstep(0.0,14.0,depth);
+    vec4 uv=reflectionUV;uv.xy+=gradient*.025*uv.w;vec3 mirror=texture2DProj(tDiffuse,uv).rgb;
     float daylight=.18+.82*smoothstep(-.05,.3,lightDirection.y);
-    vec3 base=mix(color*.55,color,exp(-depth*.035))*daylight;float strength=(.18+.38*shore+.32*fresnel)*reflected;
-    vec3 result=mix(base,mirror,clamp(strength,0.0,.82));
-    float glint=pow(max(0.0,dot(reflect(-normalize(lightDirection),normal),view)),85.0);result+=vec3(.7,.85,1.0)*glint*.35*daylight;
-    gl_FragColor=vec4(result,mix(.48,.82,smoothstep(0.0,10.0,depth)));
+    vec3 base=mix(color*.42,color,exp(-depth*.05))*daylight;float strength=fresnel*(.9+.1*shore)*reflected;
+    vec3 result=mix(base,mirror,clamp(strength,0.0,.97));
+    float glint=pow(max(0.0,dot(reflect(-normalize(lightDirection),normal),view)),220.0);result+=vec3(.9,.95,1.0)*glint*.6*daylight;
+    float opacity=mix(.30,.78,1.0-exp(-depth*.10));gl_FragColor=vec4(result,mix(opacity,1.0,fresnel));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`
@@ -38,13 +41,21 @@ export function createTerrainWater(terrain,{getSky=()=>null,sunDirection=new T.V
  water.name='Water';water.rotation.x=-Math.PI/2;water.position.y=terrain.waterLevel+.025;water.renderOrder=2;
  water.material.transparent=true;water.material.depthWrite=false;water.material.side=T.DoubleSide;
  const uniforms=water.material.uniforms,capture=water.onBeforeRender;
+ const drawingSize=new T.Vector2(),lastPosition=new T.Vector3(Infinity,Infinity,Infinity),lastRotation=new T.Quaternion();
  let last=-Infinity,disposed=false;
  water.onBeforeRender=function(renderer,scene,camera){
-  if(disposed||camera.position.y<terrain.waterLevel||uniforms.time.value-last<.1)return;
-  const p=camera.position,near=[ [0,0],[55,0],[-55,0],[0,55],[0,-55] ].some(([x,z])=>waterDepthAt(terrain,p.x+x,p.z+z)>0);
-  if(!near||p.y-terrain.waterLevel>140)return;
+  if(disposed)return;
+  if(camera.position.y<water.position.y||camera.position.y-terrain.waterLevel>400){uniforms.reflected.value=0;return;}
+  const moved=camera.position.distanceToSquared(lastPosition)>.25||camera.quaternion.angleTo(lastRotation)>.025;
+  if(!moved&&uniforms.time.value-last<1/15)return;
+  lastPosition.copy(camera.position);lastRotation.copy(camera.quaternion);
+  renderer.getDrawingBufferSize(drawingSize);const scale=Math.min(.75,768/Math.max(drawingSize.x,drawingSize.y));
+  const width=Math.max(256,Math.round(drawingSize.x*scale)),height=Math.max(256,Math.round(drawingSize.y*scale)),target=water.getRenderTarget();
+  if(target.width!==width||target.height!==height)target.setSize(width,height);
   last=uniforms.time.value;const background=scene.background;scene.background=getSky();
-  try{capture.call(this,renderer,scene,camera);uniforms.reflected.value=1;}finally{scene.background=background;}
+  const reflectionRenderer=Object.create(renderer);
+  if(skyScene){reflectionRenderer.render=(world,virtualCamera)=>{const clear=renderer.autoClear;try{renderer.autoClear=true;renderer.render(skyScene,virtualCamera);renderer.autoClear=false;renderer.render(world,virtualCamera);}finally{renderer.autoClear=clear;}};scene.background=null;}
+  try{capture.call(this,reflectionRenderer,scene,camera);uniforms.reflected.value=1;}finally{scene.background=background;}
  };
  return {mesh:water,update(dt){uniforms.time.value+=dt;uniforms.lightDirection.value.copy(sunDirection);},dispose(){disposed=true;water.removeFromParent();water.dispose();geometry.dispose();}};
 }
