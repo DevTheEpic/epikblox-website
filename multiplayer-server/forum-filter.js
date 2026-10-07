@@ -5,7 +5,10 @@ const terms = [
   'bitch','bitches','bastard','asshole','arsehole','dick','dickhead','cock','cocksucker',
   'cunt','pussy','porn','porno','pornography','hentai','blowjob','handjob','cum',
   'nigger','nigga','faggot','fag','retard','retarded','kys','kill yourself',
-  'ass','wtf','stfu','sex','sexy','fuckyou','fuckoff','shithead','dipshit','dumbass','badass'
+  'ass','wtf','stfu','sex','sexy','fuckyou','fuckoff','shithead','dipshit','dumbass','badass','faggot','fagot','fukc','milf',
+  'wigger','blowjob','pornhub.com','beeg','reddit','redgifs','discord','chigga','finger','orgasm','orgie','vore','cp','hard candy',
+  'doggystyle','2girls1cup','twogirlsonecup','two girls one cup','2 girls 1 cup','vorn','dominantdick','dih','sounding' // This is the worst thing ive ever even heard of, its so bad not even I want to search it up, please PLEASE stay away from this type of stuff.
+  // Genuinly do not search some of this stuff up, im not joking, some of this could destroy your brain.
 ];
 const lookalikes = {
   'а':'a','ɑ':'a','α':'a','в':'b','β':'b','с':'c','ϲ':'c','ԁ':'d','е':'e','ε':'e',
