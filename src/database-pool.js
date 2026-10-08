@@ -13,7 +13,7 @@ export class DatabasePool {
     try{
       if(!this.connection){
         const client=this.createClient(this.env.MONGODB_URI,{
-          maxPoolSize:2,minPoolSize:0,maxIdleTimeMS:30000,
+          maxPoolSize:8,minPoolSize:0,maxIdleTimeMS:30000,waitQueueTimeoutMS:5000,
           serverSelectionTimeoutMS:5000,connectTimeoutMS:5000,
           serverMonitoringMode:'poll',appName:'EpikBlox API'
         });

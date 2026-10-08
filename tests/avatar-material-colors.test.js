@@ -26,6 +26,7 @@ test('changing materials preserves all six body colors, neutralizes diffuse tint
  globalThis.document={createElement:()=>({getContext:()=>({filter:'none',drawImage(bitmap){draws.push({url:bitmap.url,filter:this.filter});}})})};
  globalThis.createImageBitmap=async blob=>({width:2,height:2,url:await blob.text(),close(){}});
  t.mock.method(globalThis,'fetch',async url=>new Response(url));
+ t.mock.method(T.TextureLoader.prototype,'loadAsync',async()=>new T.Texture({width:650,height:650}));
  const root=new T.Group(),parts={},originals={};
  for(const [name,color] of Object.entries(colors)){
   const part=new T.Mesh(new T.BoxGeometry(1,2,1),new T.MeshPhongMaterial({color}));

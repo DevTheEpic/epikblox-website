@@ -30,7 +30,7 @@ export function createGameConnection(url,{WebSocketClass=globalThis.WebSocket,fe
    if(!response.ok)throw Error(result.error||'Game connection failed ('+response.status+').');return result;
   }
  }
- async function openHTTP(){joining=true;try{const join=JSON.parse(queue.shift());if(join.type!=='join')throw Error('Join first');const data=await post({join});id=data.id;if(closed)return;deliver(data);if(!closed)pollTimer=setTimeout(poll,50);}catch(error){api.onerror?.(error);finish(1006,error.message||'HTTPS connection failed.');}finally{joining=false;}}
+ async function openHTTP(){joining=true;try{const join=JSON.parse(queue.shift());if(join.type!=='join')throw Error('Join first');const data=await post({join},true);id=data.id;if(closed)return;deliver(data);if(!closed)pollTimer=setTimeout(poll,0);}catch(error){api.onerror?.(error);finish(1006,error.message||'HTTPS connection failed.');}finally{joining=false;}}
  async function poll(){if(closed)return;try{const data=await post({sequence:++sequence,messages:queue.splice(0,24)},true);if(closed)return;deliver(data);if(!closed)pollTimer=setTimeout(poll,75);}catch(error){api.onerror?.(error);finish(1006,error.message||'HTTPS connection interrupted.');}}
  function fallback(){if(closed||mode==='http')return;mode='http';clearTimeout(timer);if(native){native.onopen=native.onmessage=native.onerror=native.onclose=null;native.close();}api.readyState=1;onFallback();queueMicrotask(()=>api.onopen?.());}
  if(httpOnly){queueMicrotask(fallback);return api;}

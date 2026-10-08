@@ -3,6 +3,7 @@ import {cp, mkdir, readdir, copyFile, readFile, writeFile, stat, rm} from 'node:
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {installSiteFooters} from './site-footer.mjs';
+import {installSiteNavigation} from './site-navigation.mjs';
 import {installRadioAssets} from './radio-assets.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -10,6 +11,8 @@ const output = join(root, 'dist');
 
 await rm(output, {recursive: true, force: true});
 await cp(join(root, 'epikblox-blank/public'), output, {recursive: true});
+// Serve Home directly at / instead of an HTML redirect and a second page load.
+await copyFile(join(output,'home','index.html'),join(output,'index.html'));
 
 for (const name of ['test']) {
   const path = join(output, 'play', name);
@@ -81,6 +84,7 @@ if ((await stat(materials).catch(() => null))?.isDirectory()) {
 }
 
 await installSiteFooters(output);
+await installSiteNavigation(output);
 
 
 await installRadioAssets(output);
@@ -93,5 +97,5 @@ await cp(join(root,'node_modules','three','build'),join(output,'vendor','three',
 await cp(join(root,'node_modules','three','examples','jsm'),join(output,'vendor','three','addons'),{recursive:true});
 await mkdir(join(output,'vendor','rapier'),{recursive:true});
 await copyFile(join(root,'node_modules','@dimforge','rapier3d-compat','rapier.mjs'),join(output,'vendor','rapier','rapier.mjs'));
-async function localImports(directory){for(const entry of await readdir(directory,{withFileTypes:true})){const path=join(directory,entry.name);if(entry.isDirectory()){if(entry.name!=='vendor')await localImports(path);}else if(/\.(?:html|js)$/.test(entry.name)){const source=await readFile(path,'utf8');const updated=source.replaceAll('https://cdn.jsdelivr.net/npm/three@0.180.0/build/','/vendor/three/build/').replaceAll('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/','/vendor/three/addons/').replaceAll('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.0/+esm','/vendor/rapier/rapier.mjs');if(updated!==source)await writeFile(path,updated);}}}
+async function localImports(directory){for(const entry of await readdir(directory,{withFileTypes:true})){const path=join(directory,entry.name);if(entry.isDirectory()){if(entry.name!=='vendor')await localImports(path);}else if(/\.(?:html|js)$/.test(entry.name)){const source=await readFile(path,'utf8');const updated=source.replaceAll('https://cdn.jsdelivr.net/npm/three@0.180.0/build/','/vendor/three/build/').replaceAll('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/','/vendor/three/addons/').replaceAll('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.0/+esm','/vendor/rapier/rapier.mjs').replace(/\/(site|avatars|shared-header|avatar-preview|avatar-materials|join-game|game)\.js(?:\?v=[\w-]+)?(?=["'])/g,'/$1.js?v=water-loading-18');if(updated!==source)await writeFile(path,updated);}}}
 await localImports(output);

@@ -75,6 +75,7 @@ function decorate(material,layout) {
   const logoWidth = logoHeight*ratio;
   material.onBeforeCompile = function(shader,renderer) {
     original.call(this,shader,renderer);
+    const normalAnchor=shader.fragmentShader.includes('#include <normal_fragment_maps>')?'#include <normal_fragment_maps>':'// epik normal ready';
     Object.assign(shader.uniforms,{
       epikStud:{value:textures.stud},epikInlet:{value:textures.inlet},
       epikFace:{value:layout.face||textures.face},epikLogo:{value:textures.logo},
@@ -139,7 +140,7 @@ vec3 epikSurfaceRelief(vec2 uv, bool top, vec3 n, vec3 surfacePosition) {
   float detail=epikSurfaceDetail(epikSurfaceFootprint(uv));
   return normalize(abs(det)*n-sign(det)*(top?.15:.12)*detail*(hx*r1+hy*r2));
 }
-`+shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+`+shader.fragmentShader.replace(normalAnchor,`${normalAnchor}
 if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
  vec3 p=vEpikBodyPosition; vec3 n=normalize(vEpikBodyNormal); bool head=epikBodyKind==1.0;
  bool surface=!head||(n.y<0.0&&abs(p.x)<.275&&abs(p.z)<.275);
@@ -192,6 +193,7 @@ export function withAvatarDetails(part,material) {
   const layout = layouts.get(part);
   const copy = material.clone();
   copy.onBeforeCompile = material.onBeforeCompile;
+  copy.onBeforeRender = material.onBeforeRender;
   copy.customProgramCacheKey = material.customProgramCacheKey;
   return layout ? decorate(copy,layout) : copy;
 }

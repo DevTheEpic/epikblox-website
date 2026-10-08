@@ -1,5 +1,5 @@
 import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=4';
-import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin} from './join-retry.js?v=2';
+import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
 import {readJSONResponse} from './json-response.js';
 import {attachMovementInput} from './movement-input.js?v=1';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
@@ -527,7 +527,7 @@ export async function startGame(options={}) {
   let socket=null;
   let joined=false;
   let selfId=null;
-  let reconnectTimer=null,connecting=false,useHTTP=false;
+  let reconnectTimer=null,connecting=false,useHTTP=prefersHTTPS();
   let stopped=false;
   let attempts=0;
   let sequence=0;
@@ -717,9 +717,9 @@ export async function startGame(options={}) {
     }
   }
 
-  function retry() {
+  function retry(transportSwitch=false) {
     if(stopped||reconnectTimer)return;
-    const wait=joinRetry.next();attempts=joinRetry.attempts;
+    const wait=transportSwitch?0:joinRetry.next();attempts=joinRetry.attempts;
     if(wait===null){stopped=true;loading?.fail('The game server could not keep a connection. Please retry in a moment.');return;}
 
     reconnectTimer=setTimeout(()=>{
@@ -924,8 +924,9 @@ export async function startGame(options={}) {
         if(event.code===4003){stopped=true;location.replace('/banned');return;}
         if(direct&&shouldFallbackToHTTP(event,{welcomed})&&!stopped){
           useHTTP=true;
+          rememberHTTPS();
           loading?.stage('Direct connection unavailable. Connecting through HTTPS...');
-          retry();return;
+          retry(true);return;
         }
         if([1008,4001,4002,4004].includes(event.code)) {
           stopped=true;

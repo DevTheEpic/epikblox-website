@@ -96,3 +96,29 @@ test('weapon visuals are usable while optional audio requests remain blocked',as
  const preview=view.preview();assert.equal(preview.children.length,13);assert.ok(preview.children.slice(0,3).every(mesh=>mesh.isMesh));assert.ok(preview.children.slice(4,7).every(mesh=>mesh.isMesh));
  view.reset();preview.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();}});
 });
+
+test('a lost HTTPS join response is retried with one session and one ticket consumption',async t=>{
+ const origin='https://epik.test';let joined=0,requests=0;
+ const transport=createHTTPTransport({origin,verifyJoin:join=>{if(join.token!=='lost-response-ticket')throw Error();},connect:socket=>socket.on('message',raw=>{
+  if(JSON.parse(raw).type==='join'){joined++;socket.send(JSON.stringify({type:'welcome',id:7}));}
+ })});
+ const server=http.createServer(transport.handle);server.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(()=>{transport.dispose();server.close();});
+ const connection=createGameConnection('wss://unused',{httpOnly:true,fetcher:async(path,options)=>{
+  const response=await fetch('http://127.0.0.1:'+server.address().port,{...options,headers:{...options.headers,Origin:origin}});
+  if(JSON.parse(options.body).join&&++requests===1){await response.body.cancel();return new Response('<html>Lost response</html>',{headers:{'Content-Type':'text/html'}});}
+  return response;
+ }});
+ t.after(()=>connection.close());
+ const welcome=await new Promise((resolve,reject)=>{connection.onerror=reject;connection.onopen=()=>connection.send(JSON.stringify({type:'join',token:'lost-response-ticket'}));connection.onmessage=e=>resolve(JSON.parse(e.data));});
+ assert.equal(welcome.type,'welcome');assert.equal(joined,1);assert.equal(requests,2);assert.equal(transport.size,1);
+});
+
+test('proxy transport preference expires and denied storage cannot break a game join',async()=>{
+ const {prefersHTTPS,rememberHTTPS}=await import('../epikblox-blank/public/join-retry.js');
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ assert.equal(prefersHTTPS(storage,1000),false);rememberHTTPS(storage,1000);
+ assert.equal(prefersHTTPS(storage,299999),true);assert.equal(prefersHTTPS(storage,301001),false);
+ const denied={getItem(){throw Error('Blocked');},setItem(){throw Error('Blocked');}};
+ assert.equal(prefersHTTPS(denied),false);assert.doesNotThrow(()=>rememberHTTPS(denied));
+});

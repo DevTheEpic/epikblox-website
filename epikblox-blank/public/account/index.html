@@ -6,10 +6,10 @@
   <title>EpikBlox – My Account</title>
   <link rel="icon" href="/Epic.ico">
   <link rel="stylesheet" href="/site.css">
-  <link rel="stylesheet" href="/account-features.css">
+  <link rel="stylesheet" href="/account-features.css?v=2">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body>
+<body class="account-page">
   <div id="shared-header"></div>
 
   <main class="site-main">
@@ -51,16 +51,16 @@
             <dt>Profile Score</dt><dd id="profile-score">Loading…</dd>
           </dl>
 
-          <h3>Email</h3>
-          <p id="email-summary">Loading email settings...</p>
+          <details id="email-settings" class="account-settings">
+          <summary>Email <span id="email-summary">Manage your email</span></summary>
           <p>Verify your email to use it with your password when logging in. Your email stays private.</p>
           <form id="email-form" class="auth-form">
             <label for="email-address">Email address</label>
             <input id="email-address" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required>
             <label for="email-password">Current password</label>
             <input id="email-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
-            <label for="email-factor">Authenticator or recovery code (if enabled)</label>
-            <input id="email-factor" type="text" autocomplete="one-time-code" maxlength="32">
+            <div id="email-factor-field" hidden><label for="email-factor">Authenticator or recovery code</label>
+            <input id="email-factor" type="text" autocomplete="one-time-code" maxlength="32"></div>
             <button id="email-send" type="submit">Send verification code</button>
           </form>
           <form id="email-verify-form" class="auth-form" hidden>
@@ -71,8 +71,9 @@
           </form>
           <p id="email-message" class="status" role="status" aria-live="polite"></p>
 
-          <h3>Two-factor authentication</h3>
-          <p id="security-state">Loading security settings...</p>
+          </details>
+          <details id="security-settings" class="account-settings">
+          <summary>Two-factor authentication <span id="security-state">Checking…</span></summary>
           <form id="security-form" class="auth-form">
             <label for="security-password">Current password</label>
             <input id="security-password" type="password" autocomplete="current-password" maxlength="128" required>
@@ -94,7 +95,8 @@
             <button id="hide-recovery" type="button">I saved my codes</button>
           </div>
           <p id="security-message" class="status" role="status" aria-live="polite"></p>
-          <p><a href="/forgot">Reset password</a> · <a href="/friends">My Friends &amp; Friend Requests</a></p>
+          </details>
+          <p class="account-links"><a href="/forgot">Reset password</a> · <a href="/friends">My Friends &amp; Friend Requests</a></p>
 
           <form action="/logout" method="post">
             <button type="submit">Log Out</button>
@@ -119,6 +121,6 @@
 
   <script src="/shared-header.js" defer></script>
   <script type="module" src="/site.js"></script>
-  <script type="module" src="/pages/account.js?v=3"></script>
+  <script type="module" src="/pages/account.js?v=4"></script>
 </body>
 </html>

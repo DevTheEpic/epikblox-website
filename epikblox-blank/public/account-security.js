@@ -8,6 +8,7 @@ export async function setupAccountSecurity({document:doc=document,fetch:request=
   const controls=()=>{el('security-action').disabled=busy;el('security-action').textContent=enabled?'Disable two-factor authentication':settingUp?'Enable two-factor authentication':'Set up authenticator';el('security-code-field').hidden=!enabled&&!settingUp;el('security-setup').hidden=!settingUp;};
   const load=async()=>{
     const data=await api('/api/account/security');enabled=data.twoFactorEnabled;
+    const factor=el("email-factor-field");if(factor)factor.hidden=!enabled;
     el('security-state').textContent=enabled?'Enabled · '+data.recoveryCodesRemaining+' recovery codes remaining.':'Disabled. Add an authenticator to protect your account.';
     const badges=el('account-badges');badges.replaceChildren();
     for(const badge of data.badges){const card=doc.createElement('div');card.className='account-badge';const image=doc.createElement('img');image.src=badge.image;image.alt=badge.name;image.width=75;image.height=75;const title=doc.createElement('strong');title.textContent=badge.name;const description=doc.createElement('p');description.textContent=badge.description;card.append(image,title,description);badges.append(card);}

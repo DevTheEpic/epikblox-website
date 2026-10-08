@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {readFile} from 'node:fs/promises';
+import {waterFrameAt,loadWaterNormals,waterUniforms,animateWaterMaterial} from '../epikblox-blank/public/classic-water.js';
+import {withAvatarDetails,createAvatarSurfaces} from '../epikblox-blank/public/avatar-surfaces.js';
+import {createTerrainWater} from '../epikblox-blank/public/terrain-water.js';
+
+test('all 25 documented original frames animate and interpolate across the loop boundary',async()=>{
+ const manifest=JSON.parse(await readFile(new URL('../epikblox-blank/public/textures/2013/water-sources.json',import.meta.url)));
+ assert.equal(manifest.frames.length,25);assert(manifest.frames.every(f=>f.url.includes('/2013/')&&/^[a-f0-9]{64}$/.test(f.sha256)));
+ assert.deepEqual(waterFrameAt(0),{first:0,next:1,mix:0});
+ const boundary=waterFrameAt(24.5/12);assert.equal(boundary.first,24);assert.equal(boundary.next,0);assert(Math.abs(boundary.mix-.5)<1e-10);
+ assert.deepEqual(waterFrameAt(25/12),{first:0,next:1,mix:0});
+ const png=await readFile(new URL('../epikblox-blank/public/textures/2013/water-normal-atlas.png',import.meta.url));
+ assert.equal(png.readUInt32BE(16),650);assert.equal(png.readUInt32BE(20),650);
+});
+
+test('cloned avatar materials keep the animated normal shader and shared atlas without changing their color',async t=>{
+ t.mock.method(T.TextureLoader.prototype,'loadAsync',async()=>new T.Texture({width:650,height:650}));
+ const atlas=await loadWaterNormals();assert.equal(atlas.generateMipmaps,false);assert.equal(atlas.flipY,false);
+ const material=animateWaterMaterial(new T.MeshPhongMaterial({normalMap:atlas,color:'#f5cd30'})),part=new T.Mesh(new T.BoxGeometry(),material);
+ const copy=withAvatarDetails(part,material),shader={uniforms:{},fragmentShader:'#include <normal_fragment_maps>'};
+ copy.onBeforeCompile(shader);copy.onBeforeRender();
+ assert.equal(copy.color.getHex(),material.color.getHex());assert.equal(shader.uniforms.epikWaterAtlas,waterUniforms().epikWaterAtlas);assert(shader.uniforms.epikWaterTime.value>0);
+ assert.match(shader.fragmentShader,/vec3 mapN = epikWaterNormal\(vNormalMapUv\)/);
+ assert.equal(copy.onBeforeRender,material.onBeforeRender);
+});
+
+test('terrain receives the shared atlas after Reflector cloning and its frame clock advances',async t=>{
+ t.mock.method(T.TextureLoader.prototype,'loadAsync',async()=>new T.Texture({width:650,height:650}));
+ const terrain={origin:[0,0],cell:4,columns:1,rows:1,waterLevel:0,bottom:-8,heights:[-6,-6,-6,-6],materials:['sand']};
+ const water=createTerrainWater(terrain);try{
+  await loadWaterNormals();const u=water.mesh.material.uniforms;
+  assert.equal(u.epikWaterAtlas,waterUniforms().epikWaterAtlas);assert.equal(u.epikWaterReady.value,1);
+  assert.equal(u.epikWaterTime,u.time);water.update(.5);assert.equal(u.epikWaterTime.value,.5);
+ }finally{water.dispose();}
+});
+
+
+test('animated water still shades the studs and keeps face and clothing uniforms on a dressed body',async t=>{
+ t.mock.method(T.ImageLoader.prototype,'loadAsync',async()=>({width:64,height:512}));
+ t.mock.method(T.TextureLoader.prototype,'loadAsync',async()=>new T.Texture({width:256,height:256}));
+ const previous=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}})})};
+ try{
+  const root=new T.Group(),part=new T.Mesh(new T.BoxGeometry(2,2,1),new T.MeshPhongMaterial());root.add(part);
+  (await createAvatarSurfaces())(root,{torso:part});
+  const material=withAvatarDetails(part,animateWaterMaterial(new T.MeshPhongMaterial({normalMap:await loadWaterNormals()})));
+  const shader={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};material.onBeforeCompile(shader,{});
+  assert(shader.uniforms.epikTop);assert(shader.uniforms.epikFace);assert(shader.uniforms.epikWaterAtlas);
+  assert(shader.fragmentShader.includes('normal=epikSurfaceRelief'));
+  assert(shader.fragmentShader.indexOf('vec3 mapN = epikWaterNormal')<shader.fragmentShader.indexOf('normal=epikSurfaceRelief'));
+  material.dispose();part.geometry.dispose();part.material.dispose();
+ }finally{globalThis.document=previous;}
+});

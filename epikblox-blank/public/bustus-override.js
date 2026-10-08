@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {withAvatarDetails} from './avatar-surfaces.js?v=12';
 import {materialChoices,materialFor} from './avatar-materials.js?v=3';
+import {loadWaterNormals,animateWaterMaterial} from './classic-water.js';
 
 export const BUSTUS_DIAMOND = true;
 
@@ -72,6 +73,13 @@ export async function loadClassicMaterial(id) {
     const choice=materialChoices.find(item=>item.id===id);
     if(!choice)throw Error('Unknown avatar material');
     const material=new T.MeshPhongMaterial({color:'#ffffff',specular:new T.Color().setScalar(choice.specular),shininess:choice.shininess});
+    if(id==='water'){
+      material.normalMap=await loadWaterNormals();
+      material.normalMap.repeat.setScalar(choice.repeat);
+      material.normalScale.set(.45,-.45);
+      material.name='Classic2013:water';
+      return animateWaterMaterial(material);
+    }
     async function texture(file,color=false,url=null){
       const response=await fetchFile(url||'/textures/2013/'+file+'.png');
       const bitmap=await createImageBitmap(await response.blob());

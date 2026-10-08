@@ -7,7 +7,8 @@ export const materialChoices = [
   {id:'aluminum',label:'Aluminum',color:'#b9bdc2',repeat:.25,shininess:240,specular:.94},
   {id:'ice',label:'Ice',color:'#a4ccde',repeat:.25,shininess:190,specular:1},
   {id:'grass',label:'Grass',color:'#60924a',repeat:.25,shininess:18,specular:.17},
-  {id:'sand',label:'Sand',color:'#d7c59a',repeat:.125,shininess:3,specular:.04}
+  {id:'sand',label:'Sand',color:'#d7c59a',repeat:.125,shininess:3,specular:.04},
+  {id:'water',label:'Water (2013)',color:'#167bac',repeat:.05,shininess:160,specular:.85}
 ];
 
 export const materialIds = materialChoices.map(material => material.id);

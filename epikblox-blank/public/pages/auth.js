@@ -10,3 +10,6 @@ const messages = {
 
 const error = new URLSearchParams(location.search).get('error');
 document.getElementById('message').textContent = messages[error] || '';
+
+const factor=document.getElementById("login-factor");
+if(factor&&error==="invalid_factor"){factor.hidden=false;document.getElementById("twoFactorCode").required=true;document.getElementById("twoFactorCode").focus();}

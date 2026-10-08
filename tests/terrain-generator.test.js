@@ -55,7 +55,7 @@ test('client and server swim with buoyancy, walk animation, vertical control, co
   a.place(pa,[0,3,0]);assert.equal(pa.inWater,false);
  }finally{a.dispose();b.dispose();}
 });
-test('swimming uses bounded spherical joints and restores the animated bones and tool shoulder on exit',async()=>{
+test('swimming uses bounded poses and restores the animated bones and tool shoulder on exit',async()=>{
  await R.init();const model=new T.Group(),bones=['LeftShoulder','RightShoulder','LeftHip','RightHip'].map(name=>{const bone=new T.Bone();bone.name=name;model.add(bone);return bone;});
  const rig=createSwimmingMotion(R,model),originals=bones.map(b=>b.quaternion.clone());
  try{
@@ -98,7 +98,7 @@ test('generated terrain uses Terrain Test textures and indexed geometry while pr
  const loaded=[];t.mock.method(T.TextureLoader.prototype,'loadAsync',async url=>{loaded.push(url);return new T.Texture();});
  const terrain={origin:[0,0],cell:4,columns:2,rows:1,heights:[4,4,4,4,4,4],materials:['grass','sand'],waterLevel:0,bottom:-8,heightfield:true},scene=new T.Scene(),view=await addClassicTerrain(scene,terrain);
  try{
-  assert.deepEqual(new Set(loaded),new Set(['/assets/terrain/grassTop.png','/assets/terrain/sandTop.png','/assets/terrain/grassSide.png']));
+  assert.deepEqual(new Set(loaded),new Set(['/assets/terrain/grassTop.png','/assets/terrain/sandTop.png','/assets/terrain/grassSide.png','/textures/2013/water-normal-atlas.png?v=1']));
   for(const mesh of view.surfaces){assert.ok(mesh.geometry.index);assert.equal(mesh.material.flatShading,true);assert.equal(mesh.material.map.colorSpace,T.SRGBColorSpace);assert.ok(mesh.geometry.attributes.normal.array.every(Number.isFinite));}
  }finally{view.dispose();}
 });

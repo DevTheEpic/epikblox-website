@@ -265,6 +265,81 @@ function clearTemplatePixels(pixels, reference) {
 
 // epikblox-blank/public/avatar-surfaces.js
 import * as T3 from "three";
+
+// epikblox-blank/public/surface-shader.js?v=5
+var STUD_PROFILE = Object.freeze({ halfWidth: 0.28, cornerRadius: 0.065, outline: 0.018, bevel: 0.012, shadowLength: 0.11 });
+var surfaceHeightGLSL = `
+const float epikStudHalfWidth=${STUD_PROFILE.halfWidth};
+const float epikStudCorner=${STUD_PROFILE.cornerRadius};
+const float epikStudOutline=${STUD_PROFILE.outline};
+const float epikStudBevel=${STUD_PROFILE.bevel};
+const float epikStudShadowLength=${STUD_PROFILE.shadowLength};
+float epikSurfaceFootprint(vec2 uv){
+ // Measure the unwrapped coordinates: fract/edge derivatives alias at seams.
+ vec2 span=abs(dFdx(uv))+abs(dFdy(uv));
+ return max(span.x,span.y);
+}
+float epikSurfaceDetail(float footprint){
+ return 1.0-smoothstep(.18,.65,footprint);
+}
+float epikSquareDistance(vec2 p,float size,float corner){
+ vec2 q=abs(p)-vec2(size-corner);
+ return length(max(q,0.0))+min(max(q.x,q.y),0.0)-corner;
+}
+float epikStudHeight(vec2 uv){
+ float edge=epikSquareDistance(fract(uv)-.5,epikStudHalfWidth,epikStudCorner);
+ return .5+.127*(1.0-smoothstep(-epikStudBevel,epikStudBevel,edge));
+}
+float epikInletHeight(vec2 uv){
+ vec2 p=fract(uv)-.5;
+ float outer=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner);
+ float inner=epikSquareDistance(p,.20,.04);
+ return .5+.035*(1.0-smoothstep(-.012,.012,outer))-.15*(1.0-smoothstep(-.02,.02,inner));
+}
+vec3 epikSurfaceInk(vec3 color,sampler2D tex,vec2 uv,vec2 cellUv,bool stud,float detail){
+ float tone=texture2D(tex,uv).r;
+ // Smooth neutral background, colored plastic, and restrained bright edges.
+ tone=.5+(tone-.5)*smoothstep(.035,.085,abs(tone-.5));
+ float ink=clamp(1.0+(tone-.5)*3.0,.35,1.10);
+ if(stud){
+  vec2 p=abs(fract(cellUv)-.5);
+  float letterArea=1.0-smoothstep(.17,.21,max(p.x,p.y));
+  float letterEdge=1.0-smoothstep(.38,.47,tone);
+  ink*=1.0-.12*letterArea*letterEdge;
+ }
+ return color*mix(1.0,ink,detail);
+}
+vec3 epikSquareInk(vec3 color,sampler2D tex,vec2 atlasUv,vec2 uv,bool stud,float baseShadow){
+ vec2 p=fract(uv)-.5;
+ float edge=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner);
+ float pixel=epikSurfaceFootprint(uv),detail=epikSurfaceDetail(pixel);
+ float width=epikStudOutline;
+ float aa=max(.002,.5*pixel);
+ float outline=1.0-smoothstep(width-aa,width+aa,abs(edge));
+ if(!stud){
+  float inner=epikSquareDistance(p,.20,.04);
+  outline=max(outline,1.0-smoothstep(width-aa,width+aa,abs(inner)));
+ }
+ return epikSurfaceInk(color,tex,atlasUv,uv,stud,detail)*(1.0-baseShadow)*mix(1.0,.65,outline*detail);
+}
+float epikStudShadow(vec2 uv,vec3 surfacePosition,vec3 lightDirection){
+ vec2 dx=dFdx(uv),dy=dFdy(uv);vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition);
+ float det=dx.x*dy.y-dx.y*dy.x;if(abs(det)<1e-10)return 0.0;
+ vec3 tu=(sx*dy.y-sy*dx.y)/det,tv=(sy*dx.x-sx*dy.x)/det;
+ vec3 n=normalize(cross(sx,sy))*(gl_FrontFacing?1.0:-1.0);
+ vec2 l=vec2(dot(normalize(tu),lightDirection),dot(normalize(tv),lightDirection));
+ float vertical=max(0.0,dot(n,lightDirection)),horizontal=length(l);
+ if(horizontal<.001||vertical<.001)return 0.0;
+ vec2 offset=-l/horizontal*min(epikStudShadowLength,.06*horizontal/max(.25,vertical));
+ vec2 p=fract(uv)-.5;float t=clamp(dot(p,offset)/max(dot(offset,offset),1e-8),0.0,1.0);
+ float shifted=epikSquareDistance(p-t*offset,epikStudHalfWidth,epikStudCorner);
+ float pixel=epikSurfaceFootprint(uv);
+ float edge=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner),aa=max(.002,.5*pixel);
+ return .18*(1.0-smoothstep(-aa,aa,shifted))*smoothstep(-aa,aa,edge)*min(1.0,vertical*2.0)*epikSurfaceDetail(pixel);
+}
+`;
+
+// epikblox-blank/public/avatar-surfaces.js
 var rect = (x, y, w, h) => new T3.Vector4(x, y, w, h);
 var TORSO_RECTS = [rect(231, 74, 128, 128), rect(427, 74, 128, 128), rect(165, 74, 64, 128), rect(361, 74, 64, 128), rect(231, 8, 128, 64), rect(231, 204, 128, 64)];
 var RIGHT_RECTS = [rect(217, 355, 64, 128), rect(85, 355, 64, 128), rect(151, 355, 64, 128), rect(19, 355, 64, 128), rect(217, 289, 64, 64), rect(217, 485, 64, 64)];
@@ -427,7 +502,8 @@ var materialChoices = [
   { id: "aluminum", label: "Aluminum", color: "#b9bdc2", repeat: 0.25, shininess: 240, specular: 0.94 },
   { id: "ice", label: "Ice", color: "#a4ccde", repeat: 0.25, shininess: 190, specular: 1 },
   { id: "grass", label: "Grass", color: "#60924a", repeat: 0.25, shininess: 18, specular: 0.17 },
-  { id: "sand", label: "Sand", color: "#d7c59a", repeat: 0.125, shininess: 3, specular: 0.04 }
+  { id: "sand", label: "Sand", color: "#d7c59a", repeat: 0.125, shininess: 3, specular: 0.04 },
+  { id: "water", label: "Water (2013)", color: "#167bac", repeat: 0.05, shininess: 160, specular: 0.85 }
 ];
 var materialIds = materialChoices.map((material) => material.id);
 function canChooseMaterial(username) {

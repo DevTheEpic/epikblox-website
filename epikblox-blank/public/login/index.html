@@ -24,12 +24,14 @@
 
             <label for="password">Password</label>
             <input id="password" type="password" name="password" autocomplete="current-password" maxlength="128" required>
-            <label for="twoFactorCode">Authenticator or recovery code (if enabled)</label>
+            <div id="login-factor" hidden>
+            <label for="twoFactorCode">Authenticator or recovery code</label>
             <input id="twoFactorCode" name="twoFactorCode" type="text" autocomplete="one-time-code" maxlength="32">
+            </div>
 
             <button class="yellow" type="submit">Login</button>
           </form>
-          <p>Use your character name or an email verified in <a href="/account">My Account</a>. If two-factor authentication is enabled, enter a fresh 6-digit code or an unused recovery code.</p>
+          <p>Use your character name or an email verified in <a href="/account">My Account</a>.</p>
           <p><a href="/appeals">Appeal an account or IP ban</a></p>
 
           <p style="margin-top:15px">
@@ -62,6 +64,6 @@
 
   <script src="/shared-header.js" defer></script>
   <script type="module" src="/site.js"></script>
-  <script type="module" src="/pages/auth.js?v=2"></script>
+  <script type="module" src="/pages/auth.js?v=3"></script>
 </body>
 </html>

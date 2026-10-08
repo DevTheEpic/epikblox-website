@@ -100,6 +100,24 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
   image.setAttribute('aria-busy','true');
   image.removeAttribute('title');
 
+  // Static portraits already contain the real model, hats, face and clothing.
+  // Keep them lightweight; only load WebGL when the image service fails.
+  if(fallback){
+    return new Promise(resolve=>{
+      let attempts=0;
+      image.onload=()=>{if(revisions.get(image)===revision){image.setAttribute('aria-busy','false');image.onload=image.onerror=null;}resolve();};
+      image.onerror=()=>{
+        if(revisions.get(image)!==revision){resolve();return;}
+        if(attempts++===0){setTimeout(()=>{if(revisions.get(image)===revision)image.src=fallback+'&retry=1';},300);return;}
+        image.onload=image.onerror=null;
+        renderPreview().finally(resolve);
+      };
+    });
+  }
+
+  return renderPreview();
+  async function renderPreview(){
+
   try {
     const draw = await createAvatarRenderer();
 
@@ -136,6 +154,7 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
     if (revisions.get(image) === revision) {
       image.setAttribute('aria-busy','false');
     }
+  }
   }
 }
 

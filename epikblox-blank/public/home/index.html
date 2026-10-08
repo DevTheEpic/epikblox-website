@@ -12,22 +12,22 @@
   <div id="shared-header"></div>
 
   <main class="site-main">
-    <p id="status" class="status" role="status">Loading your EpikBlox...</p>
+    <p id="status" class="status" role="status" hidden></p>
 
-    <div id="home-content" hidden>
+    <div id="home-content">
       <h1 class="welcome">
-        Hello, <span data-username>Player</span>!
+        Welcome to EpikBlox!
       </h1>
 
       <div class="splash">
         <aside class="panel">
           <h2 class="panel-title">Your EpikBlox</h2>
 
-          <div class="avatar-frame">
+          <div id="home-avatar" class="avatar-frame" hidden>
             <img id="avatar" width="145" height="210" alt="Your character">
           </div>
 
-          <nav class="panel-body side-links" aria-label="Your account">
+          <nav id="home-links" class="panel-body side-links" aria-label="Your account">
             <a class="button" href="/account">My Account</a>
             <a href="/character">Change Character</a>
             <a href="/members">Browse Members</a>
@@ -118,6 +118,6 @@
 
   <script src="/shared-header.js" defer></script>
   <script type="module" src="/site.js"></script>
-  <script type="module" src="/pages/home.js"></script>
+  <script type="module" src="/pages/home.js?v=2"></script>
 </body>
 </html>
