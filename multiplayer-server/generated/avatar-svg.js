@@ -602,7 +602,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
       textures.set(key, id);
       if (!clamp) defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);
       else {
-        const panel = id + "-panel", pieces = [`<use href="#${panel}"/>`], edge = 0.01, sample = 1 / 256;
+        const panel = id + "-panel", pieces = [`<use href="#${panel}"/>`], edge = 16 / 256, sample = 1 / 256;
         for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
           if (!x && !y) continue;
           const left2 = x < 0 ? -edge : x > 0 ? 1 : 0, top = y < 0 ? -edge : y > 0 ? 1 : 0, w = x ? edge : 1, h = y ? edge : 1;

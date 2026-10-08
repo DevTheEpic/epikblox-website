@@ -48,7 +48,7 @@ test('body face edges extend the complete clothing panel and sample inside its a
  const data=Buffer.from(await encodePNG({width:585,height:559,pixels:new Uint8ClampedArray(585*559*4)})).toString('base64');
  const svg=await renderAvatarSVG({},[{kind:'shirt',data}],env,{catalog:'shirt'});
  assert.match(svg,/viewBox="231\.5 74\.5 127 127"/);
- assert.match(svg,/<svg x="-0\.01" y="0" width="0\.01" height="1"/);
+ assert.match(svg,/<svg x="-0\.0625" y="0" width="0\.0625" height="1"/);
  assert.match(svg,/<svg id="t\d+"[^>]+overflow="visible"><use href="#t\d+-panel"/);
 });
 test('adjoining coplanar accessory triangles draw their texture once without a clipped internal diagonal',async()=>{

@@ -5,6 +5,7 @@ import {waterSoftwareFrame} from './classic-water.js';
 
 const faces=new WeakMap();
 const paddedBodyImages=new WeakSet();
+const bodyInset=16;
 function surfaceFace(n){const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);}
 export function bodyUV(p,face){return [face===1?.5-p.x:face===2?p.z+.5:face===3?.5-p.z:p.x+.5,face===4?p.z+.5:face===5?.5-p.z:.5-p.y];}
 function bodyTexture(mesh,layout,face,seconds){
@@ -29,15 +30,15 @@ function bodyTexture(mesh,layout,face,seconds){
   if(layout.name==='torso'&&image(layout.shirt))c.drawImage(image(layout.shirt),0,0,256,256);
  }
  if(water)shade();
- const padded=document.createElement('canvas');padded.width=padded.height=260;const edge=padded.getContext('2d');edge.drawImage(canvas,2,2);
+ const padded=document.createElement('canvas');padded.width=padded.height=256+bodyInset*2;const edge=padded.getContext('2d');edge.drawImage(canvas,bodyInset,bodyInset);
  for(const x of [-1,0,1])for(const y of [-1,0,1]){if(!x&&!y)continue;
-  edge.drawImage(canvas,x>0?255:0,y>0?255:0,x?1:256,y?1:256,x<0?0:x>0?258:2,y<0?0:y>0?258:2,x?2:256,y?2:256);
+  edge.drawImage(canvas,x>0?255:0,y>0?255:0,x?1:256,y?1:256,x<0?0:x>0?256+bodyInset:bodyInset,y<0?0:y>0?256+bodyInset:bodyInset,x?bodyInset:256,y?bodyInset:256);
  }
  paddedBodyImages.add(padded);
  return cached.images[face]=padded;
 }
 function drawTexture(c,image,uv,points){
- const inset=paddedBodyImages.has(image)?2:0;
+ const inset=paddedBodyImages.has(image)?bodyInset:0;
  const [p,q,r]=points,[a,b,d]=uv.map(v=>[v[0]*(image.width-inset*2)+inset,v[1]*(image.height-inset*2)+inset]);
  const det=(b[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)<1e-8)return;
  const x1=q.x-p.x,y1=q.y-p.y,x2=r.x-p.x,y2=r.y-p.y;

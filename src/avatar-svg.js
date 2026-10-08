@@ -50,7 +50,7 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
   else {
    // Extend each opaque body panel with its own edge pixels. Enlarging a
    // triangle's clip alone cannot cover seams if the texture ends at UV 0/1.
-   const panel=id+'-panel',pieces=[`<use href="#${panel}"/>`],edge=.01,sample=1/256;
+   const panel=id+'-panel',pieces=[`<use href="#${panel}"/>`],edge=16/256,sample=1/256;
    for(const x of [-1,0,1])for(const y of [-1,0,1]){if(!x&&!y)continue;
     const left=x<0?-edge:x>0?1:0,top=y<0?-edge:y>0?1:0,w=x?edge:1,h=y?edge:1;
     pieces.push(`<svg x="${left}" y="${top}" width="${w}" height="${h}" viewBox="${x>0?1-sample:0} ${y>0?1-sample:0} ${x?sample:1} ${y?sample:1}" preserveAspectRatio="none" overflow="hidden"><use href="#${panel}"/></svg>`);
