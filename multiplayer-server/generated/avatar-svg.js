@@ -735,7 +735,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   for (const [i, { p, tex, uv, textureOnly, color, opacity }] of triangles.entries()) {
     const points = p.map((v) => `${n(v.x)},${n(v.y)}`).join(" ");
     let markup = textureOnly ? "" : `<polygon points="${points}" fill="${color}"/>`;
-    const clipPoints = (textureOnly ? textureClip(p) : p).map((v) => `${n(v.x)},${n(v.y)}`).join(" ");
+    const clipPoints = (tex ? textureClip(p) : p).map((v) => `${n(v.x)},${n(v.y)}`).join(" ");
     if (tex) {
       const [a, b, c] = uv, [v, w, u] = p, det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
       if (Math.abs(det) > 1e-10) {

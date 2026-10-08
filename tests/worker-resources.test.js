@@ -8,8 +8,8 @@ import {networkKey} from '../src/network-bans.js';
 
 const origin='https://epikblox.test';
 test('database routes use the private backend and overwrite forged network headers',async()=>{
- let received,reads=0;
- const env={API_BACKEND:{idFromName:name=>name,get:()=>({fetch:async request=>{
+ let received,reads=0;const names=[];
+ const env={API_BACKEND:{idFromName:name=>{names.push(name);return name;},get:()=>({fetch:async request=>{
    received=request;return Response.json({backend:true});
  }})},ASSETS:{fetch:()=>{reads++;return new Response('asset');}}};
  for(const path of ['/api/me','/api/members','/api/account/email','/build','/play/test','/games/123/test','/users/123']){
@@ -19,6 +19,8 @@ test('database routes use the private backend and overwrite forged network heade
  }
  const response=await worker.fetch(new Request(origin+'/login'),env);
  assert.equal(await response.text(),'asset');assert.equal(reads,1);
+ await worker.scheduled({}, {...env,MULTIPLAYER_SECRET:'signed-mail-fixture-'.repeat(3)});
+ assert.equal(new Set(names).size,1,'cron and authenticated APIs share the current database pool');assert.ok(names[0].endsWith('-v2'));
 });
 test('backend preserves JSON and POST bodies, and unavailable backend fails closed',async()=>{
  const request=new Request(origin+'/login',{method:'POST',headers:{Origin:origin},body:'username=test&password=fixture'});

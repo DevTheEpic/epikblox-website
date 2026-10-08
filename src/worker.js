@@ -784,6 +784,9 @@ return await handlePageRequest(request, env);
     }
 }
 const MAIL_FLUSH_PATH='/api/internal/account-mail';
+// Rotate the request-only pool so profiles and email use the current bindings.
+// Accounts, sessions, badges and pending mail remain in the same Mongo database.
+const API_BACKEND_NAME='epikblox-api-profile-email-v2';
 const worker={async fetch(request,env,context){
  // Only the scheduled handler may reach the private mail dispatcher.
  if(new URL(request.url).pathname.replace(/\/$/,'')===MAIL_FLUSH_PATH)return json({error:'Not found.'},404);
@@ -799,7 +802,7 @@ const worker={async fetch(request,env,context){
    headers.delete('X-Epik-Network-Key');
    const key=await networkKey(request,env);
    if(key)headers.set('X-Epik-Network-Key',key);
-   try{return await env.API_BACKEND.get(env.API_BACKEND.idFromName('epikblox-api-v1')).fetch(new Request(request,{headers}));}
+   try{return await env.API_BACKEND.get(env.API_BACKEND.idFromName(API_BACKEND_NAME)).fetch(new Request(request,{headers}));}
    catch(error){safeLogError(error);return json({error:'The server is temporarily unavailable. Please retry.',code:'API_UNAVAILABLE'},503);}
   }
  }
@@ -809,7 +812,7 @@ const worker={async fetch(request,env,context){
 },async scheduled(_event,env){
  if(!env.API_BACKEND)return;
  const body='{}',headers=await signModerationRequest(env.MULTIPLAYER_SECRET,body,'account-mail');
- const response=await env.API_BACKEND.get(env.API_BACKEND.idFromName('epikblox-api-v1')).fetch(new Request('https://epikblox-api.internal'+MAIL_FLUSH_PATH,{method:'POST',headers,body}));
+ const response=await env.API_BACKEND.get(env.API_BACKEND.idFromName(API_BACKEND_NAME)).fetch(new Request('https://epikblox-api.internal'+MAIL_FLUSH_PATH,{method:'POST',headers,body}));
  if(!response.ok)throw Error('Account email retry could not run.');
 }};
 // The namespace is private to this Worker; accounts remain in MongoDB.

@@ -101,7 +101,7 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  for(const [i,{p,tex,uv,textureOnly,color,opacity}] of triangles.entries()){
   const points=p.map(v=>`${n(v.x)},${n(v.y)}`).join(' ');let markup=textureOnly?'':`<polygon points="${points}" fill="${color}"/>`;
   // A subpixel overlap avoids light cracks between independently clipped faces.
-  const clipPoints=(textureOnly?textureClip(p):p).map(v=>`${n(v.x)},${n(v.y)}`).join(' ');
+  const clipPoints=(tex?textureClip(p):p).map(v=>`${n(v.x)},${n(v.y)}`).join(' ');
   if(tex){const [a,b,c]=uv,[v,w,u]=p,det=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)>1e-10){const xx=w.x-v.x,xy=w.y-v.y,yx=u.x-v.x,yy=u.y-v.y,A=(xx*(c[1]-a[1])-yx*(b[1]-a[1]))/det,B=(xy*(c[1]-a[1])-yy*(b[1]-a[1]))/det,C=(yx*(b[0]-a[0])-xx*(c[0]-a[0]))/det,D=(yy*(b[0]-a[0])-xy*(c[0]-a[0]))/det;defs.push(`<clipPath id="c${i}"><polygon points="${clipPoints}"/></clipPath>`);markup+=`<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${[A,B,C,D,v.x-A*a[0]-C*a[1],v.y-B*a[0]-D*a[1]].map(n).join(' ')})"/></g>`;}}
   shapes.push(opacity===1?markup:`<g opacity="${n(opacity)}">${markup}</g>`);
  }
