@@ -18,7 +18,7 @@ const env={ASSETS:{fetch:async request=>{assert.equal(new URL(request.url).pathn
 const render=bytes=>renderAvatarSVG({equippedItems:[id]},[{_id:id,name:'Fixture accessory',kind:'accessory',attach:'head',data:bytes.toString('base64')}],env,{catalog:'accessory'});
 test('transparent accessory triangles do not paint white hitbox faces, while the gray avatar remains visible',async()=>{
   const cutout=await render(accessory()),opaque=await render(accessory({alphaMode:'OPAQUE'}));
-  assert.ok(cutout.includes('data:image/png;base64,'));assert.match(cutout,/fill="#a3a3a3"/);
+  assert.ok(cutout.includes('data:image/png;base64,'));assert.match(cutout,/image-rendering:pixelated/);assert.match(cutout,/fill="#a3a3a3"/);
   assert.doesNotMatch(cutout,/<polygon[^>]+fill="#ffffff"/);assert.match(opaque,/<polygon[^>]+fill="#ffffff"/);
   const blended=await render(accessory({alphaMode:'BLEND'}));assert.doesNotMatch(blended,/<polygon[^>]+fill="#ffffff"/);
 });

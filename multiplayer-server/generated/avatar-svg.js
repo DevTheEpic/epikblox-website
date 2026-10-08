@@ -710,7 +710,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
         uv = ids.map((i) => bodyUV(new T4.Vector3().fromBufferAttribute(body, i), f));
       } else if (material2.map?.userData.svgURI && geometry.attributes[material2.map.channel ? "uv" + material2.map.channel : "uv"]) {
         material2.map.updateMatrix();
-        tex = texture(`<image href="${material2.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);
+        tex = texture(`<image href="${material2.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"${material2.map.magFilter === T4.NearestFilter ? ' style="image-rendering:pixelated"' : ""}/>`);
         uv = ids.map((i) => {
           const v = new T4.Vector2().fromBufferAttribute(geometry.attributes[material2.map.channel ? "uv" + material2.map.channel : "uv"], i);
           material2.map.transformUv(v);
