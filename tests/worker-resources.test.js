@@ -20,7 +20,15 @@ test('database routes use the private backend and overwrite forged network heade
  const response=await worker.fetch(new Request(origin+'/login'),env);
  assert.equal(await response.text(),'asset');assert.equal(reads,1);
  await worker.scheduled({}, {...env,MULTIPLAYER_SECRET:'signed-mail-fixture-'.repeat(3)});
- assert.equal(new Set(names).size,1,'cron and authenticated APIs share the current database pool');assert.ok(names[0].endsWith('-v2'));
+ assert.equal(new Set(names).size,1,'cron and authenticated APIs share the current database pool');assert.ok(names[0].endsWith('-v3'));
+});
+test('publishing a new Worker version refreshes the request pool and its bindings while cron uses the same version',async()=>{
+ const names=[],env={MULTIPLAYER_SECRET:'signed-mail-fixture-'.repeat(3),CF_VERSION_METADATA:{id:'first-release'},API_BACKEND:{idFromName:name=>{names.push(name);return name;},get:()=>({fetch:async()=>Response.json({ok:true})})}};
+ await worker.fetch(new Request(origin+'/api/members'),env);await worker.scheduled({},env);
+ assert.equal(names[0],names[1]);
+ env.CF_VERSION_METADATA={id:'next-release'};
+ await worker.fetch(new Request(origin+'/api/account/email'),env);await worker.scheduled({},env);
+ assert.equal(names[2],names[3]);assert.notEqual(names[0],names[2],'A new deployment must not reuse an older service binding');
 });
 test('backend preserves JSON and POST bodies, and unavailable backend fails closed',async()=>{
  const request=new Request(origin+'/login',{method:'POST',headers:{Origin:origin},body:'username=test&password=fixture'});

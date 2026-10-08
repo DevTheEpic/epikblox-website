@@ -3,6 +3,7 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-09-04",
   "keep_vars": true,
+  "version_metadata": {"binding": "CF_VERSION_METADATA"},
   "durable_objects": {
     "bindings": [{"name": "API_BACKEND", "class_name": "EpikApi"}]
   },
