@@ -76,6 +76,12 @@
 .profile-stats div+div { border-left:1px solid #c5d2e3; }
 .profile-stats strong { font-size:23px; color:#345f92; }
 .profile-stats span { font-size:11px; }
+.profile-badges-panel { margin-top:18px; }
+.profile-badges { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:16px; list-style:none; margin:0; padding:18px; }
+.profile-badges:empty { display:none; }
+.profile-badge { display:flex; flex-direction:column; align-items:center; gap:7px; text-align:center; }
+.profile-badge img { width:64px; height:64px; object-fit:contain; }
+.profile-badge span { color:#4f6580; font-size:11px; max-width:240px; }
 .recent-topics { list-style:none; margin:0; padding:0; }
 .recent-topics li { display:flex; justify-content:space-between; gap:12px; padding:13px 16px; border-bottom:1px solid #d5dfec; }
 .recent-topics a { overflow-wrap:anywhere; }

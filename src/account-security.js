@@ -3,6 +3,7 @@ import {brandedMessage,SITE_ORIGIN} from './account-mail.js';
 import {ensureDatabaseSetup} from './database-setup.js';
 import {consumeLoginAttempt} from './login-throttle.js';
 import {newAuthenticatorSecret,encryptSecret,decryptSecret,matchingCounter,consumeSecondFactor,tokenHash,randomToken,securitySecret} from './totp.js';
+import {accountBadges} from './account-badges.js';
 
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...headers}});
 const limited=seconds=>reply({error:'Please wait before trying again.',retryAfter:seconds},429,{'Retry-After':String(seconds)});
@@ -25,7 +26,7 @@ export async function handleAccountSecurity(request,env,getUser,useDatabase,veri
   if(request.method==='GET')return useDatabase(env,async db=>{
     const current=await db.collection('users').findOne({_id:user._id},{projection:{twoFactor:1,emailVerifiedAt:1,'data.isAlphaUser':1}});
     if(!current)return reply({error:'Account not found.'},401);
-    return reply({twoFactorEnabled:current.twoFactor?.enabled===true,recoveryCodesRemaining:current.twoFactor?.enabled?current.twoFactor.recoveryHashes?.length||0:0,badges:[...(current.data?.isAlphaUser?[{id:'alpha-tester',name:'Alpha Tester',image:'/assets/badges/classic/veteran.png',description:'Helped test EpikBlox during alpha.'}]:[]),...(current.emailVerifiedAt?[{id:'email-verified',name:'Email Verified',image:'/assets/badges/classic/inviter.png',description:'Verified an email address for this account.'}]:[])]});
+    return reply({twoFactorEnabled:current.twoFactor?.enabled===true,recoveryCodesRemaining:current.twoFactor?.enabled?current.twoFactor.recoveryHashes?.length||0:0,badges:accountBadges(current)});
   });
   if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return reply({error:'Expected JSON.'},415);
   let input;try{input=await inputOf(request);}catch{return reply({error:'Invalid or oversized request.'},400);}

@@ -18,6 +18,12 @@ async function load(){
     $('post-total').textContent=String(stats.topics+stats.replies);
     $('profile-avatar').alt=player.username+"'s character";
     paintAvatar($('profile-avatar'),player.bodyColors,player.username,player.material,player.equippedItems,player.face);
+    const badges=player.badges||[];$('profile-badges').replaceChildren();
+    for(const badge of badges){
+      const item=element('li','profile-badge'),image=element('img');image.src=badge.image;image.alt=badge.name;image.width=64;image.height=64;
+      const name=element('strong','',badge.name),description=element('span','',badge.description);item.append(image,name,description);$('profile-badges').append(item);
+    }
+    $('no-badges').hidden=Boolean(badges.length);
     $('recent-topics').replaceChildren();
     for(const topic of recentTopics){
       const item=element('li');const link=element('a','',topic.title);link.href='/forums#topic/'+topic.id;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from 'three';
-import {loadAvatarGLB,renderAvatarSVG} from '../src/avatar-svg.js';
+import {loadAvatarGLB,renderAvatarSVG,textureClip} from '../src/avatar-svg.js';
 
 const id='aaaaaaaa-bbbb-4ccc-addd-eeeeeeeeeeee';
 // One square with a transparent PNG; no browser, GPU or external assets needed.
@@ -19,8 +19,14 @@ const render=bytes=>renderAvatarSVG({equippedItems:[id]},[{_id:id,name:'Fixture 
 test('transparent accessory triangles do not paint white hitbox faces, while the gray avatar remains visible',async()=>{
   const cutout=await render(accessory()),opaque=await render(accessory({alphaMode:'OPAQUE'}));
   assert.ok(cutout.includes('data:image/png;base64,'));assert.match(cutout,/image-rendering:pixelated/);assert.match(cutout,/fill="#a3a3a3"/);
-  assert.doesNotMatch(cutout,/<polygon[^>]+fill="#ffffff"/);assert.match(opaque,/<polygon[^>]+fill="#ffffff"/);
+  assert.doesNotMatch(cutout,/<polygon[^>]+fill="#ffffff"/);assert.doesNotMatch(opaque,/<polygon[^>]+fill="#ffffff"/,'opaque textures also avoid white triangle underlays');
   const blended=await render(accessory({alphaMode:'BLEND'}));assert.doesNotMatch(blended,/<polygon[^>]+fill="#ffffff"/);
+});
+test('neighboring textured faces overlap their shared diagonal without growing thin triangles into spikes',()=>{
+ const a=[{x:0,y:0},{x:20,y:0},{x:20,y:20}],b=[{x:0,y:0},{x:20,y:20},{x:0,y:20}],expandedA=textureClip(a),expandedB=textureClip(b);
+ const inside=(p,polygon)=>polygon.every((v,i)=>{const next=polygon[(i+1)%3];return (next.x-v.x)*(p.y-v.y)-(next.y-v.y)*(p.x-v.x)>=0;});
+ for(const point of [{x:10,y:9.9},{x:10,y:10.1}]){assert.ok(inside(point,expandedA));assert.ok(inside(point,expandedB));}
+ for(const triangle of [a,b,[{x:0,y:0},{x:100,y:0},{x:100,y:.0001}]])textureClip(triangle).forEach((p,i)=>assert.ok(Math.hypot(p.x-triangle[i].x,p.y-triangle[i].y)<=.800001));
 });
 test('the server keeps embedded texture samplers and GLTF repeat defaults',async()=>{
   for(const sampler of [true,false]){

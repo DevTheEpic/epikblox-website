@@ -49,6 +49,19 @@ test('member search, sort, pagination and profiles expose only public player inf
   assert.equal((await harness(db,false)('/api/users/1')).status,401);
 });
 
+test('another player profile shows only earned badges and keeps email and authentication data private',async()=>{
+  const first=user(1),second={...user(2),email:'private@example.test',emailKey:'private@example.test',emailVerifiedAt:new Date('2026-10-01'),twoFactor:{secret:'PRIVATE_TOTP'},data:{...user(2).data}},third={...user(3),data:{isAlphaUser:false}};
+  const db=memoryDatabase({users:[first,second,third]}),api=harness(db);
+  const profile=await api('/api/users/2');assert.equal(profile.status,200);
+  assert.deepEqual(profile.data.player.badges.map(b=>b.id),['alpha-tester','email-verified']);
+  for(const badge of profile.data.player.badges){assert.match(badge.image,/^\/assets\/badges\/classic\//);assert.ok(badge.name&&badge.description);}
+  const serialized=JSON.stringify(profile.data);for(const value of ['private@example.test','PRIVATE_TOTP','PRIVATE_HASH','emailVerifiedAt','emailKey','twoFactor'])assert.ok(!serialized.includes(value),value);
+  assert.deepEqual((await api('/api/users/1')).data.player.badges.map(b=>b.id),['alpha-tester']);
+  assert.deepEqual((await api('/api/users/3')).data.player.badges,[]);
+  db.rows.users[1].emailVerifiedAt=null;
+  assert.deepEqual((await api('/api/users/2')).data.player.badges.map(b=>b.id),['alpha-tester'],'removing email verification removes its badge immediately');
+});
+
 test('legacy topics appear in General, new topics use validated sections and linked authors',async()=>{
   const db=memoryDatabase({users:[user(1)],forum_topics:[{_id:oid(50),authorId:oid(1),title:'Old topic',body:'Kept intact',createdAt:new Date()}]});const api=harness(db);
   const index=await api('/api/forums?section=general');assert.equal(index.status,200);assert.equal(index.data.topics[0].section,'general');assert.equal(index.data.topics[0].author.playerId,1);

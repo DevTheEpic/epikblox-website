@@ -581,6 +581,16 @@ var surfaceFace = (n2) => {
 };
 var bodyUV = (p, f) => [f === 1 ? 0.5 - p.x : f === 2 ? p.z + 0.5 : f === 3 ? 0.5 - p.z : p.x + 0.5, f === 4 ? p.z + 0.5 : f === 5 ? 0.5 - p.z : 0.5 - p.y];
 var n = (value) => Number(value.toFixed(3));
+function textureClip(points, padding = 0.4) {
+  const turn = (points[1].x - points[0].x) * (points[2].y - points[0].y) - (points[1].y - points[0].y) * (points[2].x - points[0].x), sign = Math.sign(turn);
+  if (Math.abs(turn) < 1e-6) return points;
+  return points.map((p, i) => {
+    const before = points[(i + 2) % 3], after = points[(i + 1) % 3], a = new T4.Vector2(p.x - before.x, p.y - before.y).normalize(), b = new T4.Vector2(after.x - p.x, after.y - p.y).normalize(), normal = new T4.Vector2(a.y, -a.x).multiplyScalar(sign), sum = normal.clone().add(new T4.Vector2(b.y, -b.x).multiplyScalar(sign)), denominator = sum.dot(normal);
+    const offset = denominator > 1e-6 ? sum.multiplyScalar(padding / denominator) : normal.multiplyScalar(padding);
+    offset.clampLength(0, padding * 2);
+    return { ...p, x: p.x + offset.x, y: p.y + offset.y };
+  });
+}
 async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   const model = clone2((await baseAvatar(env)).scene), parts = {}, scene = new T4.Scene(), textures = /* @__PURE__ */ new Map(), defs = [];
   const texture = (markup) => {
@@ -717,19 +727,20 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
           return [v.x, v.y];
         });
       }
-      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, cutout: !!tex && !mesh.userData.body && (material2.alphaTest > 0 || material2.transparent), color: "#" + (material2.color?.getHexString() || "aaaaaa"), opacity: material2.opacity ?? 1 });
+      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, textureOnly: !!tex && !mesh.userData.body, color: "#" + (material2.color?.getHexString() || "aaaaaa"), opacity: material2.opacity ?? 1 });
     }
   });
   triangles.sort((a, b) => b.z - a.z);
   const shapes = [];
-  for (const [i, { p, tex, uv, cutout, color, opacity }] of triangles.entries()) {
+  for (const [i, { p, tex, uv, textureOnly, color, opacity }] of triangles.entries()) {
     const points = p.map((v) => `${n(v.x)},${n(v.y)}`).join(" ");
-    let markup = cutout ? "" : `<polygon points="${points}" fill="${color}"/>`;
+    let markup = textureOnly ? "" : `<polygon points="${points}" fill="${color}"/>`;
+    const clipPoints = (textureOnly ? textureClip(p) : p).map((v) => `${n(v.x)},${n(v.y)}`).join(" ");
     if (tex) {
       const [a, b, c] = uv, [v, w, u] = p, det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
       if (Math.abs(det) > 1e-10) {
         const xx = w.x - v.x, xy = w.y - v.y, yx = u.x - v.x, yy = u.y - v.y, A = (xx * (c[1] - a[1]) - yx * (b[1] - a[1])) / det, B = (xy * (c[1] - a[1]) - yy * (b[1] - a[1])) / det, C = (yx * (b[0] - a[0]) - xx * (c[0] - a[0])) / det, D = (yy * (b[0] - a[0]) - xy * (c[0] - a[0])) / det;
-        defs.push(`<clipPath id="c${i}"><polygon points="${points}"/></clipPath>`);
+        defs.push(`<clipPath id="c${i}"><polygon points="${clipPoints}"/></clipPath>`);
         markup += `<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${[A, B, C, D, v.x - A * a[0] - C * a[1], v.y - B * a[0] - D * a[1]].map(n).join(" ")})"/></g>`;
       }
     }
@@ -740,5 +751,6 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
 }
 export {
   loadAvatarGLB,
-  renderAvatarSVG
+  renderAvatarSVG,
+  textureClip
 };
