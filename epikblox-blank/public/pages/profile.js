@@ -18,6 +18,11 @@ async function load(){
     $('post-total').textContent=String(stats.topics+stats.replies);
     $('profile-avatar').alt=player.username+"'s character";
     paintAvatar($('profile-avatar'),player.bodyColors,player.username,player.material,player.equippedItems,player.face);
+    // Older profile HTML can remain in a service binding during a deployment.
+    if(!$('profile-badges')){
+      const panel=element('section','community-panel profile-badges-panel'),heading=element('h2','community-bar','Badges'),list=element('ul','profile-badges'),empty=element('p','empty-state','This player has not earned any badges yet.');
+      heading.id='badges-heading';list.id='profile-badges';empty.id='no-badges';panel.setAttribute('aria-labelledby',heading.id);panel.append(heading,list,empty);$('profile').insertBefore(panel,$('recent-topics').closest('section'));
+    }
     const badges=player.badges||[];$('profile-badges').replaceChildren();
     for(const badge of badges){
       const item=element('li','profile-badge'),image=element('img');image.src=badge.image;image.alt=badge.name;image.width=64;image.height=64;

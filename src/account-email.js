@@ -30,7 +30,7 @@ export async function ensureEmailIndexes(db){
 function verificationSecret(env){return env.EMAIL_VERIFICATION_SECRET||env.MULTIPLAYER_SECRET;}
 export function emailDeliveryAvailable(env){
   return typeof verificationSecret(env)==='string'&&verificationSecret(env).length>=32&&!!normalizeEmail(env.EMAIL_FROM)&&
-    (typeof env.EMAIL?.send==='function'||typeof env.RESEND_API_KEY==='string'&&env.RESEND_API_KEY.length>0);
+    (typeof env.EMAIL?.send==='function'||typeof env.RESEND_API_KEY==='string'&&env.RESEND_API_KEY.trim().length>0);
 }
 async function digest(value){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(value)))].map(n=>n.toString(16).padStart(2,'0')).join('');}
 async function codeDigest(env,challenge,code){
@@ -48,6 +48,28 @@ function randomCode(){
 export async function deliverVerificationEmail(env,email,code,requestId){
   return deliverAccountEmail(env,email,{subject:'Verify your EpikBlox email',...brandedMessage({title:'Verify your email',body:'Your EpikBlox verification code is '+code+'. Enter it on your Account page. It expires in 15 minutes.',code})},'verify/'+requestId);
 }
+class EmailDeliveryError extends Error {
+  constructor(code){super('Email service did not accept the message.');this.code=code;}
+}
+const deliveryMessages={
+  testing_sender:'Email delivery is limited to the site owner while EpikBlox uses a test sender. A verified email domain must be configured before other addresses can receive verification emails.',
+  unverified_sender:'EpikBlox\'s email sender has not been verified. The site owner needs to verify the sender domain before verification emails can be sent.',
+  credentials:'EpikBlox\'s email service credentials need updating. The site owner needs to update the RESEND_API_KEY secret.',
+  quota:'The email service has reached its sending limit. Please try again later.',
+  rate_limit:'The email service is busy. Please wait a minute and try again.'
+};
+function rejectedDelivery(status,result){
+  const name=String(result?.name||''),message=String(result?.message||'').toLowerCase();
+  let code='provider_rejected';
+  if(status===401||name==='restricted_api_key'||name==='invalid_api_key'||message.includes('api key is invalid'))code='credentials';
+  else if(status===403&&message.includes('testing emails'))code='testing_sender';
+  else if(status===403&&message.includes('domain')&&message.includes('verified'))code='unverified_sender';
+  else if(name==='daily_quota_exceeded'||name==='monthly_quota_exceeded')code='quota';
+  else if(status===429)code='rate_limit';
+  // Do not log provider messages: they may contain recipients or credentials.
+  console.error('Account email delivery failed: '+code);
+  return new EmailDeliveryError(code);
+}
 export async function deliverAccountEmail(env,email,content,requestId){
   const message={from:normalizeEmail(env.EMAIL_FROM),to:[email],...content};
   if(typeof env.EMAIL?.send==='function'){
@@ -55,9 +77,9 @@ export async function deliverAccountEmail(env,email,content,requestId){
     if(!result?.messageId)throw Error('Email service did not accept the message.');
     return;
   }
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'epikblox-'+requestId},body:JSON.stringify(message),signal:AbortSignal.timeout(10000)});
+  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY.trim(),'Content-Type':'application/json','Idempotency-Key':'epikblox-'+requestId},body:JSON.stringify(message),signal:AbortSignal.timeout(10000)});
   let result;try{result=await response.json();}catch{throw Error('Email service did not accept the message.');}
-  if(!response.ok||typeof result?.id!=='string'||!result.id)throw Error('Email service did not accept the message.');
+  if(!response.ok||typeof result?.id!=='string'||!result.id)throw rejectedDelivery(response.status,result);
 }
 
 export async function consumeEmailSend(db,request,env,user,email,now){
@@ -114,9 +136,9 @@ export async function handleAccountEmail(request,env,getUser,useDatabase,verifyP
       try{await challenges.updateOne({_id,$or:[{createdAt:{$lte:new Date(now-COOLDOWN)}},{createdAt:{$exists:false}}]},{$set:pending},{upsert:true});}
       catch(error){if(error.code===11000)return limited(60);throw error;}
       try{await deliverVerificationEmail(env,email,code,challenge.requestId);}
-      catch{
+      catch(error){
         await challenges.deleteOne({_id:user._id,requestId:challenge.requestId});
-        return reply({error:'Your verification email could not be sent. Please try again later.'},503);
+        return reply({error:error instanceof EmailDeliveryError&&deliveryMessages[error.code]||'Your verification email could not be sent. Please try again later.'},503);
       }
       const saved=await challenges.updateOne({_id:user._id,requestId:challenge.requestId},{$set:{sent:true}});
       if(!saved.matchedCount)return reply({error:'Request a new verification code.'},409);

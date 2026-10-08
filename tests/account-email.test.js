@@ -57,6 +57,28 @@ test('no sender and provider failure never claim sent or mark an address verifie
     assert.equal(s.db.rows.users[0].emailKey,undefined);assert.equal(s.db.rows.emailVerifications?.length||0,0);
   }
 });
+test('verification explains provider setup failures without exposing provider payloads or marking delivery successful',async t=>{
+  const cases=[
+    [403,'validation_error','You can only send testing emails to your own email address.','test sender'],
+    [403,'validation_error','The example.com domain is not verified.','sender has not been verified'],
+    [401,'validation_error','API key is invalid','RESEND_API_KEY'],
+    [429,'rate_limit_exceeded','Too many requests','wait a minute'],
+    [429,'daily_quota_exceeded','Daily email quota exceeded','sending limit']
+  ];
+  for(const [status,name,message,expected] of cases){
+    const s=fixture();delete s.env.EMAIL;s.env.RESEND_API_KEY='  server-only-fixture-key  ';
+    const logs=[];t.mock.method(console,'error',value=>logs.push(value));
+    t.mock.method(globalThis,'fetch',async(url,options)=>{assert.equal(options.headers.Authorization,'Bearer server-only-fixture-key');return Response.json({name,message:message+' private@example.test secret-fixture'},{status});});
+    const response=await s.send(),body=await response.json();assert.equal(response.status,503);assert.ok(body.error.includes(expected),body.error);
+    assert.equal(body.sent,undefined);assert.equal(s.db.rows.emailVerifications?.length||0,0);assert.equal(s.db.rows.users[0].emailKey,undefined);
+    for(const value of ['private@example.test','secret-fixture'])assert.ok(!JSON.stringify([body,logs]).includes(value));
+    t.mock.restoreAll();
+  }
+});
+test('publishing preserves dashboard email configuration instead of forcing the test sender',()=>{
+  const config=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));
+  assert.equal(config.keep_vars,true);assert.equal(config.vars.EMAIL_FROM,undefined);
+});
 test('resend invalidates old codes, cooldown is atomic and expired/exhausted codes cannot verify',async()=>{
   const s=fixture();const first=await Promise.all([s.send(),s.send()]);assert.deepEqual(first.map(r=>r.status).sort(),[200,429]);assert.equal(s.mail.length,1);
   const oldCode=s.code();s.db.rows.emailVerifications[0].createdAt=new Date(Date.now()-61000);
