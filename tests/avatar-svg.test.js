@@ -28,6 +28,12 @@ test('neighboring textured faces overlap their shared diagonal without growing t
  for(const point of [{x:10,y:9.9},{x:10,y:10.1}]){assert.ok(inside(point,expandedA));assert.ok(inside(point,expandedB));}
  for(const triangle of [a,b,[{x:0,y:0},{x:100,y:0},{x:100,y:.0001}]])textureClip(triangle).forEach((p,i)=>assert.ok(Math.hypot(p.x-triangle[i].x,p.y-triangle[i].y)<=.800001));
 });
+test('body texture backgrounds retain skin without separate polygons exposing seams through clothing',async()=>{
+ const svg=await renderAvatarSVG({},[],env,{catalog:'shirt'});
+ assert.match(svg,/<rect width="1" height="1" fill="#a3a3a3"\/>/);
+ assert.doesNotMatch(svg,/<polygon[^>]+fill="#a3a3a3"/);
+ assert.match(svg,/<use href="#t/);
+});
 test('the server keeps embedded texture samplers and GLTF repeat defaults',async()=>{
   for(const sampler of [true,false]){
     const model=await loadAvatarGLB(accessory({sampler})),mesh=model.scene.children.find(part=>part.isMesh),map=mesh.material.map;

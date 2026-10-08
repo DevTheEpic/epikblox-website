@@ -727,7 +727,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
           return [v.x, v.y];
         });
       }
-      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, textureOnly: !!tex && !mesh.userData.body, color: "#" + (material2.color?.getHexString() || "aaaaaa"), opacity: material2.opacity ?? 1 });
+      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, textureOnly: !!tex, color: "#" + (material2.color?.getHexString() || "aaaaaa"), opacity: material2.opacity ?? 1 });
     }
   });
   triangles.sort((a, b) => b.z - a.z);

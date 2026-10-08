@@ -94,7 +94,9 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
    let tex,uv;const normal=geometry.attributes.epikBodyNormal,body=geometry.attributes.epikBodyPosition;
    if(mesh.userData.body&&normal&&body){const f=surfaceFace(new T.Vector3().fromBufferAttribute(normal,ids[0]));tex=bodyTexture(mesh,f);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),f));}
    else if(material.map?.userData.svgURI&&geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv']){material.map.updateMatrix();tex=texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"${material.map.magFilter===T.NearestFilter?' style="image-rendering:pixelated"':''}/>`);uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv'],i);material.map.transformUv(v);return [v.x,v.y];});}
-   triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,tex,uv,textureOnly:!!tex&&!mesh.userData.body,color:'#'+(material.color?.getHexString()||'aaaaaa'),opacity:material.opacity??1});
+   // Body textures already contain their skin background under clothing.
+   // Painting a second polygon between textured faces exposes skin along seams.
+   triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,tex,uv,textureOnly:!!tex,color:'#'+(material.color?.getHexString()||'aaaaaa'),opacity:material.opacity??1});
   }
  });
  triangles.sort((a,b)=>b.z-a.z);const shapes=[];
