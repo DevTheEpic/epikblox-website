@@ -580,7 +580,7 @@ var surfaceFace = (n2) => {
   return a[2] >= a[0] && a[2] >= a[1] ? n2.z < 0 ? 1 : 0 : a[0] >= a[1] ? n2.x < 0 ? 2 : 3 : n2.y > 0 ? 4 : 5;
 };
 var bodyUV = (p, f) => [f === 1 ? 0.5 - p.x : f === 2 ? p.z + 0.5 : f === 3 ? 0.5 - p.z : p.x + 0.5, f === 4 ? p.z + 0.5 : f === 5 ? 0.5 - p.z : 0.5 - p.y];
-var n = (value) => Number(value.toFixed(3));
+var n = (value) => Number(value.toFixed(6));
 function textureClip(points, padding = 0.4) {
   const turn = (points[1].x - points[0].x) * (points[2].y - points[0].y) - (points[1].y - points[0].y) * (points[2].x - points[0].x), sign = Math.sign(turn);
   if (Math.abs(turn) < 1e-6) return points;
@@ -711,7 +711,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
       const ids = [0, 1, 2].map((j) => index ? index.getX(k + j) : k + j), p = ids.map(vertex), material2 = Array.isArray(mesh.material) ? mesh.material[geometry.groups.find((g) => k >= g.start && k < g.start + g.count)?.materialIndex || 0] : mesh.material;
       if (!material2 || material2.opacity === 0 || p.some((v) => !Number.isFinite(v.x) || v.z < -1 || v.z > 1)) continue;
       const cross = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[1].y - p[0].y) * (p[2].x - p[0].x);
-      if (material2.side !== T4.DoubleSide && cross >= 0) continue;
+      if (Math.abs(cross) < 1e-3 || material2.side !== T4.DoubleSide && cross >= 0) continue;
       let tex, uv;
       const normal = geometry.attributes.epikBodyNormal, body = geometry.attributes.epikBodyPosition;
       if (mesh.userData.body && normal && body) {
@@ -747,7 +747,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     shapes.push(opacity === 1 ? markup : `<g opacity="${n(opacity)}">${markup}</g>`);
   }
   for (const part of Object.values(parts)) part.geometry.dispose();
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" shape-rendering="crispEdges" role="img"><title>${xml(profile.username || "Catalog avatar")}</title>${warnings.length ? `<desc>Some accessories could not load: ${xml(warnings.join(", "))}</desc>` : ""}<defs>${defs.join("")}</defs>${shapes.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" shape-rendering="geometricPrecision" role="img"><title>${xml(profile.username || "Catalog avatar")}</title>${warnings.length ? `<desc>Some accessories could not load: ${xml(warnings.join(", "))}</desc>` : ""}<defs>${defs.join("")}</defs>${shapes.join("")}</svg>`;
 }
 export {
   loadAvatarGLB,

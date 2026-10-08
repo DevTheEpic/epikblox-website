@@ -37,10 +37,10 @@ import {addClassicTerrain} from './terrain-view.js';
 import {expandTerrainMap} from './procedural-terrain.js';
 import {cubeFromCross,createDayNightSky} from './day-night-sky.js';
 import {createSwimmingMotion} from './swimming-motion.js';
-import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js?v=12';
+import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js';
 import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
-import {createBustusOverride} from './bustus-override.js?v=10';
+import {createBustusOverride} from './bustus-override.js';
 import {createAdminPanel} from './admin-panel.js?v=3';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 

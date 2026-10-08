@@ -1,20 +1,24 @@
 import * as T from 'three';
 import {avatarSurfaceLayout} from './avatar-surfaces.js';
 import {triangleOutline} from './preview-triangle.js';
+import {waterSoftwareFrame} from './classic-water.js';
 
 const faces=new WeakMap();
 function surfaceFace(n){const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);}
 export function bodyUV(p,face){return [face===1?.5-p.x:face===2?p.z+.5:face===3?.5-p.z:p.x+.5,face===4?p.z+.5:face===5?.5-p.z:.5-p.y];}
-function bodyTexture(mesh,layout,face){
- const signature=[mesh.material.color?.getHexString(),mesh.material.map?.uuid,layout.blank,layout.face?.uuid,layout.top?.uuid,layout.bottom?.uuid,layout.shirt?.uuid].join('|');
+function bodyTexture(mesh,layout,face,seconds){
+ const water=mesh.material.name==='Classic2013:water'?waterSoftwareFrame(mesh.material.normalMap,seconds):null;
+ const signature=[mesh.material.color?.getHexString(),mesh.material.map?.uuid,water?.frame,layout.blank,layout.face?.uuid,layout.top?.uuid,layout.bottom?.uuid,layout.shirt?.uuid].join('|');
  let cached=faces.get(mesh);if(!cached||cached.signature!==signature){cached={signature,images:[]};faces.set(mesh,cached);}
  if(cached.images[face])return cached.images[face];
  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const c=canvas.getContext('2d');
  c.fillStyle='#'+(mesh.material.color?.getHexString()||'aaaaaa');c.fillRect(0,0,256,256);
- if(mesh.material.map?.image){
-  const map=mesh.material.map,span=layout.size||new T.Vector3(2,2,1),w=(face<2?span.x:face<4?span.z:span.x)*map.repeat.x,h=(face<4?span.y:span.z)*map.repeat.y;
-  c.save();c.globalCompositeOperation='multiply';c.scale(256/Math.max(.01,w)/map.image.width,256/Math.max(.01,h)/map.image.height);c.fillStyle=c.createPattern(map.image,'repeat');c.fillRect(0,0,map.image.width*w,map.image.height*h);c.restore();
- }
+ const map=water?mesh.material.normalMap:mesh.material.map,mapImage=water?.image||map?.image;
+ const shade=()=>{if(mapImage){
+  const span=layout.size||new T.Vector3(2,2,1),w=(face<2?span.x:face<4?span.z:span.x)*map.repeat.x,h=(face<4?span.y:span.z)*map.repeat.y;
+  c.save();c.globalCompositeOperation='multiply';c.scale(256/Math.max(.01,w)/mapImage.width,256/Math.max(.01,h)/mapImage.height);c.fillStyle=c.createPattern(mapImage,'repeat');c.fillRect(0,0,mapImage.width*w,mapImage.height*h);c.restore();
+ }};
+ if(!water)shade();
  const rect=layout.rects[face],image=tex=>tex?.image;
  const clothes=tex=>{if(image(tex))c.drawImage(image(tex),rect.x,rect.y,rect.z,rect.w,0,0,256,256);};
  if(layout.name==='torso'||layout.name.endsWith('leg'))clothes(layout.bottom);
@@ -23,6 +27,7 @@ function bodyTexture(mesh,layout,face){
   if(layout.name==='head'&&!layout.blank){const ink=image(layout.face||layout.textures.face);if(ink)c.drawImage(ink,70.4,12.8,115.2,230.4);}
   if(layout.name==='torso'&&image(layout.shirt))c.drawImage(image(layout.shirt),0,0,256,256);
  }
+ if(water)shade();
  return cached.images[face]=canvas;
 }
 function drawTexture(c,image,uv,points){
@@ -41,7 +46,7 @@ export function createSoftwareAvatarRenderer(){
  return {domElement:canvas,isSoftwareRenderer:true,setPixelRatio(value){ratio=Math.min(value,1);},
   setSize(w,h){width=w;height=h;canvas.width=w*ratio;canvas.height=h*ratio;},dispose(){canvas.width=canvas.height=1;},
   render(scene,camera){
-   scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const triangles=[];
+   scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);const triangles=[],seconds=performance.now()/1000;
    const project=p=>{const v=p.clone().project(camera);return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,z:v.z};};
    scene.traverseVisible(mesh=>{
     if(!mesh.isMesh||mesh.isBatchedMesh)return;
@@ -55,16 +60,16 @@ export function createSoftwareAvatarRenderer(){
      const material=Array.isArray(mesh.material)?mesh.material[geometry.groups.find(g=>k>=g.start&&k<g.start+g.count)?.materialIndex||0]:mesh.material;
      if(!material||material.visible===false||material.opacity===0)continue;
      const cross=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x);
-     if(material.side!==T.DoubleSide&&cross>=0)continue;
+     if(Math.abs(cross)<.001||material.side!==T.DoubleSide&&cross>=0)continue;
      let image,uv;
-     if(layout&&normal&&body){const face=surfaceFace(new T.Vector3().fromBufferAttribute(normal,ids[0]));image=bodyTexture(mesh,layout,face);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),face));}
+     if(layout&&normal&&body){const face=surfaceFace(new T.Vector3().fromBufferAttribute(normal,ids[0]));image=bodyTexture(mesh,layout,face,seconds);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),face));}
      else if(material.map?.image&&geometry.attributes.uv){image=material.map.image;uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes.uv,i);material.map.transformUv(v);return [v.x,v.y];});}
      triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,image,uv,material});
     }
    });
    context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,width,height);triangles.sort((a,b)=>b.z-a.z);
    for(const {p,image,uv,material} of triangles){const outline=triangleOutline(p);context.beginPath();context.moveTo(outline[0].x,outline[0].y);context.lineTo(outline[1].x,outline[1].y);context.lineTo(outline[2].x,outline[2].y);context.closePath();context.globalAlpha=material.opacity??1;
-    if(!image||!material.transparent){context.fillStyle='#'+(material.color?.getHexString()||'ffffff');context.fill();}
+    if(!image){context.fillStyle='#'+(material.color?.getHexString()||'ffffff');context.fill();}
     if(image)drawTexture(context,image,uv,p);
    }
    context.globalAlpha=1;

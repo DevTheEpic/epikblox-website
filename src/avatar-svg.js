@@ -39,7 +39,7 @@ async function baseAvatar(env){return avatarFile ||= asset(env,'/src/Avatar-2008
 async function builtinModel(env,item){if(!builtinModels.has(item.id))builtinModels.set(item.id,asset(env,item.model).then(loadAvatarGLB).catch(e=>{builtinModels.delete(item.id);throw e;}));return builtinModels.get(item.id);}
 const surfaceFace=n=>{const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);};
 const bodyUV=(p,f)=>[f===1?.5-p.x:f===2?p.z+.5:f===3?.5-p.z:p.x+.5,f===4?p.z+.5:f===5?.5-p.z:.5-p.y];
-const n=value=>Number(value.toFixed(3));
+const n=value=>Number(value.toFixed(6));
 export function textureClip(points,padding=.4){
  const turn=(points[1].x-points[0].x)*(points[2].y-points[0].y)-(points[1].y-points[0].y)*(points[2].x-points[0].x),sign=Math.sign(turn);
  if(Math.abs(turn)<1e-6)return points;
@@ -90,7 +90,7 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
   for(let k=0;k<count;k+=3){
    const ids=[0,1,2].map(j=>index?index.getX(k+j):k+j),p=ids.map(vertex),material=Array.isArray(mesh.material)?mesh.material[geometry.groups.find(g=>k>=g.start&&k<g.start+g.count)?.materialIndex||0]:mesh.material;
    if(!material||material.opacity===0||p.some(v=>!Number.isFinite(v.x)||v.z< -1||v.z>1))continue;
-   const cross=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x);if(material.side!==T.DoubleSide&&cross>=0)continue;
+   const cross=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x);if(Math.abs(cross)<.001||material.side!==T.DoubleSide&&cross>=0)continue;
    let tex,uv;const normal=geometry.attributes.epikBodyNormal,body=geometry.attributes.epikBodyPosition;
    if(mesh.userData.body&&normal&&body){const f=surfaceFace(new T.Vector3().fromBufferAttribute(normal,ids[0]));tex=bodyTexture(mesh,f);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),f));}
    else if(material.map?.userData.svgURI&&geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv']){material.map.updateMatrix();tex=texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"${material.map.magFilter===T.NearestFilter?' style="image-rendering:pixelated"':''}/>`);uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv'],i);material.map.transformUv(v);return [v.x,v.y];});}
@@ -108,5 +108,5 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
   shapes.push(opacity===1?markup:`<g opacity="${n(opacity)}">${markup}</g>`);
  }
  for(const part of Object.values(parts))part.geometry.dispose();
- return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" shape-rendering="crispEdges" role="img"><title>${xml(profile.username||'Catalog avatar')}</title>${warnings.length?`<desc>Some accessories could not load: ${xml(warnings.join(', '))}</desc>`:''}<defs>${defs.join('')}</defs>${shapes.join('')}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heightPx}" viewBox="0 0 ${width} ${heightPx}" shape-rendering="geometricPrecision" role="img"><title>${xml(profile.username||'Catalog avatar')}</title>${warnings.length?`<desc>Some accessories could not load: ${xml(warnings.join(', '))}</desc>`:''}<defs>${defs.join('')}</defs>${shapes.join('')}</svg>`;
 }

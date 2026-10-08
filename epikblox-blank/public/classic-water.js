@@ -6,6 +6,34 @@ export function waterFrameAt(seconds){
  const frame=Math.max(0,seconds)*WATER_FPS;
  return {first:Math.floor(frame)%WATER_FRAMES,next:(Math.floor(frame)+1)%WATER_FRAMES,mix:frame%1};
 }
+// Shade the same archived normals when a browser cannot create a WebGL context.
+// The output is neutral gray so multiplying it preserves the selected skin color.
+export function waterShadingPixels(atlas,width,frame){
+ const pixels=new Uint8ClampedArray(128*128*4),ox=(frame%5)*130+1,oy=Math.floor(frame/5)*130+1;
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const source=((oy+y)*width+ox+x)*4,target=(y*128+x)*4;
+  const shade=Math.round(255*(-.036+.256*atlas[source]/255+.336*atlas[source+1]/255+.68*atlas[source+2]/255));
+  pixels.set([shade,shade,shade,255],target);
+ }
+ return pixels;
+}
+const softwareFrames=new WeakMap();
+export function waterSoftwareFrame(texture,seconds){
+ const image=texture?.image;if(!image||image.width!==650||image.height!==650)return null;
+ let cached=softwareFrames.get(image);
+ if(!cached){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=650;
+  const context=canvas.getContext('2d');context.drawImage(image,0,0);
+  cached={pixels:context.getImageData(0,0,650,650).data,frames:[]};softwareFrames.set(image,cached);
+ }
+ const frame=waterFrameAt(seconds).first;
+ if(!cached.frames[frame]){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const context=canvas.getContext('2d'),data=context.createImageData(128,128);
+  data.data.set(waterShadingPixels(cached.pixels,650,frame));context.putImageData(data,0,0);cached.frames[frame]=canvas;
+ }
+ return {image:cached.frames[frame],frame};
+}
 export const waterNormalGLSL=`uniform sampler2D epikWaterAtlas;
 uniform float epikWaterTime;
 uniform float epikWaterReady;

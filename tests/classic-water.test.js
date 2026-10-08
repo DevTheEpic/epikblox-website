@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {readFile} from 'node:fs/promises';
-import {waterFrameAt,loadWaterNormals,waterUniforms,animateWaterMaterial} from '../epikblox-blank/public/classic-water.js';
+import {waterFrameAt,waterShadingPixels,waterSoftwareFrame,loadWaterNormals,waterUniforms,animateWaterMaterial} from '../epikblox-blank/public/classic-water.js';
+import {decodePNG} from '../src/clothing-png.js';
+import {createHash} from 'node:crypto';
 import {withAvatarDetails,createAvatarSurfaces} from '../epikblox-blank/public/avatar-surfaces.js';
 import {createTerrainWater} from '../epikblox-blank/public/terrain-water.js';
 
@@ -14,6 +16,25 @@ test('all 25 documented original frames animate and interpolate across the loop 
  assert.deepEqual(waterFrameAt(25/12),{first:0,next:1,mix:0});
  const png=await readFile(new URL('../epikblox-blank/public/textures/2013/water-normal-atlas.png',import.meta.url));
  assert.equal(png.readUInt32BE(16),650);assert.equal(png.readUInt32BE(20),650);
+});
+
+test('the Chromebook fallback shades all original frames without changing their alpha or adding a color tint',async()=>{
+ const atlas=await decodePNG(new Uint8Array(await readFile(new URL('../epikblox-blank/public/textures/2013/water-normal-atlas.png',import.meta.url))));
+ const hashes=new Set();
+ for(let frame=0;frame<25;frame++){
+  const pixels=waterShadingPixels(atlas.pixels,650,frame);assert.equal(pixels.length,128*128*4);
+  hashes.add(createHash('sha256').update(pixels).digest('hex'));
+  for(let i=0;i<pixels.length;i+=4){assert.equal(pixels[i],pixels[i+1]);assert.equal(pixels[i],pixels[i+2]);assert.equal(pixels[i+3],255);}
+ }
+ assert.equal(hashes.size,25,'Water must move rather than reuse one static diffuse texture');
+ const previous=globalThis.document;
+ globalThis.document={createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:atlas.pixels}),createImageData:()=>({data:new Uint8ClampedArray(128*128*4)}),putImageData(){}})})};
+ try{
+  const texture={image:{width:650,height:650}},first=waterSoftwareFrame(texture,0);
+  assert.equal(waterSoftwareFrame(texture,.01).image,first.image);
+  assert.notEqual(waterSoftwareFrame(texture,1/12).image,first.image);
+  assert.equal(waterSoftwareFrame(texture,25/12).image,first.image,'The loop reuses its cached frames');
+ }finally{globalThis.document=previous;}
 });
 
 test('cloned avatar materials keep the animated normal shader and shared atlas without changing their color',async t=>{

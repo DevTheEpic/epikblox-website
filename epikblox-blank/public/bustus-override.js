@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {withAvatarDetails} from './avatar-surfaces.js?v=12';
-import {materialChoices,materialFor} from './avatar-materials.js?v=3';
+import {withAvatarDetails} from './avatar-surfaces.js';
+import {materialChoices,materialFor} from './avatar-materials.js';
 import {loadWaterNormals,animateWaterMaterial} from './classic-water.js';
 
 export const BUSTUS_DIAMOND = true;

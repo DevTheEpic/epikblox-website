@@ -54,7 +54,8 @@ test('another player profile shows only earned badges and keeps email and authen
   const db=memoryDatabase({users:[first,second,third]}),api=harness(db);
   const profile=await api('/api/users/2');assert.equal(profile.status,200);
   assert.deepEqual(profile.data.player.badges.map(b=>b.id),['alpha-tester','email-verified']);
-  for(const badge of profile.data.player.badges){assert.match(badge.image,/^\/assets\/badges\/classic\//);assert.ok(badge.name&&badge.description);}
+  for(const badge of profile.data.player.badges){assert.match(badge.image,/^\/assets\/badges\//);assert.ok(badge.name&&badge.description);}
+  assert.equal(profile.data.player.badges[1].image,'/assets/badges/email-verified.webp');
   const serialized=JSON.stringify(profile.data);for(const value of ['private@example.test','PRIVATE_TOTP','PRIVATE_HASH','emailVerifiedAt','emailKey','twoFactor'])assert.ok(!serialized.includes(value),value);
   assert.deepEqual((await api('/api/users/1')).data.player.badges.map(b=>b.id),['alpha-tester']);
   assert.deepEqual((await api('/api/users/3')).data.player.badges,[]);
