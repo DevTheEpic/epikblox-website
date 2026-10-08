@@ -100,9 +100,18 @@ test('real login and portable login return 429 before checking a password when t
  const portable=await worker.fetch(new Request(origin+'/api/portable',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'/login',method:'POST',contentType:'application/x-www-form-urlencoded',body:form(password)})}),env);
  const data=await portable.json();assert.equal(data.status,429);assert.ok(Number(data.headers['Retry-After'])>0);
 });
-test('alpha validation uses a configurable fingerprint and rejects missing, oversized and malformed credentials',async()=>{
- const key='isolated-fixture-alpha-key',env={ALPHA_KEY_SHA256:createHash('sha256').update(key).digest('hex')};
- assert.equal(await validAlphaKey(key,env),true);assert.equal(await validAlphaKey('wrong',env),false);assert.equal(await validAlphaKey(key,{ALPHA_KEY_SHA256:'invalid'}),false);assert.equal(await validAlphaKey('a'.repeat(129),env),false);assert.equal(await validAlphaKey(null,env),false);
+test('alpha validation requires the exact Cloudflare Account_Key secret and rejects missing or malformed credentials',async()=>{
+ const key='isolated-fixture-alpha-key',env={Account_Key:key};
+ assert.equal(await validAlphaKey(key,env),true);assert.equal(await validAlphaKey('wrong',env),false);assert.equal(await validAlphaKey(key,{}),false);assert.equal(await validAlphaKey(key,{Account_Key:''}),false);assert.equal(await validAlphaKey(key,{Account_Key:42}),false);assert.equal(await validAlphaKey(key,{Account_Key:' '}),false);assert.equal(await validAlphaKey('a'.repeat(129),env),false);assert.equal(await validAlphaKey(null,env),false);assert.equal(await validAlphaKey(key.toUpperCase(),env),false);
+});
+test('signup accepts only the runtime Account_Key and rotation immediately stops the old key',async()=>{
+ const db=memoryDatabase(),key='private-fixture-signup',env={USE_DATABASE:cb=>cb(db),Account_Key:key};
+ const signup=(username,alphaKey)=>worker.fetch(new Request(origin+'/signup',{method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({characterName:username,password:'signup-test-password',alphaKey}).toString()}),env);
+ assert.equal((await signup('FirstPlayer','wrong')).headers.get('Location'),'/signup?error=wrong_key');assert.equal(db.rows.users?.length||0,0);
+ assert.equal((await signup('FirstPlayer',key)).headers.get('Location'),'/');assert.equal(db.rows.users.length,1);
+ env.Account_Key='rotated-fixture-signup';assert.equal((await signup('SecondPlayer',key)).headers.get('Location'),'/signup?error=wrong_key');assert.equal((await signup('SecondPlayer',env.Account_Key)).headers.get('Location'),'/');assert.equal(db.rows.users.length,2);
+ assert.ok(!JSON.stringify(db.rows).includes(key));assert.ok(!JSON.stringify(db.rows).includes(env.Account_Key));
+ delete env.Account_Key;assert.equal((await signup('ThirdPlayer',key)).headers.get('Location'),'/signup?error=wrong_key');assert.equal(db.rows.users.length,2);
 });
 test('restoring a cached game reloads its disposed controls and connection; ordinary page shows do not reload',()=>{
  const target=new EventTarget();let closed=0,reloaded=0;const cleanup=bindGameLifecycle({target,disconnect:()=>closed++,reload:()=>reloaded++});

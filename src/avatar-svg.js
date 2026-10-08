@@ -27,8 +27,9 @@ export async function loadAvatarGLB(bytes){
  const loader=new GLTFLoader();loader.register(parser=>({name:'EPIK_SERVER_TEXTURES',async loadTexture(index){
   const definition=parser.json.textures[index],image=parser.json.images[definition.source];let uri=image.uri;
   if(!uri){const buffer=await parser.getDependency('bufferView',image.bufferView);uri=dataURI(new Uint8Array(buffer),image.mimeType);}
-  if(!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(uri||''))return null;
-  const texture=new T.Texture();texture.flipY=false;texture.userData.svgURI=uri;return texture;
+  if(!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(uri||''))throw Error('Accessory texture unavailable');
+  const sampler=parser.json.samplers?.[definition.sampler]||{},wrapping={33071:T.ClampToEdgeWrapping,33648:T.MirroredRepeatWrapping,10497:T.RepeatWrapping},filters={9728:T.NearestFilter,9729:T.LinearFilter,9984:T.NearestMipmapNearestFilter,9985:T.LinearMipmapNearestFilter,9986:T.NearestMipmapLinearFilter,9987:T.LinearMipmapLinearFilter};
+  const texture=new T.Texture();texture.flipY=false;texture.wrapS=wrapping[sampler.wrapS]??T.RepeatWrapping;texture.wrapT=wrapping[sampler.wrapT]??T.RepeatWrapping;texture.magFilter=filters[sampler.magFilter]??T.LinearFilter;texture.minFilter=filters[sampler.minFilter]??T.LinearMipmapLinearFilter;texture.userData.svgURI=uri;return texture;
  }}));
  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 }
@@ -56,7 +57,8 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  for(const part of Object.values(parts))part.geometry=prepareAvatarGeometry(part).geometry;
  const equipped=new Set(profile.equippedItems||[]),warnings=[];
  for(const item of CATALOG_ITEMS.filter(item=>equipped.has(item.id))){try{fitBuiltinAccessory(model,parts,(await builtinModel(env,item)).scene,item);}catch{warnings.push(item.name);}}
- for(const item of items.filter(item=>item.kind==='accessory')){try{const file=await loadAvatarGLB(decode(item.data));fitCreationAccessory(model,parts,prepareAccessoryModel(file.scene),{...item,id:item._id});}catch{warnings.push(item.name);}}
+ for(const item of items.filter(item=>item.kind==='accessory')){try{const file=await loadAvatarGLB(decode(item.data));if(!fitCreationAccessory(model,parts,prepareAccessoryModel(file.scene),{...item,id:item._id}))throw Error('Accessory geometry unavailable');}catch{warnings.push(item.name);}}
+ if(catalog&&warnings.length)throw Error('Catalog accessory could not fully load');
  const clothes={};for(const item of items.filter(item=>['shirt','pants','tshirt'].includes(item.kind)))clothes[item.kind]=dataURI(await cleanClothingPNG(decode(item.data),env),'image/png');
  let face;if(!catalog){const id=cleanFace(profile.face);const custom=items.find(item=>item.kind==='face');if(custom)face=`data:${custom.type};base64,${custom.data}`;else face=dataURI(await asset(env,id==='Frown'?'/src/Frown.webp':'/src/Face.webp'),'image/webp');}
  function bodyTexture(part,f){
@@ -82,13 +84,13 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
    const cross=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x);if(material.side!==T.DoubleSide&&cross>=0)continue;
    let tex,uv;const normal=geometry.attributes.epikBodyNormal,body=geometry.attributes.epikBodyPosition;
    if(mesh.userData.body&&normal&&body){const f=surfaceFace(new T.Vector3().fromBufferAttribute(normal,ids[0]));tex=bodyTexture(mesh,f);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),f));}
-   else if(material.map?.userData.svgURI&&geometry.attributes.uv){tex=texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes.uv,i);material.map.transformUv(v);return [v.x,v.y];});}
-   triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,tex,uv,color:'#'+(material.color?.getHexString()||'aaaaaa'),opacity:material.opacity??1});
+   else if(material.map?.userData.svgURI&&geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv']){material.map.updateMatrix();tex=texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv'],i);material.map.transformUv(v);return [v.x,v.y];});}
+   triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,tex,uv,cutout:!!tex&&!mesh.userData.body&&(material.alphaTest>0||material.transparent),color:'#'+(material.color?.getHexString()||'aaaaaa'),opacity:material.opacity??1});
   }
  });
  triangles.sort((a,b)=>b.z-a.z);const shapes=[];
- for(const [i,{p,tex,uv,color,opacity}] of triangles.entries()){
-  const points=p.map(v=>`${n(v.x)},${n(v.y)}`).join(' ');let markup=`<polygon points="${points}" fill="${color}"/>`;
+ for(const [i,{p,tex,uv,cutout,color,opacity}] of triangles.entries()){
+  const points=p.map(v=>`${n(v.x)},${n(v.y)}`).join(' ');let markup=cutout?'':`<polygon points="${points}" fill="${color}"/>`;
   if(tex){const [a,b,c]=uv,[v,w,u]=p,det=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)>1e-10){const xx=w.x-v.x,xy=w.y-v.y,yx=u.x-v.x,yy=u.y-v.y,A=(xx*(c[1]-a[1])-yx*(b[1]-a[1]))/det,B=(xy*(c[1]-a[1])-yy*(b[1]-a[1]))/det,C=(yx*(b[0]-a[0])-xx*(c[0]-a[0]))/det,D=(yy*(b[0]-a[0])-xy*(c[0]-a[0]))/det;defs.push(`<clipPath id="c${i}"><polygon points="${points}"/></clipPath>`);markup+=`<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${[A,B,C,D,v.x-A*a[0]-C*a[1],v.y-B*a[0]-D*a[1]].map(n).join(' ')})"/></g>`;}}
   shapes.push(opacity===1?markup:`<g opacity="${n(opacity)}">${markup}</g>`);
  }

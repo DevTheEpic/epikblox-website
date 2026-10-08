@@ -547,9 +547,14 @@ async function loadAvatarGLB(bytes) {
       const buffer = await parser.getDependency("bufferView", image.bufferView);
       uri = dataURI(new Uint8Array(buffer), image.mimeType);
     }
-    if (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(uri || "")) return null;
+    if (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(uri || "")) throw Error("Accessory texture unavailable");
+    const sampler = parser.json.samplers?.[definition.sampler] || {}, wrapping = { 33071: T4.ClampToEdgeWrapping, 33648: T4.MirroredRepeatWrapping, 10497: T4.RepeatWrapping }, filters = { 9728: T4.NearestFilter, 9729: T4.LinearFilter, 9984: T4.NearestMipmapNearestFilter, 9985: T4.LinearMipmapNearestFilter, 9986: T4.NearestMipmapLinearFilter, 9987: T4.LinearMipmapLinearFilter };
     const texture = new T4.Texture();
     texture.flipY = false;
+    texture.wrapS = wrapping[sampler.wrapS] ?? T4.RepeatWrapping;
+    texture.wrapT = wrapping[sampler.wrapT] ?? T4.RepeatWrapping;
+    texture.magFilter = filters[sampler.magFilter] ?? T4.LinearFilter;
+    texture.minFilter = filters[sampler.minFilter] ?? T4.LinearMipmapLinearFilter;
     texture.userData.svgURI = uri;
     return texture;
   } }));
@@ -623,11 +628,12 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   for (const item of items.filter((item2) => item2.kind === "accessory")) {
     try {
       const file = await loadAvatarGLB(decode(item.data));
-      fitCreationAccessory(model, parts, prepareAccessoryModel(file.scene), { ...item, id: item._id });
+      if (!fitCreationAccessory(model, parts, prepareAccessoryModel(file.scene), { ...item, id: item._id })) throw Error("Accessory geometry unavailable");
     } catch {
       warnings.push(item.name);
     }
   }
+  if (catalog && warnings.length) throw Error("Catalog accessory could not fully load");
   const clothes = {};
   for (const item of items.filter((item2) => ["shirt", "pants", "tshirt"].includes(item2.kind))) clothes[item.kind] = dataURI(await cleanClothingPNG(decode(item.data), env), "image/png");
   let face;
@@ -702,22 +708,23 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
         const f = surfaceFace(new T4.Vector3().fromBufferAttribute(normal, ids[0]));
         tex = bodyTexture(mesh, f);
         uv = ids.map((i) => bodyUV(new T4.Vector3().fromBufferAttribute(body, i), f));
-      } else if (material2.map?.userData.svgURI && geometry.attributes.uv) {
+      } else if (material2.map?.userData.svgURI && geometry.attributes[material2.map.channel ? "uv" + material2.map.channel : "uv"]) {
+        material2.map.updateMatrix();
         tex = texture(`<image href="${material2.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"/>`);
         uv = ids.map((i) => {
-          const v = new T4.Vector2().fromBufferAttribute(geometry.attributes.uv, i);
+          const v = new T4.Vector2().fromBufferAttribute(geometry.attributes[material2.map.channel ? "uv" + material2.map.channel : "uv"], i);
           material2.map.transformUv(v);
           return [v.x, v.y];
         });
       }
-      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, color: "#" + (material2.color?.getHexString() || "aaaaaa"), opacity: material2.opacity ?? 1 });
+      triangles.push({ p, z: p.reduce((s, v) => s + v.z, 0) / 3, tex, uv, cutout: !!tex && !mesh.userData.body && (material2.alphaTest > 0 || material2.transparent), color: "#" + (material2.color?.getHexString() || "aaaaaa"), opacity: material2.opacity ?? 1 });
     }
   });
   triangles.sort((a, b) => b.z - a.z);
   const shapes = [];
-  for (const [i, { p, tex, uv, color, opacity }] of triangles.entries()) {
+  for (const [i, { p, tex, uv, cutout, color, opacity }] of triangles.entries()) {
     const points = p.map((v) => `${n(v.x)},${n(v.y)}`).join(" ");
-    let markup = `<polygon points="${points}" fill="${color}"/>`;
+    let markup = cutout ? "" : `<polygon points="${points}" fill="${color}"/>`;
     if (tex) {
       const [a, b, c] = uv, [v, w, u] = p, det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
       if (Math.abs(det) > 1e-10) {

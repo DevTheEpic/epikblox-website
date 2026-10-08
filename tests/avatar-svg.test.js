@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import * as T from 'three';
+import {loadAvatarGLB,renderAvatarSVG} from '../src/avatar-svg.js';
+
+const id='aaaaaaaa-bbbb-4ccc-addd-eeeeeeeeeeee';
+// One square with a transparent PNG; no browser, GPU or external assets needed.
+function accessory({alphaMode='MASK',image=true,sampler=true,uri='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg=='}={}){
+  const positions=new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),uvs=new Float32Array([0,0,1,0,1,1,0,1]),indices=new Uint16Array([0,1,2,0,2,3]);
+  const data=Buffer.concat([Buffer.from(positions.buffer),Buffer.from(uvs.buffer),Buffer.from(indices.buffer)]);
+  const json={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0,TEXCOORD_0:1},indices:2,material:0}]}],buffers:[{byteLength:data.length}],bufferViews:[{buffer:0,byteOffset:0,byteLength:positions.byteLength},{buffer:0,byteOffset:positions.byteLength,byteLength:uvs.byteLength},{buffer:0,byteOffset:positions.byteLength+uvs.byteLength,byteLength:indices.byteLength}],accessors:[{bufferView:0,componentType:5126,count:4,type:'VEC3',min:[-1,-1,0],max:[1,1,0]},{bufferView:1,componentType:5126,count:4,type:'VEC2'},{bufferView:2,componentType:5123,count:6,type:'SCALAR'}],materials:[{alphaMode,alphaCutoff:.05,doubleSided:true,pbrMetallicRoughness:{baseColorTexture:{index:0}}}],textures:[{source:0,...(sampler?{sampler:0}:{})}],images:image?[{uri}]:[],...(sampler?{samplers:[{magFilter:9728,minFilter:9728,wrapS:10497,wrapT:33648}]}:{})};
+  const meta=Buffer.from(JSON.stringify(json)),padded=Buffer.concat([meta,Buffer.alloc((4-meta.length%4)%4,32)]),binary=Buffer.concat([data,Buffer.alloc((4-data.length%4)%4)]),header=Buffer.alloc(20),chunk=Buffer.alloc(8);
+  header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);header.writeUInt32LE(28+padded.length+binary.length,8);header.writeUInt32LE(padded.length,12);header.writeUInt32LE(0x4e4f534a,16);chunk.writeUInt32LE(binary.length,0);chunk.writeUInt32LE(0x004e4942,4);
+  return Buffer.concat([header,padded,chunk,binary]);
+}
+const env={ASSETS:{fetch:async request=>{assert.equal(new URL(request.url).pathname,'/src/Avatar-2008.glb');return new Response(await readFile(new URL('../src/Avatar-2008.glb',import.meta.url)));}}};
+const render=bytes=>renderAvatarSVG({equippedItems:[id]},[{_id:id,name:'Fixture accessory',kind:'accessory',attach:'head',data:bytes.toString('base64')}],env,{catalog:'accessory'});
+test('transparent accessory triangles do not paint white hitbox faces, while the gray avatar remains visible',async()=>{
+  const cutout=await render(accessory()),opaque=await render(accessory({alphaMode:'OPAQUE'}));
+  assert.ok(cutout.includes('data:image/png;base64,'));assert.match(cutout,/fill="#a3a3a3"/);
+  assert.doesNotMatch(cutout,/<polygon[^>]+fill="#ffffff"/);assert.match(opaque,/<polygon[^>]+fill="#ffffff"/);
+  const blended=await render(accessory({alphaMode:'BLEND'}));assert.doesNotMatch(blended,/<polygon[^>]+fill="#ffffff"/);
+});
+test('the server keeps embedded texture samplers and GLTF repeat defaults',async()=>{
+  for(const sampler of [true,false]){
+    const model=await loadAvatarGLB(accessory({sampler})),mesh=model.scene.children.find(part=>part.isMesh),map=mesh.material.map;
+    assert.equal(map.wrapS,T.RepeatWrapping);assert.equal(map.wrapT,sampler?T.MirroredRepeatWrapping:T.RepeatWrapping);assert.equal(map.magFilter,sampler?T.NearestFilter:T.LinearFilter);assert.equal(map.flipY,false);assert.match(map.userData.svgURI,/^data:image\/png;base64,/);
+  }
+});
+test('incomplete or unsupported accessory textures fail the catalog preview instead of returning a box or bare avatar',async()=>{
+  await assert.rejects(render(accessory({image:false})),/fully load/);
+  await assert.rejects(render(accessory({uri:'https://invalid.example/texture.png'})),/fully load/);
+  await assert.rejects(render(Buffer.from('incomplete')),/fully load/);
+});
