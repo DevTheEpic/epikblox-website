@@ -593,13 +593,23 @@ function textureClip(points, padding = 0.4) {
 }
 async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   const model = clone2((await baseAvatar(env)).scene), parts = {}, scene = new T4.Scene(), textures = /* @__PURE__ */ new Map(), defs = [];
-  const texture = (markup) => {
-    if (!textures.has(markup)) {
+  const texture = (markup, clamp = false) => {
+    const key = (clamp ? "clamp:" : "") + markup;
+    if (!textures.has(key)) {
       const id = "t" + textures.size;
-      textures.set(markup, id);
-      defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);
+      textures.set(key, id);
+      if (!clamp) defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);
+      else {
+        const panel = id + "-panel", pieces = [`<use href="#${panel}"/>`], edge = 0.01, sample = 1 / 256;
+        for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+          if (!x && !y) continue;
+          const left2 = x < 0 ? -edge : x > 0 ? 1 : 0, top = y < 0 ? -edge : y > 0 ? 1 : 0, w = x ? edge : 1, h = y ? edge : 1;
+          pieces.push(`<svg x="${left2}" y="${top}" width="${w}" height="${h}" viewBox="${x > 0 ? 1 - sample : 0} ${y > 0 ? 1 - sample : 0} ${x ? sample : 1} ${y ? sample : 1}" preserveAspectRatio="none" overflow="hidden"><use href="#${panel}"/></svg>`);
+        }
+        defs.push(`<svg id="${panel}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg><svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="visible">${pieces.join("")}</svg>`);
+      }
     }
-    return textures.get(markup);
+    return textures.get(key);
   };
   const selection = catalog ? "normal" : materialFor(profile.username, profile.material), material = materialChoices.find((m) => m.id === selection);
   let materialImage;
@@ -665,13 +675,13 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
       markup += `<svg width="1" height="1" viewBox="0 0 ${width2} ${height2}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint-${name})"/></svg>`;
     }
     const layer = (uri) => {
-      if (uri) markup += `<svg width="1" height="1" viewBox="${rect2.join(" ")}" preserveAspectRatio="none"><use href="${uri}"/></svg>`;
+      if (uri) markup += `<svg width="1" height="1" viewBox="${[rect2[0] + 0.5, rect2[1] + 0.5, rect2[2] - 1, rect2[3] - 1].join(" ")}" preserveAspectRatio="none"><use href="${uri}"/></svg>`;
     };
     if (name === "torso" || name.endsWith("leg")) layer(clothes.pants);
     if (name === "torso" || name.endsWith("arm")) layer(clothes.shirt);
     if (f === 0 && name === "torso" && clothes.tshirt) markup += `<use href="${clothes.tshirt}"/>`;
     if (f === 0 && name === "head" && face) markup += `<image href="${face}" x=".275" y=".05" width=".45" height=".9" preserveAspectRatio="none"/>`;
-    return texture(markup);
+    return texture(markup, true);
   }
   const camera = new T4.OrthographicCamera(-2.52, 2.52, 3.6, -3.6, 0.1, 100);
   camera.position.set(-6, 3.2, 15);
@@ -762,7 +772,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
       const path = points.map((p) => "M" + textureClip(p).map((v) => `${n(v.x)},${n(v.y)}`).join("L") + "Z").join(" ");
       defs.push(`<clipPath id="c${i}"><path d="${path}" fill-rule="nonzero"/></clipPath>`);
       markup = `<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${transform.map(n).join(" ")})"/></g>`;
-    } else markup = `<polygon points="${points[0].map((v) => `${n(v.x)},${n(v.y)}`).join(" ")}" fill="${color}"/>`;
+    } else markup = `<polygon points="${(opacity === 1 ? textureClip(points[0]) : points[0]).map((v) => `${n(v.x)},${n(v.y)}`).join(" ")}" fill="${color}"/>`;
     shapes.push(opacity === 1 ? markup : `<g opacity="${n(opacity)}">${markup}</g>`);
   }
   for (const part of Object.values(parts)) part.geometry.dispose();

@@ -51,7 +51,20 @@ export function textureClip(points,padding=.4){
 }
 export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  const model=clone((await baseAvatar(env)).scene),parts={},scene=new T.Scene(),textures=new Map(),defs=[];
- const texture=markup=>{if(!textures.has(markup)){const id='t'+textures.size;textures.set(markup,id);defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);}return textures.get(markup);};
+ const texture=(markup,clamp=false)=>{const key=(clamp?'clamp:':'')+markup;if(!textures.has(key)){
+  const id='t'+textures.size;textures.set(key,id);
+  if(!clamp)defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);
+  else {
+   // Extend each opaque body panel with its own edge pixels. Enlarging a
+   // triangle's clip alone cannot cover seams if the texture ends at UV 0/1.
+   const panel=id+'-panel',pieces=[`<use href="#${panel}"/>`],edge=.01,sample=1/256;
+   for(const x of [-1,0,1])for(const y of [-1,0,1]){if(!x&&!y)continue;
+    const left=x<0?-edge:x>0?1:0,top=y<0?-edge:y>0?1:0,w=x?edge:1,h=y?edge:1;
+    pieces.push(`<svg x="${left}" y="${top}" width="${w}" height="${h}" viewBox="${x>0?1-sample:0} ${y>0?1-sample:0} ${x?sample:1} ${y?sample:1}" preserveAspectRatio="none" overflow="hidden"><use href="#${panel}"/></svg>`);
+   }
+   defs.push(`<svg id="${panel}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg><svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="visible">${pieces.join('')}</svg>`);
+  }
+ }return textures.get(key);};
  const selection=catalog?'normal':materialFor(profile.username,profile.material),material=materialChoices.find(m=>m.id===selection);let materialImage;
  if(selection!=='normal'){
   materialImage=dataURI(await asset(env,selection==='sand'?'/assets/terrain/sandTop.png':'/textures/2013/'+selection+'-diffuse.png'),'image/png');
@@ -77,11 +90,11 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
   const name=part.userData.body,color='#'+part.material.color.getHexString(),rect=(name==='torso'?torso:name.startsWith('right')?right:left)[f];
   let markup=`<rect width="1" height="1" fill="${color}"/>`;
   if(materialImage){const width=(f<2||f>3?name==='torso'?2:name==='head'?2:1:1)*material.repeat,height=(f<4?2:1)*material.repeat;markup+=`<svg width="1" height="1" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint-${name})"/></svg>`;}
-  const layer=uri=>{if(uri)markup+=`<svg width="1" height="1" viewBox="${rect.join(' ')}" preserveAspectRatio="none"><use href="${uri}"/></svg>`;};
+  const layer=uri=>{if(uri)markup+=`<svg width="1" height="1" viewBox="${[rect[0]+.5,rect[1]+.5,rect[2]-1,rect[3]-1].join(' ')}" preserveAspectRatio="none"><use href="${uri}"/></svg>`;};
   if(name==='torso'||name.endsWith('leg'))layer(clothes.pants);if(name==='torso'||name.endsWith('arm'))layer(clothes.shirt);
   if(f===0&&name==='torso'&&clothes.tshirt)markup+=`<use href="${clothes.tshirt}"/>`;
   if(f===0&&name==='head'&&face)markup+=`<image href="${face}" x=".275" y=".05" width=".45" height=".9" preserveAspectRatio="none"/>`;
-  return texture(markup);
+  return texture(markup,true);
  }
  const camera=new T.OrthographicCamera(-2.52,2.52,3.6,-3.6,.1,100);camera.position.set(-6,3.2,15);camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
  if(catalog){const focus=new T.Box3();for(const name of catalog==='pants'?['torso','leftleg','rightleg']:['shirt','tshirt'].includes(catalog)?['torso','leftarm','rightarm']:['head'])focus.union(new T.Box3().setFromObject(parts[name]));if(catalog==='accessory')model.traverse(part=>{if(part.userData.accessoryId||part.userData.creationId)focus.union(new T.Box3().setFromObject(part));});const center=focus.getCenter(new T.Vector3());camera.position.copy(center).add(new T.Vector3(-6,2.4,12));camera.lookAt(center);camera.updateMatrixWorld(true);let half=0;for(const x of [focus.min.x,focus.max.x])for(const y of [focus.min.y,focus.max.y])for(const z of [focus.min.z,focus.max.z]){const p=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);half=Math.max(half,Math.abs(p.x),Math.abs(p.y));}camera.left=-half*1.1;camera.right=half*1.1;camera.top=half*1.1;camera.bottom=-half*1.1;}
@@ -122,7 +135,7 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
    const path=points.map(p=>'M'+textureClip(p).map(v=>`${n(v.x)},${n(v.y)}`).join('L')+'Z').join(' ');
    defs.push(`<clipPath id="c${i}"><path d="${path}" fill-rule="nonzero"/></clipPath>`);
    markup=`<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${transform.map(n).join(' ')})"/></g>`;
-  }else markup=`<polygon points="${points[0].map(v=>`${n(v.x)},${n(v.y)}`).join(' ')}" fill="${color}"/>`;
+  }else markup=`<polygon points="${(opacity===1?textureClip(points[0]):points[0]).map(v=>`${n(v.x)},${n(v.y)}`).join(' ')}" fill="${color}"/>`;
   shapes.push(opacity===1?markup:`<g opacity="${n(opacity)}">${markup}</g>`);
  }
  for(const part of Object.values(parts))part.geometry.dispose();

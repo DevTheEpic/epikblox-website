@@ -4,6 +4,7 @@ import {triangleOutline} from './preview-triangle.js';
 import {waterSoftwareFrame} from './classic-water.js';
 
 const faces=new WeakMap();
+const paddedBodyImages=new WeakSet();
 function surfaceFace(n){const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);}
 export function bodyUV(p,face){return [face===1?.5-p.x:face===2?p.z+.5:face===3?.5-p.z:p.x+.5,face===4?p.z+.5:face===5?.5-p.z:.5-p.y];}
 function bodyTexture(mesh,layout,face,seconds){
@@ -20,7 +21,7 @@ function bodyTexture(mesh,layout,face,seconds){
  }};
  if(!water)shade();
  const rect=layout.rects[face],image=tex=>tex?.image;
- const clothes=tex=>{if(image(tex))c.drawImage(image(tex),rect.x,rect.y,rect.z,rect.w,0,0,256,256);};
+ const clothes=tex=>{if(image(tex))c.drawImage(image(tex),rect.x+.5,rect.y+.5,rect.z-1,rect.w-1,0,0,256,256);};
  if(layout.name==='torso'||layout.name.endsWith('leg'))clothes(layout.bottom);
  if(layout.name==='torso'||layout.name.endsWith('arm'))clothes(layout.top);
  if(face===0){
@@ -28,10 +29,16 @@ function bodyTexture(mesh,layout,face,seconds){
   if(layout.name==='torso'&&image(layout.shirt))c.drawImage(image(layout.shirt),0,0,256,256);
  }
  if(water)shade();
- return cached.images[face]=canvas;
+ const padded=document.createElement('canvas');padded.width=padded.height=260;const edge=padded.getContext('2d');edge.drawImage(canvas,2,2);
+ for(const x of [-1,0,1])for(const y of [-1,0,1]){if(!x&&!y)continue;
+  edge.drawImage(canvas,x>0?255:0,y>0?255:0,x?1:256,y?1:256,x<0?0:x>0?258:2,y<0?0:y>0?258:2,x?2:256,y?2:256);
+ }
+ paddedBodyImages.add(padded);
+ return cached.images[face]=padded;
 }
 function drawTexture(c,image,uv,points){
- const [p,q,r]=points,[a,b,d]=uv.map(v=>[v[0]*image.width,v[1]*image.height]);
+ const inset=paddedBodyImages.has(image)?2:0;
+ const [p,q,r]=points,[a,b,d]=uv.map(v=>[v[0]*(image.width-inset*2)+inset,v[1]*(image.height-inset*2)+inset]);
  const det=(b[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)<1e-8)return;
  const x1=q.x-p.x,y1=q.y-p.y,x2=r.x-p.x,y2=r.y-p.y;
  const aa=(x1*(d[1]-a[1])-x2*(b[1]-a[1]))/det,bb=(y1*(d[1]-a[1])-y2*(b[1]-a[1]))/det;

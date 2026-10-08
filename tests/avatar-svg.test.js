@@ -7,10 +7,11 @@ import {encodePNG} from '../src/clothing-png.js';
 
 const id='aaaaaaaa-bbbb-4ccc-addd-eeeeeeeeeeee';
 // One square with a transparent PNG; no browser, GPU or external assets needed.
-function accessory({alphaMode='MASK',image=true,sampler=true,uri='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg=='}={}){
+function accessory({alphaMode='MASK',image=true,textured=true,sampler=true,uri='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg=='}={}){
   const positions=new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),uvs=new Float32Array([0,0,1,0,1,1,0,1]),indices=new Uint16Array([0,1,2,0,2,3]);
   const data=Buffer.concat([Buffer.from(positions.buffer),Buffer.from(uvs.buffer),Buffer.from(indices.buffer)]);
   const json={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0,TEXCOORD_0:1},indices:2,material:0}]}],buffers:[{byteLength:data.length}],bufferViews:[{buffer:0,byteOffset:0,byteLength:positions.byteLength},{buffer:0,byteOffset:positions.byteLength,byteLength:uvs.byteLength},{buffer:0,byteOffset:positions.byteLength+uvs.byteLength,byteLength:indices.byteLength}],accessors:[{bufferView:0,componentType:5126,count:4,type:'VEC3',min:[-1,-1,0],max:[1,1,0]},{bufferView:1,componentType:5126,count:4,type:'VEC2'},{bufferView:2,componentType:5123,count:6,type:'SCALAR'}],materials:[{alphaMode,alphaCutoff:.05,doubleSided:true,pbrMetallicRoughness:{baseColorTexture:{index:0}}}],textures:[{source:0,...(sampler?{sampler:0}:{})}],images:image?[{uri}]:[],...(sampler?{samplers:[{magFilter:9728,minFilter:9728,wrapS:10497,wrapT:33648}]}:{})};
+  if(!textured)json.materials[0].pbrMetallicRoughness={baseColorFactor:[1,1,1,1]};
   const meta=Buffer.from(JSON.stringify(json)),padded=Buffer.concat([meta,Buffer.alloc((4-meta.length%4)%4,32)]),binary=Buffer.concat([data,Buffer.alloc((4-data.length%4)%4)]),header=Buffer.alloc(20),chunk=Buffer.alloc(8);
   header.writeUInt32LE(0x46546c67,0);header.writeUInt32LE(2,4);header.writeUInt32LE(28+padded.length+binary.length,8);header.writeUInt32LE(padded.length,12);header.writeUInt32LE(0x4e4f534a,16);chunk.writeUInt32LE(binary.length,0);chunk.writeUInt32LE(0x004e4942,4);
   return Buffer.concat([header,padded,chunk,binary]);
@@ -34,6 +35,19 @@ test('body texture backgrounds retain skin without separate polygons exposing se
  assert.match(svg,/<rect width="1" height="1" fill="#a3a3a3"\/>/);
  assert.doesNotMatch(svg,/<polygon[^>]+fill="#a3a3a3"/);
  assert.match(svg,/<use href="#t/);
+});
+test('plain white accessory faces overlap their edges just like textured faces',async()=>{
+ const solid=await render(accessory({textured:false,alphaMode:'OPAQUE'})),textured=await render(accessory({alphaMode:'OPAQUE'}));
+ const white=[...solid.matchAll(/<polygon points="([^"]+)" fill="#ffffff"/g)].map(m=>m[1].split(' ').join('L'));
+ assert.equal(white.length,2);
+ for(const points of white)assert(textured.includes('M'+points+'Z'),'White faces must close the same subpixel gaps as their textured counterparts');
+});
+test('body face edges extend the complete clothing panel and sample inside its atlas pixels',async()=>{
+ const data=Buffer.from(await encodePNG({width:585,height:559,pixels:new Uint8ClampedArray(585*559*4)})).toString('base64');
+ const svg=await renderAvatarSVG({},[{kind:'shirt',data}],env,{catalog:'shirt'});
+ assert.match(svg,/viewBox="231\.5 74\.5 127 127"/);
+ assert.match(svg,/<svg x="-0\.01" y="0" width="0\.01" height="1"/);
+ assert.match(svg,/<svg id="t\d+"[^>]+overflow="visible"><use href="#t\d+-panel"/);
 });
 test('adjoining coplanar accessory triangles draw their texture once without a clipped internal diagonal',async()=>{
  const svg=await render(accessory());
