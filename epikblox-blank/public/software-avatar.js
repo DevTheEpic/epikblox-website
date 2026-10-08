@@ -75,7 +75,7 @@ export function createSoftwareAvatarRenderer(){
     }
    });
    context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,width,height);triangles.sort((a,b)=>b.z-a.z);
-   for(const {p,image,uv,material} of triangles){const outline=triangleOutline(p);context.beginPath();context.moveTo(outline[0].x,outline[0].y);context.lineTo(outline[1].x,outline[1].y);context.lineTo(outline[2].x,outline[2].y);context.closePath();context.globalAlpha=material.opacity??1;
+   for(const {p,image,uv,material} of triangles){const outline=triangleOutline(p);context.beginPath();context.moveTo(outline[0].x,outline[0].y);for(const point of outline.slice(1))context.lineTo(point.x,point.y);context.closePath();context.globalAlpha=material.opacity??1;
     if(!image){context.fillStyle='#'+(material.color?.getHexString()||'ffffff');context.fill();}
     if(image)drawTexture(context,image,uv,p);
    }

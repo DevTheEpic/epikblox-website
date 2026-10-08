@@ -9,6 +9,7 @@ import {fitBuiltinAccessory} from '../epikblox-blank/public/accessories.js';
 import {prepareAvatarGeometry} from '../epikblox-blank/public/avatar-surfaces.js';
 import {cleanClothingPNG} from './clothing-png.js';
 import {materialFor,materialChoices} from '../epikblox-blank/public/avatar-materials.js';
+import {triangleOutline} from '../epikblox-blank/public/preview-triangle.js';
 const defaults={head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'};
 const torso=[[231,74,128,128],[427,74,128,128],[165,74,64,128],[361,74,64,128],[231,8,128,64],[231,204,128,64]];
 const right=[[217,355,64,128],[85,355,64,128],[151,355,64,128],[19,355,64,128],[217,289,64,64],[217,485,64,64]];
@@ -40,15 +41,7 @@ async function builtinModel(env,item){if(!builtinModels.has(item.id))builtinMode
 const surfaceFace=n=>{const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);};
 const bodyUV=(p,f)=>[f===1?.5-p.x:f===2?p.z+.5:f===3?.5-p.z:p.x+.5,f===4?p.z+.5:f===5?.5-p.z:.5-p.y];
 const n=value=>Number(value.toFixed(6));
-export function textureClip(points,padding=.4){
- const turn=(points[1].x-points[0].x)*(points[2].y-points[0].y)-(points[1].y-points[0].y)*(points[2].x-points[0].x),sign=Math.sign(turn);
- if(Math.abs(turn)<1e-6)return points;
- return points.map((p,i)=>{
-  const before=points[(i+2)%3],after=points[(i+1)%3],a=new T.Vector2(p.x-before.x,p.y-before.y).normalize(),b=new T.Vector2(after.x-p.x,after.y-p.y).normalize(),normal=new T.Vector2(a.y,-a.x).multiplyScalar(sign),sum=normal.clone().add(new T.Vector2(b.y,-b.x).multiplyScalar(sign)),denominator=sum.dot(normal);
-  const offset=denominator>1e-6?sum.multiplyScalar(padding/denominator):normal.multiplyScalar(padding);offset.clampLength(0,padding*2);
-  return {...p,x:p.x+offset.x,y:p.y+offset.y};
- });
-}
+export const textureClip=(points,padding=.6)=>triangleOutline(points,padding);
 export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  const model=clone((await baseAvatar(env)).scene),parts={},scene=new T.Scene(),textures=new Map(),defs=[];
  const texture=(markup,clamp=false)=>{const key=(clamp?'clamp:':'')+markup;if(!textures.has(key)){

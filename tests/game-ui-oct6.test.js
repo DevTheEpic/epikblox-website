@@ -77,7 +77,7 @@ test('live player counts combine community revisions and correctly show an empty
 
 test('overlapping software preview triangles cover shared edges in either winding',()=>{
  const triangles=[[{x:0,y:0},{x:100,y:0},{x:100,y:100}],[{x:0,y:0},{x:100,y:100},{x:0,y:100}]];
- const inside=(point,polygon)=>{const values=polygon.map((p,i)=>{const q=polygon[(i+1)%3];return (q.x-p.x)*(point.y-p.y)-(q.y-p.y)*(point.x-p.x);});return values.every(n=>n>0)||values.every(n=>n<0);};
+ const inside=(point,polygon)=>{const values=polygon.map((p,i)=>{const q=polygon[(i+1)%polygon.length];return (q.x-p.x)*(point.y-p.y)-(q.y-p.y)*(point.x-p.x);});return values.every(n=>n>0)||values.every(n=>n<0);};
  for(const triangle of triangles)for(const points of [triangle,[...triangle].reverse()]){
   const outline=triangleOutline(points);for(const p of points)assert.ok(inside(p,outline));assert.ok(inside({x:50,y:50},outline));
  }

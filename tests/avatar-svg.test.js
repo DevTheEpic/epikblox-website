@@ -26,9 +26,11 @@ test('transparent accessory triangles do not paint white hitbox faces, while the
 });
 test('neighboring textured faces overlap their shared diagonal without growing thin triangles into spikes',()=>{
  const a=[{x:0,y:0},{x:20,y:0},{x:20,y:20}],b=[{x:0,y:0},{x:20,y:20},{x:0,y:20}],expandedA=textureClip(a),expandedB=textureClip(b);
- const inside=(p,polygon)=>polygon.every((v,i)=>{const next=polygon[(i+1)%3];return (next.x-v.x)*(p.y-v.y)-(next.y-v.y)*(p.x-v.x)>=0;});
+ const inside=(p,polygon)=>polygon.every((v,i)=>{const next=polygon[(i+1)%polygon.length];return (next.x-v.x)*(p.y-v.y)-(next.y-v.y)*(p.x-v.x)>=0;});
  for(const point of [{x:10,y:9.9},{x:10,y:10.1}]){assert.ok(inside(point,expandedA));assert.ok(inside(point,expandedB));}
- for(const triangle of [a,b,[{x:0,y:0},{x:100,y:0},{x:100,y:.0001}]])textureClip(triangle).forEach((p,i)=>assert.ok(Math.hypot(p.x-triangle[i].x,p.y-triangle[i].y)<=.800001));
+ for(const triangle of [a,b,[{x:0,y:0},{x:100,y:0},{x:100,y:.0001}]])textureClip(triangle).forEach(p=>assert.ok(triangle.some(v=>Math.hypot(p.x-v.x,p.y-v.y)<=.600001)));
+ const thin=[{x:0,y:0},{x:100,y:0},{x:100,y:.01}],clip=textureClip(thin);
+ for(const p of [{x:50,y:-.5},{x:50,y:.5}])assert(inside(p,clip),'Long thin faces retain padding across both sides');
 });
 test('body texture backgrounds retain skin without separate polygons exposing seams through clothing',async()=>{
  const svg=await renderAvatarSVG({},[],env,{catalog:'shirt'});
@@ -60,7 +62,7 @@ test('portraits embed each clothing bitmap once and reference it across the body
  const data=Buffer.from(await encodePNG({width:585,height:559,pixels})).toString('base64');
  const svg=await renderAvatarSVG({},[{kind:'shirt',data},{kind:'pants',data}],env,{catalog:'shirt'});
  assert.equal((svg.match(/<image id="clothing-shirt"/g)||[]).length,1);assert.equal((svg.match(/<image id="clothing-pants"/g)||[]).length,1);
- assert((svg.match(/<use href="#clothing-shirt"/g)||[]).length>1);assert(svg.length<150000,'A dressed portrait must not repeat full clothing files in every face');
+ assert((svg.match(/<use href="#clothing-shirt"/g)||[]).length>1);assert(svg.length<250000,'A dressed portrait with beveled clips must remain compact without repeating clothing files');
 });
 test('the server keeps embedded texture samplers and GLTF repeat defaults',async()=>{
   for(const sampler of [true,false]){

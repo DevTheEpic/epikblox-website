@@ -514,6 +514,17 @@ function materialFor(username, value) {
   return materialIds.includes(value) ? value : username.trim().toLowerCase() === "bustus" ? "diamondplate" : "normal";
 }
 
+// epikblox-blank/public/preview-triangle.js
+function triangleOutline(points, padding = 0.6) {
+  const [a, b, c] = points, sign = Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  if (!sign) return points;
+  const normals = points.map((p, i) => {
+    const q = points[(i + 1) % 3], length = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    return { x: sign * (q.y - p.y) / length, y: -sign * (q.x - p.x) / length };
+  });
+  return points.flatMap((p, i) => [normals[(i + 2) % 3], normals[i]].map((n2) => ({ x: p.x + n2.x * padding, y: p.y + n2.y * padding, z: p.z })));
+}
+
 // src/avatar-svg.js
 var defaults = { head: "#f5cd30", torso: "#0d69ac", leftarm: "#f5cd30", rightarm: "#f5cd30", leftleg: "#4b974b", rightleg: "#4b974b" };
 var torso = [[231, 74, 128, 128], [427, 74, 128, 128], [165, 74, 64, 128], [361, 74, 64, 128], [231, 8, 128, 64], [231, 204, 128, 64]];
@@ -581,16 +592,7 @@ var surfaceFace = (n2) => {
 };
 var bodyUV = (p, f) => [f === 1 ? 0.5 - p.x : f === 2 ? p.z + 0.5 : f === 3 ? 0.5 - p.z : p.x + 0.5, f === 4 ? p.z + 0.5 : f === 5 ? 0.5 - p.z : 0.5 - p.y];
 var n = (value) => Number(value.toFixed(6));
-function textureClip(points, padding = 0.4) {
-  const turn = (points[1].x - points[0].x) * (points[2].y - points[0].y) - (points[1].y - points[0].y) * (points[2].x - points[0].x), sign = Math.sign(turn);
-  if (Math.abs(turn) < 1e-6) return points;
-  return points.map((p, i) => {
-    const before = points[(i + 2) % 3], after = points[(i + 1) % 3], a = new T4.Vector2(p.x - before.x, p.y - before.y).normalize(), b = new T4.Vector2(after.x - p.x, after.y - p.y).normalize(), normal = new T4.Vector2(a.y, -a.x).multiplyScalar(sign), sum = normal.clone().add(new T4.Vector2(b.y, -b.x).multiplyScalar(sign)), denominator = sum.dot(normal);
-    const offset = denominator > 1e-6 ? sum.multiplyScalar(padding / denominator) : normal.multiplyScalar(padding);
-    offset.clampLength(0, padding * 2);
-    return { ...p, x: p.x + offset.x, y: p.y + offset.y };
-  });
-}
+var textureClip = (points, padding = 0.6) => triangleOutline(points, padding);
 async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   const model = clone2((await baseAvatar(env)).scene), parts = {}, scene = new T4.Scene(), textures = /* @__PURE__ */ new Map(), defs = [];
   const texture = (markup, clamp = false) => {
