@@ -68,15 +68,18 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
  for(const item of CATALOG_ITEMS.filter(item=>equipped.has(item.id))){try{fitBuiltinAccessory(model,parts,(await builtinModel(env,item)).scene,item);}catch{warnings.push(item.name);}}
  for(const item of items.filter(item=>item.kind==='accessory')){try{const file=await loadAvatarGLB(decode(item.data));if(!fitCreationAccessory(model,parts,prepareAccessoryModel(file.scene),{...item,id:item._id}))throw Error('Accessory geometry unavailable');}catch{warnings.push(item.name);}}
  if(catalog&&warnings.length)throw Error('Catalog accessory could not fully load');
- const clothes={};for(const item of items.filter(item=>['shirt','pants','tshirt'].includes(item.kind)))clothes[item.kind]=dataURI(await cleanClothingPNG(decode(item.data),env),'image/png');
+ const clothes={};for(const item of items.filter(item=>['shirt','pants','tshirt'].includes(item.kind))){
+  const uri=dataURI(await cleanClothingPNG(decode(item.data),env),'image/png'),id='clothing-'+item.kind;
+  clothes[item.kind]='#'+id;defs.push(`<image id="${id}" href="${uri}" width="${item.kind==='tshirt'?1:585}" height="${item.kind==='tshirt'?1:559}" preserveAspectRatio="none"/>`);
+ }
  let face;if(!catalog){const id=cleanFace(profile.face);const custom=items.find(item=>item.kind==='face');if(custom)face=`data:${custom.type};base64,${custom.data}`;else face=dataURI(await asset(env,id==='Frown'?'/src/Frown.webp':'/src/Face.webp'),'image/webp');}
  function bodyTexture(part,f){
   const name=part.userData.body,color='#'+part.material.color.getHexString(),rect=(name==='torso'?torso:name.startsWith('right')?right:left)[f];
   let markup=`<rect width="1" height="1" fill="${color}"/>`;
   if(materialImage){const width=(f<2||f>3?name==='torso'?2:name==='head'?2:1:1)*material.repeat,height=(f<4?2:1)*material.repeat;markup+=`<svg width="1" height="1" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint-${name})"/></svg>`;}
-  const layer=uri=>{if(uri)markup+=`<svg width="1" height="1" viewBox="${rect.join(' ')}" preserveAspectRatio="none"><image href="${uri}" width="585" height="559"/></svg>`;};
+  const layer=uri=>{if(uri)markup+=`<svg width="1" height="1" viewBox="${rect.join(' ')}" preserveAspectRatio="none"><use href="${uri}"/></svg>`;};
   if(name==='torso'||name.endsWith('leg'))layer(clothes.pants);if(name==='torso'||name.endsWith('arm'))layer(clothes.shirt);
-  if(f===0&&name==='torso'&&clothes.tshirt)markup+=`<image href="${clothes.tshirt}" width="1" height="1" preserveAspectRatio="none"/>`;
+  if(f===0&&name==='torso'&&clothes.tshirt)markup+=`<use href="${clothes.tshirt}"/>`;
   if(f===0&&name==='head'&&face)markup+=`<image href="${face}" x=".275" y=".05" width=".45" height=".9" preserveAspectRatio="none"/>`;
   return texture(markup);
  }
@@ -96,15 +99,30 @@ export async function renderAvatarSVG(profile,items,env,{catalog=false}={}){
    else if(material.map?.userData.svgURI&&geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv']){material.map.updateMatrix();tex=texture(`<image href="${material.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"${material.map.magFilter===T.NearestFilter?' style="image-rendering:pixelated"':''}/>`);uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes[material.map.channel?'uv'+material.map.channel:'uv'],i);material.map.transformUv(v);return [v.x,v.y];});}
    // Body textures already contain their skin background under clothing.
    // Painting a second polygon between textured faces exposes skin along seams.
-   triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,tex,uv,textureOnly:!!tex,color:'#'+(material.color?.getHexString()||'aaaaaa'),opacity:material.opacity??1});
+   triangles.push({mesh:mesh.uuid,p,z:p.reduce((s,v)=>s+v.z,0)/3,tex,uv,color:'#'+(material.color?.getHexString()||'aaaaaa'),opacity:material.opacity??1});
   }
  });
- triangles.sort((a,b)=>b.z-a.z);const shapes=[];
- for(const [i,{p,tex,uv,textureOnly,color,opacity}] of triangles.entries()){
-  const points=p.map(v=>`${n(v.x)},${n(v.y)}`).join(' ');let markup=textureOnly?'':`<polygon points="${points}" fill="${color}"/>`;
-  // A subpixel overlap avoids light cracks between independently clipped faces.
-  const clipPoints=(tex?textureClip(p):p).map(v=>`${n(v.x)},${n(v.y)}`).join(' ');
-  if(tex){const [a,b,c]=uv,[v,w,u]=p,det=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)>1e-10){const xx=w.x-v.x,xy=w.y-v.y,yx=u.x-v.x,yy=u.y-v.y,A=(xx*(c[1]-a[1])-yx*(b[1]-a[1]))/det,B=(xy*(c[1]-a[1])-yy*(b[1]-a[1]))/det,C=(yx*(b[0]-a[0])-xx*(c[0]-a[0]))/det,D=(yy*(b[0]-a[0])-xy*(c[0]-a[0]))/det;defs.push(`<clipPath id="c${i}"><polygon points="${clipPoints}"/></clipPath>`);markup+=`<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${[A,B,C,D,v.x-A*a[0]-C*a[1],v.y-B*a[0]-D*a[1]].map(n).join(' ')})"/></g>`;}}
+ // Paint a coplanar texture once, with one combined clip. Independently clipping
+ // skin and clothing for each triangle leaves colored antialiasing diagonals.
+ const groups=[],byTransform=new Map();
+ for(const triangle of triangles){
+  const {p,tex,uv,mesh,opacity}=triangle;
+  if(!tex){groups.push({...triangle,points:[p]});continue;}
+  const [a,b,c]=uv,[v,w,u]=p,det=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(Math.abs(det)<1e-10)continue;
+  const xx=w.x-v.x,xy=w.y-v.y,yx=u.x-v.x,yy=u.y-v.y,A=(xx*(c[1]-a[1])-yx*(b[1]-a[1]))/det,B=(xy*(c[1]-a[1])-yy*(b[1]-a[1]))/det,C=(yx*(b[0]-a[0])-xx*(c[0]-a[0]))/det,D=(yy*(b[0]-a[0])-xy*(c[0]-a[0]))/det;
+  const transform=[A,B,C,D,v.x-A*a[0]-C*a[1],v.y-B*a[0]-D*a[1]],key=[mesh,tex,opacity,...transform.map(x=>x.toFixed(3))].join('|');
+  let group=byTransform.get(key);
+  if(!group){group={...triangle,transform,points:[]};byTransform.set(key,group);groups.push(group);}
+  group.points.push(p);group.z=group.points.reduce((sum,t)=>sum+t.reduce((s,q)=>s+q.z,0)/3,0)/group.points.length;
+ }
+ groups.sort((a,b)=>b.z-a.z);const shapes=[];
+ for(const [i,{points,tex,transform,color,opacity}] of groups.entries()){
+  let markup;
+  if(tex){
+   const path=points.map(p=>'M'+textureClip(p).map(v=>`${n(v.x)},${n(v.y)}`).join('L')+'Z').join(' ');
+   defs.push(`<clipPath id="c${i}"><path d="${path}" fill-rule="nonzero"/></clipPath>`);
+   markup=`<g clip-path="url(#c${i})"><use href="#${tex}" transform="matrix(${transform.map(n).join(' ')})"/></g>`;
+  }else markup=`<polygon points="${points[0].map(v=>`${n(v.x)},${n(v.y)}`).join(' ')}" fill="${color}"/>`;
   shapes.push(opacity===1?markup:`<g opacity="${n(opacity)}">${markup}</g>`);
  }
  for(const part of Object.values(parts))part.geometry.dispose();

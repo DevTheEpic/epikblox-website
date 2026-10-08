@@ -37,15 +37,21 @@ test('the Chromebook fallback shades all original frames without changing their 
  }finally{globalThis.document=previous;}
 });
 
-test('cloned avatar materials keep the animated normal shader and shared atlas without changing their color',async t=>{
+test('cloned Water avatars use the standard opaque shader and cached original normal frames',async t=>{
  t.mock.method(T.TextureLoader.prototype,'loadAsync',async()=>new T.Texture({width:650,height:650}));
- const atlas=await loadWaterNormals();assert.equal(atlas.generateMipmaps,false);assert.equal(atlas.flipY,false);
- const material=animateWaterMaterial(new T.MeshPhongMaterial({normalMap:atlas,color:'#f5cd30'})),part=new T.Mesh(new T.BoxGeometry(),material);
- const copy=withAvatarDetails(part,material),shader={uniforms:{},fragmentShader:'#include <normal_fragment_maps>'};
- copy.onBeforeCompile(shader);copy.onBeforeRender();
- assert.equal(copy.color.getHex(),material.color.getHex());assert.equal(shader.uniforms.epikWaterAtlas,waterUniforms().epikWaterAtlas);assert(shader.uniforms.epikWaterTime.value>0);
- assert.match(shader.fragmentShader,/vec3 mapN = epikWaterNormal\(vNormalMapUv\)/);
- assert.equal(copy.onBeforeRender,material.onBeforeRender);
+ const previous=globalThis.document,draws=[];
+ globalThis.document={createElement:()=>({getContext:()=>({drawImage(...args){draws.push(args);}})})};
+ try{
+  const atlas=await loadWaterNormals(),material=animateWaterMaterial(new T.MeshPhongMaterial({normalMap:atlas,color:'#f5cd30'})),part=new T.Mesh(new T.BoxGeometry(),material);
+  const copy=withAvatarDetails(part,material),shader={uniforms:{},fragmentShader:'#include <normal_fragment_maps>'};
+  copy.onBeforeCompile(shader);copy.onBeforeRender();
+  assert.equal(copy.color.getHex(),material.color.getHex());assert.equal(copy.opacity,1);assert.equal(copy.transparent,false);
+  assert.equal(copy.onBeforeRender.epikWaterAtlas,atlas);assert.equal(copy.normalMap.image.width,128);
+  assert.equal(copy.normalMap.generateMipmaps,false);assert.equal(copy.normalMap.wrapS,T.RepeatWrapping);
+  assert.equal(material.normalMap,atlas,'A cloned avatar updates its own material');
+  assert.equal(shader.fragmentShader,'#include <normal_fragment_maps>','Water must not replace the device-compatible normal shader');
+  assert.equal(copy.onBeforeRender,material.onBeforeRender);assert(draws.length);
+ }finally{globalThis.document=previous;}
 });
 
 test('terrain receives the shared atlas after Reflector cloning and its frame clock advances',async t=>{
@@ -68,9 +74,9 @@ test('animated water still shades the studs and keeps face and clothing uniforms
   (await createAvatarSurfaces())(root,{torso:part});
   const material=withAvatarDetails(part,animateWaterMaterial(new T.MeshPhongMaterial({normalMap:await loadWaterNormals()})));
   const shader={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};material.onBeforeCompile(shader,{});
-  assert(shader.uniforms.epikTop);assert(shader.uniforms.epikFace);assert(shader.uniforms.epikWaterAtlas);
+  assert(shader.uniforms.epikTop);assert(shader.uniforms.epikFace);assert(material.normalMap);assert.equal(material.opacity,1);
   assert(shader.fragmentShader.includes('normal=epikSurfaceRelief'));
-  assert(shader.fragmentShader.indexOf('vec3 mapN = epikWaterNormal')<shader.fragmentShader.indexOf('normal=epikSurfaceRelief'));
+  assert(shader.fragmentShader.indexOf('#include <normal_fragment_maps>')<shader.fragmentShader.indexOf('normal=epikSurfaceRelief'));assert(!shader.fragmentShader.includes('vec3 epikWaterNormal'));
   material.dispose();part.geometry.dispose();part.material.dispose();
  }finally{globalThis.document=previous;}
 });

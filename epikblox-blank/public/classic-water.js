@@ -59,12 +59,31 @@ export function loadWaterNormals(){
  return task;
 }
 export function waterUniforms(clock=time){return {epikWaterAtlas:atlas,epikWaterReady:ready,epikWaterTime:clock};}
-export function animateWaterMaterial(material){
- material.onBeforeRender=()=>{time.value=performance.now()/1000;};
- material.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,waterUniforms());
-  shader.fragmentShader=waterNormalGLSL+shader.fragmentShader.replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0','epikWaterNormal(vNormalMapUv)')+'\n// epik normal ready');
+const normalFrames=new WeakMap();
+function waterNormalFrame(texture,frame){
+ const image=texture?.image;if(!image||image.width!==650||image.height!==650||typeof document==='undefined')return null;
+ let frames=normalFrames.get(image);if(!frames){frames=[];normalFrames.set(image,frames);}
+ if(!frames[frame]){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const context=canvas.getContext('2d');if(!context)return null;
+  context.drawImage(image,(frame%5)*130+1,Math.floor(frame/5)*130+1,128,128,0,0,128,128);
+  const map=new T.CanvasTexture(canvas);map.flipY=false;map.colorSpace=T.NoColorSpace;
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.copy(texture.repeat);
+  map.minFilter=map.magFilter=T.LinearFilter;map.generateMipmaps=false;
+  frames[frame]=map;
+ }
+ return frames[frame];
+}
+export function animateWaterMaterial(material,getAtlas){
+ const original=material.normalMap;getAtlas ||= ()=>original;
+ // Keep the standard avatar shader: changing normal frames must never hide a
+ // body because a device cannot compile a custom water shader.
+ material.transparent=false;material.opacity=1;material.depthWrite=true;
+ material.onBeforeRender=function(){
+  const map=waterNormalFrame(getAtlas(),waterFrameAt(performance.now()/1000).first);
+  if(map&&this.normalMap!==map){this.normalMap=map;this.needsUpdate=true;}
  };
- material.customProgramCacheKey=()=> 'classic-2013-animated-water-v1';
+ Object.defineProperty(material.onBeforeRender,'epikWaterAtlas',{get:getAtlas});
+ material.customProgramCacheKey=()=> 'classic-2013-water-normal-frames-v2';
  return material;
 }

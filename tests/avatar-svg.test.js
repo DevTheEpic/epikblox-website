@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from 'three';
 import {loadAvatarGLB,renderAvatarSVG,textureClip} from '../src/avatar-svg.js';
+import {encodePNG} from '../src/clothing-png.js';
 
 const id='aaaaaaaa-bbbb-4ccc-addd-eeeeeeeeeeee';
 // One square with a transparent PNG; no browser, GPU or external assets needed.
@@ -33,6 +34,19 @@ test('body texture backgrounds retain skin without separate polygons exposing se
  assert.match(svg,/<rect width="1" height="1" fill="#a3a3a3"\/>/);
  assert.doesNotMatch(svg,/<polygon[^>]+fill="#a3a3a3"/);
  assert.match(svg,/<use href="#t/);
+});
+test('adjoining coplanar accessory triangles draw their texture once without a clipped internal diagonal',async()=>{
+ const svg=await render(accessory());
+ const id=svg.match(/<svg id="([^"]+)"[^>]*><image href="data:image\/png;base64,[^"]+" width="1" height="1"/)?.[1];assert.ok(id);
+ assert.equal((svg.match(new RegExp('<use href="#'+id+'" transform=','g'))||[]).length,1);
+ assert.match(svg,/<clipPath[^>]+><path d="[^"]+Z M[^"]+Z" fill-rule="nonzero"/);
+});
+test('portraits embed each clothing bitmap once and reference it across the body panels',async()=>{
+ const pixels=new Uint8ClampedArray(585*559*4);for(let i=0;i<pixels.length;i+=4)pixels.set([20,20,20,255],i);
+ const data=Buffer.from(await encodePNG({width:585,height:559,pixels})).toString('base64');
+ const svg=await renderAvatarSVG({},[{kind:'shirt',data},{kind:'pants',data}],env,{catalog:'shirt'});
+ assert.equal((svg.match(/<image id="clothing-shirt"/g)||[]).length,1);assert.equal((svg.match(/<image id="clothing-pants"/g)||[]).length,1);
+ assert((svg.match(/<use href="#clothing-shirt"/g)||[]).length>1);assert(svg.length<150000,'A dressed portrait must not repeat full clothing files in every face');
 });
 test('the server keeps embedded texture samplers and GLTF repeat defaults',async()=>{
   for(const sampler of [true,false]){

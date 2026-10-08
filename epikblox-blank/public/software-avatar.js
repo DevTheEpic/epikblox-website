@@ -7,7 +7,7 @@ const faces=new WeakMap();
 function surfaceFace(n){const a=[Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)];return a[2]>=a[0]&&a[2]>=a[1]?(n.z<0?1:0):a[0]>=a[1]?(n.x<0?2:3):(n.y>0?4:5);}
 export function bodyUV(p,face){return [face===1?.5-p.x:face===2?p.z+.5:face===3?.5-p.z:p.x+.5,face===4?p.z+.5:face===5?.5-p.z:.5-p.y];}
 function bodyTexture(mesh,layout,face,seconds){
- const water=mesh.material.name==='Classic2013:water'?waterSoftwareFrame(mesh.material.normalMap,seconds):null;
+ const water=mesh.material.name==='Classic2013:water'?waterSoftwareFrame(mesh.material.onBeforeRender?.epikWaterAtlas||mesh.material.normalMap,seconds):null;
  const signature=[mesh.material.color?.getHexString(),mesh.material.map?.uuid,water?.frame,layout.blank,layout.face?.uuid,layout.top?.uuid,layout.bottom?.uuid,layout.shirt?.uuid].join('|');
  let cached=faces.get(mesh);if(!cached||cached.signature!==signature){cached={signature,images:[]};faces.set(mesh,cached);}
  if(cached.images[face])return cached.images[face];

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {withAvatarDetails} from './avatar-surfaces.js';
 import {materialChoices,materialFor} from './avatar-materials.js';
-import {loadWaterNormals,animateWaterMaterial} from './classic-water.js';
+import {loadWaterNormals,waterUniforms,animateWaterMaterial} from './classic-water.js';
 
 export const BUSTUS_DIAMOND = true;
 
@@ -74,11 +74,14 @@ export async function loadClassicMaterial(id) {
     if(!choice)throw Error('Unknown avatar material');
     const material=new T.MeshPhongMaterial({color:'#ffffff',specular:new T.Color().setScalar(choice.specular),shininess:choice.shininess});
     if(id==='water'){
-      material.normalMap=await loadWaterNormals();
+      // A visible opaque body is ready immediately, including on proxies. The
+      // shared original frames replace the flat normal when the image arrives.
+      material.normalMap=waterUniforms().epikWaterAtlas.value;
       material.normalMap.repeat.setScalar(choice.repeat);
       material.normalScale.set(.45,-.45);
       material.name='Classic2013:water';
-      return animateWaterMaterial(material);
+      loadWaterNormals().then(texture=>texture.repeat.setScalar(choice.repeat)).catch(()=>{loaded.delete(id);console.warn('Water texture unavailable; keeping the avatar visible.');});
+      return animateWaterMaterial(material,()=>waterUniforms().epikWaterAtlas.value);
     }
     async function texture(file,color=false,url=null){
       const response=await fetchFile(url||'/textures/2013/'+file+'.png');
