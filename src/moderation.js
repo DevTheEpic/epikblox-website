@@ -3,6 +3,7 @@ import {setNetworkBan} from './network-bans.js';
 import {ObjectId} from 'mongodb';
 import {renderAdminPage} from './admin-page.js';
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
+import {queueBanEmail,startAccountMailDelivery} from './account-notifications.js';
 
 export const OWNER_PLAYER_ID=4;
 export const COOWNER_PLAYER_ID=72;
@@ -75,7 +76,7 @@ export async function handleModerationStatus(request,env,useDatabase) {
     return reply({accounts:data.ids.map(id=>{const user=found.get(id);const networkBan=user&&!isOwner(user)&&user.networkKeys?.some(key=>blocked.has(key));return {id,banned:!user||Boolean(activeBan(user)||networkBan),version:user?.moderation?.authVersion||0};})});
   });
 }
-export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify=notifyModeration) {
+export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify=notifyModeration,context) {
   const user=await getSignedInUser(request,env),permissions=permissionsFor(user);
   if(!permissions.length)return reply({error:'Not found'},404);
   const url=new URL(request.url);
@@ -148,10 +149,12 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
       await users.updateOne({_id:target._id},{$set:change,$inc:increment},{session});
       if(input.action==='ban'||input.action==='unban')await setNetworkBan(db,target,change['moderation.ban'],{session});
       await db.collection('moderation_log').insertOne({actorId:actor._id,actorName:actor.username,targetId:target._id,targetName:target.username,action:input.action,reason:change['moderation.ban']?.reason,note:change['moderation.ban']?.note,expiresAt:change['moderation.ban']?.expiresAt,permissions:change['moderation.permissions'],createdAt:now},{session});
-      return {status:200,id:target._id};
+      const mailQueued=input.action==='ban'?await queueBanEmail(db,env,target,change['moderation.ban'],{session}):false;
+      return {status:200,id:target._id,mailQueued};
     },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000});}finally{await session.endSession();}
   });
   if(result.error)return reply({error:result.error},result.status);
+  if(result.mailQueued)await startAccountMailDelivery(env,useDatabase,context);
   if(input.action!=='permissions')await notify(env,result.id,input.action);
   return reply({ok:true});
 }

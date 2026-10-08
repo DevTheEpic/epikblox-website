@@ -17,7 +17,7 @@ function fixture(){
   const mail=[],env={USE_DATABASE:cb=>cb(db),MULTIPLAYER_SECRET:secret,EMAIL_FROM:'accounts@example.com',EMAIL:{send:async message=>{mail.push(message);return {messageId:'mail-id'};}}};
   const run=(path,body,options={})=>worker.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,Cookie:'__Host-epikblox_session='+token,...(body===undefined?{}:{'Content-Type':'application/json'}),...options.headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),env);
   const send=(email='Player+test@example.com',pw=password)=>run('/api/account/email/send',{email,password:pw});
-  const code=()=>mail.at(-1).text.match(/code is (\d{8})/)[1];
+  const code=()=>mail.findLast(message=>message.subject==='Verify your EpikBlox email').text.match(/code is (\d{8})/)[1];
   const verify=(value=code())=>run('/api/account/email/verify',{code:value});
   const login=(identifier,pw=password)=>worker.fetch(new Request(origin+'/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({identifier,password:pw}).toString()}),env);
   return {user,db,mail,env,run,send,code,verify,login};

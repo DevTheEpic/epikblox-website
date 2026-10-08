@@ -13,6 +13,8 @@ import {validAlphaKey} from './alpha-key.js';
 import {consumeLoginAttempt,throttledLogin} from './login-throttle.js';
 import {handleAccountEmail,normalizeEmail,ensureEmailIndexes} from './account-email.js';
 import {handleAccountSecurity,handlePasswordReset} from './account-security.js';
+import {queueLoginEmail,queueBanEmail,startAccountMailDelivery,flushAccountEmails} from './account-notifications.js';
+import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 import {consumeSecondFactor} from './totp.js';
 import {handleFriends} from './friends.js';
 import {handleAccountStats} from './player-stats.js';
@@ -24,7 +26,7 @@ import {canCreate} from '../epikblox-blank/public/creators.js';
 import {handleGameActivity} from './game-activity.js';
 import {handleFaces} from './faces.js';
 import {isFaceId,BUILT_IN_FACES} from '../epikblox-blank/public/faces.js';
-import {activeBan,permissionsFor,isOwner,bannedResponse,banPage,adminPage,handleAdmin,handleModerationStatus} from './moderation.js';
+import {accountBan,activeBan,permissionsFor,isOwner,bannedResponse,banPage,adminPage,handleAdmin,handleModerationStatus} from './moderation.js';
 import {materialIds,canChooseMaterial,materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import { MongoClient } from "mongodb";
 import { handleForums } from "./forums.js";
@@ -333,7 +335,7 @@ async function handleSignup(request, env) {
   });
 }
 
-async function handleLogin(request, env) {
+async function handleLogin(request, env, context) {
   if (!requestIsSameOrigin(request)) {
     return new Response("Forbidden", { status: 403 });
   }
@@ -372,6 +374,13 @@ async function handleLogin(request, env) {
     user=await applyAccountNetwork(request,env,database,user);
     if(!user)return redirect("/login?error=invalid_login");
     const token = await createSession(database, user._id,user.credentialVersion||0);
+
+    try{
+      const queued=await queueLoginEmail(database,env,user,crypto.randomUUID());
+      const ban=activeBan(user);
+      const banQueued=ban?await queueBanEmail(database,env,user,ban,{ipOnly:!accountBan(user)}):false;
+      if(queued||banQueued)await startAccountMailDelivery(env,useDatabase,context);
+    }catch{console.error('Account login email could not be queued.');}
 
     return redirect(activeBan(user)?"/banned":"/", createSessionCookie(token));
   });
@@ -606,7 +615,7 @@ async function handleSaveBodyColors(request, env) {
   return json({ saved: true });
 }
 
-async function dispatch(request, env) {
+async function dispatch(request, env, context) {
     const url = new URL(request.url);
     const path = url.pathname;
     if(/^\/(?:games|play)\/buildings(?:\/|\/index.html)?$/.test(path))return redirect("/games");
@@ -617,7 +626,7 @@ async function dispatch(request, env) {
       const portableNetworkKey=await networkKey(request,env);
       return handlePortableRequest(request, internal => worker.fetch(internal, {
         ...env, PORTABLE_CLIENT: true, [TRUSTED_NETWORK_KEY]:portableNetworkKey
-      }));
+      },context));
     }
 
     try {
@@ -646,7 +655,7 @@ async function dispatch(request, env) {
       }
 
       if (path === "/login" && request.method === "POST") {
-        return await handleLogin(request, env);
+        return await handleLogin(request, env, context);
       }
 
       if (path === "/logout" && request.method === "POST") {
@@ -677,7 +686,7 @@ async function dispatch(request, env) {
       if(path==='/api/community-games'||path.startsWith('/api/community-games/')||path.startsWith('/games/community/')||/^\/(?:games|play\/community)\/[1-9][0-9]*(?:\/|$)/.test(path))return await handleCommunityGames(request,env,useDatabase);
       if(path==='/api/admin/bot-cleanup')return await handleBotCleanup(request,env,await getSignedInUser(request,env),useDatabase);
       if(path==='/api/admin/appeals'||path==='/api/admin/appeals/action')return await handleAdminAppeals(request,env,getSignedInUser,useDatabase);
-      if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase);
+      if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase,undefined,context);
 
       if (path === "/api/multiplayer-ticket") {
         return await handleMultiplayerTicket(request, env, getSignedInUser,useDatabase);
@@ -774,7 +783,10 @@ return await handlePageRequest(request, env);
       return new Response("Server error", { status: 500 });
     }
 }
-const worker={async fetch(request,env){
+const MAIL_FLUSH_PATH='/api/internal/account-mail';
+const worker={async fetch(request,env,context){
+ // Only the scheduled handler may reach the private mail dispatcher.
+ if(new URL(request.url).pathname.replace(/\/$/,'')===MAIL_FLUSH_PATH)return json({error:'Not found.'},404);
  // Keep the edge handler small: the database driver, password checks, uploads
  // and Build serialization run with the Durable Object's CPU allowance.
  if(env.API_BACKEND&&typeof env.USE_DATABASE!=='function'){
@@ -792,17 +804,28 @@ const worker={async fetch(request,env){
   }
  }
  const scope={client:null,promise:null};
- try{return await dispatch(request,{...env,[REQUEST_DATABASE]:scope});}
+ try{return await dispatch(request,{...env,[REQUEST_DATABASE]:scope},typeof env.USE_DATABASE==='function'?context:undefined);}
  finally{await scope.client?.close().catch(()=>{});}
+},async scheduled(_event,env){
+ if(!env.API_BACKEND)return;
+ const body='{}',headers=await signModerationRequest(env.MULTIPLAYER_SECRET,body,'account-mail');
+ const response=await env.API_BACKEND.get(env.API_BACKEND.idFromName('epikblox-api-v1')).fetch(new Request('https://epikblox-api.internal'+MAIL_FLUSH_PATH,{method:'POST',headers,body}));
+ if(!response.ok)throw Error('Account email retry could not run.');
 }};
 // The namespace is private to this Worker; accounts remain in MongoDB.
 export class EpikApi {
- constructor(state,env){this.env=env;this.database=new DatabasePool(env,state);}
+ constructor(state,env){this.env=env;this.state=state;this.database=new DatabasePool(env,state);}
  async fetch(request){
+  if(new URL(request.url).pathname===MAIL_FLUSH_PATH){
+   if(request.method!=='POST')return json({error:'Forbidden.'},403);
+   const body=await request.text();
+   if(body!=='{}'||!await verifyModerationRequest(this.env.MULTIPLAYER_SECRET,body,request.headers,'account-mail'))return json({error:'Forbidden.'},403);
+   return json(await flushAccountEmails(this.env,typeof this.env.USE_DATABASE==='function'?(_,callback)=>this.env.USE_DATABASE(callback):(_,callback)=>this.database.use(callback)));
+  }
   return worker.fetch(request,{...this.env,API_BACKEND:undefined,
    [TRUSTED_NETWORK_KEY]:request.headers.get('X-Epik-Network-Key')||null,
    USE_DATABASE:typeof this.env.USE_DATABASE==='function'?this.env.USE_DATABASE:callback=>this.database.use(callback)
-  });
+  },this.state);
  }
  async alarm(){await this.database.alarm();}
 }

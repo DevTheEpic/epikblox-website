@@ -6,6 +6,7 @@
     "bindings": [{"name": "API_BACKEND", "class_name": "EpikApi"}]
   },
   "migrations": [{"tag": "epik-api-v1", "new_sqlite_classes": ["EpikApi"]}],
+  "triggers": {"crons": ["*/5 * * * *"]},
   "vars": {
     "EMAIL_FROM": "onboarding@resend.dev",
     "MULTIPLAYER_URL": "wss://epikblox-website.onrender.com"
