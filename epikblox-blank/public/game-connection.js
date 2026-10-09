@@ -6,11 +6,8 @@ export function createGameConnection(url,{WebSocketClass=globalThis.WebSocket,fe
  const api={readyState:0,onopen:null,onmessage:null,onclose:null,onerror:null,
   get bufferedAmount(){return mode==='websocket'?(native?.bufferedAmount||0):queue.reduce((n,s)=>n+s.length,0);},
   send(text){if(api.readyState!==1)return;if(mode==='websocket')native.send(text);else{
-   // A delayed request must not accumulate seconds of obsolete walking input.
-   if(JSON.parse(text).type==='input'){
-    const inputs=queue.flatMap((raw,i)=>JSON.parse(raw).type==='input'?[i]:[]);
-    if(inputs.length>=6)queue.splice(inputs[0],1);
-   }
+   // These are fixed simulation steps, not replaceable position updates.
+   // Dropping one changes every later acknowledgement and pulls the player back.
    if(queue.length>=128){finish(1013,'Connection too slow');return;}queue.push(text);if(!id&&!joining)openHTTP();
   }},
   close(code=1000,reason=''){if(closed)return;closed=true;clearTimeout(timer);clearTimeout(pollTimer);if(mode==='websocket')native?.close(code,reason);else{if(id)fetcher('/api/game-transport',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+id},body:JSON.stringify({close:true,session:id}),keepalive:true}).catch(()=>{});finish(code,reason);}}

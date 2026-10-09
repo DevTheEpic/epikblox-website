@@ -19,6 +19,27 @@ export class PartWorld {
     return d?.setFriction(.5).setRestitution(.12).setDensity(.7);
   }
 
+  replaceMap(map) {
+    const before=this.map.parts,oldIds=new Map(before.map((part,id)=>[part.id??id,id]));
+    const kept=new Map(),reused=new Set();
+    const equal=(a,b)=>a.shape===b.shape&&a.solid===b.solid&&a.anchored===b.anchored&&
+      ['p','q','s'].every(key=>a[key].every((v,i)=>v===b[key][i]));
+    for(const [id,part] of map.parts.entries()){
+      const old=oldIds.get(part.id??id);
+      if(old!==undefined&&equal(before[old],part)&&!this.bodies.has(old)&&!this.changed.has(old)&&this.colliders.has(old)){
+        kept.set(id,this.colliders.get(old));reused.add(old);
+      }
+    }
+    for(const id of [...this.colliders.keys()])if(!reused.has(id))this.erase(id);
+    this.map=map;this.originalLength=map.parts.length;this.colliders=kept;
+    this.bodies.clear();this.changed.clear();this.dirty.clear();
+    for(const [id,part] of map.parts.entries()){
+      const collider=kept.get(id);
+      if(collider)collider.userData={map:true,part:id};
+      else if(part.solid)this.restore(id);
+    }
+  }
+
   restore(id) {
     const part=this.map.parts[id];
     this.erase(id);

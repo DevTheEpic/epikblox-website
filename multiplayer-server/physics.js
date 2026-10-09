@@ -1,10 +1,10 @@
 import {detectLadders} from './ladders.js';
-import {PartWorld} from './part-world.js?v=3';
+import {PartWorld} from './part-world.js?v=4';
 import {terrainCollider,terrainHeightAt,waterDepthAt} from './terrain-shape.js';
 import {expandTerrainMap} from './procedural-terrain.js';
 
 export const STEP=1/60;
-export const VERSION=11;
+export const VERSION=12;
 export const MAX_STEP_HEIGHT=3.515206;
 export const WALK_SPEED=16;
 export const FLY_SPEED=48;
@@ -104,17 +104,18 @@ export class Physics {
 
   replaceMap(value){
     const map=expandTerrainMap(value),changed=this.map.terrain!==map.terrain;
-    for(const id of [...this.parts.colliders.keys()])this.parts.erase(id);
+    const stepped=new Map([...this.players.values()].filter(a=>a.stepTarget).map(a=>[a,{id:this.map.parts[a.stepTarget.part]?.id,collider:this.parts.colliders.get(a.stepTarget.part)}]));
+    this.parts.replaceMap(map);
     this.map=map;this.ladders=detectLadders(map);
-    this.parts=new PartWorld(this.R,this.world,map,roundedPoints,this.authoritative);
+    for(const [a,{id,collider}] of stepped){const part=map.parts.findIndex(p=>p.id===id);if(id&&part>=0&&this.parts.colliders.get(part)===collider)a.stepTarget.part=part;else a.stepTarget=null;}
     if(changed){
       this.installTerrain(map.terrain);
       for(const a of this.players.values()){
         const p=a.body.translation(),h=terrainHeightAt(map.terrain,p.x,p.z);
-        if(h!==null&&p.y<h+.1)this.place(a,[p.x,h+.1,p.z]);
+        if(h!==null&&p.y<h+.1){this.place(a,[p.x,h+.1,p.z]);a.revision++;}
       }
     }
-    this.world.propagateModifiedBodyPositionsToColliders();this.world.step();
+    this.world.propagateModifiedBodyPositionsToColliders();
     return map;
   }
 
@@ -183,7 +184,7 @@ export class Physics {
     );
 
     const a={
-      id,body,collider,
+      id,body,collider,time:0,waitingForInput:false,
       dead:false,groundTime:0,climbCooldown:0,climbing:false,voidSent:false,
       colliders:[collider],
       proxy,
@@ -255,7 +256,7 @@ export class Physics {
     a.lastGround=-100;
     a.stepTarget=null;
     a.climbing=false;
-    a.climbCooldown=this.time+0.35;
+    a.climbCooldown=a.time+0.35;
   }
 
   proxy(id,p,q) {
@@ -270,7 +271,7 @@ export class Physics {
 
     a.input={x:x/length,z:z/length,j:!!input.j,u:!!input.u,d:!!input.d,lookYaw:Number.isFinite(input.lookYaw)?Math.atan2(Math.sin(input.lookYaw),Math.cos(input.lookYaw)):null};
 
-    if(input.j)a.jumpUntil=this.time+0.12;
+    if(input.j)a.jumpUntil=a.time+0.12;
   }
 
   ray(origin,direction,length,a,predicate) {
@@ -343,7 +344,7 @@ export class Physics {
       const top=p.y+MAX_STEP_HEIGHT-hit.timeOfImpact;
       const rise=top+SKIN-p.y;
       if(rise<.04||rise>MAX_STEP_HEIGHT+.003)continue;
-      candidates.push({y:top+SKIN,x:dx,z:dz,part:hit.collider.userData.part,until:this.time+rise/STEP_SPEED+.12});
+      candidates.push({y:top+SKIN,x:dx,z:dz,part:hit.collider.userData.part,until:a.time+rise/STEP_SPEED+.12});
     }
     candidates.sort((a,b)=>a.y-b.y);
     for(const target of candidates) {
@@ -362,7 +363,7 @@ export class Physics {
   move(a,desired,steps=false,groundNormal=null) {
     const p=a.body.translation();
     const speed=Math.hypot(desired.x,desired.z);
-    if(a.stepTarget&&(!steps||speed<.001||this.time>a.stepTarget.until||
+    if(a.stepTarget&&(!steps||speed<.001||a.time>a.stepTarget.until||
       !this.parts.colliders.has(a.stepTarget.part)||this.parts.changed.get(a.stepTarget.part)?.gone||
       desired.x*a.stepTarget.x+desired.z*a.stepTarget.z<speed*.1))a.stepTarget=null;
     let m=this.sweep(a,desired,steps&&!a.stepTarget);
@@ -415,7 +416,7 @@ export class Physics {
     a.stepTarget=null;
     const moved=this.move(a,delta);
     const p=a.body.translation();
-    a.stepTarget=target&&this.time<=target.until&&p.y<target.y-.005&&this.parts.colliders.has(target.part)&&!this.parts.changed.get(target.part)?.gone?target:null;
+    a.stepTarget=target&&a.time<=target.until&&p.y<target.y-.005&&this.parts.colliders.has(target.part)&&!this.parts.changed.get(target.part)?.gone?target:null;
     return moved;
   }
 
@@ -432,7 +433,7 @@ export class Physics {
   }
 
   ladder(a) {
-    if(this.time<a.climbCooldown||a.dead)return null;
+    if(a.time<a.climbCooldown||a.dead)return null;
     const p=a.body.translation(),i=a.input;
     for(const ladder of this.ladders) {
       if(p.y+4<ladder.low||p.y>ladder.high+.55)continue;
@@ -462,7 +463,8 @@ export class Physics {
     for(let n=0;n<2;n++) {
       this.time+=DT;
       for(const a of this.players.values()) {
-        if(a.proxy||a.dead)continue;
+        if(a.proxy||a.dead||a.waitingForInput)continue;
+        a.time+=DT;
         const wasGrounded=a.grounded;
         const input=a.input;
         const position=a.body.translation(),terrain=this.map.terrain;
@@ -471,14 +473,14 @@ export class Physics {
         a.swimming=!!swimming;
         const support=wasGrounded&&!swimming&&!a.stepTarget&&this.support(a);
         a.groundTime=support?a.groundTime+DT:0;
-        if(support)a.lastGround=this.time;
+        if(support)a.lastGround=a.time;
         const ladder=a.fly||swimming?null:this.ladder(a);
         a.climbing=!!ladder;
-        if(!a.fly&&!swimming&&a.jumpUntil>this.time&&this.time>=a.jumpCooldown&&
-          (ladder||a.groundTime>=DT*2||this.time-a.lastGround<.06&&!wasGrounded)) {
+        if(!a.fly&&!swimming&&a.jumpUntil>a.time&&a.time>=a.jumpCooldown&&
+          (ladder||a.groundTime>=DT*2||a.time-a.lastGround<.06&&!wasGrounded)) {
           a.vy=50;a.stepTarget=null;a.grounded=false;a.groundTime=0;
-          a.climbing=false;a.climbCooldown=this.time+.35;
-          a.lastGround=-100;a.jumpUntil=0;a.jumpCooldown=this.time+.2;
+          a.climbing=false;a.climbCooldown=a.time+.35;
+          a.lastGround=-100;a.jumpUntil=0;a.jumpCooldown=a.time+.2;
           this.events.push({id:a.id,name:'jump'});
         }
         const floatY=swimming?terrain.waterLevel-3.2+(input.j?1.5:0):0;
@@ -517,7 +519,7 @@ export class Physics {
         }
         const q=yawQuaternion(a.yaw);
         a.body.setRotation(q,true);a.body.setNextKinematicRotation(q);
-        a.state=swimming?(a.speed>.5?'Walk':'Idle'):a.climbing?'Climb':a.grounded||beforeY<=0&&this.time-a.lastGround<.06
+        a.state=swimming?(a.speed>.5?'Walk':'Idle'):a.climbing?'Climb':a.grounded||beforeY<=0&&a.time-a.lastGround<.06
           ?a.speed>.5&&Math.hypot(input.x,input.z)>.05?'Walk':'Idle':a.vy>1?'Jump':'Fall';
         const p=a.body.translation();
         if((!Number.isFinite(p.y)||p.y<-100)&&!a.voidSent) {

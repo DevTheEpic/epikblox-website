@@ -5,10 +5,6 @@ import {expandTerrainMap} from '../epikblox-blank/public/procedural-terrain.js';
 export function replaceBuildPhysics(room,R,Physics,state){
   const map=expandTerrainMap(buildWorldToMap(state.world,{name:state.name,gameId:room.id}));map.tools=[];
   room.map=room.physics.replaceMap(map);
-  for(const player of room.players.values()){
-    player.actor.revision++;
-    player.queue=[];player.lastReceived=0;
-  }
   room.buildWorld=state.world;room.buildRevision=state.revision;room.buildName=state.name;
 }
 export function createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom,removePlayer,fetchStatus=fetch}){

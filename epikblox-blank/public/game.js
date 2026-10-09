@@ -1,4 +1,4 @@
-import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=4';
+import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=5';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
 import {readJSONResponse} from './json-response.js';
 import {attachMovementInput} from './movement-input.js?v=1';
@@ -29,7 +29,7 @@ import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=18';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=19';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=22';
 import {bindGameLifecycle} from './game-lifecycle.js';
@@ -1290,7 +1290,7 @@ export async function startGame(options={}) {
       physics.replaceMap(next);Object.assign(mapData,next);if(!next.terrain)delete mapData.terrain;if(!next.terrainSpec)delete mapData.terrainSpec;
       if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
-      oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);history.clear();pending=[];
+      oldPosition.copy(body.translation());oldRotation.copy(body.rotation());
     },dispose(){removePageLifecycle();disconnect();renderer.setAnimationLoop(null);terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

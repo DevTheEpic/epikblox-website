@@ -13,6 +13,23 @@ import {createCombatView} from '../epikblox-blank/public/combat-view.js';
 
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
+test('delayed HTTPS polls retain every numbered movement frame', {timeout:3000},async t=>{
+ let release,started,delivered;const received=[];
+ const pending=new Promise(resolve=>started=resolve),done=new Promise(resolve=>delivered=resolve);
+ const client=createGameConnection('wss://unused',{httpOnly:true,fetcher:async(_,options)=>{
+  const body=JSON.parse(options.body);
+  if(body.join)return Response.json({id:'test-session',messages:[JSON.stringify({type:'welcome'})]});
+  if(body.close)return Response.json({messages:[]});
+  if(body.sequence===1){started();await new Promise(resolve=>release=resolve);}
+  for(const raw of body.messages)for(const frame of JSON.parse(raw).frames||[])received.push(frame.n);
+  if(received.length===72)delivered();
+  return Response.json({messages:[]});
+ }});t.after(()=>client.close());client.onopen=()=>client.send(JSON.stringify({type:'join',token:'test-only'}));
+ await pending;
+ for(let batch=0;batch<12;batch++)client.send(JSON.stringify({type:'input',frames:Array.from({length:6},(_,i)=>({n:batch*6+i+1,x:1,z:0,j:false}))}));
+ release();await done;assert.deepEqual(received,Array.from({length:72},(_,i)=>i+1));
+});
+
 test('a silent proxy socket releases its join once; welcomed and disposed native sockets stay on Render',async()=>{
  let fallbacks=0,closes=0;
  const socket={close(){closes++;}},guard=watchDirectJoin(socket,()=>fallbacks++,{timeoutMs:10});

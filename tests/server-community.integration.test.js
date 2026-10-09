@@ -29,28 +29,28 @@ test('real Render server shares community rooms between native WebSocket and HTT
  const idle=[];for(let i=0;i<8;i++){const empty=new WebSocket('ws://127.0.0.1:'+port,{origin});idle.push(empty);t.after(()=>empty.close());await once(empty,'open');}
  const signedNative=token('NativePlayer');
  const socket=new WebSocket('ws://127.0.0.1:'+port,['epikblox-v1','epikblox-ticket.'+signedNative],{origin});t.after(()=>socket.close());
- const nativeWelcome=new Promise((resolve,reject)=>{socket.on('open',()=>socket.send(JSON.stringify({type:'join',version:11,token:signedNative})));socket.on('message',raw=>{const data=JSON.parse(raw);if(data.type==='welcome')resolve(data);});socket.on('error',reject);});
+ const nativeWelcome=new Promise((resolve,reject)=>{socket.on('open',()=>socket.send(JSON.stringify({type:'join',version:12,token:signedNative})));socket.on('message',raw=>{const data=JSON.parse(raw);if(data.type==='welcome')resolve(data);});socket.on('error',reject);});
  const native=await nativeWelcome;for(const empty of idle)empty.close();assert.equal(native.gameId,'community:1:2');assert.equal(native.players[0].name,'NativePlayer');
  assert.deepEqual(native.players[0].equippedItems,outfits.NativePlayer);
  const nextProxyJoin=()=>new Promise(resolve=>{const receive=raw=>{const data=JSON.parse(raw);if(data.type==='join'&&data.player.name==='ProxyPlayer'){socket.off('message',receive);resolve(data.player);}};socket.on('message',receive);});
  const proxySeen=nextProxyJoin();
  const post=(data,id)=>fetch('http://127.0.0.1:'+port+'/api/game-transport',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(id?{Authorization:'Bearer '+id}:{})},body:JSON.stringify(data)}).then(r=>r.json());
- const joined=await post({join:{type:'join',version:11,token:token('ProxyPlayer')}});assert.ok(joined.id);let messages=joined.messages,sequence=0;
+ const joined=await post({join:{type:'join',version:12,token:token('ProxyPlayer')}});assert.ok(joined.id);let messages=joined.messages,sequence=0;
  for(let i=0;i<20&&!messages.some(raw=>JSON.parse(raw).type==='welcome');i++){const batch=await post({sequence:++sequence,messages:[]},joined.id);assert.equal(batch.closed,undefined);messages.push(...batch.messages);}
  const welcome=messages.map(raw=>JSON.parse(raw)).find(data=>data.type==='welcome');assert.ok(welcome,'HTTPS player receives welcome');assert.equal(welcome.gameId,'community:1:2');assert.deepEqual(new Set(welcome.players.map(p=>p.name)),new Set(['NativePlayer','ProxyPlayer']));
  assert.deepEqual(welcome.players.find(p=>p.name==='NativePlayer').equippedItems,outfits.NativePlayer);
  assert.deepEqual((await proxySeen).equippedItems,outfits.ProxyPlayer);
  const start=welcome.players.find(p=>p.name==='ProxyPlayer').p;
- for(let i=1;i<=6;i++)await post({sequence:++sequence,messages:[JSON.stringify({type:'input',frames:[{n:i,x:1,z:0,j:false}]})]},joined.id);
+ await post({sequence:++sequence,messages:Array.from({length:8},(_,batch)=>JSON.stringify({type:'input',frames:Array.from({length:6},(_,i)=>({n:batch*6+i+1,x:1,z:0,j:false}))}))},joined.id);
  const image=await fetch('http://127.0.0.1:'+port+'/avatar-image?user=Example');assert.equal(image.status,200);const svg=await image.text();assert.match(svg,/<svg/);assert.doesNotMatch(svg,/Some accessories/);
- const later=await post({sequence:++sequence,messages:[]},joined.id);const states=later.messages.map(raw=>JSON.parse(raw)).filter(data=>data.type==='world');assert.ok(states.length);const moved=states.at(-1).players.find(p=>p.name==='ProxyPlayer');assert.ok(moved.p[0]>start[0], 'HTTPS input moves the player in the real shared physics simulation');
+ const later=await post({sequence:++sequence,messages:[]},joined.id);const states=later.messages.map(raw=>JSON.parse(raw)).filter(data=>data.type==='world');assert.ok(states.length);const moved=states.at(-1).players.find(p=>p.name==='ProxyPlayer');assert.equal(moved.revision,welcome.players.find(p=>p.name==='ProxyPlayer').revision,'48 buffered proxy frames must not reset the player');assert.ok(moved.p[0]>start[0], 'HTTPS input moves the player in the real shared physics simulation');
  await post({close:true},joined.id);
  const changedSeen=nextProxyJoin(),changedOutfit=['cheez-hat',customHat];
- const rejoined=await post({join:{type:'join',version:11,token:token('ProxyPlayer',changedOutfit)}});
+ const rejoined=await post({join:{type:'join',version:12,token:token('ProxyPlayer',changedOutfit)}});
  assert.ok(rejoined.id);assert.deepEqual((await changedSeen).equippedItems,changedOutfit,'existing players receive the new outfit after a reconnect');
  await post({close:true},rejoined.id);
  const message=(socket,predicate)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>{socket.off('message',receive);reject(Error('Build update timeout: '+logs));},8000);const receive=raw=>{const data=JSON.parse(raw);if(predicate(data)){clearTimeout(timer);socket.off('message',receive);resolve(data);}};socket.on('message',receive);});
- const buildSocket=async(id,playerId)=>{const ws=new WebSocket('ws://127.0.0.1:'+port,{origin});t.after(()=>ws.close());const welcome=message(ws,data=>data.type==='welcome');ws.on('open',()=>ws.send(JSON.stringify({type:'join',version:11,token:token(id,[],'build:'+buildId,playerId)})));return {ws,welcome:await welcome};};
+ const buildSocket=async(id,playerId)=>{const ws=new WebSocket('ws://127.0.0.1:'+port,{origin});t.after(()=>ws.close());const welcome=message(ws,data=>data.type==='welcome');ws.on('open',()=>ws.send(JSON.stringify({type:'join',version:12,token:token(id,[],'build:'+buildId,playerId)})));return {ws,welcome:await welcome};};
  const a=await buildSocket('BuildOwner',4),b=await buildSocket('BuildEditor',50);assert.equal(a.welcome.build.world.version,1);assert.equal(b.welcome.players.length,2);
  const held=message(a.ws,data=>data.type==='world'&&data.players.some(p=>p.id==='BuildEditor'&&p.editorTool==='build'));b.ws.send(JSON.stringify({type:'editor-tool',tool:'build'}));await held;
  const nextA=message(a.ws,data=>data.type==='build'),nextB=message(b.ws,data=>data.type==='build');

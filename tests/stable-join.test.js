@@ -42,7 +42,7 @@ test('a delayed HTTPS poll stays joined after hundreds of world updates and keep
  assert.ok(socket.bufferedAmount<65536);assert.deepEqual(await post({sequence:1,messages:[]},opened.id),result);
 });
 
-test('slow client polling retains recent input and reliable tools, and retries transient HTTP errors with the same sequence',async()=>{
+test('slow client polling retains all input and reliable tools, and retries transient HTTP errors with the same sequence',async()=>{
  let begin,finish,seen=[],polls=0;const waiting=new Promise(resolve=>begin=resolve);
  const connection=createGameConnection('wss://unused',{httpOnly:true,WebSocketClass:class{},fetcher:async(_,options)=>{
   const data=JSON.parse(options.body);if(data.join)return Response.json({id:'session',messages:[JSON.stringify({type:'welcome'})]});if(data.close)return Response.json({});
@@ -50,11 +50,11 @@ test('slow client polling retains recent input and reliable tools, and retries t
   return Response.json({messages:[]});
  }});
  connection.onopen=()=>connection.send(JSON.stringify({type:'join'}));await waiting;
- for(let i=0;i<1000;i++)connection.send(JSON.stringify({type:'input',frames:[{n:i}]}));connection.send(JSON.stringify({type:'tool',op:'equip'}));
- assert.equal(connection.readyState,1);assert.ok(connection.bufferedAmount<1000);finish(Response.json({error:'Temporary gateway failure'},{status:503}));
+ for(let i=0;i<40;i++)connection.send(JSON.stringify({type:'input',frames:[{n:i}]}));connection.send(JSON.stringify({type:'tool',op:'equip'}));
+ assert.equal(connection.readyState,1);assert.ok(connection.bufferedAmount<5000);finish(Response.json({error:'Temporary gateway failure'},{status:503}));
  await new Promise(resolve=>setTimeout(resolve,180));connection.close();
  assert.deepEqual(seen[1],seen[0]);const batch=seen.find(data=>data.messages.some(raw=>JSON.parse(raw).type==='tool'));
- assert.ok(batch);const inputs=batch.messages.map(JSON.parse).filter(m=>m.type==='input');assert.equal(inputs.length,6);assert.equal(inputs.at(-1).frames[0].n,999);
+ assert.ok(batch);const inputs=seen.flatMap(data=>data.messages.map(JSON.parse)).filter(m=>m.type==='input');assert.deepEqual(inputs.map(m=>m.frames[0].n),Array.from({length:40},(_,i)=>i));
 });
 
 test('verified kaynem12 account has owner admin abilities, while a mismatched name or number does not',async()=>{
