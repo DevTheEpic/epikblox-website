@@ -8,7 +8,7 @@ import {shadowSettings,RENDER_DISTANCES} from './render-distance.js?v=1';
 import {installGameCursor} from './game-cursor.js';
 import {createMapLoadingView} from './map-loading-view.js';
 import {GAMES,gameById} from './game-definitions.js?v=4';
-import {warmRenderer} from './render-warmup.js?v=1';
+import {warmRenderer} from './render-warmup.js?v=2';
 import {installCharacterShadows} from './character-shadows.js';
 import {createOutfitSync} from './outfit-sync.js';
 import {attachTapControls} from './tap-controls.js?v=1';
@@ -29,7 +29,7 @@ import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=17';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=18';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=22';
 import {bindGameLifecycle} from './game-lifecycle.js';
@@ -825,22 +825,7 @@ export async function startGame(options={}) {
               return;
             }
 
-            clearTimeout(deadline);
-            directJoin?.welcome();
-            welcomed=true;
             selfId=data.id;
-            joined=true;
-            samplingAllowed=data.sampling===true&&data.profileVersion===2;
-            if(samplingAllowed&&!editor)prepareSampling();
-            if(data.admin===true&&!adminPanel&&!editor) {
-              adminPanel=createAdminPanel({send:message=>{
-                if(joined&&!accountPaused&&socket?.readyState===CONNECTION_OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
-              }});
-            } else if(data.admin!==true&&adminPanel) {
-              adminPanel.destroy();
-              adminPanel=null;
-            }
-            joinRetry.welcome();
             sequence=0;
             pending=[];
             history.clear();
@@ -852,11 +837,25 @@ export async function startGame(options={}) {
             const own=data.players.find(p=>p.id===selfId);
             if(!own){stopped=true;loading?.fail('The server did not send your character. Please retry.');connection.close(4002,'Missing character');return;}
             reconcile(own,true);
+            resetInput();
+            // Activate the local player before optional remote/admin UI work.
+            joined=true;welcomed=true;
+            clearTimeout(deadline);directJoin?.welcome();joinRetry.welcome();
+            controls.enabled=options.cameraEnabled?.()!==false;
+            if(!accountPaused)loading?.ready();
+            samplingAllowed=data.sampling===true&&data.profileVersion===2;
+            if(samplingAllowed&&!editor)prepareSampling();
+            if(data.admin===true&&!adminPanel&&!editor) {
+              adminPanel=createAdminPanel({send:message=>{
+                if(joined&&!accountPaused&&socket?.readyState===CONNECTION_OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
+              }});
+            } else if(data.admin!==true&&adminPanel) {
+              adminPanel.destroy();
+              adminPanel=null;
+            }
 
             for(const p of data.players)receivePlayer(p,now);
-            resetInput();
             options.onConnection?.(true);
-            requestAnimationFrame(()=>requestAnimationFrame(()=>{if(joined)loading?.ready();}));
           } else if(data.type==='build'&&editor) {
             options.onBuildState?.(data);
           } else if(data.type==='sample') {
@@ -903,6 +902,7 @@ export async function startGame(options={}) {
           }
         } catch(error) {
           console.error(error);
+          if(!welcomed)connection.close(4005,'Could not initialize your character. Retrying...');
         }
       };
 
@@ -1016,7 +1016,9 @@ export async function startGame(options={}) {
     }
 
     if(stopped)return;
-    if(multiplayer&&(!joined||loading?.state==='loading')){remaining=0;if(editor){renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;}else renderLoading();return;}
+    if(multiplayer&&!joined){remaining=0;if(editor){renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;}else renderLoading();return;}
+    // The loading overlay reports progress; it must not freeze a joined player.
+    if(!accountPaused&&loading?.state==='loading')loading.ready();
     controls.enabled=options.cameraEnabled?.()!==false;
     quality.sample(dt);
     remaining+=dt;
@@ -1279,7 +1281,7 @@ export async function startGame(options={}) {
   previous=performance.now();remaining=0;
   renderer.setAnimationLoop(frame);
   loading?.world();
-  if(multiplayer)connect();
+  if(multiplayer)connect();else loading?.ready();
   function resetPlayer(){physics.place(mine,mapData.spawns[0]);oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();}
   return {scene,skyScene,renderer,canvas,camera,controls,local,physics,listener,gameCursor,hud,get terrainRoot(){return terrainView?.root;},get terrainSurfaces(){return terrainView?.surfaces||[];},get terrainReady(){return terrainReady;},get joined(){return joined;},get mine(){return mine;},resetPlayer:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),editorEquip(tool){if(editor&&joined&&socket?.readyState===CONNECTION_OPEN)socket.send(JSON.stringify({type:'editor-tool',tool}));},
     replaceMap(next){

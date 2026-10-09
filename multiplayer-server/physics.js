@@ -4,7 +4,7 @@ import {terrainCollider,terrainHeightAt,waterDepthAt} from './terrain-shape.js';
 import {expandTerrainMap} from './procedural-terrain.js';
 
 export const STEP=1/60;
-export const VERSION=10;
+export const VERSION=11;
 export const MAX_STEP_HEIGHT=3.515206;
 export const WALK_SPEED=16;
 export const FLY_SPEED=48;
@@ -343,7 +343,7 @@ export class Physics {
       const top=p.y+MAX_STEP_HEIGHT-hit.timeOfImpact;
       const rise=top+SKIN-p.y;
       if(rise<.04||rise>MAX_STEP_HEIGHT+.003)continue;
-      candidates.push({y:top+SKIN,x:dx,z:dz});
+      candidates.push({y:top+SKIN,x:dx,z:dz,part:hit.collider.userData.part,until:this.time+rise/STEP_SPEED+.12});
     }
     candidates.sort((a,b)=>a.y-b.y);
     for(const target of candidates) {
@@ -362,7 +362,8 @@ export class Physics {
   move(a,desired,steps=false,groundNormal=null) {
     const p=a.body.translation();
     const speed=Math.hypot(desired.x,desired.z);
-    if(a.stepTarget&&(!steps||speed<.001||
+    if(a.stepTarget&&(!steps||speed<.001||this.time>a.stepTarget.until||
+      !this.parts.colliders.has(a.stepTarget.part)||this.parts.changed.get(a.stepTarget.part)?.gone||
       desired.x*a.stepTarget.x+desired.z*a.stepTarget.z<speed*.1))a.stepTarget=null;
     let m=this.sweep(a,desired,steps&&!a.stepTarget);
     if(steps&&!a.stepTarget&&m.obstacles.length) {
@@ -395,13 +396,15 @@ export class Physics {
         }
       }
     }
-    const stepping=!!a.stepTarget;
     if(a.stepTarget&&next.y>=a.stepTarget.y-.005) {
       this.translate(a,next);
       const support=this.sweep(a,{x:0,y:-.18,z:0});
       this.translate(a,p);
-      if(support.grounded&&support.y>-.175)a.stepTarget=null;
+      // Reaching a step height does not create a floor beyond the brick.
+      m.grounded=support.grounded&&support.y>-.175;
+      a.stepTarget=null;
     }
+    const stepping=!!a.stepTarget;
     this.translate(a,next);
     return {x:next.x-p.x,y:next.y-p.y,z:next.z-p.z,
       grounded:m.grounded||stepping,stepping};
@@ -411,7 +414,8 @@ export class Physics {
     const target=a.stepTarget;
     a.stepTarget=null;
     const moved=this.move(a,delta);
-    a.stepTarget=target;
+    const p=a.body.translation();
+    a.stepTarget=target&&this.time<=target.until&&p.y<target.y-.005&&this.parts.colliders.has(target.part)&&!this.parts.changed.get(target.part)?.gone?target:null;
     return moved;
   }
 
