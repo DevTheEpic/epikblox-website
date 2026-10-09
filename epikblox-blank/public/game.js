@@ -9,6 +9,7 @@ import {installGameCursor} from './game-cursor.js';
 import {createMapLoadingView} from './map-loading-view.js';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=2';
+import {createGameRenderLoop,enterPlayerCamera} from './game-render-loop.js';
 import {installCharacterShadows} from './character-shadows.js';
 import {createOutfitSync} from './outfit-sync.js';
 import {attachTapControls} from './tap-controls.js?v=1';
@@ -94,6 +95,7 @@ export async function startGame(options={}) {
   (options.host||document.body).prepend(renderer.domElement);
 
   const canvas=renderer.domElement;
+  const renderLoop=createGameRenderLoop(renderer,{onError:error=>console.error('Game frame:',error),onFatal:()=>loading?.fail('The game could not finish drawing. Please retry to reload the graphics.')});
   canvas.style.filter = 'brightness(1.25)';
   const camera=new T.PerspectiveCamera(65,1,0.03,1000);
   const controls=new OrbitControls(camera,canvas);
@@ -259,7 +261,7 @@ export async function startGame(options={}) {
     updateWorldColors(scene);renderer.autoClear=true;renderer.render(skyScene,loadingView.camera);
     renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,loadingView.camera);renderer.autoClear=true;
   };
-  if(loadingView){controls.enabled=false;loading?.world();renderLoading();renderer.setAnimationLoop(renderLoading);}
+  if(loadingView){controls.enabled=false;loading?.world();renderLoop.start(renderLoading);}
   const mapView=await addMap(scene,editor?{...mapData,parts:[]}:mapData,count=>{loading?.count(count);loadingView?.reveal(count);},Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   loadingView?.finish();
   let terrainView=await addClassicTerrain(scene,mapData.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}),terrainReady=Promise.resolve(),terrainGeneration=0;
@@ -842,6 +844,9 @@ export async function startGame(options={}) {
             joined=true;welcomed=true;
             clearTimeout(deadline);directJoin?.welcome();joinRetry.welcome();
             controls.enabled=options.cameraEnabled?.()!==false;
+            enterPlayerCamera(camera,controls,player,local.headPoint);
+            previous=performance.now();remaining=0;
+            renderLoop.start(frame);
             if(!accountPaused)loading?.ready();
             samplingAllowed=data.sampling===true&&data.profileVersion===2;
             if(samplingAllowed&&!editor)prepareSampling();
@@ -1240,13 +1245,12 @@ export async function startGame(options={}) {
     const restoreMap=mapView.hideContaining([camera.position,target]);
     const hiddenActors=[];
     for(const actor of remotes.values())if(actor.root.visible&&actor.root.position.distanceToSquared(camera.position)<144&&Object.values(actor.parts).some(part=>new T.Box3().setFromObject(part).containsPoint(camera.position))){hiddenActors.push(actor.root);actor.root.visible=false;}
-    renderer.render(scene,camera);
-    firstPersonTools.render(renderer);
-    restoreMap();for(const root of hiddenActors)root.visible=true;
-    renderer.autoClear=true;
-
-    camera.position.copy(orbitPosition);
-    camera.updateMatrixWorld();
+    try{renderer.render(scene,camera);firstPersonTools.render(renderer);}
+    finally{
+      restoreMap();for(const root of hiddenActors)root.visible=true;
+      renderer.autoClear=true;
+      camera.position.copy(orbitPosition);camera.updateMatrixWorld();
+    }
   }
 
   audioReady.then(results=>{
@@ -1276,10 +1280,10 @@ export async function startGame(options={}) {
     .catch(console.error);
 
   loading?.stage('Preparing the game...');
-  renderer.setAnimationLoop(null);
+  renderLoop.stop();
   await warmRenderer(renderer,scene,skyScene,camera,mapView,combatView,updateWorldColors);
   previous=performance.now();remaining=0;
-  renderer.setAnimationLoop(frame);
+  renderLoop.start(frame);
   loading?.world();
   if(multiplayer)connect();else loading?.ready();
   function resetPlayer(){physics.place(mine,mapData.spawns[0]);oldPosition.copy(body.translation());oldRotation.copy(body.rotation());visualOffset.set(0,0,0);resetInput();}
@@ -1291,6 +1295,6 @@ export async function startGame(options={}) {
       if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());
-    },dispose(){removePageLifecycle();disconnect();renderer.setAnimationLoop(null);terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+    },dispose(){removePageLifecycle();disconnect();renderLoop.stop();terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

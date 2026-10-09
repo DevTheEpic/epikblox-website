@@ -48,9 +48,9 @@ export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDir
  Object.assign(water.material.uniforms,waterUniforms(water.material.uniforms.time));
  const uniforms=water.material.uniforms,capture=water.onBeforeRender;
  const drawingSize=new T.Vector2(),lastPosition=new T.Vector3(Infinity,Infinity,Infinity),lastRotation=new T.Quaternion();
- let last=-Infinity,disposed=false;
+ let last=-Infinity,disposed=false,reflectionFailed=false;
  water.onBeforeRender=function(renderer,scene,camera){
-  if(disposed)return;
+  if(disposed||reflectionFailed)return;
   if(camera.position.y<water.position.y||camera.position.y-terrain.waterLevel>400){uniforms.reflected.value=0;return;}
   const moved=camera.position.distanceToSquared(lastPosition)>.25||camera.quaternion.angleTo(lastRotation)>.025;
   if(!moved&&uniforms.time.value-last<1/15)return;
@@ -61,7 +61,14 @@ export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDir
   last=uniforms.time.value;const background=scene.background;scene.background=getSky();
   const reflectionRenderer=Object.create(renderer);
   if(skyScene){reflectionRenderer.render=(world,virtualCamera)=>{const clear=renderer.autoClear;try{renderer.autoClear=true;renderer.render(skyScene,virtualCamera);renderer.autoClear=false;renderer.render(world,virtualCamera);}finally{renderer.autoClear=clear;}};scene.background=null;}
-  try{capture.call(this,reflectionRenderer,scene,camera);uniforms.reflected.value=1;}finally{scene.background=background;}
+  const previousTarget=renderer.getRenderTarget(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate,visible=this.visible;
+  try{capture.call(this,reflectionRenderer,scene,camera);uniforms.reflected.value=1;}
+  catch(error){reflectionFailed=true;uniforms.reflected.value=0;console.warn('Water reflection unavailable:',error.message);}
+  finally{
+    scene.background=background;this.visible=visible;
+    renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
+    renderer.setRenderTarget(previousTarget);
+  }
  };
  return {mesh:water,update(dt){uniforms.time.value+=dt;uniforms.lightDirection.value.copy(sunDirection);},dispose(){disposed=true;water.removeFromParent();water.dispose();geometry.dispose();}};
 }
