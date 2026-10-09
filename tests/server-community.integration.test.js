@@ -32,6 +32,9 @@ test('real Render server shares community rooms between native WebSocket and HTT
  const nativeWelcome=new Promise((resolve,reject)=>{socket.on('open',()=>socket.send(JSON.stringify({type:'join',version:12,token:signedNative})));socket.on('message',raw=>{const data=JSON.parse(raw);if(data.type==='welcome')resolve(data);});socket.on('error',reject);});
  const native=await nativeWelcome;for(const empty of idle)empty.close();assert.equal(native.gameId,'community:1:2');assert.equal(native.players[0].name,'NativePlayer');
  assert.deepEqual(native.players[0].equippedItems,outfits.NativePlayer);
+ const caughtUp=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Buffered movement did not catch up')),5000);const receive=raw=>{const data=JSON.parse(raw),self=data.players?.find(p=>p.id==='NativePlayer');if(data.type==='world'&&self?.ack>=80){clearTimeout(timer);socket.off('message',receive);resolve(self);}};socket.on('message',receive);});
+ for(let i=1;i<=80;i++)socket.send(JSON.stringify({type:'input',frames:[{n:i,x:0,z:0,j:i===8}]}));
+ const caught=await caughtUp;assert.equal(socket.readyState,WebSocket.OPEN,'an 80-message movement burst stays connected');assert.equal(caught.revision,native.players[0].revision);
  const nextProxyJoin=()=>new Promise(resolve=>{const receive=raw=>{const data=JSON.parse(raw);if(data.type==='join'&&data.player.name==='ProxyPlayer'){socket.off('message',receive);resolve(data.player);}};socket.on('message',receive);});
  const proxySeen=nextProxyJoin();
  const post=(data,id)=>fetch('http://127.0.0.1:'+port+'/api/game-transport',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(id?{Authorization:'Bearer '+id}:{})},body:JSON.stringify(data)}).then(r=>r.json());

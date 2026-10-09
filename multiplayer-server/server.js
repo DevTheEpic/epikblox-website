@@ -6,6 +6,7 @@ import {createTicketVerifier} from './join-tickets.js';
 import {createHTTPTransport} from './http-transport.js';
 import {createConnectionAdmission} from './connection-admission.js';
 import {createSocketSender} from './world-delivery.js';
+import {createTrafficLimit} from './traffic-limit.js';
 import {createPlayerActivity} from './player-activity.js';
 import {createModerationGate} from './moderation-gate.js';
 import {verifyModerationRequest} from './moderation-auth.js';
@@ -179,7 +180,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'movement-v30',
+          release:'movement-v31',
           profileStats:gameStats.diagnostics(),
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
@@ -217,7 +218,8 @@ server.on('upgrade',(request,socket,head)=>{
 });
 
 wss.on('connection',(socket,requirePortable)=>{
-  let player=null,room=null,physics=null,combat=null,broadcast=null,count=0,period=Date.now(),authenticating=false;
+  let player=null,room=null,physics=null,combat=null,broadcast=null,authenticating=false;
+  const traffic=createTrafficLimit();
   socket.alive=true;
 
   let timeout=setTimeout(()=>{
@@ -234,12 +236,7 @@ wss.on('connection',(socket,requirePortable)=>{
     try {
       const now=Date.now();
 
-      if(now-period>=1000) {
-        period=now;
-        count=0;
-      }
-
-      if(++count>60||binary) {
+      if(binary||!traffic.allow(Buffer.byteLength(raw),now)) {
         socket.close(1008,'Invalid traffic');
         return;
       }
