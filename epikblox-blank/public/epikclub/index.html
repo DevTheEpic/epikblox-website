@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>EpikClub – EpikBlox</title><link rel="icon" href="/Epic.ico">
-  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/epikclub.css">
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/epikclub.css?v=club-avatars-1">
+  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 </head>
 <body>
   <div id="shared-header"></div>
@@ -12,9 +13,9 @@
     <div id="BuildersClubContainer" aria-label="EpikClub membership preview — unavailable">
       <div id="JoinBuildersClubNow"><img id="ctl00_cphRoblox_HeaderImage" src="/assets/epikclub/JoinBuildersClubNow.png" width="898" height="43" alt="Join Builders Club Now!"></div>
       <div id="MembershipOptions" aria-disabled="true">
-        <div id="OneMonth"><div class="BuildersClubButton"><img src="/assets/epikclub/BuyBCMonthly.png" alt="Monthly membership — unavailable"></div><div class="Label">Get Monthly</div></div>
-        <div id="SixMonths"><div class="BuildersClubButton"><img src="/assets/epikclub/BuyBC6Months.png" alt="Six-month membership — unavailable"></div><div class="Label">Get 6 Months</div></div>
-        <div id="TwelveMonths"><div class="BuildersClubButton"><img src="/assets/epikclub/BuyBC12Months.png" alt="Twelve-month membership — unavailable"></div><div class="Label">Get 12 Months</div></div>
+        <div id="OneMonth"><div class="BuildersClubButton membership-card monthly" role="img" aria-label="Monthly membership, $5.95 USD — unavailable"><span class="membership-term" aria-hidden="true">Monthly</span><span class="membership-price" aria-hidden="true"><span class="membership-dollars">$5</span><span class="membership-fraction"><span>95</span><span class="membership-currency">USD</span></span></span><img class="membership-avatar" data-club-avatar width="140" height="200" alt="" aria-hidden="true"></div><div class="Label">Get Monthly</div></div>
+        <div id="SixMonths"><div class="BuildersClubButton membership-card six-months" role="img" aria-label="Six-month membership, $29.95 USD — unavailable"><span class="membership-term" aria-hidden="true">6 Months</span><span class="membership-price" aria-hidden="true"><span class="membership-dollars">$29</span><span class="membership-fraction"><span>95</span><span class="membership-currency">USD</span></span></span><img class="membership-avatar" data-club-avatar width="140" height="200" alt="" aria-hidden="true"></div><div class="Label">Get 6 Months</div></div>
+        <div id="TwelveMonths"><div class="BuildersClubButton membership-card twelve-months" role="img" aria-label="Twelve-month membership, $57.95 USD — unavailable"><span class="membership-term" aria-hidden="true">12 Months</span><span class="membership-price" aria-hidden="true"><span class="membership-dollars">$57</span><span class="membership-fraction"><span>95</span><span class="membership-currency">USD</span></span></span><img class="membership-avatar" data-club-avatar width="140" height="200" alt="" aria-hidden="true"></div><div class="Label">Get 12 Months</div></div>
       </div>
       <div id="WhyJoin">
         <h2>Why Join Epik Club?</h2>
@@ -31,5 +32,6 @@
     </div>
   </main>
   <script src="/shared-header.js" defer></script><script type="module" src="/site.js"></script>
+  <script type="module" src="/pages/epikclub.js?v=1"></script>
 </body>
 </html>
