@@ -65,8 +65,8 @@ test('terrain receives the shared atlas after Reflector cloning and its frame cl
 });
 
 
-test('animated water still shades the studs and keeps face and clothing uniforms on a dressed body',async t=>{
- t.mock.method(T.ImageLoader.prototype,'loadAsync',async()=>({width:64,height:512}));
+test('animated water retains its normal map and clothing without adding stud relief',async t=>{
+ t.mock.method(T.ImageLoader.prototype,'loadAsync',async()=>({width:201,height:2048}));
  t.mock.method(T.TextureLoader.prototype,'loadAsync',async()=>new T.Texture({width:256,height:256}));
  const previous=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}})})};
  try{
@@ -75,8 +75,8 @@ test('animated water still shades the studs and keeps face and clothing uniforms
   const material=withAvatarDetails(part,animateWaterMaterial(new T.MeshPhongMaterial({normalMap:await loadWaterNormals()})));
   const shader={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};material.onBeforeCompile(shader,{});
   assert(shader.uniforms.epikTop);assert(shader.uniforms.epikFace);assert(material.normalMap);assert.equal(material.opacity,1);
-  assert(shader.fragmentShader.includes('normal=epikSurfaceRelief'));
-  assert(shader.fragmentShader.indexOf('#include <normal_fragment_maps>')<shader.fragmentShader.indexOf('normal=epikSurfaceRelief'));assert(!shader.fragmentShader.includes('vec3 epikWaterNormal'));
+  assert.doesNotMatch(shader.fragmentShader,/epikSurfaceRelief|epikStudShadow/);
+  assert(shader.fragmentShader.includes('specularStrength=0.0'));assert(!shader.fragmentShader.includes('vec3 epikWaterNormal'));
   material.dispose();part.geometry.dispose();part.material.dispose();
  }finally{globalThis.document=previous;}
 });

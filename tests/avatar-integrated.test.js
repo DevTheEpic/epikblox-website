@@ -7,7 +7,7 @@ import {createAvatarSurfaces,withAvatarDetails} from '../epikblox-blank/public/a
 import {createWorldColors} from '../epikblox-blank/public/world-colors.js';
 
 test('real six-part avatar retains skinning and draws artwork without added meshes',async t=>{
- t.mock.method(T.ImageLoader.prototype,'loadAsync',async()=>({width:64,height:512}));
+ t.mock.method(T.ImageLoader.prototype,'loadAsync',async()=>({width:201,height:2048}));
  t.mock.method(T.TextureLoader.prototype,'loadAsync',async url=>new T.Texture({width:url.includes('Logo')?2172:256,height:url.includes('Logo')?724:256}));
  const previous=globalThis.document;
  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}})})};
@@ -36,6 +36,7 @@ test('real six-part avatar retains skinning and draws artwork without added mesh
   const shader={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};
   parts.head.material.onBeforeCompile(shader,{});
   assert.equal(shader.uniforms.epikBodyKind.value,1);assert(shader.uniforms.epikFace.value.isTexture);
+  assert.doesNotMatch(shader.fragmentShader,/epikSurfaceRelief|epikStudShadow/);assert.match(shader.fragmentShader,/specularStrength=0.0/);
   assert(shader.uniforms.epikWorldSaturation);assert.match(shader.vertexShader,/vEpikBodyPosition = epikBodyPosition/);
   assert.match(shader.fragmentShader,/mix\(diffuseColor.rgb,ink.rgb,ink.a\)/);
   const replacement=new T.MeshPhongMaterial({color:0x999999});replacement.onBeforeCompile=s=>{s.uniforms.customMaterial={value:1};};replacement.customProgramCacheKey=()=> 'custom';

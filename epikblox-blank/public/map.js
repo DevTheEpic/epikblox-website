@@ -1,42 +1,16 @@
 import {containingModelParts,pointInsidePart} from './inside-models.js';
 import * as T from 'three';
-import {applySurfaceMaterial} from './surface-shader.js?v=5';
+import {applySurfaceMaterial} from './surface-shader.js?v=7';
+import {SURFACE_ATLAS_URL,createSurfaceTexture} from './surface-atlas.js?v=7';
 import {createMapVisibility} from './map-visibility.js?v=2';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createTeapotHazardGeometry} from './teapot-geometry.js';
 
 export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
-  const image=await new T.ImageLoader().loadAsync('/img/Surfaces.png?v=6');
-
-  if(image.height!==image.width*8) {
-    throw new Error('Surfaces.png must use the 1:8 strip layout.');
-  }
-
-  function tile(section,source=image) {
-    const canvas=document.createElement('canvas');
-    canvas.width=image.width;
-    canvas.height=image.height/4;
-
-    canvas.getContext('2d').drawImage(
-      source,
-      0,section*canvas.height,
-      canvas.width,canvas.height,
-      0,0,canvas.width,canvas.height
-    );
-
-    const texture=new T.CanvasTexture(canvas);
-    texture.wrapS=texture.wrapT=T.RepeatWrapping;
-    texture.colorSpace=T.NoColorSpace;
-    texture.magFilter=T.LinearFilter;
-    texture.minFilter=T.LinearMipmapLinearFilter;
-    texture.anisotropy=anisotropy;
-    return texture;
-  }
-
-  const studs=tile(0);
-  const inlets=tile(1);
-  const studRelief=studs,inletRelief=inlets;
+  const image=await new T.ImageLoader().loadAsync(SURFACE_ATLAS_URL);
+  const studs=createSurfaceTexture(image,0,{anisotropy});
+  const inlets=createSurfaceTexture(image,1,{anisotropy});
   const groups=new Map();
   const meshes=[];
   const instances=new Map(), moving=new Map();
@@ -66,11 +40,10 @@ export async function addMap(scene,map,onProgress=()=>{},anisotropy=4) {
         transparent:alpha<1,
         opacity:alpha,
         depthWrite:alpha===1,
-        map:kind===3?studs:kind===4?inlets:null,
-        bumpMap:kind===3?studs:kind===4?inlets:null,bumpScale:.12
+        map:kind===3?studs:kind===4?inlets:null
       });
 
-      if(kind===3||kind===4)applySurfaceMaterial(material,kind===3?studs:inlets,kind===3?studRelief:inletRelief,kind===3?'studs':'inlets');
+      if(kind===3||kind===4)applySurfaceMaterial(material,kind===3?studs:inlets,kind===3?'studs':'inlets');
 
       groups.set(key,{geometries:[],ids:[],material,cast});
     }

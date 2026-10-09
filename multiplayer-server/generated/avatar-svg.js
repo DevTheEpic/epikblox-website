@@ -1,5 +1,5 @@
 // src/avatar-svg.js
-import * as T4 from "three";
+import * as T5 from "three";
 import { GLTFLoader as GLTFLoader2 } from "three/addons/loaders/GLTFLoader.js";
 import { clone as clone2 } from "three/addons/utils/SkeletonUtils.js";
 
@@ -264,83 +264,13 @@ function clearTemplatePixels(pixels, reference) {
 }
 
 // epikblox-blank/public/avatar-surfaces.js
+import * as T4 from "three";
+
+// epikblox-blank/public/surface-atlas.js?v=7
 import * as T3 from "three";
 
-// epikblox-blank/public/surface-shader.js?v=5
-var STUD_PROFILE = Object.freeze({ halfWidth: 0.28, cornerRadius: 0.065, outline: 0.018, bevel: 0.012, shadowLength: 0.11 });
-var surfaceHeightGLSL = `
-const float epikStudHalfWidth=${STUD_PROFILE.halfWidth};
-const float epikStudCorner=${STUD_PROFILE.cornerRadius};
-const float epikStudOutline=${STUD_PROFILE.outline};
-const float epikStudBevel=${STUD_PROFILE.bevel};
-const float epikStudShadowLength=${STUD_PROFILE.shadowLength};
-float epikSurfaceFootprint(vec2 uv){
- // Measure the unwrapped coordinates: fract/edge derivatives alias at seams.
- vec2 span=abs(dFdx(uv))+abs(dFdy(uv));
- return max(span.x,span.y);
-}
-float epikSurfaceDetail(float footprint){
- return 1.0-smoothstep(.18,.65,footprint);
-}
-float epikSquareDistance(vec2 p,float size,float corner){
- vec2 q=abs(p)-vec2(size-corner);
- return length(max(q,0.0))+min(max(q.x,q.y),0.0)-corner;
-}
-float epikStudHeight(vec2 uv){
- float edge=epikSquareDistance(fract(uv)-.5,epikStudHalfWidth,epikStudCorner);
- return .5+.127*(1.0-smoothstep(-epikStudBevel,epikStudBevel,edge));
-}
-float epikInletHeight(vec2 uv){
- vec2 p=fract(uv)-.5;
- float outer=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner);
- float inner=epikSquareDistance(p,.20,.04);
- return .5+.035*(1.0-smoothstep(-.012,.012,outer))-.15*(1.0-smoothstep(-.02,.02,inner));
-}
-vec3 epikSurfaceInk(vec3 color,sampler2D tex,vec2 uv,vec2 cellUv,bool stud,float detail){
- float tone=texture2D(tex,uv).r;
- // Smooth neutral background, colored plastic, and restrained bright edges.
- tone=.5+(tone-.5)*smoothstep(.035,.085,abs(tone-.5));
- float ink=clamp(1.0+(tone-.5)*3.0,.35,1.10);
- if(stud){
-  vec2 p=abs(fract(cellUv)-.5);
-  float letterArea=1.0-smoothstep(.17,.21,max(p.x,p.y));
-  float letterEdge=1.0-smoothstep(.38,.47,tone);
-  ink*=1.0-.12*letterArea*letterEdge;
- }
- return color*mix(1.0,ink,detail);
-}
-vec3 epikSquareInk(vec3 color,sampler2D tex,vec2 atlasUv,vec2 uv,bool stud,float baseShadow){
- vec2 p=fract(uv)-.5;
- float edge=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner);
- float pixel=epikSurfaceFootprint(uv),detail=epikSurfaceDetail(pixel);
- float width=epikStudOutline;
- float aa=max(.002,.5*pixel);
- float outline=1.0-smoothstep(width-aa,width+aa,abs(edge));
- if(!stud){
-  float inner=epikSquareDistance(p,.20,.04);
-  outline=max(outline,1.0-smoothstep(width-aa,width+aa,abs(inner)));
- }
- return epikSurfaceInk(color,tex,atlasUv,uv,stud,detail)*(1.0-baseShadow)*mix(1.0,.65,outline*detail);
-}
-float epikStudShadow(vec2 uv,vec3 surfacePosition,vec3 lightDirection){
- vec2 dx=dFdx(uv),dy=dFdy(uv);vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition);
- float det=dx.x*dy.y-dx.y*dy.x;if(abs(det)<1e-10)return 0.0;
- vec3 tu=(sx*dy.y-sy*dx.y)/det,tv=(sy*dx.x-sx*dy.x)/det;
- vec3 n=normalize(cross(sx,sy))*(gl_FrontFacing?1.0:-1.0);
- vec2 l=vec2(dot(normalize(tu),lightDirection),dot(normalize(tv),lightDirection));
- float vertical=max(0.0,dot(n,lightDirection)),horizontal=length(l);
- if(horizontal<.001||vertical<.001)return 0.0;
- vec2 offset=-l/horizontal*min(epikStudShadowLength,.06*horizontal/max(.25,vertical));
- vec2 p=fract(uv)-.5;float t=clamp(dot(p,offset)/max(dot(offset,offset),1e-8),0.0,1.0);
- float shifted=epikSquareDistance(p-t*offset,epikStudHalfWidth,epikStudCorner);
- float pixel=epikSurfaceFootprint(uv);
- float edge=epikSquareDistance(p,epikStudHalfWidth,epikStudCorner),aa=max(.002,.5*pixel);
- return .18*(1.0-smoothstep(-aa,aa,shifted))*smoothstep(-aa,aa,edge)*min(1.0,vertical*2.0)*epikSurfaceDetail(pixel);
-}
-`;
-
 // epikblox-blank/public/avatar-surfaces.js
-var rect = (x, y, w, h) => new T3.Vector4(x, y, w, h);
+var rect = (x, y, w, h) => new T4.Vector4(x, y, w, h);
 var TORSO_RECTS = [rect(231, 74, 128, 128), rect(427, 74, 128, 128), rect(165, 74, 64, 128), rect(361, 74, 64, 128), rect(231, 8, 128, 64), rect(231, 204, 128, 64)];
 var RIGHT_RECTS = [rect(217, 355, 64, 128), rect(85, 355, 64, 128), rect(151, 355, 64, 128), rect(19, 355, 64, 128), rect(217, 289, 64, 64), rect(217, 485, 64, 64)];
 var LEFT_RECTS = [rect(308, 355, 64, 128), rect(440, 355, 64, 128), rect(506, 355, 64, 128), rect(374, 355, 64, 128), rect(308, 289, 64, 64), rect(308, 485, 64, 64)];
@@ -351,20 +281,20 @@ function prepareAvatarGeometry(part) {
   const positions = geometry.attributes.position, normals = geometry.attributes.normal;
   const points = new Float32Array(positions.count * 3);
   const directions = new Float32Array(positions.count * 3);
-  const bounds = new T3.Box3(), point = new T3.Vector3(), normal = new T3.Vector3();
-  const normalMatrix = new T3.Matrix3().getNormalMatrix(part.matrixWorld);
+  const bounds = new T4.Box3(), point = new T4.Vector3(), normal = new T4.Vector3();
+  const normalMatrix = new T4.Matrix3().getNormalMatrix(part.matrixWorld);
   for (let i = 0; i < positions.count; i++) {
     part.getVertexPosition(i, point).applyMatrix4(part.matrixWorld);
     bounds.expandByPoint(point);
     point.toArray(points, i * 3);
     normal.fromBufferAttribute(normals, i).applyNormalMatrix(normalMatrix).toArray(directions, i * 3);
   }
-  const size = bounds.getSize(new T3.Vector3()), center = bounds.getCenter(new T3.Vector3());
+  const size = bounds.getSize(new T4.Vector3()), center = bounds.getCenter(new T4.Vector3());
   for (let i = 0; i < positions.count; i++) {
     for (let axis = 0; axis < 3; axis++) points[i * 3 + axis] = (points[i * 3 + axis] - center.getComponent(axis)) / Math.max(size.getComponent(axis), 1e-4);
   }
-  geometry.setAttribute("epikBodyPosition", new T3.BufferAttribute(points, 3));
-  geometry.setAttribute("epikBodyNormal", new T3.BufferAttribute(directions, 3));
+  geometry.setAttribute("epikBodyPosition", new T4.BufferAttribute(points, 3));
+  geometry.setAttribute("epikBodyNormal", new T4.BufferAttribute(directions, 3));
   return { geometry, size };
 }
 
@@ -559,13 +489,13 @@ async function loadAvatarGLB(bytes) {
       uri = dataURI(new Uint8Array(buffer), image.mimeType);
     }
     if (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(uri || "")) throw Error("Accessory texture unavailable");
-    const sampler = parser.json.samplers?.[definition.sampler] || {}, wrapping = { 33071: T4.ClampToEdgeWrapping, 33648: T4.MirroredRepeatWrapping, 10497: T4.RepeatWrapping }, filters = { 9728: T4.NearestFilter, 9729: T4.LinearFilter, 9984: T4.NearestMipmapNearestFilter, 9985: T4.LinearMipmapNearestFilter, 9986: T4.NearestMipmapLinearFilter, 9987: T4.LinearMipmapLinearFilter };
-    const texture = new T4.Texture();
+    const sampler = parser.json.samplers?.[definition.sampler] || {}, wrapping = { 33071: T5.ClampToEdgeWrapping, 33648: T5.MirroredRepeatWrapping, 10497: T5.RepeatWrapping }, filters = { 9728: T5.NearestFilter, 9729: T5.LinearFilter, 9984: T5.NearestMipmapNearestFilter, 9985: T5.LinearMipmapNearestFilter, 9986: T5.NearestMipmapLinearFilter, 9987: T5.LinearMipmapLinearFilter };
+    const texture = new T5.Texture();
     texture.flipY = false;
-    texture.wrapS = wrapping[sampler.wrapS] ?? T4.RepeatWrapping;
-    texture.wrapT = wrapping[sampler.wrapT] ?? T4.RepeatWrapping;
-    texture.magFilter = filters[sampler.magFilter] ?? T4.LinearFilter;
-    texture.minFilter = filters[sampler.minFilter] ?? T4.LinearMipmapLinearFilter;
+    texture.wrapS = wrapping[sampler.wrapS] ?? T5.RepeatWrapping;
+    texture.wrapT = wrapping[sampler.wrapT] ?? T5.RepeatWrapping;
+    texture.magFilter = filters[sampler.magFilter] ?? T5.LinearFilter;
+    texture.minFilter = filters[sampler.minFilter] ?? T5.LinearMipmapLinearFilter;
     texture.userData.svgURI = uri;
     return texture;
   } }));
@@ -594,7 +524,7 @@ var bodyUV = (p, f) => [f === 1 ? 0.5 - p.x : f === 2 ? p.z + 0.5 : f === 3 ? 0.
 var n = (value) => Number(value.toFixed(6));
 var textureClip = (points, padding = 0.6) => triangleOutline(points, padding);
 async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
-  const model = clone2((await baseAvatar(env)).scene), parts = {}, scene = new T4.Scene(), textures = /* @__PURE__ */ new Map(), defs = [];
+  const model = clone2((await baseAvatar(env)).scene), parts = {}, scene = new T5.Scene(), textures = /* @__PURE__ */ new Map(), defs = [];
   const texture = (markup, clamp = false) => {
     const key = (clamp ? "clamp:" : "") + markup;
     if (!textures.has(key)) {
@@ -626,15 +556,15 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     if (!(name in defaults)) return;
     parts[name] = part;
     part.userData.body = name;
-    part.material = new T4.MeshBasicMaterial({ color: catalog ? "#a3a3a3" : /^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name]) ? profile.bodyColors[name] : defaults[name] });
+    part.material = new T5.MeshBasicMaterial({ color: catalog ? "#a3a3a3" : /^#[0-9a-f]{6}$/i.test(profile.bodyColors?.[name]) ? profile.bodyColors[name] : defaults[name] });
   });
   if (materialImage) for (const [name, part] of Object.entries(parts)) {
     const tint = part.material.color.getHexString(), rgb = [0, 2, 4].map((i) => parseInt(tint.slice(i, i + 2), 16) / 255);
     defs.push(`<filter id="classic-tint-${name}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>${["R", "G", "B"].map((c, i) => `<feFunc${c} type="linear" slope="${rgb[i]}"/>`).join("")}</feComponentTransfer></filter>`);
   }
-  const box = new T4.Box3().setFromObject(model), height = box.getSize(new T4.Vector3()).y;
+  const box = new T5.Box3().setFromObject(model), height = box.getSize(new T5.Vector3()).y;
   model.scale.multiplyScalar(6 / height);
-  model.position.sub(box.setFromObject(model).getCenter(new T4.Vector3()));
+  model.position.sub(box.setFromObject(model).getCenter(new T5.Vector3()));
   scene.add(model);
   scene.updateMatrixWorld(true);
   accessoryAnchors(model, parts);
@@ -685,23 +615,23 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     if (f === 0 && name === "head" && face) markup += `<image href="${face}" x=".275" y=".05" width=".45" height=".9" preserveAspectRatio="none"/>`;
     return texture(markup, true);
   }
-  const camera = new T4.OrthographicCamera(-2.52, 2.52, 3.6, -3.6, 0.1, 100);
+  const camera = new T5.OrthographicCamera(-2.52, 2.52, 3.6, -3.6, 0.1, 100);
   camera.position.set(-6, 3.2, 15);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld(true);
   if (catalog) {
-    const focus = new T4.Box3();
-    for (const name of catalog === "pants" ? ["torso", "leftleg", "rightleg"] : ["shirt", "tshirt"].includes(catalog) ? ["torso", "leftarm", "rightarm"] : ["head"]) focus.union(new T4.Box3().setFromObject(parts[name]));
+    const focus = new T5.Box3();
+    for (const name of catalog === "pants" ? ["torso", "leftleg", "rightleg"] : ["shirt", "tshirt"].includes(catalog) ? ["torso", "leftarm", "rightarm"] : ["head"]) focus.union(new T5.Box3().setFromObject(parts[name]));
     if (catalog === "accessory") model.traverse((part) => {
-      if (part.userData.accessoryId || part.userData.creationId) focus.union(new T4.Box3().setFromObject(part));
+      if (part.userData.accessoryId || part.userData.creationId) focus.union(new T5.Box3().setFromObject(part));
     });
-    const center = focus.getCenter(new T4.Vector3());
-    camera.position.copy(center).add(new T4.Vector3(-6, 2.4, 12));
+    const center = focus.getCenter(new T5.Vector3());
+    camera.position.copy(center).add(new T5.Vector3(-6, 2.4, 12));
     camera.lookAt(center);
     camera.updateMatrixWorld(true);
     let half = 0;
     for (const x of [focus.min.x, focus.max.x]) for (const y of [focus.min.y, focus.max.y]) for (const z of [focus.min.z, focus.max.z]) {
-      const p = new T4.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      const p = new T5.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse);
       half = Math.max(half, Math.abs(p.x), Math.abs(p.y));
     }
     camera.left = -half * 1.1;
@@ -718,7 +648,7 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     const geometry = mesh.geometry, index = geometry.index, count = index?.count || geometry.attributes.position.count, cache = /* @__PURE__ */ new Map();
     const vertex = (i) => {
       if (!cache.has(i)) {
-        const p = mesh.getVertexPosition(i, new T4.Vector3()).applyMatrix4(mesh.matrixWorld).project(camera);
+        const p = mesh.getVertexPosition(i, new T5.Vector3()).applyMatrix4(mesh.matrixWorld).project(camera);
         cache.set(i, { x: (p.x + 1) * width / 2, y: (1 - p.y) * heightPx / 2, z: p.z });
       }
       return cache.get(i);
@@ -727,18 +657,18 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
       const ids = [0, 1, 2].map((j) => index ? index.getX(k + j) : k + j), p = ids.map(vertex), material2 = Array.isArray(mesh.material) ? mesh.material[geometry.groups.find((g) => k >= g.start && k < g.start + g.count)?.materialIndex || 0] : mesh.material;
       if (!material2 || material2.opacity === 0 || p.some((v) => !Number.isFinite(v.x) || v.z < -1 || v.z > 1)) continue;
       const cross = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[1].y - p[0].y) * (p[2].x - p[0].x);
-      if (Math.abs(cross) < 1e-3 || material2.side !== T4.DoubleSide && cross >= 0) continue;
+      if (Math.abs(cross) < 1e-3 || material2.side !== T5.DoubleSide && cross >= 0) continue;
       let tex, uv;
       const normal = geometry.attributes.epikBodyNormal, body = geometry.attributes.epikBodyPosition;
       if (mesh.userData.body && normal && body) {
-        const f = surfaceFace(new T4.Vector3().fromBufferAttribute(normal, ids[0]));
+        const f = surfaceFace(new T5.Vector3().fromBufferAttribute(normal, ids[0]));
         tex = bodyTexture(mesh, f);
-        uv = ids.map((i) => bodyUV(new T4.Vector3().fromBufferAttribute(body, i), f));
+        uv = ids.map((i) => bodyUV(new T5.Vector3().fromBufferAttribute(body, i), f));
       } else if (material2.map?.userData.svgURI && geometry.attributes[material2.map.channel ? "uv" + material2.map.channel : "uv"]) {
         material2.map.updateMatrix();
-        tex = texture(`<image href="${material2.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"${material2.map.magFilter === T4.NearestFilter ? ' style="image-rendering:pixelated"' : ""}/>`);
+        tex = texture(`<image href="${material2.map.userData.svgURI}" width="1" height="1" preserveAspectRatio="none"${material2.map.magFilter === T5.NearestFilter ? ' style="image-rendering:pixelated"' : ""}/>`);
         uv = ids.map((i) => {
-          const v = new T4.Vector2().fromBufferAttribute(geometry.attributes[material2.map.channel ? "uv" + material2.map.channel : "uv"], i);
+          const v = new T5.Vector2().fromBufferAttribute(geometry.attributes[material2.map.channel ? "uv" + material2.map.channel : "uv"], i);
           material2.map.transformUv(v);
           return [v.x, v.y];
         });

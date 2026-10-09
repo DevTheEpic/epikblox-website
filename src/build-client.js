@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {applySurfaceMaterial} from '../epikblox-blank/public/surface-shader.js';
+import {SURFACE_ATLAS_URL,createSurfaceTexture} from '../epikblox-blank/public/surface-atlas.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {startGame} from '../epikblox-blank/public/game.js';
 import {cleanBuildWorld,buildWorldToMap,MAX_PARTS,snap} from './build-model.js';
@@ -24,10 +25,10 @@ export async function startBuild(game,user,api) {
   const play=name=>{if(!sounds[name]||listener.context.state!=='running')return;const source=listener.context.createBufferSource(),gain=listener.context.createGain();source.buffer=sounds[name];gain.gain.value=.3;source.connect(gain);gain.connect(listener.context.destination);source.start();source.onended=()=>{source.disconnect();gain.disconnect();};};
   const physicsMap=()=>buildWorldToMap(world);
   const textures=new T.TextureLoader();
-  const image=await new T.ImageLoader().loadAsync('/img/Surfaces.png?v=6');
-  const texture=(section,source=image)=>{const tile=document.createElement('canvas');tile.width=source.width;tile.height=source.height/4;tile.getContext('2d').drawImage(source,0,section*tile.height,tile.width,tile.height,0,0,tile.width,tile.height);const t=new T.CanvasTexture(tile);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
-  const studs=texture(0),inlets=texture(1),studRelief=studs,inletRelief=inlets,materials=new Map();
-  function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:35,specular:0x777777});const make=(map,relief,kind)=>applySurfaceMaterial(plain.clone(),map,relief,kind);materials.set(key,[plain,plain,part.surface==='studs'?make(studs,studRelief,'studs'):plain,part.surface==='studs'?make(inlets,inletRelief,'inlets'):plain,plain,plain]);}return materials.get(key);}
+  const image=await new T.ImageLoader().loadAsync(SURFACE_ATLAS_URL);
+  const options={anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())};
+  const studs=createSurfaceTexture(image,0,options),inlets=createSurfaceTexture(image,1,options),materials=new Map();
+  function brickMaterials(part){const key=part.color+part.surface;if(!materials.has(key)){const plain=new T.MeshPhongMaterial({color:part.color,shininess:35,specular:0x777777});const make=(map,kind)=>applySurfaceMaterial(plain.clone(),map,kind);materials.set(key,[plain,plain,part.surface==='studs'?make(studs,'studs'):plain,part.surface==='studs'?make(inlets,'inlets'):plain,plain,plain]);}return materials.get(key);}
   function syncPart(part) {
     let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh();mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=false;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
     const geometryKey=part.shape+':'+part.s.join(',');if(mesh.userData.geometryKey!==geometryKey){mesh.geometry.dispose();mesh.geometry=partGeometry(part);mesh.userData.geometryKey=geometryKey;}

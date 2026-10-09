@@ -1,6 +1,7 @@
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
-import {surfaceHeightGLSL} from './surface-shader.js?v=5';
+import {surfaceColorGLSL} from './surface-shader.js?v=7';
+import {SURFACE_ATLAS_URL,createSurfaceTexture} from './surface-atlas.js?v=7';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
 
@@ -16,29 +17,14 @@ const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('rig
 async function loadTextures() {
   const loader = new T.TextureLoader();
   const [image,face,logo,frown] = await Promise.all([
-    new T.ImageLoader().loadAsync('/img/Surfaces.png?v=6'),
+    new T.ImageLoader().loadAsync(SURFACE_ATLAS_URL),
     loader.loadAsync('/src/Face.webp'),
     loader.loadAsync('/src/Logo.png'),
     loader.loadAsync('/src/Frown.webp')
   ]);
-  if (image.height !== image.width * 8 || image.width % 2) {
-    throw new Error('Surfaces.png must use the 1:8 strip layout.');
-  }
   frown.colorSpace = face.colorSpace = logo.colorSpace = T.SRGBColorSpace;
   face.anisotropy = logo.anisotropy = 4;
-  const tiles = source=>[0,4].map(row => {
-    const side = image.width / 2, canvas = document.createElement('canvas');
-    canvas.width = canvas.height = side;
-    canvas.getContext('2d').drawImage(source,0,row*side,side,side,0,0,side,side);
-    const texture = new T.CanvasTexture(canvas);
-    texture.colorSpace = T.NoColorSpace;
-    texture.wrapS = texture.wrapT = T.RepeatWrapping;
-    texture.magFilter = T.LinearFilter;
-    texture.minFilter = T.LinearMipmapLinearFilter;
-    texture.anisotropy = 4;
-    return texture;
-  });
-  const ink=tiles(image);
+  const ink=[0,1].map(section=>createSurfaceTexture(image,section,{cell:true}));
   return {stud:ink[0],inlet:ink[1],face,logo,frown};
 }
 
@@ -95,7 +81,7 @@ varying vec3 vEpikBodyNormal;
 `+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vEpikBodyPosition = epikBodyPosition;
 vEpikBodyNormal = epikBodyNormal;`);
-    shader.fragmentShader = surfaceHeightGLSL+`uniform sampler2D epikStud;
+    shader.fragmentShader = surfaceColorGLSL+`uniform sampler2D epikStud;
 uniform sampler2D epikInlet;
 uniform sampler2D epikFace;
 uniform sampler2D epikLogo;
@@ -130,23 +116,11 @@ vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
   // Sample pixel centers inside each face, keeping the atlas gutters out.
   return texture2D(tex, vec2((r.x + 0.5 + uv.x * (r.z - 1.0)) / 585.0, 1.0 - (r.y + 0.5 + (1.0 - uv.y) * (r.w - 1.0)) / 559.0));
 }
-vec3 epikSurfaceRelief(vec2 uv, bool top, vec3 n, vec3 surfacePosition) {
-  vec2 dx=dFdx(uv), dy=dFdy(uv);
-  float height=top?epikStudHeight(uv):epikInletHeight(uv);
-  float hx=(top?epikStudHeight(uv+dx):epikInletHeight(uv+dx))-height;
-  float hy=(top?epikStudHeight(uv+dy):epikInletHeight(uv+dy))-height;
-  vec3 sx=dFdx(surfacePosition),sy=dFdy(surfacePosition),r1=cross(sy,n),r2=cross(n,sx);
-  float det=dot(sx,r1);
-  float detail=epikSurfaceDetail(epikSurfaceFootprint(uv));
-  return normalize(abs(det)*n-sign(det)*(top?.15:.12)*detail*(hx*r1+hy*r2));
-}
 `+shader.fragmentShader.replace(normalAnchor,`${normalAnchor}
 if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
  vec3 p=vEpikBodyPosition; vec3 n=normalize(vEpikBodyNormal); bool head=epikBodyKind==1.0;
  bool surface=!head||(n.y<0.0&&abs(p.x)<.275&&abs(p.z)<.275);
- vec2 uv=vec2(p.x+.5,p.z*-sign(n.y)+.5);
- if(head)uv=(uv-.5)/.55+.5;if(epikBodyKind==2.0)uv.x*=2.0;
- if(surface){normal=epikSurfaceRelief(uv,n.y>0.0,normal,-vViewPosition);specularStrength*=.18;}
+ if(surface)specularStrength=0.0;
 }
 `).replace('#include <color_fragment>',`#include <color_fragment>
 vec3 ep = vEpikBodyPosition;
@@ -158,11 +132,7 @@ if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
   if (isHead) suv = (suv - 0.5) / 0.55 + 0.5;
   if (epikBodyKind == 2.0) suv.x *= 2.0;
   if (drawSurface) {
-    float studShade=0.0;
-#if NUM_DIR_LIGHTS > 0
-    if(en.y>0.0)studShade=epikStudShadow(suv,-vViewPosition,directionalLights[0].direction);
-#endif
-    diffuseColor.rgb=en.y > 0.0 ? epikSquareInk(diffuseColor.rgb,epikStud,suv,suv,true,studShade) : epikSquareInk(diffuseColor.rgb,epikInlet,suv,suv,false,0.0);
+    diffuseColor.rgb=en.y > 0.0 ? epikSurfaceColor(diffuseColor.rgb,epikStud,suv) : epikSurfaceColor(diffuseColor.rgb,epikInlet,suv);
   }
 }
 if (epikBottomOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 4.0)) {
@@ -183,7 +153,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-11';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-12';
   material.needsUpdate = true;
   return material;
 }
