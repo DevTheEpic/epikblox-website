@@ -1,0 +1,24 @@
+{
+  "title": "Original Roblox health bar used by the 2014 HealthScript",
+  "credit": "Roblox",
+  "script": "https://github.com/Roblox/Core-Scripts/blob/8f419ea11064433ef9260b69d774202e563c1162/CoreScriptsRoot/CoreScripts/HealthScript.lua",
+  "scriptDate": "2014-11-20",
+  "notes": "Unmodified original Roblox PNGs from the December 10, 2014 Studio archive, named by the official November 20, 2014 HealthScript. Layout is 170 x 15, 7 px caps, centered 5 px from the viewport bottom. ImageColor3 tint is applied in sRGB. Green above 25%, red at or below 25%, yellow for an indeterminate ratio. Fill updates immediately and clips at the original cap thresholds. Build places the bar above its 21 px status footer.",
+  "assets": [
+    {
+      "file": "Health-BKG-Center.png",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2014/12.2014/December%2010%20%280.178.0.54547%29/version-35d6b13039a64ce1/content/textures/ui/Health-BKG-Center.png",
+      "sha256": "b8fd28c1c89e681eef6b051da09924d8e49a250588ad242d47a5a55f5fa25530"
+    },
+    {
+      "file": "Health-BKG-Left-Cap.png",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2014/12.2014/December%2010%20%280.178.0.54547%29/version-35d6b13039a64ce1/content/textures/ui/Health-BKG-Left-Cap.png",
+      "sha256": "e23ec367fa4d6eac6ee76e0c1fc55f8e7fdf1fa92fa90887ae3eaf16b22b8e86"
+    },
+    {
+      "file": "Health-BKG-Right-Cap.png",
+      "source": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2014/12.2014/December%2010%20%280.178.0.54547%29/version-35d6b13039a64ce1/content/textures/ui/Health-BKG-Right-Cap.png",
+      "sha256": "97da5faf70d3978f13c1858c9c68869140b6fdd2534e14e3f50ef91f0ff6ecad"
+    }
+  ]
+}

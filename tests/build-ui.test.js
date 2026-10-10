@@ -36,9 +36,15 @@ test('Build uses the real inventory touch selection, keyboard shortcuts and mini
  document.getElementById('inventory-toggle').click();assert.equal(document.getElementById('classic-inventory').dataset.open,'false');assert.equal(document.getElementById('classic-tools').querySelectorAll('button').length,6);
  hud.status({equipped:0,epikColaAllowed:true,health:100});assert.equal(document.getElementById('classic-tools').querySelectorAll('button').length,6);assert.equal(copy.getAttribute('aria-pressed'),'true');
  assert.equal(document.getElementById('classic-reset'),null);
- hud.status({health:50,maxHealth:100});assert.equal(document.getElementById('health-fill').style.width,'50%');
+ hud.status({health:50,maxHealth:100});assert.equal(document.getElementById('health-fill').style.width,'85px');
  assert.equal(document.getElementById('classic-health').getAttribute('aria-valuenow'),'50');
- hud.status({health:20,maxHealth:100});assert.equal(document.getElementById('health-fill').style.backgroundColor,'rgb(255, 51, 51)');
+ hud.status({health:25,maxHealth:100});assert.equal(document.getElementById('health-red').getAttribute('slope'),'1');assert.equal(document.getElementById('health-green').getAttribute('slope'),'0.2');
+ hud.status({health:26,maxHealth:100});assert.equal(document.getElementById('health-red').getAttribute('slope'),'0.2');assert.equal(document.getElementById('health-green').getAttribute('slope'),'1');
+ // At critical health the original left cap is clipped, not scaled or rounded again.
+ hud.status({health:3,maxHealth:100});assert.equal(document.getElementById('health-fill').style.width,'5px');assert.equal(document.getElementById('health-center').getAttribute('visibility'),'hidden');assert.equal(document.getElementById('health-right').getAttribute('visibility'),'hidden');
+ hud.status({health:6,maxHealth:100});assert.equal(document.getElementById('health-center').getAttribute('width'),'3');assert.equal(document.getElementById('health-right').getAttribute('visibility'),'hidden');
+ hud.status({health:10,maxHealth:100});assert.equal(document.getElementById('health-center').getAttribute('width'),'3');assert.equal(document.getElementById('health-right').getAttribute('visibility'),'visible');assert.equal(document.getElementById('health-right').getAttribute('x'),'10');
+ hud.status({health:0,maxHealth:0});assert.equal(document.getElementById('health-fill').style.width,'170px');assert.equal(document.getElementById('health-red').getAttribute('slope'),'1');assert.equal(document.getElementById('health-green').getAttribute('slope'),'1');
  const healthStyle=dom.window.getComputedStyle(document.getElementById('classic-health'));assert.equal(healthStyle.width,'170px');assert.equal(healthStyle.height,'15px');assert.equal(healthStyle.left,'50%');
 
  hud.status({dead:true,health:0});const count=equipped.length;
