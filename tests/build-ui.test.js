@@ -36,6 +36,11 @@ test('Build uses the real inventory touch selection, keyboard shortcuts and mini
  document.getElementById('inventory-toggle').click();assert.equal(document.getElementById('classic-inventory').dataset.open,'false');assert.equal(document.getElementById('classic-tools').querySelectorAll('button').length,6);
  hud.status({equipped:0,epikColaAllowed:true,health:100});assert.equal(document.getElementById('classic-tools').querySelectorAll('button').length,6);assert.equal(copy.getAttribute('aria-pressed'),'true');
  assert.equal(document.getElementById('classic-reset'),null);
+ hud.status({health:50,maxHealth:100});assert.equal(document.getElementById('health-fill').style.width,'50%');
+ assert.equal(document.getElementById('classic-health').getAttribute('aria-valuenow'),'50');
+ hud.status({health:20,maxHealth:100});assert.equal(document.getElementById('health-fill').style.backgroundColor,'rgb(255, 51, 51)');
+ const healthStyle=dom.window.getComputedStyle(document.getElementById('classic-health'));assert.equal(healthStyle.width,'170px');assert.equal(healthStyle.height,'15px');assert.equal(healthStyle.left,'50%');
+
  hud.status({dead:true,health:0});const count=equipped.length;
  dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'3',code:'Digit3'}));assert.equal(equipped.length,count);
  assert.equal(copy.disabled,true);hud.status({dead:false,health:100});assert.equal(copy.disabled,false);

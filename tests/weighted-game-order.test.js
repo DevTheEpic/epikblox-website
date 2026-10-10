@@ -2,19 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
-import {gameBrowseWeight,weightedGameOrder} from '../epikblox-blank/public/weighted-game-order.js';
+import {gameBrowseWeight,rankedGameOrder,gamePage} from '../epikblox-blank/public/weighted-game-order.js';
 import {renderProfileStats} from '../epikblox-blank/public/profile-stats.js';
 
-test('weighted browsing favors ratings and unique players while retaining every new game',()=>{
- const games=[{id:'new'},{id:'popular',score:10,total:100,plays:1000},{id:'poor',score:0,total:100,plays:0}];
- assert(gameBrowseWeight(games[1])>gameBrowseWeight(games[0]));assert(gameBrowseWeight(games[0])>gameBrowseWeight(games[2]));
- const first=new Map(games.map(g=>[g.id,0]));let seed=917;
- const random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
- for(let i=0;i<12000;i++){const sorted=weightedGameOrder(games,g=>g,random);assert.equal(new Set(sorted).size,3);first.set(sorted[0].id,first.get(sorted[0].id)+1);}
- assert(first.get('popular')>first.get('new')*2);assert(first.get('new')>first.get('poor'));
- assert.deepEqual(games.map(g=>g.id),['new','popular','poor']);
- assert(Number.isFinite(gameBrowseWeight({score:NaN,total:-1,plays:Infinity})));
- assert.equal(weightedGameOrder(games,g=>g,()=>0).length,3);
+test('game order is deterministic, online first, then votes and plays, with eight per page',()=>{
+ const games=[{id:'new'},{id:'popular',likes:90,dislikes:10,plays:1000},{id:'poor',likes:0,dislikes:100,plays:0},{id:'online',online:1},{id:'busy',online:5}];
+ const order=rankedGameOrder(games).map(g=>g.id);
+ assert.deepEqual(order,['busy','online','popular','new','poor']);
+ for(let i=0;i<20;i++)assert.deepEqual(rankedGameOrder([...games].reverse()).map(g=>g.id),order);
+ assert(gameBrowseWeight({score:10,total:100,plays:5})>gameBrowseWeight({score:0,total:100,plays:5}));
+ const items=Array.from({length:19},(_,i)=>i);assert.deepEqual(gamePage(items,2).items,[8,9,10,11,12,13,14,15]);
+ assert.deepEqual(gamePage(items,99).items,[16,17,18]);assert.equal(gamePage(items,0).page,1);assert.deepEqual(gamePage([],3).items,[]);
+ assert.equal(rankedGameOrder(games,g=>g,{alphabetical:true})[0].id,'busy');
 });
 test('both profile pages show the same totals and a compact score, and failures show unavailable',async()=>{
  for(const path of ['account','users']){

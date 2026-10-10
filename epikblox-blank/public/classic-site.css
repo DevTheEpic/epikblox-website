@@ -135,3 +135,5 @@
 .classic-page .classic-results-header .HeaderPager{color:#fff}
 .classic-page #ItemContainer h1,.classic-page #ItemContainer > h2{background:#7b2cbf;color:#fff}
 .classic-page #ItemContainer #Item,.classic-controls,.game-rating{background:#fff}
+
+#game-pages{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin:18px 0}#game-pages[hidden]{display:none}#game-pages a{padding:5px 10px;border:1px solid #777;background:#fff;color:#214eac;text-decoration:none}#game-pages a[aria-current=page]{background:#214eac;color:#fff;font-weight:bold}

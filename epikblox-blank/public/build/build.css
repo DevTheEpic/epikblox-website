@@ -16,3 +16,5 @@ body.building #mobile-controls{--bottom:90px!important;--left:60px!important;--r
 @media(max-width:500px),(max-height:500px){body.building #mobile-controls{--size:70px!important;--left:25px!important;--right:25px!important;--bottom:20px!important}}
 
 #terrain-panel{position:fixed;z-index:24;top:43px;left:12px;width:min(320px,calc(100vw - 24px));background:#ece9d8;border:1px solid #aca899;padding:10px;box-sizing:border-box}#terrain-panel header{display:flex;justify-content:space-between;align-items:center;margin:-10px -10px 8px;padding:5px 8px;background:#7727ae;color:#fff}#terrain-panel h2{margin:0;font:700 13px Tahoma,Arial}#terrain-panel p{font-size:12px;line-height:1.4}#generate-terrain{width:100%;padding:7px!important}
+
+body.building #classic-health{bottom:26px}body.building #classic-inventory{bottom:52px}

@@ -29,8 +29,8 @@ const game=await readFile(new URL('../epikblox-blank/public/game.js',import.meta
 const welcomeHandler=game.slice(game.indexOf('      connection.onmessage=event=>{'),game.indexOf('      connection.onclose=event=>{'));
 for(const adminFailure of [false,true])test('welcome activates the local player without waiting for animation frames'+(adminFailure?' despite an optional admin UI failure':''),()=>{
  const state={ready:false,placed:false},connection={close:()=>assert.fail('valid join must stay open')};
- const context={connection,socket:connection,stopped:false,welcomed:false,VERSION:12,gameId:'crossroads',editor:false,
-  joined:false,accountPaused:false,options:{},selfId:null,sequence:1,pending:[],history:new Map(),remotes:new Map(),
+ const context={connection,socket:connection,stopped:false,welcomed:false,VERSION:13,gameId:'crossroads',editor:false,
+  joined:false,accountPaused:false,options:{},selfId:null,sequence:1,lastAcknowledged:0,pending:[],history:new Map(),remotes:new Map(),
   worldState(){},reconcile(){state.placed=true;},resetInput(){},clearTimeout(){},deadline:1,directJoin:{welcome(){}},joinRetry:{welcome(){}},
   camera:{},player:{},local:{headPoint:{}},enterPlayerCamera(){state.camera=true;},previous:0,remaining:0,frame(){},renderLoop:{start(){state.loop=true;}},
   controls:{enabled:false},loading:{ready(){assert.equal(state.placed,true);state.ready=true;}},
@@ -38,6 +38,6 @@ for(const adminFailure of [false,true])test('welcome activates the local player 
   receivePlayer(){},removeRemote(){},performance:{now:()=>1},console:{error(){}},
   requestAnimationFrame:()=>assert.fail('join must not depend on another animation frame')};
  vm.runInNewContext(welcomeHandler,context);
- connection.onmessage({data:JSON.stringify({type:'welcome',version:12,gameId:'crossroads',id:'self',admin:adminFailure,world:{},players:[{id:'self'}]})});
+ connection.onmessage({data:JSON.stringify({type:'welcome',version:13,gameId:'crossroads',id:'self',admin:adminFailure,world:{},players:[{id:'self'}]})});
  assert.equal(state.ready,true);assert.equal(context.joined,true);assert.equal(context.welcomed,true);assert.equal(context.controls.enabled,true);assert.equal(state.camera,true);assert.equal(state.loop,true);
 });

@@ -1,6 +1,7 @@
 import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=5';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
 import {readJSONResponse} from './json-response.js';
+import {reliableJSON} from './reliable-json.js';
 import {attachMovementInput} from './movement-input.js?v=1';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=3';
@@ -18,19 +19,19 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-perso
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=10';
+import {createClassicHUD} from './classic-hud.js?v=11';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
 import {createEpikCola} from './epikcola.js?v=5';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
-import {createCombatView} from './combat-view.js?v=8';
+import {createCombatView} from './combat-view.js?v=9';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=19';
+import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=20';
 import {createMobileControls} from './mobile-controls.js?v=3';
 import {addMap} from './map.js?v=22';
 import {bindGameLifecycle} from './game-lifecycle.js';
@@ -45,9 +46,8 @@ import {createBustusOverride} from './bustus-override.js';
 import {createAdminPanel} from './admin-panel.js?v=3';
 import {attachArrowCamera} from './arrow-camera.js?v=1';
 
-const loading=window.epikLoading;
-
 export async function startGame(options={}) {
+  const loading=options.loading||window.epikLoading;
   const editor=options.editor===true;
   const multiplayer=!editor||options.multiplayer===true;
   const gameCursor=installGameCursor();
@@ -247,9 +247,7 @@ export async function startGame(options={}) {
     .catch(error=>console.warn(error.message));
 
   async function loadJSON(url) {
-    const response=await fetch(url,{signal:AbortSignal.timeout(30000)});
-    if(!response.ok)throw new Error('Could not load '+url);
-    return readJSONResponse(response,'The game file server');
+    return reliableJSON(url,{cache:'default'});
   }
 
   loading?.stage('Loading the game...');
@@ -623,6 +621,7 @@ export async function startGame(options={}) {
   }
 
   const history=new Map();
+  let lastAcknowledged=0;
   const visualOffset=new T.Vector3();
   const oldPosition=player.position.clone();
   const oldRotation=new T.Quaternion();
@@ -672,10 +671,13 @@ export async function startGame(options={}) {
     while(actor.samples.length>12)actor.samples.shift();
 
     physics.proxy(data.id,data.p,data.q);
+    const proxy=physics.players.get(data.id);
+    if(proxy&&data.v?.every(Number.isFinite))proxy.velocity={x:data.v[0],y:data.v[1],z:data.v[2]};
     updateStatus(actor,data);
   }
 
   function reconcile(data,force=false) {
+    lastAcknowledged=Math.max(lastAcknowledged,data.ack||0);
     local.outfit.update(data.equippedItems);
     updateStatus(local,data);
     adminPanel?.flying(data.fly===true);
@@ -702,6 +704,7 @@ export async function startGame(options={}) {
       visualOffset.set(0,0,0);
       history.clear();
       revision=data.revision;
+      lastAcknowledged=sequence;
       pending=[];
       return;
     }
@@ -841,7 +844,7 @@ export async function startGame(options={}) {
             }
 
             selfId=data.id;
-            sequence=0;
+            sequence=0;lastAcknowledged=0;
             pending=[];
             history.clear();
 
@@ -1078,6 +1081,9 @@ export async function startGame(options={}) {
     if(!editor&&!orbitDragging)cursor();
     while(remaining>=STEP) {
       remaining-=STEP;
+      // Keep prediction bounded through a slow proxy. Wait for acknowledgements
+      // instead of accumulating seconds of movement that would be discarded.
+      if(joined&&sequence-lastAcknowledged>=120){remaining=0;break;}
       oldPosition.copy(body.translation());
       oldRotation.copy(body.rotation());
 
@@ -1123,6 +1129,7 @@ export async function startGame(options={}) {
         while(pending.length) {
           socket.send(JSON.stringify({
             type:'input',
+            revision,
             frames:pending.splice(0,6)
           }));
         }

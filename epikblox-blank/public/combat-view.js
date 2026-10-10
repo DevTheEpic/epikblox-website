@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createAvatarBreakup} from './avatar-breakup.js';
+import {createAvatarBreakup} from './avatar-breakup.js?v=2';
 import {TOOL_GRIPS} from './weapon-grips.js?v=4';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -150,7 +150,7 @@ export async function createCombatView({scene,physics,listener,getActor,environm
       for(const [id,item] of projectiles){item.age+=dt;if(item.age>8){removeProjectile(id);continue;}if(item.kind!=='rocket')item.v.y-=(item.kind==='paintball'?106.2:196.2)*dt;item.p.addScaledVector(item.v,dt);item.mesh.position.copy(item.p);if(item.audio)item.audio.position.copy(item.p);if(item.v.lengthSq()>.001)item.mesh.quaternion.setFromUnitVectors(forward,item.v.clone().normalize());}
       for(let i=splats.length-1;i>=0;i--){const s=splats[i];s.age+=dt;if(s.age>24){s.mesh.removeFromParent();s.mesh.geometry.dispose();s.mesh.material.dispose();splats.splice(i,1);}}
       for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.age+=dt;f.mesh.scale.setScalar(Math.max(.1,f.radius*Math.min(1,f.age/.18)));f.mesh.material.opacity=.7*Math.max(0,1-f.age/.4);if(f.age>.4){f.mesh.removeFromParent();f.mesh.material.dispose();flashes.splice(i,1);}}
-      for(let i=corpses.length-1;i>=0;i--){const c=corpses[i];c.age+=dt;if(c.age>5){removeCorpse(c);corpses.splice(i,1);continue;}c.breakup.update();}
+      for(let i=corpses.length-1;i>=0;i--){const c=corpses[i];c.age+=dt;if(c.age>5){removeCorpse(c);corpses.splice(i,1);continue;}c.breakup.update(dt);}
     },
     reset(){for(const id of projectiles.keys())removeProjectile(id);for(const c of corpses)removeCorpse(c);corpses.length=0;for(const s of splats){s.mesh.removeFromParent();s.mesh.geometry.dispose();s.mesh.material.dispose();}splats.length=0;}
   };

@@ -49,7 +49,7 @@ test('HTTPS game fallback joins the same message handler; batches are authentica
  const batch={sequence:1,messages:[JSON.stringify({type:'input'})]};const first=await (await post(batch,open.id)).json(),again=await (await post(batch,open.id)).json();assert.deepEqual(first,again);assert.equal(messages,1);
  assert.equal((await post({sequence:9,messages:[]},open.id)).status,400);
  const socket=createGameConnection('wss://unused.test',{WebSocketClass:class{constructor(){throw Error('Blocked');}},fetcher:(_,options)=>fetch(url,{...options,headers:{...options.headers,Origin:origin}})});
- const welcome=new Promise((resolve,reject)=>{socket.onopen=()=>socket.send(JSON.stringify({type:'join',token:'valid-test-ticket',version:12}));socket.onmessage=e=>resolve(JSON.parse(e.data));socket.onerror=reject;});
+ const welcome=new Promise((resolve,reject)=>{socket.onopen=()=>socket.send(JSON.stringify({type:'join',token:'valid-test-ticket',version:13}));socket.onmessage=e=>resolve(JSON.parse(e.data));socket.onerror=reject;});
  assert.equal((await welcome).type,'welcome');assert.equal(connections,2);socket.close();
 });
 

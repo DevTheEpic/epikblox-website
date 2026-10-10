@@ -88,7 +88,7 @@ test('account service outage pauses and resumes the same multiplayer connection 
     const original=held.players.find(p=>p.id==='FixtureRecovery');
     assert.equal(first.socket.readyState,WebSocket.OPEN,'the original socket remains connected during an outage');
     const offset=first.messages.length;
-    first.socket.send(JSON.stringify({type:'input',frames:[{n:99,x:1,z:0,j:true}]}));
+    first.socket.send(JSON.stringify({type:'input',revision:(first.messages.filter(m=>m.type==='world').at(-1)||first.welcome).players.find(p=>p.id===first.welcome.id).revision,frames:[{n:99,x:1,z:0,j:true}]}));
     first.socket.send(JSON.stringify({type:'tool',op:'equip',slot:1}));
     first.socket.send(JSON.stringify({type:'chat',text:'Cannot send while unverified'}));
     await new Promise(resolve=>setTimeout(resolve,200));
@@ -98,7 +98,7 @@ test('account service outage pauses and resumes the same multiplayer connection 
     unavailable=false;
     const resumed=await waitFor(first,m=>m.type==='world'&&m.players.some(p=>p.id==='FixtureRecovery'&&p.accountPaused===false&&p.revision>original.revision),10000);
     assert(resumed);assert.equal(first.socket.readyState,WebSocket.OPEN);
-    first.socket.send(JSON.stringify({type:'input',frames:[{n:100,x:1,z:0,j:false}]}));
+    first.socket.send(JSON.stringify({type:'input',revision:(first.messages.filter(m=>m.type==='world').at(-1)||first.welcome).players.find(p=>p.id===first.welcome.id).revision,frames:[{n:100,x:1,z:0,j:false}]}));
     await waitFor(first,m=>m.type==='world'&&m.players.some(p=>p.ack===100));
     banned.add('FixtureRecovery');await once(first.socket,'close',{signal:AbortSignal.timeout(10000)});
     assert.equal(first.socket._closeCode,4003);

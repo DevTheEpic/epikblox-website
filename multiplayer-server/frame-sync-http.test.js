@@ -41,7 +41,7 @@ test('ordinary clients keep playing and retain their roll when reconnecting',{ti
   owner.socket.send(JSON.stringify({type:'sample',op:'ready',view:[0,0,1]}));
   owner.socket.send(JSON.stringify({type:'tool',op:'equip',slot:1}));
   owner.socket.send(JSON.stringify({type:'chat',text:'Hello from the first player'}));
-  owner.socket.send(JSON.stringify({type:'input',frames:[{n:100,x:1,z:1,j:true}]}));
+  owner.socket.send(JSON.stringify({type:'input',revision:(owner.messages.filter(m=>m.type==='world').at(-1)||owner.welcome).players.find(p=>p.id===owner.welcome.id).revision,frames:[{n:100,x:1,z:1,j:true}]}));
   other.socket.send(JSON.stringify({type:'chat',text:'Hello from the other player'}));
   const world=await waitFor(other,m=>m.type==='world'&&m.players.some(p=>p.id===owner.welcome.id&&p.ack===100));
   assert.equal(world.players.find(p=>p.id===owner.welcome.id).equipped,1);

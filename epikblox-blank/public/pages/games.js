@@ -1,31 +1,45 @@
 import {communityGameCard} from '/pages/community-game-card.js';
-import {watchGameActivity,renderRating} from '/game-activity.js?v=1';
-import {browse} from '/pages/classic-browse.js';
-import {weightedGameOrder} from '/weighted-game-order.js?v=1';
-try{
- const response=await fetch('/api/community-games');if(response.ok){const {games}=await response.json();for(const game of games)document.getElementById('game-list').append(communityGameCard(game));}
-}catch(error){console.warn('Community games:',error.message);}
-const cards=[...document.querySelectorAll('#game-list .Game')];
+import {watchGameActivity,renderRating} from '/game-activity.js?v=2';
+import {browse} from '/pages/classic-browse.js?v=2';
+import {rankedGameOrder,gamePage} from '/weighted-game-order.js?v=2';
+import {reliableJSON} from '/reliable-json.js';
+const list=document.getElementById('game-list'),pager=document.getElementById('game-pages');
+const cards=[...list.querySelectorAll('.Game')];
 const modes={Featured:'Featured Games',Name:'Games A–Z'};
-let featured=weightedGameOrder(cards,()=>({})),currentState;
+let gamesLoaded=false,ratingsById=new Map(),counts=new Map(),currentState,stopActivity=()=>{};
+const idFor=card=>card.querySelector('[data-rating-summary]')?.dataset.ratingSummary||card.dataset.name;
 function render(state){
   currentState=state;
-  const ordered=state.m==='Name'?[...cards].sort((a,b)=>a.dataset.name.localeCompare(b.dataset.name)):featured;
-  document.getElementById('game-list').append(...ordered);
-  let total=0;
-  for(const card of cards){card.hidden=!(card.dataset.name.toLowerCase().includes(state.q.trim().toLowerCase())&&(state.c==='all'||card.dataset.category===state.c));if(!card.hidden)total++;}
+  const matching=cards.filter(card=>card.dataset.name.toLowerCase().includes(state.q.trim().toLowerCase())&&(state.c==='all'||card.dataset.category===state.c));
+  const ordered=rankedGameOrder(matching,card=>({...ratingsById.get(idFor(card)),id:idFor(card),name:card.dataset.name,online:counts.get(idFor(card))||0}),{alphabetical:state.m==='Name'});
+  const result=gamePage(ordered,state.page);if(gamesLoaded)state.page=String(result.page);
+  const visible=new Set(result.items);
+  for(const card of cards){card.hidden=!visible.has(card);for(const image of card.querySelectorAll('img'))image.loading='lazy';}
+  list.append(...result.items);
   document.getElementById('games-heading').textContent=modes[state.m];
-  document.getElementById('game-count').textContent=total+' '+(total===1?'game':'games');
-  document.getElementById('empty').hidden=total>0;
+  document.getElementById('game-count').textContent=result.total+' '+(result.total===1?'game':'games');
+  document.getElementById('empty').hidden=result.total>0;
+  pager.replaceChildren();pager.hidden=result.pages<=1;
+  const link=(text,page)=>{const a=document.createElement('a'),params=new URLSearchParams(state);params.set('page',String(page));a.href=location.pathname+'?'+params;a.textContent=text;
+    if(page===result.page)a.setAttribute('aria-current','page');
+    a.addEventListener('click',event=>{if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();controls.setPage(page);document.getElementById('games-heading').scrollIntoView?.({block:'start'});});pager.append(a);};
+  if(result.page>1)link('Previous',result.page-1);
+  const pages=new Set([1,result.pages]);for(let p=Math.max(1,result.page-2);p<=Math.min(result.pages,result.page+2);p++)pages.add(p);
+  let previous=0;for(const p of [...pages].sort((a,b)=>a-b)){if(previous&&p>previous+1)pager.append(' … ');link(String(p),p);previous=p;}
+  if(result.page<result.pages)link('Next',result.page+1);
 }
-browse({m:modes,c:{all:'All Games',battle:'Battle',explore:'Exploration'}},render);
-
-const stopActivity=watchGameActivity();addEventListener('pagehide',stopActivity,{once:true});
+const controls=browse({m:modes,c:{all:'All Games',battle:'Battle',explore:'Exploration'}},render,{}, {pagination:true});
+function activity(){stopActivity();stopActivity=watchGameActivity({onCounts:value=>{counts=value;render(currentState);}});}
+activity();addEventListener('pagehide',()=>stopActivity(),{once:true});
 async function ratings(){
-  const nodes=[...document.querySelectorAll('[data-rating-summary]')];
-  try{const response=await fetch('/api/games/ratings',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error();const data=await response.json();const byId=new Map(data.games.map(game=>[game.id,game]));for(const node of nodes){const rating=byId.get(node.dataset.ratingSummary);if(rating)renderRating(node,rating.score);else node.textContent='Rating unavailable';}
-   featured=weightedGameOrder(cards,card=>byId.get(card.querySelector('[data-rating-summary]')?.dataset.ratingSummary)||{});render(currentState);
-  }
-  catch{for(const node of nodes)node.textContent='Rating unavailable';}
+  try{const data=await reliableJSON('/api/games/ratings');ratingsById=new Map(data.games.map(game=>[game.id,game]));
+    for(const card of cards){const node=card.querySelector('[data-rating-summary]'),rating=ratingsById.get(idFor(card));if(rating)renderRating(node,rating.score);else node.textContent='Rating unavailable';}
+    render(currentState);
+  }catch{for(const node of document.querySelectorAll('[data-rating-summary]'))node.textContent='Rating unavailable';}
 }
-ratings();
+void ratings();
+try{
+ const {games}=await reliableJSON('/api/community-games');
+ for(const game of games){const card=communityGameCard(game);cards.push(card);list.append(card);}
+ gamesLoaded=true;render(currentState);activity();void ratings();
+}catch(error){gamesLoaded=true;render(currentState);console.warn('Community games:',error.message);}

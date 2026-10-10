@@ -12,7 +12,7 @@ import {newTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
 import {mountBuildDashboard} from '/build/dashboard.js';
 
 const $=id=>document.getElementById(id),Y=new T.Vector3(0,1,0);
-export async function startBuild(game,user,api) {
+export async function startBuild(game,user,api,loading) {
   let world=cleanBuildWorld(game.world),saved=JSON.stringify({name:game.name,world}),busy=false,tool='move',selected=null,shape=1,color='#c4281c',surface='studs',grid=1;
   let drag=null,gizmoBefore=null,gizmoOriginal=null,changing=false,stopped=false,sharedSync=null;
   const undo=[],redo=[],meshes=new Map(),pickGeometries=new Map(),handles=[];
@@ -21,7 +21,7 @@ export async function startBuild(game,user,api) {
   let updateEditor=()=>{},editorTap=()=>{},editorEquip=()=>{},editorStatus=()=>{},buildState=null;
   const toolNames=['move','scale','build','copy','delete','walk'];
   const editorTools=[{name:'Move',icon:'/assets/2008/GameTool.png'},{name:'Scale',icon:'/build/assets/scale.svg'},{name:'Build',icon:'/assets/2008/Wall.png'},{name:'Copy',icon:'/assets/2008/Clone.png'},{name:'Delete',icon:'/assets/2008/Hammer.png'},{name:'Walk',icon:'/build/assets/walk.svg'}];
-  const engine=await startGame({editor:true,multiplayer:true,gameId:'build:'+game.id,game:{name:game.name,tools:[]},map:buildWorldToMap(world),user,host:$('viewport'),editorTools,onEditorEquip:slot=>editorEquip(slot),onEditorStatus:(...args)=>editorStatus(...args),onEditorTap:event=>{if(event.pointerType!=='mouse')editorTap(event);},canWalkClick:()=>tool==='walk',cameraEnabled:()=>!drag&&!gizmoBefore,onBuildState:state=>{if(sharedSync)sharedSync.receive(state);else buildState=state;},onConnection:(connected,reason)=>{$('edit-presence').textContent=connected?'Live editing':'Reconnecting…';if(connected)engine.editorEquip(tool);else if(reason)status(reason,true);},onFrame:()=>updateEditor()});
+  const engine=await startGame({loading,editor:true,multiplayer:true,gameId:'build:'+game.id,game:{name:game.name,tools:[]},map:buildWorldToMap(world),user,host:$('viewport'),editorTools,onEditorEquip:slot=>editorEquip(slot),onEditorStatus:(...args)=>editorStatus(...args),onEditorTap:event=>{if(event.pointerType!=='mouse')editorTap(event);},canWalkClick:()=>tool==='walk',cameraEnabled:()=>!drag&&!gizmoBefore,onBuildState:state=>{if(sharedSync)sharedSync.receive(state);else buildState=state;},onConnection:(connected,reason)=>{$('edit-presence').textContent=connected?'Live editing':'Reconnecting…';if(connected)engine.editorEquip(tool);else if(reason)status(reason,true);},onFrame:()=>updateEditor()});
   const {scene,skyScene,renderer,canvas,camera,listener,local:actor}=engine,orbit=engine.controls,root=actor.root,model=actor.model;
   const sounds={};
   const play=name=>{if(!sounds[name]||listener.context.state!=='running')return;const source=listener.context.createBufferSource(),gain=listener.context.createGain();source.buffer=sounds[name];gain.gain.value=.3;source.connect(gain);gain.connect(listener.context.destination);source.start();source.onended=()=>{source.disconnect();gain.disconnect();};};
@@ -38,9 +38,9 @@ export async function startBuild(game,user,api) {
   }
   function syncAll(){const ids=new Set(world.parts.map(p=>p.id));for(const [id,mesh] of meshes)if(!ids.has(id)){mesh.removeFromParent();meshes.delete(id);batches.remove(id);}world.parts.forEach(syncPart);}
   syncAll();
-  await Promise.allSettled(Object.entries({build:'/assets/2008/bass.wav',copy:'/assets/2008/bass.wav',delete:'/assets/2008/collide.wav',equip:'/assets/2008/unsheath.wav'}).map(async([name,url])=>{const response=await fetch(url);if(response.ok)sounds[name]=await listener.context.decodeAudioData(await response.arrayBuffer());}));
+  void Promise.allSettled(Object.entries({build:'/assets/2008/bass.wav',copy:'/assets/2008/bass.wav',delete:'/assets/2008/collide.wav',equip:'/assets/2008/unsheath.wav'}).map(async([name,url])=>{const response=await fetch(url,{signal:AbortSignal.timeout(10000)});if(response.ok)sounds[name]=await listener.context.decodeAudioData(await response.arrayBuffer());}));
   const tools={};
-  await Promise.allSettled([['build','trowel','TrowelTexture.png'],['copy','clonewand','CloneWandTexture.png']].map(async([key,name,file])=>{const [data,map]=await Promise.all([fetch('/assets/2008/'+name+'.json').then(r=>r.json()),textures.loadAsync('/assets/2008/'+file)]);const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2));map.colorSpace=T.SRGBColorSpace;tools[key]=new T.Mesh(geometry,new T.MeshPhongMaterial({map,shininess:20}));}));
+  void Promise.allSettled([['build','trowel','TrowelTexture.png'],['copy','clonewand','CloneWandTexture.png']].map(async([key,name,file])=>{const [data,map]=await Promise.all([fetch('/assets/2008/'+name+'.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()),textures.loadAsync('/assets/2008/'+file)]);const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uv,2));map.colorSpace=T.SRGBColorSpace;tools[key]=new T.Mesh(geometry,new T.MeshPhongMaterial({map,shininess:20}));}));
   const setHeldTool=()=>{actor.tool?.removeFromParent();actor.tool=null;const template=tools[tool],bone=model.getObjectByName('RightShoulder');if(template&&bone){const held=template.clone();held.userData.gameTool=true;held.position.set(-.5,-1.5,0);held.castShadow=true;bone.add(held);actor.tool=held;}actor.setEquipment(actor.tool?1:0);};
   editorStatus=(remote,data,self)=>{
     const name=self?tool:data.editorTool;
@@ -179,14 +179,13 @@ export async function startBuild(game,user,api) {
   $('export-game').onclick=()=>{const blob=new Blob([JSON.stringify({name:$('game-name').value,world},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=($('game-name').value.replace(/[^a-z0-9_-]/gi,'_')||'game')+'.epikblox.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   $('back-build').onclick=event=>{if(dirty()&&!confirm('Leave without saving your changes?'))event.preventDefault();};
   addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});
-  $('reset-player').onclick=()=>engine.resetPlayer();
   $('options-toggle').onclick=()=>{$('brick-panel').hidden=!$('brick-panel').hidden;$('options-toggle').setAttribute('aria-expanded',String(!$('brick-panel').hidden));};
   if(innerWidth<800){$('brick-panel').hidden=true;$('options-toggle').setAttribute('aria-expanded','false');}
   const typing=()=>['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
   addEventListener('keydown',event=>{if(typing())return;if((event.ctrlKey||event.metaKey)&&event.code==='KeyS'){event.preventDefault();$('save-game').click();return;}if((event.ctrlKey||event.metaKey)&&['KeyZ','KeyY'].includes(event.code)){event.preventDefault();history(event.code==='KeyZ'&&!event.shiftKey);return;}});
   addEventListener('blur',()=>endDrag({},true));
   updateEditor=()=>{pointerUpdate.flush();if(scaleRoot.visible)updateScaleHandles();};setTool('move');buttons();
-  $('build-loading').hidden=true;status('Game loaded. Choose Build to add bricks.');
+  loading?.built();if(!loading)$('build-loading').hidden=true;status('Game loaded. Choose Build to add bricks.');
   const dashboard=mountBuildDashboard($('editor-dashboard'),{game});
   $('edit-together').onclick=()=>{const open=$('team-panel').hidden;$('team-panel').hidden=!open;$('edit-together').setAttribute('aria-expanded',String(open));if(open)dashboard.refresh();};
   $('close-team').onclick=()=>{$('team-panel').hidden=true;$('edit-together').setAttribute('aria-expanded','false');$('edit-together').focus();};

@@ -83,3 +83,17 @@ test('all six real parts fall, rotate and collide with the map, while the dead p
     physics.place(player,[0,.1,0]);physics.input(player,{x:1});for(let i=0;i<30;i++)physics.step();assert.ok(player.body.translation().x>5,'respawn restores walking');
   }finally{breakup.dispose();physics.dispose();}
 });
+
+test('walking into fallen parts pushes and rolls them without displacing the live character',async t=>{
+ const actor=await avatar(t),scene=new T.Scene();scene.add(actor.root);
+ const map={spawns:[[-8,.04,0]],parts:[{p:[0,-1,0],s:[200,2,200],q:[0,0,0,1],shape:1,solid:true,anchored:true}]};
+ const physics=new Physics(R,map),reference=new Physics(R,structuredClone(map)),walker=physics.add('walker'),control=reference.add('walker');
+ const breakup=createAvatarBreakup({scene,physics,actor,p:[0,.04,0],q:[0,0,0,1]});
+ try{
+  for(let i=0;i<120;i++){physics.step();reference.step();breakup.update();}
+  const before=breakup.items.map(i=>i.body.translation());let maxError=0;
+  for(let i=0;i<60;i++){physics.input(walker,{x:1,z:0});reference.input(control,{x:1,z:0});physics.step();reference.step();breakup.update(1/60);const a=walker.body.translation(),b=control.body.translation();maxError=Math.max(maxError,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));}
+  assert.ok(maxError<.001,'corpse contacts cannot pull the character back');
+  assert.ok(breakup.items.some((item,i)=>item.body.translation().x-before[i].x>2),'walking must shove at least one real limb forward '+JSON.stringify(breakup.items.map((item,i)=>({name:item.name,before:before[i],after:item.body.translation(),velocity:item.body.linvel()}))));
+ }finally{breakup.dispose();physics.dispose();reference.dispose();}
+});

@@ -6,9 +6,19 @@ export function gameBrowseWeight({score=null,total=0,plays=0}={}){
  return 1+smoothed/2+Math.log1p(plays);
 }
 
-// An exponential race samples a weighted order without replacing any game.
-// Every game remains discoverable, including games with no plays or ratings.
-export function weightedGameOrder(items,stats=item=>item,random=Math.random){
- return items.map(item=>({item,key:-Math.log(Math.max(Number.MIN_VALUE,Math.min(1-Number.EPSILON,random())))/gameBrowseWeight(stats(item))}))
-  .sort((a,b)=>a.key-b.key).map(row=>row.item);
+// Active rooms always lead. Ratings use both likes and dislikes; prior votes
+// avoid letting a single new like outrank an established game by itself.
+export function rankedGameOrder(items,stats=item=>item,{alphabetical=false}={}) {
+ const rows=items.map(item=>{const value=stats(item)||{};return {item,value,
+   online:Number.isSafeInteger(value.online)&&value.online>0?value.online:0,
+   weight:gameBrowseWeight(Number.isFinite(value.likes)&&Number.isFinite(value.dislikes)?{
+     ...value,total:value.likes+value.dislikes,score:value.likes+value.dislikes?10*value.likes/(value.likes+value.dislikes):null
+   }:value),id:String(value.id||value.name||''),name:String(value.name||value.id||'')};});
+ rows.sort((a,b)=>b.online-a.online||(alphabetical?a.name.localeCompare(b.name):b.weight-a.weight||((b.value.plays||0)-(a.value.plays||0)))||a.id.localeCompare(b.id));
+ return rows.map(row=>row.item);
+}
+export function gamePage(items,page=1,size=8) {
+ const pages=Math.max(1,Math.ceil(items.length/size));
+ page=Math.max(1,Math.min(pages,Math.floor(Number(page))||1));
+ return {page,pages,items:items.slice((page-1)*size,page*size),total:items.length};
 }

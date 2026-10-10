@@ -1,15 +1,20 @@
 import {mountBuildDashboard} from './dashboard.js';
+import {reliableJSON} from '../reliable-json.js';
+import {createBuildLoading} from './loading.js';
 const $=id=>document.getElementById(id);
 export async function buildAPI(path='',options={}) {
-  const response=await fetch('/api/build/games'+path,{cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(30000)});
-  const data=await response.json().catch(()=>({error:response.status===404?'Build is not available for this account.':'Could not contact the server.'}));
-  if(!response.ok){const error=Error(data.error||'Could not load your game.');error.code=data.code;error.status=response.status;throw error;}return data;
+  return reliableJSON('/api/build/games'+path,{...options,headers:{'Content-Type':'application/json',...options.headers}});
 }
 const id=new URL(location.href).searchParams.get('game');
 if(id) {
   $('hub').hidden=true;$('builder').hidden=false;document.body.classList.add('building');
-  try{const [{startBuild},game,user]=await Promise.all([import('/build/client.js'),buildAPI('/'+encodeURIComponent(id)),fetch('/api/me',{cache:'no-store'}).then(r=>r.json())]);await startBuild(game,user,buildAPI);}
-  catch(error){$('loading-text').textContent=error.message;const back=document.createElement('a');back.href='/build';back.textContent='Return to Build';$('build-loading').append(back);}
+  const loading=createBuildLoading();addEventListener('pagehide',()=>loading.dispose(),{once:true});
+  try{
+    const [{startBuild},game,user]=await Promise.all([import('/build/client.js'),buildAPI('/'+encodeURIComponent(id)),reliableJSON('/api/me')]);
+    if(!user.loggedIn){location.replace('/login');throw Error('Please sign in to open Build.');}
+    if(!game.world)throw Error('The server did not return your Build world. Please retry.');
+    await startBuild(game,user,buildAPI,loading);
+  }catch(error){loading.fail(error.message||'Could not load Build. Please retry.');}
 } else {
   const dashboard=mountBuildDashboard($('build-dashboard'));
   addEventListener('pagehide',()=>dashboard.destroy(),{once:true});

@@ -4,7 +4,7 @@ import {terrainCollider,terrainHeightAt,waterDepthAt} from './terrain-shape.js';
 import {expandTerrainMap} from './procedural-terrain.js';
 
 export const STEP=1/60;
-export const VERSION=12;
+export const VERSION=13;
 export const MAX_STEP_HEIGHT=3.515206;
 export const WALK_SPEED=16;
 export const FLY_SPEED=48;
@@ -464,6 +464,21 @@ export class Physics {
       this.time+=DT;
       for(const a of this.players.values()) {
         if(a.proxy||a.dead||a.waitingForInput)continue;
+        this.stepActor(a);
+      }
+      this.world.step();
+      this.parts.update(DT);
+    }
+  }
+
+  // Replay delayed input on its own timeline without advancing the whole room.
+  advanceActor(a,input) {
+    this.input(a,input);
+    if(a.proxy||a.dead||a.waitingForInput)return;
+    this.stepActor(a);this.stepActor(a);
+  }
+
+  stepActor(a) {
         a.time+=DT;
         const wasGrounded=a.grounded;
         const input=a.input;
@@ -526,10 +541,6 @@ export class Physics {
           a.voidSent=true;
           this.events.push({id:a.id,name:'void'});
         }
-      }
-      this.world.step();
-      this.parts.update(DT);
-    }
   }
 
   snapshot(a) {

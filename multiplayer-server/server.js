@@ -10,7 +10,7 @@ import {createTrafficLimit} from './traffic-limit.js';
 import {createPlayerActivity} from './player-activity.js';
 import {createModerationGate} from './moderation-gate.js';
 import {verifyModerationRequest} from './moderation-auth.js';
-import {takeInput,acknowledgeInput} from './input-timeline.js';
+import {takeInput,acknowledgeInput,catchUpInputs,resetInputTimeline} from './input-timeline.js';
 import {materialFor} from './avatar-materials.js';
 import {isAdminName} from './admin-access.js';
 import {createAdminCommands} from './admin-commands.js';
@@ -180,7 +180,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'build-v34',
+          release:'build-v35',
           profileStats:gameStats.diagnostics(),
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
@@ -288,7 +288,7 @@ wss.on('connection',(socket,requirePortable)=>{
             player.socket=socket;
             player.queue=[];player.held={x:0,z:0,j:false};
             player.lastReceived=0;player.actor.ack=0;player.actor.ackPosition=null;
-            player.lastInput=now;player.disconnectedUntil=0;
+            player.lastInput=now;player.disconnectedUntil=0;resetInputTimeline(player,now);
           } else {
             player={
               ...identity,room,socket,actor:physics.add(identity.id),queue:[],
@@ -297,7 +297,7 @@ wss.on('connection',(socket,requirePortable)=>{
             combat.add(player);
           }
 
-          player.moderationChecked=Date.now();player.accountPaused=false;player.actor.proxy=false;
+          player.protocolVersion=data.version;player.moderationChecked=Date.now();player.accountPaused=false;player.actor.proxy=false;
           frameSync.register(player);
           if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
           players.set(player.id,player);
@@ -365,6 +365,8 @@ wss.on('connection',(socket,requirePortable)=>{
          data.frames.length<1||
          data.frames.length>6)return;
 
+      if(data.revision!==player.actor.revision&&!(player.protocolVersion===8&&data.revision===undefined))return;
+      if(player.inputRevision!==undefined&&player.inputRevision!==player.actor.revision)resetInputTimeline(player);
       for(const frame of data.frames) {
         if(!Number.isSafeInteger(frame.n)||
            frame.n<=player.lastReceived||
@@ -437,7 +439,7 @@ const tick=setInterval(()=>{
     }
 
     physics.step();
-    for(const player of room.players.values())acknowledgeInput(player);
+    for(const player of room.players.values()){acknowledgeInput(player);catchUpInputs(player,physics,Date.now());}
     combat.tick();
     for(const player of room.players.values())updateEmote(player);
 

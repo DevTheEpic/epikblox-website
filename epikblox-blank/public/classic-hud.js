@@ -12,9 +12,9 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
     #player-list table{border-collapse:collapse;width:100%;table-layout:fixed}#player-list th{background:#7779;color:white;font-weight:normal;text-align:right;font-size:12px}
     #player-list th:first-child{text-align:left;width:65%}#player-list td{padding:3px 5px;text-align:right}#player-list td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:1px 1px #333}
     #player-list .player-cell{display:flex;align-items:center;min-width:0}#player-list .player-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#player-list .player-badge{flex:none;width:18px;height:18px;margin:-4px 0 -4px 5px}
-    #classic-health{position:absolute;right:max(32px,env(safe-area-inset-right));bottom:125px;display:flex;align-items:center;flex-direction:column;gap:5px;color:#2222ed;font-size:18px}
-    #health-track{position:relative;width:11px;height:145px;background:#ea2424;border:1px solid #9998}
-    #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;background:#71d400;transition:height .1s}
+    #classic-health{position:absolute;left:50%;bottom:max(5px,env(safe-area-inset-bottom));transform:translateX(-50%);width:170px;height:15px;pointer-events:none}
+    #health-track{position:relative;width:100%;height:100%;box-sizing:border-box;overflow:hidden;border-radius:7px;background:linear-gradient(#aaa,#eee 40%,#c2c2c2);box-shadow:inset 0 0 1px 1px #fff8,0 1px 1px #0008}
+    #health-fill{position:absolute;bottom:0;left:0;width:100%;height:100%;border-radius:7px;background-color:#3f3;background-image:linear-gradient(#ffffff70,#ffffff05 45%,#0003);box-shadow:inset 0 0 1px 1px #fff8;transition:width .1s}
     #classic-inventory{--pack-height:min(400px,calc(100dvh - 180px));position:absolute;bottom:max(31px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;flex-direction:column;align-items:center;pointer-events:auto}
     #inventory-toggle{width:120px;height:18px;flex:none;padding:0;margin:0 0 5px;background:transparent;border:0;border-radius:0;cursor:pointer;touch-action:manipulation}
     #inventory-toggle img{width:120px;height:18px;display:block;pointer-events:none}
@@ -39,17 +39,15 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
     #classic-tools button{position:relative;flex:0 0 54px;width:54px;height:54px;padding:0;background:url('/assets/inventory/slot.png') center/100% 100%;border:2px solid transparent;cursor:pointer;color:white;font:12px EpikFont,Arial,sans-serif;touch-action:manipulation}
     #classic-tools button[aria-pressed=true]{border-color:#f5f500}#classic-tools img{display:block;object-fit:contain;width:48px;height:48px;margin:auto;image-rendering:auto;pointer-events:none}
     #classic-tools .key{position:absolute;top:2px;left:3px;text-shadow:1px 1px #000}#classic-tools .tool-name{display:none}
-    #classic-hud[data-touch=true] #classic-health{bottom:320px;right:14px}#classic-hud[data-touch=true] #health-track{height:85px}
     #classic-hud[data-touch=true] #classic-tools button{width:64px;height:66px}#classic-hud[data-touch=true] #classic-tools img{width:48px;height:43px}
     @media(max-width:500px),(max-height:500px){#player-list{width:175px;font-size:12px}#classic-tools button{width:60px;height:62px}#classic-tools img{width:45px;height:42px}#classic-tools .tool-name{font-size:10px}#classic-health{font-size:14px}}
     @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:160px;--pack-height:min(400px,calc(100dvh - 290px))}}
-    @media(max-height:500px) and (min-width:501px){#classic-hud[data-touch=true] #classic-health{top:135px;bottom:auto;right:4px;font-size:12px}#classic-hud[data-touch=true] #health-track{height:50px}}
     @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:36px;--pack-height:min(400px,calc(100dvh - 210px))}}
   `;
   document.head.append(style);
   const root=document.createElement('div');root.id='classic-hud';
   root.dataset.touch=String(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches);
-  root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><nav id="classic-tools" aria-label="Tools"></nav></section>`;
+  root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div></div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><nav id="classic-tools" aria-label="Tools"></nav></section>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
   const names=customTools?customTools.map(t=>t.name):['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=customTools?customTools.map(t=>t.icon):['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
@@ -141,7 +139,8 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
       dead=!!own.dead;if(dead&&backpackOpen)setBackpack(false);if(!customTools)selection=own.equipped??selection;paint();
       const max=Math.max(1,own.maxHealth||100),amount=Math.min(max,Math.max(0,own.health??100));
       health.setAttribute('aria-valuenow',String(Math.round(amount)));health.setAttribute('aria-valuemax',String(max));
-      fill.style.height=(100*amount/max)+'%';
+      fill.style.width=(100*amount/max)+'%';
+      fill.style.backgroundColor=amount/max<=.25?'#ff3333':'#33ff33';
     },
     players(players){
       const roster=players.map(p=>[p.id,p.name,p.kos||0,p.wipeouts||0,p.nameColor||playerColor(p.name)]);const key=JSON.stringify(roster);if(key===lastRoster)return;lastRoster=key;

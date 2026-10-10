@@ -37,6 +37,26 @@ function copyMaterial(source) {
   copy.onBeforeRender=source.onBeforeRender;copy.customProgramCacheKey=source.customProgramCacheKey;return copy;
 }
 
+// Corpse contacts are one-way: they receive a shove, but cannot block the
+// predicted character controller differently from the authoritative server.
+export function pushFallenParts(items,players,dt) {
+  const gain=1-Math.exp(-60*Math.max(0,Math.min(.1,dt)));
+  for(const player of players) {
+    const velocity=player.velocity;
+    if(player.dead||!velocity||Math.hypot(velocity.x,velocity.z)<.1)continue;
+    const p=player.body.translation();
+    for(const {body,collider} of items) {
+      const at=body.translation(),dx=at.x-p.x,dz=at.z-p.z,d=Math.hypot(dx,dz);
+      if(d>5||at.y<p.y-3||at.y>p.y+8)continue;
+      const contact=collider.contactCollider(player.collider,.12);if(!contact)continue;
+      const speed=Math.hypot(velocity.x,velocity.z),nx=d>.01?dx/d:velocity.x/speed,nz=d>.01?dz/d:velocity.z/speed;
+      const toward=velocity.x*nx+velocity.z*nz;if(toward<=0)continue;
+      const v=body.linvel(),change=Math.max(0,Math.min(20,toward+2)-v.x*nx-v.z*nz)*gain,mass=body.mass();
+      if(change>0)body.applyImpulseAtPoint({x:nx*change*mass,y:Math.min(.8,change*.08)*mass,z:nz*change*mass},contact.point1,true);
+    }
+  }
+}
+
 export function createAvatarBreakup({scene,physics,actor,p,q,v=[0,0,0],impulse=[0,0,0]}) {
   const R=physics.R,world=physics.world,items=[];
   if(p)actor.root.position.fromArray(p);if(q)actor.root.quaternion.fromArray(q);
@@ -81,7 +101,7 @@ export function createAvatarBreakup({scene,physics,actor,p,q,v=[0,0,0],impulse=[
   }
   return {
     items,
-    update(){for(const {root,body} of items){root.position.copy(body.translation());root.quaternion.copy(body.rotation());}},
+    update(dt=1/60){pushFallenParts(items,physics.players.values(),dt);for(const {root,body} of items){root.position.copy(body.translation());root.quaternion.copy(body.rotation());}},
     dispose(){for(const {root,body} of items){world.removeRigidBody(body);root.removeFromParent();root.traverse(object=>{
       if(!object.isMesh)return;object.geometry.dispose();for(const material of [].concat(object.material))material.dispose();
     });}items.length=0;}
