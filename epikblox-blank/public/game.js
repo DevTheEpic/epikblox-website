@@ -1,6 +1,7 @@
 import {createClassicSettings} from './classic-settings.js';
 import {createClassicCameraControls} from './classic-camera-controls.js';
-import {createClassicCapture} from './classic-capture.js?v=2';
+import {createClassicCapture} from './classic-capture.js?v=3';
+import {createCameraObstruction,aimFromMuzzle} from './camera-obstruction.js';
 import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=7';
 import {createEquipmentPrediction} from './equipment-prediction.js';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
@@ -10,7 +11,7 @@ import {attachMovementInput} from './movement-input.js?v=2';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=4';
 import {shadowSettings,RENDER_DISTANCES} from './render-distance.js?v=1';
-import {installGameCursor} from './game-cursor.js?v=2';
+import {installGameCursor} from './game-cursor.js?v=3';
 import {createMapLoadingView} from './map-loading-view.js';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=2';
@@ -23,7 +24,7 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson} from './first-person.js?v=2';
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=4';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=17';
+import {createClassicHUD} from './classic-hud.js?v=18';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
@@ -139,7 +140,9 @@ export async function startGame(options={}) {
   canvas.addEventListener('lostpointercapture',stopDrag);
   canvas.addEventListener('contextmenu',event=>event.preventDefault());
   addEventListener('blur',stopDrag);
-  const inFirstPerson=()=>isFirstPerson(camera,controls);
+  const renderedCamera=camera.clone(false);
+  let renderedFirstPerson=false,hasRenderedCamera=false;
+  const inFirstPerson=()=>hasRenderedCamera?renderedFirstPerson:isFirstPerson(camera,controls);
   const removeArrowCamera=attachArrowCamera(camera,controls);
   const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:()=>inFirstPerson()||classicCamera?.wantsLock,onHold:(x,y)=>gameCursor.freeze(x,y),onRelease:()=>gameCursor.unfreeze()});
   const lockedFirstPerson=()=>document.pointerLockElement===canvas&&(inFirstPerson()||classicCamera?.locked);
@@ -502,6 +505,7 @@ export async function startGame(options={}) {
 
   loading?.stage('Building the world...');
   const physics=new Physics(R,mapData,{authoritative:false});
+  const resolveCamera=createCameraObstruction(physics);
   let mine=physics.add('local');
   let body=mine.body;
 
@@ -560,7 +564,9 @@ export async function startGame(options={}) {
     if(local.equipped===EPIKCOLA_SLOT){if(performance.now()>=reloadUntil)sendTool({op:'cola'});return;}
     if(lockedFirstPerson())aimPoint.set(0,0);
     else aimPoint.set((event.clientX/innerWidth)*2-1,1-(event.clientY/innerHeight)*2);
-    aimRay.setFromCamera(aimPoint,camera);
+    // OrbitControls retains the desired zoom between frames. Aim from the
+    // obstructed camera that actually rendered the player's last view.
+    aimRay.setFromCamera(aimPoint,hasRenderedCamera?renderedCamera:camera);
     const hit=physics.ray(aimRay.ray.origin,aimRay.ray.direction,500,mine,c=>!c.isSensor());
     const target=aimRay.ray.at(hit?hit.timeOfImpact:400,new T.Vector3());
     if(!local.equipped||local.equipped===BOOMBOX_SLOT){
@@ -570,7 +576,7 @@ export async function startGame(options={}) {
     if(performance.now()<reloadUntil&&local.equipped!==2)return;
     walkTarget=null;extras.destination(null);
     if(!combatView.muzzle(local,aimOrigin))return;
-    aimDirection.copy(target).sub(aimOrigin).normalize();
+    aimFromMuzzle(aimRay.ray,target,aimOrigin,aimDirection);
     const muzzle=local.root.worldToLocal(aimOrigin.clone()).toArray();
     sendTool({op:'use',aim:aimDirection.toArray(),muzzle,target:target.toArray()});
   }
@@ -1029,7 +1035,7 @@ export async function startGame(options={}) {
 
   const target=new T.Vector3();
   const cameraOffset=new T.Vector3();
-  const orbitPosition=new T.Vector3();
+  const orbitPosition=new T.Vector3(),cameraHead=new T.Vector3();
   const shadowOffset=lightDirection.clone().multiplyScalar(shadowReach);
   const shadowAnchor=new T.Vector3();
 
@@ -1222,6 +1228,7 @@ export async function startGame(options={}) {
     player.updateWorldMatrix(true,true);
     target.copy(local.headPoint);
     player.localToWorld(target);
+    cameraHead.copy(target);
     classicCamera?.offsetTarget(target);
 
     camera.position.add(
@@ -1232,30 +1239,13 @@ export async function startGame(options={}) {
     controls.update();
 
     orbitPosition.copy(camera.position);
-    cameraOffset.copy(camera.position).sub(target);
-
-    const distance=cameraOffset.length();
-
-    if(distance>0.001&&!mapView.contains(camera.position)) {
-      cameraOffset.divideScalar(distance);
-
-      const hit=physics.ray(
-        target,cameraOffset,distance,mine,
-        c=>!!c.userData?.map
-      );
-
-      if(hit) {
-        camera.position.copy(target).addScaledVector(
-          cameraOffset,
-          Math.max(0.05,hit.timeOfImpact-0.2)
-        );
-      }
-    }
-
+    resolveCamera(cameraHead,orbitPosition,camera.position);
     camera.updateMatrixWorld();
+    renderedCamera.copy(camera,false);hasRenderedCamera=true;
+    renderedFirstPerson=camera.position.distanceTo(cameraHead)<=FIRST_PERSON_DISTANCE;
     extras.update(now/1000);
     syncCrosshair();
-    const firstPerson=camera.position.distanceTo(target)<=FIRST_PERSON_DISTANCE;
+    const firstPerson=renderedFirstPerson;
     player.visible=!local.dead&&!firstPerson;
     firstPersonTools.update(local,firstPerson);
 
@@ -1292,12 +1282,11 @@ export async function startGame(options={}) {
     renderer.render(skyScene,camera);
     renderer.autoClear=false;
     renderer.clearDepth();
-    const restoreMap=mapView.hideContaining([camera.position,target]);
     const hiddenActors=[];
     for(const actor of remotes.values())if(actor.root.visible&&actor.root.position.distanceToSquared(camera.position)<144&&Object.values(actor.parts).some(part=>new T.Box3().setFromObject(part).containsPoint(camera.position))){hiddenActors.push(actor.root);actor.root.visible=false;}
     try{renderer.render(scene,camera);firstPersonTools.render(renderer);capture.frame(now);}
     finally{
-      restoreMap();for(const root of hiddenActors)root.visible=true;
+      for(const root of hiddenActors)root.visible=true;
       renderer.autoClear=true;
       camera.position.copy(orbitPosition);camera.updateMatrixWorld();
     }

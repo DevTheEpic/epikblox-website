@@ -7,6 +7,7 @@ import {createClassicCapture} from '../epikblox-blank/public/classic-capture.js'
 import {createCaptureHUD} from '../epikblox-blank/public/capture-hud.js';
 import {createClassicHUD} from '../epikblox-blank/public/classic-hud.js';
 import {createAdminPanel} from '../epikblox-blank/public/admin-panel.js';
+import {installGameCursor} from '../epikblox-blank/public/game-cursor.js';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function setup(t,{mode='save',rejectHUD=false,recorderFailure=false}={}){
@@ -18,11 +19,11 @@ function setup(t,{mode='save',rejectHUD=false,recorderFailure=false}={}){
  const makeStream=tracks=>({tracks,getTracks(){return this.tracks;},getVideoTracks(){return this.tracks.filter(t=>t.kind==='video');},getAudioTracks(){return this.tracks.filter(t=>t.kind==='audio');},addTrack(t){this.tracks.push(t);}});
  win.HTMLCanvasElement.prototype.getContext=function(){if(!this.context){outputs.push(this);const out=this;this.context={filter:'none',fillRect(){},drawImage(source){out.layers??=[];out.layers.push(source);if(source===canvas){out.frameId=source.frameId;out.filter=this.filter;}}};}return this.context;};
  win.HTMLCanvasElement.prototype.toBlob=function(callback,type){const data=JSON.stringify({frame:this.frameId,hud:this.layers?.some(layer=>layer.hud),width:this.width,height:this.height});queueMicrotask(()=>callback(new Blob([data],{type})));};
- win.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,30);const stream=makeStream([track('video')]);stream.canvas=this;streams.push(stream);return stream;};
+ win.HTMLCanvasElement.prototype.captureStream=function(fps){assert.equal(fps,24);const stream=makeStream([track('video')]);stream.canvas=this;streams.push(stream);return stream;};
  const audioNode={context:{createMediaStreamDestination(){const mix={stream:makeStream([track('audio')])};audio.push(mix);return mix;}},connect:mix=>connections.push(mix),disconnect:mix=>disconnections.push(mix)};
  class Recorder extends win.EventTarget{
   static isTypeSupported(type){return type==='video/webm;codecs=vp8,opus';}
-  constructor(stream,options){super();if(recorderFailure)throw Error('Encoder unavailable');this.stream=stream;this.mimeType=options.mimeType||'video/webm';this.state='inactive';recorders.push(this);}
+  constructor(stream,options){super();if(recorderFailure)throw Error('Encoder unavailable');this.options=options;this.stream=stream;this.mimeType=options.mimeType||'video/webm';this.state='inactive';recorders.push(this);}
   start(){this.state='recording';}
   stop(){if(this.state==='inactive')return;this.state='inactive';queueMicrotask(()=>{const e=new win.Event('dataavailable');e.data=new Blob(['encoded frame '+this.stream.canvas.frameId],{type:this.mimeType});this.dispatchEvent(e);this.dispatchEvent(new win.Event('stop'));});}
  }
@@ -34,10 +35,10 @@ function setup(t,{mode='save',rejectHUD=false,recorderFailure=false}={}){
 }
 test('screenshot waits for a rendered frame, preserves it after WebGL clears, and includes HUD without sharing',async t=>{
  const s=setup(t);assert.equal(s.hudLoads,0);const task=s.capture.screenshot();await tick();assert.equal(s.downloads.length,0);s.canvas.frameId=42;s.capture.frame();s.canvas.frameId=0;await task;
- assert.deepEqual(JSON.parse(await s.downloads[0].text()),{frame:42,hud:true,width:1920,height:1080});assert.equal(s.downloads[0].type,'image/png');assert.equal(s.outputs[0].filter,'brightness(1.25)');assert.equal(s.shareRequests,0);assert.equal(s.hudLoads,1);
+ assert.deepEqual(JSON.parse(await s.downloads[0].text()),{frame:42,hud:true,width:960,height:540});assert.equal(s.downloads[0].type,'image/png');assert.equal(s.outputs[0].filter,'brightness(1.25)');assert.equal(s.shareRequests,0);assert.equal(s.hudLoads,1);
 });
 test('recording uses canvas frames plus game audio and the original Stop button saves a nonempty video',async t=>{
- const s=setup(t);await s.start();assert(s.capture.recording);assert.equal(s.streams[0].getVideoTracks().length,1);assert.equal(s.streams[0].getAudioTracks().length,1);assert.equal(s.connections.length,1);assert.equal(s.streams[0].canvas.width,1280);assert.equal(s.streams[0].canvas.height,720);
+ const s=setup(t);await s.start();assert(s.capture.recording);assert.equal(s.streams[0].getVideoTracks().length,1);assert.equal(s.streams[0].getAudioTracks().length,1);assert.equal(s.connections.length,1);assert.equal(s.streams[0].canvas.width,960);assert.equal(s.streams[0].canvas.height,540);
  const button=s.doc.getElementById('classic-recording');assert.equal(button.hidden,false);assert.match(button.querySelector('img').src,/RecordStop.png$/);assert(s.doc.body.classList.contains('classic-recording-active'));
  s.canvas.frameId=19;s.capture.frame(100);assert.equal(s.streams[0].canvas.frameId,19);await button.onclick();assert(!s.capture.recording);assert(button.hidden);assert.equal(s.disconnections[0],s.connections[0]);assert(s.streams[0].getTracks().every(t=>t.stopped===1));assert.match(await s.downloads[0].text(),/frame 19/);assert.equal(s.shareRequests,0);
  await s.start();assert.equal(button.disabled,false);assert.equal(button.getAttribute('aria-label'),'Stop Recording');await s.capture.toggleRecording();assert.equal(s.downloads.length,2);
@@ -45,6 +46,29 @@ test('recording uses canvas frames plus game audio and the original Stop button 
 test('capture settings retain Save/Discard and screenshots also work during a recording',async t=>{
  const s=setup(t,{mode:'ask'});await s.start();const screenshot=s.capture.screenshot();await tick();s.canvas.frameId=21;s.capture.frame(100);await screenshot;assert(s.capture.recording);assert.equal(s.downloads.length,1);
  await s.capture.toggleRecording();assert.equal(s.downloads.length,1);s.save();assert.equal(s.downloads.length,2);
+});
+test('video holds 24 FPS on 60 and 144 Hz render loops and screenshots use the same smaller resolution',async t=>{
+ for(const hz of [60,144]){
+  const s=setup(t);await s.start();assert.equal(s.recorders[0].options.videoBitsPerSecond,1800000);
+  const out=s.streams[0].canvas;out.layers=[];
+  for(let i=0;i<hz;i++)s.capture.frame(i*1000/hz);
+  assert.equal(out.layers.filter(layer=>layer===s.canvas).length,24);
+  out.layers=[];s.capture.frame(60000);assert.equal(out.layers.filter(layer=>layer===s.canvas).length,1,'resume skips stale frames');
+  const shot=s.capture.screenshot();await tick();s.capture.frame(61000);await shot;
+  const image=JSON.parse(await s.downloads[0].text());assert.equal(image.width,out.width);assert.equal(image.height,out.height);
+  await s.capture.toggleRecording();
+ }
+});
+test('normal unlocked cursor above the larger Stop button is included in video and screenshots',async t=>{
+ const s=setup(t),cursor=installGameCursor(s.doc);t.after(()=>cursor.dispose());await s.start();
+ const button=s.doc.getElementById('classic-recording'),art=button.querySelector('img');assert.equal(art.width,89);assert.equal(art.height,41);
+ button.dispatchEvent(new s.win.MouseEvent('pointermove',{bubbles:true,clientX:s.win.innerWidth-5,clientY:10}));
+ const image=s.doc.getElementById('epik-locked-cursor');assert(!image.hidden);assert(!s.doc.pointerLockElement);
+ Object.defineProperties(image,{complete:{value:true},naturalWidth:{value:80}});
+ image.getBoundingClientRect=()=>({left:parseFloat(image.style.left),top:parseFloat(image.style.top),width:80,height:80});
+ s.capture.frame(100);assert(s.streams[0].canvas.layers.includes(image));
+ const shot=s.capture.screenshot();await tick();s.capture.frame(150);await shot;
+ assert(s.outputs.at(-1).layers.includes(image));await s.capture.toggleRecording();
 });
 test('encoder failure releases only the recording audio branch and media tracks',async t=>{
  const s=setup(t,{recorderFailure:true});await assert.rejects(s.start(),/Encoder unavailable/);assert(!s.capture.recording);assert.equal(s.disconnections[0],s.connections[0]);assert(s.streams[0].getTracks().every(t=>t.stopped===1));assert(s.doc.getElementById('classic-recording').hidden);assert.equal(s.downloads.length,0);

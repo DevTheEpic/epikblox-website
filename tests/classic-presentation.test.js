@@ -25,24 +25,36 @@ function cursorSetup(t){
 test('right click rotates the camera but keeps the visible cursor fixed until release',t=>{
  const s=cursorSetup(t),before=s.camera.position.clone();s.send('pointerdown');assert.equal(s.doc.pointerLockElement,s.canvas);assert.equal(s.image.hidden,false);assert.equal(s.image.style.left,'190px');assert.equal(s.image.style.top,'140px');assert.equal(s.image.getAttribute('src'),CURSOR_ART.arrow.src);
  s.send('pointermove',{clientX:470,clientY:400,movementX:45,movementY:12},s.win);assert(!s.camera.position.equals(before));assert.equal(s.image.style.left,'190px');assert.equal(s.image.style.top,'140px');
- s.send('pointerup',{buttons:0},s.win);assert.equal(s.doc.pointerLockElement,null);assert.equal(s.image.hidden,true);assert.equal(s.doc.documentElement.classList.contains('epik-cursor-frozen'),false);
- s.send('pointerdown');s.changeLock(null);assert(s.image.hidden,'Escape or browser unlock clears the frozen cursor');
+ s.send('pointerup',{buttons:0},s.win);assert.equal(s.doc.pointerLockElement,null);assert.equal(s.image.hidden,false);assert.equal(s.doc.documentElement.classList.contains('epik-cursor-frozen'),false);
+ s.send('pointerdown');s.changeLock(null);assert(!s.image.hidden,'Escape or browser unlock keeps the normal cursor visible');
 });
 test('first person and shift lock use the real centered Roblox image and survive right-click release',t=>{
  const s=cursorSetup(t);s.setCentered(true);s.send('pointerdown',{button:0,buttons:1});assert.equal(s.image.getAttribute('src'),CURSOR_ART.locked.src);assert.equal(s.image.style.left,(s.win.innerWidth/2-16)+'px');
  s.cursor.set('gun');assert.equal(s.image.getAttribute('src'),CURSOR_ART.locked.src);s.send('pointerdown');s.send('pointerup',{buttons:0},s.win);assert.equal(s.doc.pointerLockElement,s.canvas);assert(!s.image.hidden);
- s.changeLock(null);assert(s.image.hidden);assert.equal(s.doc.documentElement.style.getPropertyValue('--epik-game-cursor'),GAME_CURSORS.gun);
+ s.changeLock(null);assert(!s.image.hidden);assert.equal(s.doc.documentElement.style.getPropertyValue('--epik-game-cursor'),GAME_CURSORS.gun);
  s.cursor.dispose();assert.equal(s.doc.querySelector('#epik-locked-cursor'),null);assert(!s.doc.documentElement.classList.contains('epik-game-cursor'));
 });
 test('denied pointer lock, lost button-up and late lock approval cannot leave the cursor stuck',t=>{
- const s=cursorSetup(t);s.canvas.requestPointerLock=()=>Promise.reject(new Error('Denied'));s.send('pointerdown');assert(!s.image.hidden);s.send('pointermove',{buttons:0},s.win);assert(s.image.hidden);
- s.changeLock(s.canvas);assert.equal(s.doc.pointerLockElement,null);assert(s.image.hidden);
- s.canvas.requestPointerLock=()=>{};s.send('pointerdown');s.controls.enabled=false;s.send('pointermove',{},s.win);assert(s.image.hidden);
+ const s=cursorSetup(t);s.canvas.requestPointerLock=()=>Promise.reject(new Error('Denied'));s.send('pointerdown');assert(!s.image.hidden);s.send('pointermove',{buttons:0},s.win);assert(!s.image.hidden);
+ s.changeLock(s.canvas);assert.equal(s.doc.pointerLockElement,null);assert(!s.image.hidden);
+ s.canvas.requestPointerLock=()=>{};s.send('pointerdown');s.controls.enabled=false;s.send('pointermove',{},s.win);assert(!s.image.hidden);
 });
 test('embedded cursors are exactly the supplied original PNGs and never request a network fallback',async()=>{
  for(const [key,file]of Object.entries({arrow:'ArrowCursor',gun:'GunCursor',wait:'GunWaitCursor',locked:'MouseLockedCursor'})){
   const bytes=await readFile(new URL('../epikblox-blank/public/assets/ui-2013/'+file+'.png',import.meta.url));assert.deepEqual(Buffer.from(CURSOR_ART[key].src.split(',')[1],'base64'),bytes);assert.match(GAME_CURSORS[key],/^url\("data:image\/png;base64,/);assert.match(GAME_CURSORS[key],/, none$/);
  }
+});
+test('the cursor stays visible over buttons at every viewport edge and restores after leaving the window',t=>{
+ const s=cursorSetup(t),button=s.doc.querySelector('button');
+ assert.equal(s.doc.styleSheets[0].cssRules[0].style.cursor,'none');
+ for(const [x,y] of [[1,1],[s.win.innerWidth-1,1],[s.win.innerWidth-1,s.win.innerHeight-1],[1,s.win.innerHeight-1]]){
+  s.send('pointermove',{clientX:x,clientY:y,buttons:0},button);
+  assert(!s.image.hidden);assert.equal(parseInt(s.image.style.left)+40,x);assert.equal(parseInt(s.image.style.top)+40,y);
+ }
+ s.send('pointerout',{relatedTarget:null,buttons:0},button);assert(s.image.hidden);
+ s.send('pointermove',{buttons:0},button);assert(!s.image.hidden);
+ s.win.dispatchEvent(new s.win.Event('blur'));assert(s.image.hidden);
+ s.send('pointermove',{buttons:0},button);assert(!s.image.hidden);
 });
 function nameplateSetup(t){
  const operations=[],ctx={setTransform(){},clearRect(){operations.length=0;},strokeText(text){operations.push({kind:'outline',text});},fillText(text){operations.push({kind:'text',text,color:this.fillStyle,font:this.font});},fillRect(x,y,width,height){operations.push({kind:'rect',x,y,width,height,color:this.fillStyle});}};

@@ -44,7 +44,7 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
     @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:160px;--pack-height:min(400px,calc(100dvh - 290px))}}
     @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:42px;--pack-height:min(400px,calc(100dvh - 210px))}}
   `;
-  const skin=document.createElement('link');skin.rel='stylesheet';skin.href='/classic-ui-2013.css?v=4';
+  const skin=document.createElement('link');skin.rel='stylesheet';skin.href='/classic-ui-2013.css?v=5';
   document.head.append(style,skin);
   const root=document.createElement('div');root.id='classic-hud';
   root.dataset.touch=String(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches);
