@@ -10,15 +10,14 @@ test('repeated two-second delivery gaps catch up without dropped input, speed ch
  try{
   const a=client.add('local'),b=server.add('local'),player={actor:b,queue:[]},history=new Map();let outbound=[],n=0,ack=0,maxError=0,maxQueue=0;
   for(let tick=0;tick<1200;tick++){
-   // The real client predicts at most two seconds ahead of acknowledgements.
-   if(n-ack<120){const input={n:++n,x:Math.sin(n/85),z:Math.cos(n/85),j:n%137===1};client.input(a,input);client.step();history.set(n,client.snapshot(a).p);outbound.push(input);}
+   const input={n:++n,x:Math.sin(n/85),z:Math.cos(n/85),j:n%137===1};client.input(a,input);client.step();history.set(n,client.snapshot(a).p);outbound.push(input);
    if(tick%240>=115&&tick%3===0){player.queue.push(...outbound);outbound=[];}
    maxQueue=Math.max(maxQueue,player.queue.length);
    server.input(b,takeInput(player,tick*1000/60));server.step();acknowledgeInput(player);catchUpInputs(player,server,tick*1000/60);
    const state=server.snapshot(b);ack=state.ack;
    if(state.ackPosition){const expected=history.get(ack);maxError=Math.max(maxError,Math.hypot(...expected.map((v,i)=>v-state.ackPosition[i])));}
   }
-  assert.ok(maxError<.01,'same input must produce the same movement: '+maxError);assert.equal(b.revision,0);assert.ok(player.queue.length<=3);assert.ok(maxQueue<=120);assert.ok(n>1000,'catch-up must restore normal input flow');
+  assert.ok(maxError<.01,'same input must produce the same movement: '+maxError);assert.equal(b.revision,0);assert.ok(player.queue.length<=3);assert.ok(maxQueue<=120);assert.equal(n,1200,'input must stay responsive throughout every gap');
  }finally{client.dispose();server.dispose();}
 });
 test('catch-up cannot simulate more movement time than the sender has earned',()=>{

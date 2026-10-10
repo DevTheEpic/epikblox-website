@@ -5,7 +5,7 @@ import {mergeWorld} from './world-delivery.js';
 export function createHTTPTransport({origin,verifyJoin,connect,capacity=()=>true,now=Date.now}){
  const sessions=new Map(),joins=new Map();
  class Socket extends EventEmitter{
-  constructor(){super();this.readyState=1;this.bufferedAmount=0;this.out=[];this.last=now();this.sequence=0;this.cached=null;}
+  constructor(){super();this.transport='http';this.readyState=1;this.bufferedAmount=0;this.out=[];this.last=now();this.sequence=0;this.cached=null;}
   send(data){
    if(this.readyState!==1)return;let text=String(data);const message=JSON.parse(text);
    if(message.type==='world'){

@@ -3,7 +3,7 @@ export function takeInput(player,now=Date.now()) {
   if(player.inputRevision!==undefined&&player.inputRevision!==player.actor.revision)resetInputTimeline(player,now);
   player.inputRevision=player.actor.revision;
   const elapsed=Math.max(0,now-(player.inputCreditAt??now));
-  player.inputCredit=Math.min(180,(player.inputCredit??1)+elapsed*60/1000);
+  player.inputCredit=Math.min(900,(player.inputCredit??1)+elapsed*60/1000);
   player.inputCreditAt=now;
   const frame=player.queue.shift();
   player.consumedFrame=frame||null;
@@ -18,7 +18,7 @@ export function takeInput(player,now=Date.now()) {
   player.lastFrameAt??=now;
   // A missing packet is not an extra gravity/step frame. Keep the input timeline
   // deterministic during normal jitter, but do not suspend falls indefinitely.
-  player.actor.waitingForInput=now-player.lastFrameAt<2500;
+  player.actor.waitingForInput=now-player.lastFrameAt<(player.inputGraceMs??2500);
   player.idlePosition=player.actor.waitingForInput?null:player.actor.body.translation();
   return {x:0,z:0,j:false};
 }

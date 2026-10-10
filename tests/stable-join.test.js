@@ -54,7 +54,7 @@ test('slow client polling retains all input and reliable tools, and retries tran
  assert.equal(connection.readyState,1);assert.ok(connection.bufferedAmount<5000);finish(Response.json({error:'Temporary gateway failure'},{status:503}));
  await new Promise(resolve=>setTimeout(resolve,180));connection.close();
  assert.deepEqual(seen[1],seen[0]);const batch=seen.find(data=>data.messages.some(raw=>JSON.parse(raw).type==='tool'));
- assert.ok(batch);const inputs=seen.flatMap(data=>data.messages.map(JSON.parse)).filter(m=>m.type==='input');assert.deepEqual(inputs.map(m=>m.frames[0].n),Array.from({length:40},(_,i)=>i));
+ assert.ok(batch);const inputs=seen.flatMap(data=>data.messages.map(JSON.parse)).filter(m=>m.type==='input');assert.deepEqual(inputs.flatMap(m=>m.frames.map(f=>f.n)),Array.from({length:40},(_,i)=>i));
 });
 
 test('verified kaynem12 account has owner admin abilities, while a mismatched name or number does not',async()=>{

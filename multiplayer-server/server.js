@@ -103,6 +103,7 @@ function publicPlayer(player) {
     equippedItems:player.equippedItems,
     face:player.face,
     accountPaused:!!player.accountPaused,
+    equipSeq:player.equipSeq||0,
     ...(player.room.build?{editorTool:player.editorTool||'walk'}:{}),
     ...player.room.combat.status(player),
     ...emoteStatus(player),
@@ -180,7 +181,7 @@ const server=http.createServer(async(request,response)=>{
           website:origin,
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'build-v35',
+          release:'build-v38',
           profileStats:gameStats.diagnostics(),
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }
@@ -297,6 +298,7 @@ wss.on('connection',(socket,requirePortable)=>{
             combat.add(player);
           }
 
+          player.equipSeq=0;player.inputGraceMs=socket.transport==='http'?10000:2500;
           player.protocolVersion=data.version;player.moderationChecked=Date.now();player.accountPaused=false;player.actor.proxy=false;
           frameSync.register(player);
           if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
@@ -308,6 +310,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
           send(socket,{
             type:'welcome',
+            inputBatchSize:32,
             gameId:room.id,
             version:data.version,
             id:player.id,
@@ -345,6 +348,12 @@ wss.on('connection',(socket,requirePortable)=>{
       }
 
       if(data.type==='tool') {
+        if(data.op==='equip'&&data.equipSeq!==undefined){
+          if(!Number.isSafeInteger(data.equipSeq)||data.equipSeq<=player.equipSeq)return;
+          // Acknowledge rejected selections too, so the client restores the
+          // authoritative slot when permissions or a cooldown prevent equipping.
+          player.equipSeq=data.equipSeq;
+        }
         if(!room.build||data.op==='reset')room.combat.command(player,data);
         return;
       }
@@ -363,7 +372,7 @@ wss.on('connection',(socket,requirePortable)=>{
       if(data.type!=='input'||
          !Array.isArray(data.frames)||
          data.frames.length<1||
-         data.frames.length>6)return;
+         data.frames.length>32)return;
 
       if(data.revision!==player.actor.revision&&!(player.protocolVersion===8&&data.revision===undefined))return;
       if(player.inputRevision!==undefined&&player.inputRevision!==player.actor.revision)resetInputTimeline(player);
@@ -382,7 +391,7 @@ wss.on('connection',(socket,requirePortable)=>{
         player.queue.push(frame);
       }
 
-      if(player.queue.length>180) {
+      if(player.queue.length>900) {
         player.queue.length=0;
         player.actor.ack=player.lastReceived;
         player.actor.ackPosition=null;

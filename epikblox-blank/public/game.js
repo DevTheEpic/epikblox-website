@@ -1,4 +1,5 @@
-import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=5';
+import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=6';
+import {createEquipmentPrediction} from './equipment-prediction.js';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
 import {readJSONResponse} from './json-response.js';
 import {reliableJSON} from './reliable-json.js';
@@ -538,8 +539,11 @@ export async function startGame(options={}) {
   const combatView=await createCombatView({scene,physics,listener,environment:sky,getActor:id=>id===selfId?local:remotes.get(id)});
   let worldEpoch=0,clockHour=14;
   const roster=new Map();
+  const equipmentPrediction=createEquipmentPrediction();
+  let localStatus={};
   function sendTool(message) {
-    if(joined&&!accountPaused&&socket?.readyState===CONNECTION_OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'tool',...message}));
+    if(!joined||accountPaused||socket?.readyState!==CONNECTION_OPEN||socket.bufferedAmount>=65536)return false;
+    socket.send(JSON.stringify({type:'tool',...message}));return socket?.readyState===CONNECTION_OPEN;
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
   const extras=createClassicExtras(scene,camera,local);
@@ -568,7 +572,11 @@ export async function startGame(options={}) {
   const hasBoombox=canUseBoombox(user.username);
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const allowedTools=editor?(options.editorTools||[]).map((_,i)=>i+1):[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
-  const hud=createClassicHUD({allowedTools,customTools:editor?options.editorTools:null,equip:slot=>editor?options.onEditorEquip?.(slot):sendTool({op:'equip',slot}),resetInput});
+  function showEquipment(actor,data){actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);}
+  const hud=createClassicHUD({allowedTools,customTools:editor?options.editorTools:null,equip:slot=>{
+    if(editor)return options.onEditorEquip?.(slot);
+    if(!local.dead&&equipmentPrediction.select(slot,sendTool))showEquipment(local,equipmentPrediction.status(localStatus));
+  },resetInput});
   const removeTapControls=attachTapControls(canvas,event=>{if(!editor||options.canWalkClick?.())fire(event);else options.onEditorTap?.(event);});
   function fallApart(actor,data) {
     if(actor.dead)return;
@@ -580,15 +588,16 @@ export async function startGame(options={}) {
     footsteps(actor,'Idle',0);
     const physical=actor===local?mine:physics.players.get(data.id);
     if(physical)physics.setDead(physical,true);
-    if(actor===local){resetInput();direction.set(0,0,0);pending=[];history.clear();hud.status({dead:true,health:0,equipped:0});}
+    if(actor===local){equipmentPrediction.status({dead:true});resetInput();direction.set(0,0,0);pending=[];history.clear();hud.status({dead:true,health:0,equipped:0});}
   }
   function updateStatus(actor,data) {
+    if(actor===local&&!editor){localStatus=data;data=equipmentPrediction.status(data);}
     if(data.dead)fallApart(actor,data);
     if(actor.dead&&!data.dead){combatView.respawn(actor);actor.transitions.stop();actor.action=null;actor.toolAction=null;actor.equipped=0;actor.state='';if(actor===local)resetInput();}
     actor.dead=!!data.dead;actor.nameColor=data.nameColor;
     actor.dancePlayback.sync(data.emote);
     extras.status(actor,data);
-    if(!editor){actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);}
+    if(!editor)showEquipment(actor,data);
     else options.onEditorStatus?.(actor,data,actor===local);
     actor.root.visible=!actor.dead;
     if(actor.dead) {actor.transitions.stop();actor.action=null;actor.toolAction=null;footsteps(actor,'Idle',0);}
@@ -844,7 +853,7 @@ export async function startGame(options={}) {
             }
 
             selfId=data.id;
-            sequence=0;lastAcknowledged=0;
+            sequence=0;lastAcknowledged=0;equipmentPrediction.reset();
             pending=[];
             history.clear();
 
@@ -904,6 +913,9 @@ export async function startGame(options={}) {
               if(actor)fallApart(actor,data);
             } else if(data.op==='launch'&&data.id===selfId) {
               mine.vy=data.vy;mine.grounded=false;mine.lastGround=-100;mine.stepTarget=null;
+            } else if(data.op==='equip'&&data.id===selfId){
+              // Delayed equip events must not replace a newer local selection.
+              combatView.message({...data,slot:local.equipped});
             } else combatView.message(data);
           } else if(data.type==='admin') {
             adminPanel?.message(data);
@@ -933,6 +945,7 @@ export async function startGame(options={}) {
 
         socket=null;
         joined=false;
+        equipmentPrediction.reset();
         sampling?.dispose();sampling=null;samplingAllowed=false;
         roster.clear();hud.players([]);boombox.clear();epikCola.clear();
         pending=[];
@@ -1079,11 +1092,11 @@ export async function startGame(options={}) {
     }
     extras.destination(walkTarget);extras.update(now/1000);
     if(!editor&&!orbitDragging)cursor();
+    // A dead connection needs recovery, not a frozen character. Keep ordinary
+    // delayed acknowledgements out of the local fixed-step simulation.
+    if(joined&&!accountPaused&&sequence-lastAcknowledged>900)socket?.close(4005,'Movement connection timed out. Reconnecting...');
     while(remaining>=STEP) {
       remaining-=STEP;
-      // Keep prediction bounded through a slow proxy. Wait for acknowledgements
-      // instead of accumulating seconds of movement that would be discarded.
-      if(joined&&sequence-lastAcknowledged>=120){remaining=0;break;}
       oldPosition.copy(body.translation());
       oldRotation.copy(body.rotation());
 
@@ -1093,8 +1106,8 @@ export async function startGame(options={}) {
         z:direction.z,
         j:mobile.takeJump()||jumpRequested,
         lookYaw:inFirstPerson()?Math.atan2(-Math.sin(angle),-Math.cos(angle)):undefined,
-        u:adminPanel?.keys.up===true,
-        d:adminPanel?.keys.down===true
+        u:adminPanel?.keys.up===true?true:undefined,
+        d:adminPanel?.keys.down===true?true:undefined
       };
 
       if(inputFrame.j||Math.hypot(inputFrame.x,inputFrame.z)>.05)local.dancePlayback.cancel();
@@ -1115,7 +1128,7 @@ export async function startGame(options={}) {
         );
       }
 
-      if(history.size>180) {
+      if(history.size>1024) {
         history.delete(history.keys().next().value);
       }
     }
