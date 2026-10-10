@@ -28,11 +28,16 @@ test('right click rotates the camera but keeps the visible cursor fixed until re
  s.send('pointerup',{buttons:0},s.win);assert.equal(s.doc.pointerLockElement,null);assert.equal(s.image.hidden,false);assert.equal(s.doc.documentElement.classList.contains('epik-cursor-frozen'),false);
  s.send('pointerdown');s.changeLock(null);assert(!s.image.hidden,'Escape or browser unlock keeps the normal cursor visible');
 });
-test('first person and shift lock use the real centered Roblox image and survive right-click release',t=>{
+test('first person uses the real centered Roblox image and survives right-click release',t=>{
  const s=cursorSetup(t);s.setCentered(true);s.send('pointerdown',{button:0,buttons:1});assert.equal(s.image.getAttribute('src'),CURSOR_ART.locked.src);assert.equal(s.image.style.left,(s.win.innerWidth/2-16)+'px');
  s.cursor.set('gun');assert.equal(s.image.getAttribute('src'),CURSOR_ART.locked.src);s.send('pointerdown');s.send('pointerup',{buttons:0},s.win);assert.equal(s.doc.pointerLockElement,s.canvas);assert(!s.image.hidden);
  s.changeLock(null);assert(!s.image.hidden);assert.equal(s.doc.documentElement.style.getPropertyValue('--epik-game-cursor'),GAME_CURSORS.gun);
  s.cursor.dispose();assert.equal(s.doc.querySelector('#epik-locked-cursor'),null);assert(!s.doc.documentElement.classList.contains('epik-game-cursor'));
+});
+test('shift lock uses the original default arrow even while a tool is equipped',t=>{
+ const s=cursorSetup(t);s.setCentered(true);s.send('pointerdown',{button:0,buttons:1});s.cursor.center(true,'arrow');s.cursor.set('gun');
+ assert.equal(s.image.getAttribute('src'),CURSOR_ART.arrow.src);assert.equal(s.image.style.left,(s.win.innerWidth/2-40)+'px');assert(!s.image.hidden);
+ s.cursor.center(true,'locked');assert.equal(s.image.getAttribute('src'),CURSOR_ART.locked.src);
 });
 test('denied pointer lock, lost button-up and late lock approval cannot leave the cursor stuck',t=>{
  const s=cursorSetup(t);s.canvas.requestPointerLock=()=>Promise.reject(new Error('Denied'));s.send('pointerdown');assert(!s.image.hidden);s.send('pointermove',{buttons:0},s.win);assert(!s.image.hidden);

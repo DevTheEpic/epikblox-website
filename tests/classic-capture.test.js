@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {JSDOM} from 'jsdom';
 import {createClassicCapture} from '../epikblox-blank/public/classic-capture.js';
-import {createCaptureHUD} from '../epikblox-blank/public/capture-hud.js';
+import {createCaptureHUD,prepareCaptureDocument} from '../epikblox-blank/public/capture-hud.js';
 import {createClassicHUD} from '../epikblox-blank/public/classic-hud.js';
 import {createAdminPanel} from '../epikblox-blank/public/admin-panel.js';
 import {installGameCursor} from '../epikblox-blank/public/game-cursor.js';
@@ -79,13 +79,39 @@ test('leaving while a frame is pending rejects the capture and releases its HUD 
 test('leaving during recording stops tracks without saving discarded data or muting game audio',async t=>{
  const s=setup(t);await s.start();s.capture.destroy();await tick();assert(s.streams[0].getTracks().every(t=>t.stopped>=1));assert(s.disconnections.every(node=>node===s.connections[0]));assert.equal(s.downloads.length,0);assert.equal(s.hudDisposed,1);
 });
-test('HUD rasterization failure still saves the game view and explains the missing overlay',async t=>{
- const s=setup(t,{rejectHUD:true}),task=s.capture.screenshot();await tick();s.canvas.frameId=42;s.capture.frame();await task;assert.equal(JSON.parse(await s.downloads[0].text()).frame,42);assert(s.notices.some(n=>/interface could not be captured/.test(n.text)));
+test('a failed interface capture cannot silently save a screenshot or video missing chat and usernames',async t=>{
+ const s=setup(t,{rejectHUD:true});await assert.rejects(s.capture.screenshot(),/interface could not be captured/);
+ await assert.rejects(s.capture.toggleRecording(),/interface could not be captured/);assert.equal(s.downloads.length,0);assert(!s.capture.recording);assert.equal(s.streams.length,0);
 });
 test('HUD capture excludes WebGL and other surfaces, caches unchanged layouts, and never renders concurrently',async t=>{
  const dom=new JSDOM('<!doctype html><canvas></canvas><div id="classic-hud">Health</div>'),doc=dom.window.document;let calls=0,options,resolve;const hud=createCaptureHUD({doc,render:(_root,opts)=>{calls++;options=opts;return new Promise(r=>resolve=r);}});t.after(()=>{hud.dispose();dom.window.close();});
- const a=hud.snapshot(),b=hud.snapshot();assert.equal(a,b);assert.equal(calls,1);assert(options.ignoreElements(doc.querySelector('canvas')));assert(!options.ignoreElements(doc.querySelector('#classic-hud')));assert(options.ignoreElements(doc.createElement('iframe')));assert.equal(options.allowTaint,false);assert.equal(options.backgroundColor,null);
+ const a=hud.snapshot(),b=hud.snapshot();assert.equal(a,b);await tick();assert.equal(calls,1);assert(options.ignoreElements(doc.querySelector('canvas')));assert(!options.ignoreElements(doc.querySelector('#classic-hud')));assert(!options.ignoreElements(doc.createElement('canvas')),'GUI canvases remain included');assert(options.ignoreElements(doc.createElement('iframe')));assert.equal(options.allowTaint,false);assert.equal(options.backgroundColor,null);
  const image={};resolve(image);assert.equal(await a,image);assert.equal(await hud.snapshot(),image);assert.equal(calls,1);options.onclone(doc);assert.equal(doc.body.style.backgroundColor,'transparent');hud.dispose();assert.equal(await hud.snapshot(),null);
+});
+test('excluding the world canvas preserves a full transparent viewport with chat, usernames and every GUI root',()=>{
+ const dom=new JSDOM('<!doctype html><style>body{margin:0;overflow:hidden}#classic-hud,#epik-chat,.epik-chat-bubbles{position:fixed}</style><canvas id="game"></canvas><div id="classic-hud"><div id="player-list">Bustus</div><div id="classic-tools">Rocket</div><div id="classic-health">HEALTH</div></div><div id="epik-chat">[Other]: Hello</div><div class="epik-chat-bubbles">Hello</div><button id="classic-recording">Stop</button>'),doc=dom.window.document;
+ const clone=new JSDOM(doc.documentElement.outerHTML).window.document;clone.querySelector('canvas').remove();prepareCaptureDocument(clone,1366,768);
+ try{
+  for(const node of [clone.documentElement,clone.body]){assert.equal(node.style.height,'768px');assert.equal(node.style.width,'1366px');assert.equal(node.style.overflow,'visible');assert.equal(node.style.background,'transparent');}
+  for(const text of ['Bustus','Rocket','HEALTH','[Other]: Hello','Stop'])assert(clone.body.textContent.includes(text));assert(clone.querySelector('.epik-chat-bubbles'));
+  assert.equal(doc.body.style.height,'','capturing cannot resize the actual game');assert(doc.querySelector('#game'));
+ }finally{clone.defaultView.close();dom.window.close();}
+});
+test('a screenshot refreshes chat arriving during a video snapshot and scroll events invalidate the cache',async t=>{
+ const dom=new JSDOM('<!doctype html><canvas></canvas><div id="epik-chat-log">[First]: One</div>'),doc=dom.window.document,log=doc.querySelector('#epik-chat-log');
+ const renders=[];let clock=0;t.mock.method(dom.window.performance,'now',()=>clock);
+ const hud=createCaptureHUD({doc,render:()=>new Promise(resolve=>renders.push({text:log.textContent,resolve}))});t.after(()=>{hud.dispose();dom.window.close();});
+ const video=hud.snapshot();await tick();log.textContent='[Second]: New message';const screenshot=hud.snapshot({force:true});assert.equal(renders.length,1);
+ renders[0].resolve({text:renders[0].text});await video;await tick();assert.equal(renders.length,2);renders[1].resolve({text:renders[1].text});assert.equal((await screenshot).text,'[Second]: New message');
+ clock=2000;log.scrollTop=30;log.dispatchEvent(new dom.window.Event('scroll'));const scrolled=hud.snapshot();await tick();assert.equal(renders.length,3);renders[2].resolve({});await scrolled;
+});
+test('MENU and touch SVG artwork is embedded into captures and reused without changing the visible GUI',async t=>{
+ const dom=new JSDOM('<!doctype html><canvas></canvas><svg><image href="/assets/ui-2013/TouchControlsSheet.png"/></svg>',{url:'https://epik.test/play/crossroads'}),doc=dom.window.document;let calls=0;
+ const png=await readFile(new URL('../epikblox-blank/public/assets/ui-2013/TouchControlsSheet.png',import.meta.url));
+ const hud=createCaptureHUD({doc,fetcher:async url=>{assert.equal(url,'https://epik.test/assets/ui-2013/TouchControlsSheet.png');calls++;return new Response(png,{headers:{'Content-Type':'image/png'}});},render:async(root,options)=>{
+  const clone=new JSDOM(root.ownerDocument.documentElement.outerHTML);try{await options.onclone(clone.window.document);return{href:clone.window.document.querySelector('image').getAttribute('href')};}finally{clone.window.close();}
+ }});t.after(()=>{hud.dispose();dom.window.close();});
+ const first=await hud.snapshot({force:true}),second=await hud.snapshot({force:true});assert.equal(first.href,'data:image/png;base64,'+png.toString('base64'));assert.equal(second.href,first.href);assert.equal(calls,1);assert.equal(doc.querySelector('image').getAttribute('href'),'/assets/ui-2013/TouchControlsSheet.png');
 });
 function globals(t,win){const previous=new Map();for(const [key,value]of Object.entries({document:win.document,window:win,navigator:win.navigator,matchMedia:()=>({matches:false}),addEventListener:win.addEventListener.bind(win),removeEventListener:win.removeEventListener.bind(win)})){previous.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});}return()=>{for(const [key,value]of previous)if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];};}
 test('the admin button is absent while authorized F2 controls and player-list icons remain',t=>{

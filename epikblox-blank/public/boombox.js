@@ -194,7 +194,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
     now.textContent = song?.url ? 'Now playing: ' + song.title : song ? 'Audio needed: ' + song.title : 'Nothing playing';
   }
 
-  root.addEventListener('pointerdown', event => { resetInput(); event.stopPropagation(); });
+  root.addEventListener('pointerdown', event => event.stopPropagation());
   root.addEventListener('wheel', event => event.stopPropagation(), {passive:true});
   root.addEventListener('keydown', event => event.stopPropagation());
 

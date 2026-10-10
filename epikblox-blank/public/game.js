@@ -1,17 +1,17 @@
 import {createClassicSettings} from './classic-settings.js';
 import {createClassicCameraControls} from './classic-camera-controls.js';
-import {createClassicCapture} from './classic-capture.js?v=3';
+import {createClassicCapture} from './classic-capture.js?v=4';
 import {createCameraObstruction,aimFromMuzzle} from './camera-obstruction.js';
 import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=7';
 import {createEquipmentPrediction} from './equipment-prediction.js';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
 import {readJSONResponse} from './json-response.js';
 import {reliableJSON} from './reliable-json.js';
-import {attachMovementInput} from './movement-input.js?v=2';
+import {attachMovementInput} from './movement-input.js?v=3';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=4';
 import {shadowSettings,RENDER_DISTANCES} from './render-distance.js?v=1';
-import {installGameCursor} from './game-cursor.js?v=3';
+import {installGameCursor} from './game-cursor.js?v=4';
 import {createMapLoadingView} from './map-loading-view.js';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=2';
@@ -24,10 +24,10 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson} from './first-person.js?v=2';
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=4';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=18';
+import {createClassicHUD} from './classic-hud.js?v=19';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=11';
 import {createEpikCola} from './epikcola.js?v=5';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
 import {createCombatView} from './combat-view.js?v=9';
@@ -146,7 +146,7 @@ export async function startGame(options={}) {
   const removeArrowCamera=attachArrowCamera(camera,controls);
   const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:()=>inFirstPerson()||classicCamera?.wantsLock,onHold:(x,y)=>gameCursor.freeze(x,y),onRelease:()=>gameCursor.unfreeze()});
   const lockedFirstPerson=()=>document.pointerLockElement===canvas&&(inFirstPerson()||classicCamera?.locked);
-  const syncCrosshair=()=>gameCursor.center(lockedFirstPerson());
+  const syncCrosshair=()=>gameCursor.center(lockedFirstPerson(),classicCamera?.locked?'arrow':'locked');
   document.addEventListener('pointerlockchange',syncCrosshair);
   controls.addEventListener('change',syncCrosshair);
 
@@ -531,7 +531,7 @@ export async function startGame(options={}) {
     mobile.reset();
   }
 
-  const removeMovementInput=attachMovementInput({canvas,keys,blocked:()=>menuOpen,onJump:()=>{jumpRequested=true;}});
+  const removeMovementInput=attachMovementInput({canvas,keys,blocked:()=>menuOpen,onTextFocus:resetInput,onJump:()=>{jumpRequested=true;}});
   addEventListener('blur',resetInput);
 
   let socket=null;
@@ -1304,7 +1304,7 @@ export async function startGame(options={}) {
     }
   });
 
-  if(multiplayer)import('/safechat.js?v=18')
+  if(multiplayer)import('/safechat.js?v=19')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

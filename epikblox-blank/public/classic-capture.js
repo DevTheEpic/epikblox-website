@@ -1,8 +1,8 @@
 import {CAPTURE_WIDTH,CAPTURE_HEIGHT,CAPTURE_FPS,CAPTURE_BITRATE} from './capture-profile.js';
 // Capture this game's own rendered canvas and audio graph. No display picker,
 // microphone, browser chrome or other tabs are involved.
-export function createClassicCapture({doc=document,canvas,audioNode,settings,notify=()=>{},confirmSave=(_blob,_name,save)=>save(),Recorder=doc.defaultView.MediaRecorder,createHUD=()=>import('/capture-hud.js?v=2').then(module=>module.createCaptureHUD({doc}))}={}){
- const win=doc.defaultView,urls=new Set(),frames=new Set();let disposed=false,starting=false,session=null,screenshotBusy=false,hud=null,hudReady=null,hudFailed=false;
+export function createClassicCapture({doc=document,canvas,audioNode,settings,notify=()=>{},confirmSave=(_blob,_name,save)=>save(),Recorder=doc.defaultView.MediaRecorder,createHUD=()=>import('/capture-hud.js?v=3').then(module=>module.createCaptureHUD({doc,gameCanvas:canvas}))}={}){
+ const win=doc.defaultView,urls=new Set(),frames=new Set();let disposed=false,starting=false,session=null,screenshotBusy=false,hud=null,hudReady=null;
  const badge=doc.createElement('button');badge.id='classic-recording';badge.type='button';badge.hidden=true;badge.title='Stop Recording (F12)';badge.setAttribute('aria-label','Stop Recording');
  const art=doc.createElement('img');art.src='/assets/ui-2013/RecordStop.png';art.alt='Stop Recording';art.width=89;art.height=41;art.draggable=false;badge.append(art);doc.body.append(badge);
  const filename=ext=>'EpikBlox-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;
@@ -15,8 +15,8 @@ export function createClassicCapture({doc=document,canvas,audioNode,settings,not
   let timeout;
   try{
    if(!hudReady)hudReady=Promise.resolve().then(createHUD).then(value=>{if(disposed){value.dispose();return null;}hud=value;return value;}).catch(error=>{hudReady=null;throw error;});
-   const result=await Promise.race([hudReady.then(current=>current?.snapshot({force:true})),new Promise((_,reject)=>{timeout=win.setTimeout(()=>reject(Error('Interface capture timed out.')),8000);})]);hudFailed=false;return result;
-  }catch{hudFailed=true;if(!disposed)notify('Capture','The interface could not be captured. Saving the game view.');return null;}
+   const result=await Promise.race([hudReady.then(current=>current?.snapshot({force:true})),new Promise((_,reject)=>{timeout=win.setTimeout(()=>reject(Error('Interface capture timed out.')),8000);})]);return result;
+  }catch(error){throw Error('The game interface could not be captured. Please try again. '+(error.message||''));}
   finally{win.clearTimeout(timeout);}
  }
  function nextFrame(draw){
@@ -75,7 +75,7 @@ export function createClassicCapture({doc=document,canvas,audioNode,settings,not
    const image=await overlay();
    const target=await nextFrame(()=>{const out=output();draw(out,image);return out;});if(disposed)return;
    if(!target.canvas.captureStream)throw Error('This browser does not support recording a game canvas.');
-   active={target,overlay:image,hudPending:false,hudNext:0,stream:target.canvas.captureStream(CAPTURE_FPS),mix:null,recorder:null,chunks:[],bytes:0,nextFrame:null,finished:false,stopping:false};
+   active={target,overlay:image,hudPending:false,hudNext:0,hudErrors:0,stream:target.canvas.captureStream(CAPTURE_FPS),mix:null,recorder:null,chunks:[],bytes:0,nextFrame:null,finished:false,stopping:false};
    if(audioNode?.context?.createMediaStreamDestination){
     active.mix=audioNode.context.createMediaStreamDestination();audioNode.connect(active.mix);
     for(const track of active.mix.stream.getAudioTracks())active.stream.addTrack(track);
@@ -101,7 +101,7 @@ export function createClassicCapture({doc=document,canvas,audioNode,settings,not
    // Preserve fractional frame time: resetting to now would turn 24 into 20
    // frames per second on a 60 Hz display. Skip missed frames after a pause.
    active.nextFrame=active.nextFrame===null?now+interval:active.nextFrame+(Math.floor(Math.max(0,now-active.nextFrame)/interval)+1)*interval;
-   try{draw(active.target,active.overlay);if(hud&&!hudFailed&&!active.hudPending&&now>=active.hudNext){active.hudPending=true;active.hudNext=now+500;hud.snapshot().then(image=>{if(session===active&&image)active.overlay=image;}).catch(()=>{}).finally(()=>{active.hudPending=false;});}}catch{notify('Recording','The game frame could not be captured.');stop();}
+   try{draw(active.target,active.overlay);if(hud&&!active.hudPending&&now>=active.hudNext){active.hudPending=true;active.hudNext=now+250;hud.snapshot().then(image=>{if(session===active&&image){if(image!==active.overlay)active.hudErrors=0;active.overlay=image;}}).catch(()=>{if(session===active&&++active.hudErrors>=3){notify('Recording','The game interface stopped updating. Saving the recording collected so far; please start again.');stop();}}).finally(()=>{active.hudPending=false;});}}catch{notify('Recording','The game frame could not be captured.');stop();}
   }
  }
  badge.onclick=()=>stop();

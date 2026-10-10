@@ -27,22 +27,22 @@ export function createClassicPlayerList({root,playerName='',blocked=()=>false,re
   closePopup();
  }
  function toggleMaximize(){tabified=false;minimized=false;maximized=!maximized;layout();}
- header.onclick=()=>{resetInput();if(tabified){tabified=false;minimized=false;}else if(!expanded)expanded=true;else maximized=!maximized;layout();};
- header.oncontextmenu=e=>{e.preventDefault();resetInput();if(tabified)tabified=false;else if(maximized)maximized=false;else if(expanded)expanded=false;else tabified=true;layout();};
- bottom.onclick=()=>{if(skipClick){skipClick=false;return;}resetInput();if(tabified)tabified=false;else minimized=!minimized;layout();};
+ header.onclick=()=>{if(tabified){tabified=false;minimized=false;}else if(!expanded)expanded=true;else maximized=!maximized;layout();};
+ header.oncontextmenu=e=>{e.preventDefault();if(tabified)tabified=false;else if(maximized)maximized=false;else if(expanded)expanded=false;else tabified=true;layout();};
+ bottom.onclick=()=>{if(skipClick){skipClick=false;return;}if(tabified)tabified=false;else minimized=!minimized;layout();};
  const move=e=>{
   if(!drag||e.pointerId!==drag.id)return;
   if(Math.abs(e.clientY-drag.y)>3){drag.moved=true;minimized=false;paintArrow();list.dataset.minimized='false';scroll.inert=false;scroll.setAttribute('aria-hidden','false');scroll.style.maxHeight=Math.max(20,Math.min(win.innerHeight*.7,drag.height+e.clientY-drag.y))+'px';}
  };
  const end=e=>{if(!drag||e.pointerId!==drag.id)return;skipClick=drag.moved;drag=null;};
- bottom.addEventListener('pointerdown',e=>{if(e.button!==0)return;skipClick=false;resetInput();closePopup();drag={id:e.pointerId,y:e.clientY,height:scroll.getBoundingClientRect().height,moved:false};bottom.setPointerCapture?.(e.pointerId);});
+ bottom.addEventListener('pointerdown',e=>{if(e.button!==0)return;skipClick=false;closePopup();drag={id:e.pointerId,y:e.clientY,height:scroll.getBoundingClientRect().height,moved:false};bottom.setPointerCapture?.(e.pointerId);});
  bottom.addEventListener('pointermove',move);bottom.addEventListener('pointerup',end);bottom.addEventListener('pointercancel',()=>{drag=null;skipClick=false;});
  function key(e){
   if(blocked()||e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='Escape'&&!popup.hidden){e.preventDefault();closePopup();return;}
   // Keep ordinary Tab focus navigation whenever the player is using interface controls.
   if(e.key!=='Tab'||e.shiftKey||e.target?.closest?.('input,textarea,select,button,a,[contenteditable="true"]'))return;
-  e.preventDefault();resetInput();toggleMaximize();
+  e.preventDefault();toggleMaximize();
  }
  win.addEventListener('keydown',key);
  const outside=e=>{if(!popup.hidden&&!popup.contains(e.target)&&!scroll.contains(e.target))closePopup();};
@@ -77,7 +77,7 @@ export function createClassicPlayerList({root,playerName='',blocked=()=>false,re
  async function json(url,body){const response=await fetcher(url,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const data=await readJSONResponse(response,'Player service');if(!response.ok)throw new Error(data.error||'Unable to load player actions.');return data;}
  function popupButton(label,action){const b=make('button',label);b.type='button';b.onclick=action;popup.append(b);return b;}
  async function openPlayer(p,row){
-  resetInput();closePopup();selected=p;popup.hidden=false;const generation=popupGeneration;
+  closePopup();selected=p;popup.hidden=false;const generation=popupGeneration;
   const bounds=row.getBoundingClientRect(),listBounds=list.getBoundingClientRect();popup.style.left=Math.max(8,listBounds.left-168)+'px';popup.style.top=Math.max(8,Math.min(win.innerHeight-240,bounds.top))+'px';
   const title=make('strong',p.name,'pl-popup-title');popup.append(title);
   if(Number.isSafeInteger(p.playerId)&&p.playerId>0){const link=make('a','View Profile');link.href='/users/'+p.playerId;link.target='_blank';link.rel='noopener';popup.append(link);}

@@ -1,6 +1,6 @@
 import {createClassicSettings} from './classic-settings.js';
 import {createClassicWidgets} from './classic-widgets.js';
-import {createClassicPlayerList} from './classic-player-list.js?v=3';
+import {createClassicPlayerList} from './classic-player-list.js?v=4';
 import {createClassicMenu} from './classic-menu.js?v=3';
 import {EPIKCOLA_SLOT} from './epikcola-config.js';
 
@@ -65,7 +65,7 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
   const buttons=new Map(),hotbarOrder=allowedTools.slice(0,10);
   let backpackOpen=false,dragged=0;
   function setBackpack(open){
-    backpackOpen=open;resetInput();
+    backpackOpen=open;
     if(open&&document.pointerLockElement)document.exitPointerLock?.();
     inventory.dataset.open=String(open);backpack.inert=!open;
     backpack.setAttribute('aria-hidden',String(!open));toggle.setAttribute('aria-expanded',String(open));
@@ -114,7 +114,7 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
     });
     b.addEventListener('click',e=>{if(e.detail===0||performance.now()-lastTouch>700)choose(i+1);});buttons.set(i+1,b);
     b.addEventListener('dragstart',e=>{
-      if(!backpackOpen){e.preventDefault();return;}dragged=i+1;resetInput();inventory.dataset.dragging='true';e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1));
+      if(!backpackOpen){e.preventDefault();return;}dragged=i+1;inventory.dataset.dragging='true';e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i+1));
     });
     b.addEventListener('dragend',()=>{dragged=0;delete inventory.dataset.dragging;});
   });

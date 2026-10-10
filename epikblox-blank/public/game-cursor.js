@@ -10,10 +10,10 @@ export function installGameCursor(page=document){
  page.head.append(style);root.classList.add('epik-game-cursor');
  const image=page.createElement('img');image.id='epik-locked-cursor';image.alt='';image.draggable=false;image.hidden=true;image.setAttribute('aria-hidden','true');
  image.style.cssText='position:fixed;pointer-events:none!important;z-index:2147483647;max-width:none!important;max-height:none!important;user-select:none;';page.body.append(image);
- let selected='arrow',centered=false,anchor=null,disposed=false,inside=false,lastX=win.innerWidth/2,lastY=win.innerHeight/2;
+ let selected='arrow',centered=false,centerArt='locked',anchor=null,disposed=false,inside=false,lastX=win.innerWidth/2,lastY=win.innerHeight/2;
  function paint(){
   if(disposed)return;
-  const frozen=!!page.pointerLockElement||!!anchor,art=CURSOR_ART[centered&&page.pointerLockElement?'locked':selected];
+  const frozen=!!page.pointerLockElement||!!anchor,art=CURSOR_ART[centered&&page.pointerLockElement?centerArt:selected];
   const visible=frozen||inside;
   root.classList.toggle('epik-cursor-frozen',frozen);image.hidden=!visible;image.style.display=visible?'block':'none';
   if(!visible)return;
@@ -28,7 +28,7 @@ export function installGameCursor(page=document){
  page.addEventListener('pointerlockchange',paint,events);win.addEventListener('resize',paint,events);
  const unfreeze=()=>{anchor=null;paint();};win.addEventListener('blur',()=>{inside=false;unfreeze();},events);
  set('arrow');
- return {set,center(value){if(centered===!!value)return;centered=!!value;paint();},freeze(x,y){inside=true;lastX=x;lastY=y;anchor={x,y};paint();},unfreeze,
+ return {set,center(value,art='locked'){const next=art==='arrow'?'arrow':'locked';if(centered===!!value&&centerArt===next)return;centered=!!value;centerArt=next;paint();},freeze(x,y){inside=true;lastX=x;lastY=y;anchor={x,y};paint();},unfreeze,
   dispose(){if(disposed)return;disposed=true;abort.abort();image.remove();style.remove();root.classList.remove('epik-game-cursor','epik-cursor-frozen');root.style.removeProperty('--epik-game-cursor');}
  };
 }

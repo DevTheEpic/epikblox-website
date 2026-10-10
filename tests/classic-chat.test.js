@@ -13,7 +13,7 @@ function browser(t){const dom=new JSDOM('<!doctype html><canvas tabindex="0"></c
 function fakeServer(){let native;const player={id:'me',name:'Me'},sent=[];class Socket{constructor(){native=this;}send(text){const data=JSON.parse(text);sent.push(data);const send=data=>queueMicrotask(()=>native.onmessage?.({data:JSON.stringify(data)}));if(data.type==='chat')handleChat(player,data,send,send);else if(data.type==='safechat')handleSafeChat(player,data,send);}close(){}}
  const connection=createGameConnection('wss://epik.test',{WebSocketClass:Socket});native.onopen();return{connection,sent,native,player};}
 async function chatSetup(t){const env=browser(t),network=fakeServer();t.after(()=>network.connection.close());const camera=new T.PerspectiveCamera(65,1,.1,1000);camera.position.set(0,5,10);camera.lookAt(0,3,0);const actor={headPoint:new T.Vector3(0,3,0),root:new T.Group()};let blocked=false,resets=0;
- const chat=await createSafeChat({camera,getSocket:()=>network.connection,getSelfId:()=>network.player.id,getActor:()=>actor,resetInput:()=>resets++,blocked:()=>blocked,fetcher:async()=>Response.json(tree)});t.after(()=>chat.dispose());return{...env,...network,chat,setBlocked:v=>blocked=v,get resets(){return resets;}};}
+ let actorReady=true;const chat=await createSafeChat({camera,getSocket:()=>network.connection,getSelfId:()=>network.player.id,getActor:()=>actorReady?actor:null,resetInput:()=>resets++,blocked:()=>blocked,fetcher:async()=>Response.json(tree)});t.after(()=>chat.dispose());return{...env,...network,chat,setActorReady:v=>actorReady=v,setBlocked:v=>blocked=v,get resets(){return resets;}};}
 test('classic typed chat uses the actual transport and server filter, receives during MENU, and preserves user text',async t=>{
  const state=await chatSetup(t),{doc,win,chat,native,sent}=state;const canvas=doc.querySelector('canvas');canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'/',bubbles:true,cancelable:true}));const input=doc.getElementById('epik-chat-input');assert.equal(doc.activeElement,input);assert(state.resets>0);
  input.value='<b>Hello</b>';input.dispatchEvent(new win.Event('input'));doc.getElementById('epik-chat-compose').dispatchEvent(new win.Event('submit',{cancelable:true,bubbles:true}));await tick();assert.equal(sent[0].text,'<b>Hello</b>');assert.equal(input.value,'');assert.match(doc.getElementById('epik-chat-log').textContent,/\[Me\]: <b>Hello<\/b>/);assert.equal(doc.querySelector('#epik-chat-log b'),null);assert.equal(doc.querySelectorAll('.epik-chat-bubble').length,1);
@@ -29,12 +29,22 @@ test('HTTPS dispatches both gameplay packets and removable chat listeners with t
  const connection=createGameConnection('wss://epik.test',{httpOnly:true,fetcher});t.after(()=>connection.close());let resolve;const done=new Promise(r=>resolve=r);connection.onopen=()=>connection.send(JSON.stringify({type:'join'}));connection.onmessage=e=>packets.push(JSON.parse(e.data).type);const heard=[];const listener=e=>{assert.equal(e.currentTarget,connection);heard.push(JSON.parse(e.data).type);};connection.addEventListener('message',listener);connection.onclose=resolve;await done;assert.deepEqual(packets,['welcome','chat']);assert.deepEqual(heard,packets);assert.equal(calls,2);connection.removeEventListener('message',listener);
 });
 
-test('chat stays visible inside its scroll area until its retention limit and caps the history',async t=>{
+test('chat stays in its taller scroll area for the entire session and caps history at 200 messages',async t=>{
  let now=1000;t.mock.method(performance,'now',()=>now);const {doc,win,chat,native}=await chatSetup(t);
  const skin=doc.createElement('style');skin.textContent=await readFile(new URL('../epikblox-blank/public/classic-chat.css',import.meta.url),'utf8');doc.head.append(skin);
  const receive=text=>native.onmessage({data:JSON.stringify({type:'chat',id:'other',name:'Other',text})});receive('A'.repeat(160));now+=60000;chat.update();
  const log=doc.getElementById('epik-chat-log');assert.equal(log.children.length,1);assert.equal(log.querySelector('[data-faded=true]'),null);assert.equal(win.getComputedStyle(doc.getElementById('epik-chat-history')).overflow,'hidden');assert.equal(win.getComputedStyle(log).overflowY,'auto');assert.equal(win.getComputedStyle(log.firstChild).overflowWrap,'anywhere');
- for(let i=0;i<105;i++)receive('message '+i);assert.equal(log.children.length,100);assert(log.textContent.startsWith('[Other]: message 5'));now+=180001;chat.update();assert.equal(log.children.length,0);
+ assert.equal(win.getComputedStyle(doc.getElementById('epik-chat-history')).height,'168px');assert.equal(win.getComputedStyle(log).position,'absolute');
+ for(let i=0;i<205;i++)receive('message '+i);assert.equal(log.children.length,200);assert(log.textContent.startsWith('[Other]: message 5'));now+=3600000;chat.update();assert.equal(log.children.length,200);assert.equal(doc.querySelectorAll('.epik-chat-bubble').length,0,'overhead speech still expires');
+});
+test('chat from an avatar still loading is retained and scrolling or minimizing does not lose the reading position',async t=>{
+ const s=await chatSetup(t),{doc,win,native}=s,log=doc.getElementById('epik-chat-log'),receive=text=>native.onmessage({data:JSON.stringify({type:'chat',id:'loading',name:'LoadingPlayer',text})});
+ s.setActorReady(false);receive('Visible before avatar loads');assert(log.textContent.includes('[LoadingPlayer]: Visible before avatar loads'));assert.equal(doc.querySelectorAll('.epik-chat-bubble').length,0);
+ Object.defineProperties(log,{scrollHeight:{get:()=>log.children.length*30},clientHeight:{value:168}});
+ for(let i=0;i<10;i++)receive('Message '+i);log.scrollTop=30;log.dispatchEvent(new win.Event('scroll'));receive('Do not jump to bottom');assert.equal(log.scrollTop,30);
+ doc.getElementById('epik-chat-minimize').click();receive('While minimized');doc.getElementById('epik-chat-minimize').click();assert.equal(log.scrollTop,30);assert(log.textContent.includes('While minimized'));
+ log.scrollTop=log.scrollHeight;log.dispatchEvent(new win.Event('scroll'));receive('Follow newest');assert.equal(log.scrollTop,log.scrollHeight);
+ assert.equal(s.resets,0,'history buttons must not clear movement');
 });
 
 test('chat shows usernames without role tags for owners and co-owners',async t=>{

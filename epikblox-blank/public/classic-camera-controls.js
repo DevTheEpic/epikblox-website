@@ -21,7 +21,7 @@ export function createClassicCameraControls({root,canvas,camera,controls,setting
  async function toggle(){
   if(blocked()||!enabled())return;
   if(locked()){release();return;}
-  resetInput();requested=true;
+  requested=true;
   try{if(!canvas.requestPointerLock)throw Error('Mouse lock is unavailable in this browser.');await canvas.requestPointerLock();if(disposed||blocked()){release();return;}paint();}
   catch(error){requested=false;paint();notify('Mouse Lock',error.message||'Your browser did not allow mouse lock.');}
  }
