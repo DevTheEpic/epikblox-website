@@ -12,11 +12,13 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
     #player-list table{border-collapse:collapse;width:100%;table-layout:fixed}#player-list th{background:#7779;color:white;font-weight:normal;text-align:right;font-size:12px}
     #player-list th:first-child{text-align:left;width:65%}#player-list td{padding:3px 5px;text-align:right}#player-list td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:1px 1px #333}
     #player-list .player-cell{display:flex;align-items:center;min-width:0}#player-list .player-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#player-list .player-badge{flex:none;width:18px;height:18px;margin:-4px 0 -4px 5px}
-    #classic-health{position:absolute;left:50%;bottom:max(5px,env(safe-area-inset-bottom));transform:translateX(-50%);width:170px;height:15px;pointer-events:none}
-    #health-track{position:relative;width:170px;height:15px}
-    #health-track svg{position:absolute;left:0;top:0;display:block;width:170px;height:15px}
-    #health-fill{position:absolute;left:0;top:0;width:170px;height:15px;overflow:hidden}
-    #classic-inventory{--pack-height:min(400px,calc(100dvh - 180px));position:absolute;bottom:max(31px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;flex-direction:column;align-items:center;pointer-events:auto}
+    #classic-health{position:absolute;left:50%;bottom:max(5px,env(safe-area-inset-bottom));transform:translateX(-50%);width:240px;height:24px;pointer-events:none}
+    #health-track{position:relative;width:100%;height:100%;background:url('/assets/health-classic/background.png') center/100% 100% no-repeat}
+    #health-interior{position:absolute;left:1.9%;top:10%;width:96%;height:83%}
+    #health-fill{position:absolute;right:0;top:0;width:100%;height:100%;background:url('/assets/health-classic/green.png') center/100% 100% no-repeat}
+    #health-fill[data-low=true]{background-image:url('/assets/health-classic/red.png')}
+    #health-label{position:absolute;left:68%;top:30%;width:25%;height:35%;display:block}
+    #classic-inventory{--pack-height:min(400px,calc(100dvh - 180px));position:absolute;bottom:max(37px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;flex-direction:column;align-items:center;pointer-events:auto}
     #inventory-toggle{width:120px;height:18px;flex:none;padding:0;margin:0 0 5px;background:transparent;border:0;border-radius:0;cursor:pointer;touch-action:manipulation}
     #inventory-toggle img{width:120px;height:18px;display:block;pointer-events:none}
     #inventory-toggle:focus-visible{outline:2px solid #f5f500;outline-offset:2px}
@@ -43,19 +45,17 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
     #classic-hud[data-touch=true] #classic-tools button{width:64px;height:66px}#classic-hud[data-touch=true] #classic-tools img{width:48px;height:43px}
     @media(max-width:500px),(max-height:500px){#player-list{width:175px;font-size:12px}#classic-tools button{width:60px;height:62px}#classic-tools img{width:45px;height:42px}#classic-tools .tool-name{font-size:10px}#classic-health{font-size:14px}}
     @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:160px;--pack-height:min(400px,calc(100dvh - 290px))}}
-    @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:36px;--pack-height:min(400px,calc(100dvh - 210px))}}
+    @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:42px;--pack-height:min(400px,calc(100dvh - 210px))}}
   `;
   document.head.append(style);
   const root=document.createElement('div');root.id='classic-hud';
   root.dataset.touch=String(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches);
-  // Roblox's November 2014 HealthScript: original 7/156/7 image slices,
-  // 170 x 15 pixels, bottom center. Asset provenance: assets/health-2014/sources.json.
-  const healthSlices=prefix=>`<image ${prefix?'id="'+prefix+'-center" ':''}href="/assets/health-2014/Health-BKG-Center.png" x="7" y="0" width="156" height="15" preserveAspectRatio="none"/><image href="/assets/health-2014/Health-BKG-Left-Cap.png" x="0" y="0" width="7" height="15" preserveAspectRatio="none"/><image ${prefix?'id="'+prefix+'-right" ':''}href="/assets/health-2014/Health-BKG-Right-Cap.png" x="163" y="0" width="7" height="15" preserveAspectRatio="none"/>`;
-  const healthBar=`<div id="health-track" aria-hidden="true"><svg viewBox="0 0 170 15">${healthSlices('')}</svg><div id="health-fill"><svg viewBox="0 0 170 15"><defs><filter id="health-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR id="health-red" type="linear" slope="0.2"/><feFuncG id="health-green" type="linear" slope="1"/><feFuncB type="linear" slope="0.2"/></feComponentTransfer></filter></defs><g filter="url(#health-tint)">${healthSlices('health')}</g></svg></div></div>`;
+  // Original shaded bar and image label, matching the user's dark HEALTH reference.
+  // Unmodified texture provenance is recorded in assets/health-classic/sources.json.
+  const healthBar=`<div id="health-track" aria-hidden="true"><div id="health-interior"><div id="health-fill" data-low="false"></div></div><img id="health-label" src="/assets/health-classic/label.png" alt="" draggable="false"></div>`;
   root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">${healthBar}</div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><nav id="classic-tools" aria-label="Tools"></nav></section>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
-  const healthCenter=root.querySelector('#health-center'),healthRight=root.querySelector('#health-right'),healthRed=root.querySelector('#health-red'),healthGreen=root.querySelector('#health-green');
   const names=customTools?customTools.map(t=>t.name):['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=customTools?customTools.map(t=>t.icon):['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
   let selection=0,dead=false;
   const inventory=root.querySelector('#classic-inventory'),toggle=root.querySelector('#inventory-toggle'),backpack=root.querySelector('#classic-backpack'),grid=root.querySelector('#backpack-grid'),search=root.querySelector('#backpack-search');
@@ -144,17 +144,12 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
       }
       dead=!!own.dead;if(dead&&backpackOpen)setBackpack(false);if(!customTools)selection=own.equipped??selection;paint();
       const max=own.maxHealth??100,amount=own.health??100,ratio=amount/max;
-      const indeterminate=Number.isNaN(ratio),fraction=indeterminate?1:Math.max(0,Math.min(1,ratio)),width=Math.round(170*fraction);
+      const fraction=Number.isNaN(ratio)?1:Math.max(0,Math.min(1,ratio));
       const accessibleMax=Number.isFinite(max)&&max>0?max:100;
       health.setAttribute('aria-valuenow',String(Math.round(fraction*accessibleMax)));health.setAttribute('aria-valuemax',String(accessibleMax));
-      // The 2014 script updates immediately and clips the left cap at very low health.
-      fill.style.width=width+'px';
-      healthCenter.setAttribute('visibility',width<7?'hidden':'visible');
-      healthCenter.setAttribute('width',String(Math.max(0,width-(width<15?7:14))));
-      healthRight.setAttribute('visibility',width<15?'hidden':'visible');
-      healthRight.setAttribute('x',String(width-7));
-      healthRed.setAttribute('slope',indeterminate||ratio<=.25?'1':'0.2');
-      healthGreen.setAttribute('slope',indeterminate||ratio>.25?'1':'0.2');
+      // Keep the label still while the original rectangular fill recedes to the right.
+      fill.style.width=(100*fraction)+'%';
+      fill.dataset.low=String(fraction<=.25);
     },
     players(players){
       const roster=players.map(p=>[p.id,p.name,p.kos||0,p.wipeouts||0,p.nameColor||playerColor(p.name)]);const key=JSON.stringify(roster);if(key===lastRoster)return;lastRoster=key;

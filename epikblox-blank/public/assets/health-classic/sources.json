@@ -1,0 +1,32 @@
+{
+  "title": "Original dark shaded HEALTH bar matching the supplied reference",
+  "credit": "Roblox; preserved by Novetus",
+  "layoutReference": "https://github.com/Novetus/RBXLegacy-src/blob/stable/libraries2011.rbxm",
+  "notes": "Original unmodified green, red, background and HEALTH label PNGs. The green, red and background images were independently downloaded from Roblox asset delivery and their decoded pixels match this preserved set exactly. The label is the 35 x 5 transparent original, not browser-rendered text. The HUD uses the original proportional insets and label placement at the reference screenshot size, 240 x 24. It is centered below the inventory. Remaining health shrinks toward the right, revealing the original empty frame on the left; low health uses the original red texture.",
+  "assets": [
+    {
+      "file": "green.png",
+      "robloxAssetId": 35238053,
+      "source": "https://raw.githubusercontent.com/Swirln/Novetus/master/healthgui/Bar.png",
+      "sha256": "b056e6debf921cfa48df5851de89ac6d1fda9cf8a53b7bd581ffc19ac8847f30"
+    },
+    {
+      "file": "red.png",
+      "robloxAssetId": 35238036,
+      "source": "https://raw.githubusercontent.com/Swirln/Novetus/master/healthgui/BarRed.png",
+      "sha256": "6cc545431f56ac572c4123720719fc463f86f0a147644b53256ad843102a91fa"
+    },
+    {
+      "file": "background.png",
+      "robloxAssetId": 35238000,
+      "source": "https://raw.githubusercontent.com/Swirln/Novetus/master/healthgui/bkg.png",
+      "sha256": "cbaf153fdbb77111763db1bbdbda2dfec7dba923207bfb4cf6491a45659f849b"
+    },
+    {
+      "file": "label.png",
+      "robloxAssetId": 34816363,
+      "source": "https://raw.githubusercontent.com/Swirln/Novetus/master/healthgui/label.png",
+      "sha256": "6b7f1dd1652e9dee27a7be03006dcb578c911ac4fda75c73b6ed11536df67521"
+    }
+  ]
+}

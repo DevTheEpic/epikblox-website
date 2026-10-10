@@ -19,7 +19,7 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-perso
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=12';
+import {createClassicHUD} from './classic-hud.js?v=13';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
