@@ -19,7 +19,7 @@ test('the selected native cursor covers chat, buttons and text with the image ce
  assert.equal(page.documentElement.style.getPropertyValue('--epik-game-cursor'),GAME_CURSORS.arrow);
  const rule=page.styleSheets[0].cssRules[0];
  assert.ok(rule.selectorText.includes('html.epik-game-cursor *'));assert.equal(rule.style.getPropertyPriority('cursor'),'important');
- for(const value of Object.values(GAME_CURSORS))assert.match(value,/40 40,/);
+ for(const value of [GAME_CURSORS.arrow,GAME_CURSORS.gun,GAME_CURSORS.wait])assert.match(value,/40 40,/);
  cursor.set('gun');assert.equal(page.documentElement.style.getPropertyValue('--epik-game-cursor'),GAME_CURSORS.gun);
  cursor.set('wait');assert.equal(page.documentElement.style.getPropertyValue('--epik-game-cursor'),GAME_CURSORS.wait);
  cursor.dispose();assert.equal(page.styleSheets.length,0);assert.equal(page.documentElement.classList.contains('epik-game-cursor'),false);dom.window.close();

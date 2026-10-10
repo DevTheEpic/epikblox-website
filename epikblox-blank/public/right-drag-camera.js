@@ -1,9 +1,9 @@
 import {Spherical,Vector3} from 'three';
 
-export function attachRightDragCamera(canvas,camera,controls,{isFirstPerson=()=>false,lookScale=0.6}={}) {
-  const controller=new AbortController();
-  const options={capture:true,signal:controller.signal};
+export function attachRightDragCamera(canvas,camera,controls,{isFirstPerson=()=>false,lookScale=0.6,onHold=()=>{},onRelease=()=>{}}={}) {
   const doc=canvas.ownerDocument,view=doc.defaultView;
+  const controller=new (view.AbortController||AbortController)();
+  const options={capture:true,signal:controller.signal};
   const offset=new Vector3(),orbit=new Spherical();
   let held=false,hadLock=false,pointerId=null,lastX=0,lastY=0,lockSource=null;
 
@@ -11,6 +11,7 @@ export function attachRightDragCamera(canvas,camera,controls,{isFirstPerson=()=>
     hadLock=false;lockSource=null;
     if(!held)return;
     held=false;
+    onRelease();
     if(pointerId!==null&&canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);
     pointerId=null;
     if(doc.pointerLockElement===canvas&&!isFirstPerson())doc.exitPointerLock();
@@ -21,6 +22,7 @@ export function attachRightDragCamera(canvas,camera,controls,{isFirstPerson=()=>
     if(event.pointerType!=='mouse'||event.button!==2||!controls.enabled)return;
     event.stopImmediatePropagation();
     held=true;pointerId=event.pointerId;lastX=event.clientX;lastY=event.clientY;
+    onHold(lastX,lastY);
     canvas.setPointerCapture(pointerId);
     controls.dispatchEvent({type:'start'});
     try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
@@ -32,11 +34,12 @@ export function attachRightDragCamera(canvas,camera,controls,{isFirstPerson=()=>
   },options);
 
   function move(event) {
+    if(!controls.enabled){stop();return;}
     const locked=doc.pointerLockElement===canvas;
     if(!held&&!locked)return;
     const firstPerson=isFirstPerson();
     if(held) {
-      if(!(event.buttons&2))return;
+      if(!(event.buttons&2)){stop();return;}
     } else if(!firstPerson)return;
     const dx=locked?event.movementX:event.clientX-lastX;
     const dy=locked?event.movementY:event.clientY-lastY;

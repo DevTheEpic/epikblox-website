@@ -8,7 +8,7 @@ import {readJSONResponse} from './json-response.js';
 export function createClassicPlayerList({root,playerName='',blocked=()=>false,resetInput=()=>{},report=()=>{},onFriends=()=>{},fetcher=(...args)=>fetch(...args)}) {
  const doc=root.ownerDocument,win=doc.defaultView,asset='/assets/ui-2013/';
  const list=doc.createElement('section');list.id='player-list';list.setAttribute('aria-label','Players');
- list.innerHTML='<button type="button" class="pl-header" aria-label="Expand player list" title="Expand player list (Tab); right-click to collapse"><span class="pl-own-name"></span><span class="pl-own-score"></span></button><div class="pl-columns" aria-hidden="true"><span>Players</span><span>KOs</span><span>WOs</span></div><div class="pl-scroll" role="list" aria-label="Players and scores"></div><button type="button" class="pl-bottom" aria-label="Minimize player list" title="Minimize, or drag to resize"></button>';
+ list.innerHTML='<button type="button" class="pl-header" aria-label="Expand player list" title="Expand player list (Tab); right-click to collapse"><span class="pl-own-name"></span><span class="pl-own-score"></span></button><div class="pl-columns" aria-hidden="true"><span>Players</span><span>KOs</span><span>WOs</span></div><div class="pl-scroll" role="list" aria-label="Players and scores"></div><button type="button" class="pl-bottom" aria-label="Minimize player list" title="Minimize, or drag to resize"><img class="pl-arrow" alt="" draggable="false"></button>';
  root.append(list);
  const header=list.querySelector('.pl-header'),scroll=list.querySelector('.pl-scroll'),bottom=list.querySelector('.pl-bottom');
  const popup=doc.createElement('div');popup.className='pl-popup';popup.hidden=true;popup.setAttribute('role','dialog');popup.setAttribute('aria-label','Player actions');root.append(popup);
@@ -16,7 +16,9 @@ export function createClassicPlayerList({root,playerName='',blocked=()=>false,re
  let roster=[],signature='',own=null,expanded=false,maximized=false,minimized=false,tabified=doc.body.classList.contains('building')&&win.innerWidth<800,disposed=false,popupGeneration=0,selected=null,drag=null,skipClick=false,friendLoaded=false;
  const relationships=new Map();
  function closePopup(){popupGeneration++;popup.hidden=true;popup.replaceChildren();selected=null;}
+ function paintArrow(){bottom.querySelector(".pl-arrow").src=asset+(minimized||tabified?"PlayerListExpand.png":"PlayerListCollapse.png");}
  function layout(){
+  paintArrow();
   list.dataset.expanded=String(expanded);list.dataset.maximized=String(maximized);list.dataset.minimized=String(minimized);list.dataset.tabified=String(tabified);
   header.setAttribute('aria-expanded',String(!tabified&&(expanded||maximized)));
   header.setAttribute('aria-label',tabified?'Restore player list':maximized?'Restore player list size':'Expand player list');
@@ -30,7 +32,7 @@ export function createClassicPlayerList({root,playerName='',blocked=()=>false,re
  bottom.onclick=()=>{if(skipClick){skipClick=false;return;}resetInput();if(tabified)tabified=false;else minimized=!minimized;layout();};
  const move=e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  if(Math.abs(e.clientY-drag.y)>3){drag.moved=true;minimized=false;list.dataset.minimized='false';scroll.inert=false;scroll.setAttribute('aria-hidden','false');scroll.style.maxHeight=Math.max(20,Math.min(win.innerHeight*.7,drag.height+e.clientY-drag.y))+'px';}
+  if(Math.abs(e.clientY-drag.y)>3){drag.moved=true;minimized=false;paintArrow();list.dataset.minimized='false';scroll.inert=false;scroll.setAttribute('aria-hidden','false');scroll.style.maxHeight=Math.max(20,Math.min(win.innerHeight*.7,drag.height+e.clientY-drag.y))+'px';}
  };
  const end=e=>{if(!drag||e.pointerId!==drag.id)return;skipClick=drag.moved;drag=null;};
  bottom.addEventListener('pointerdown',e=>{if(e.button!==0)return;skipClick=false;resetInput();closePopup();drag={id:e.pointerId,y:e.clientY,height:scroll.getBoundingClientRect().height,moved:false};bottom.setPointerCapture?.(e.pointerId);});

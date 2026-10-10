@@ -10,7 +10,7 @@ import {attachMovementInput} from './movement-input.js?v=2';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=4';
 import {shadowSettings,RENDER_DISTANCES} from './render-distance.js?v=1';
-import {installGameCursor} from './game-cursor.js';
+import {installGameCursor} from './game-cursor.js?v=2';
 import {createMapLoadingView} from './map-loading-view.js';
 import {GAMES,gameById} from './game-definitions.js?v=4';
 import {warmRenderer} from './render-warmup.js?v=2';
@@ -18,12 +18,12 @@ import {createGameRenderLoop,enterPlayerCamera} from './game-render-loop.js';
 import {installCharacterShadows} from './character-shadows.js';
 import {createOutfitSync} from './outfit-sync.js';
 import {attachTapControls} from './tap-controls.js?v=1';
-import {attachRightDragCamera} from './right-drag-camera.js?v=2';
-import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-person.js?v=1';
+import {attachRightDragCamera} from './right-drag-camera.js?v=3';
+import {FIRST_PERSON_DISTANCE,isFirstPerson} from './first-person.js?v=2';
 import {attachCameraZoom} from './camera-zoom.js?v=1';
-import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
+import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=4';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=15';
+import {createClassicHUD} from './classic-hud.js?v=16';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
@@ -141,10 +141,9 @@ export async function startGame(options={}) {
   addEventListener('blur',stopDrag);
   const inFirstPerson=()=>isFirstPerson(camera,controls);
   const removeArrowCamera=attachArrowCamera(camera,controls);
-  const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:()=>inFirstPerson()||classicCamera?.wantsLock});
-  const crosshair=createCrosshair();
+  const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:()=>inFirstPerson()||classicCamera?.wantsLock,onHold:(x,y)=>gameCursor.freeze(x,y),onRelease:()=>gameCursor.unfreeze()});
   const lockedFirstPerson=()=>document.pointerLockElement===canvas&&(inFirstPerson()||classicCamera?.locked);
-  const syncCrosshair=()=>{crosshair.hidden=!lockedFirstPerson();};
+  const syncCrosshair=()=>gameCursor.center(lockedFirstPerson());
   document.addEventListener('pointerlockchange',syncCrosshair);
   controls.addEventListener('change',syncCrosshair);
 
@@ -552,7 +551,7 @@ export async function startGame(options={}) {
     socket.send(JSON.stringify({type:'tool',...message}));return socket?.readyState===CONNECTION_OPEN;
   }
   const aimRay=new T.Raycaster(),aimPoint=new T.Vector2(),aimOrigin=new T.Vector3(),aimDirection=new T.Vector3();
-  const extras=createClassicExtras(scene,camera,local);
+  const extras=createClassicExtras(scene,camera,local,{getViewportHeight:()=>canvas.clientHeight||innerHeight});
   const cursor=()=>gameCursor.set(local.equipped&&local.equipped!==BOOMBOX_SLOT&&local.equipped!==EPIKCOLA_SLOT&&!local.dead?
     performance.now()<reloadUntil?'wait':'gun':'arrow');
   if(!editor)controls.addEventListener('end',cursor);
@@ -999,7 +998,7 @@ export async function startGame(options={}) {
     sampling?.dispose();sampling=null;samplingAllowed=false;
     classicCamera?.destroy();capture.destroy();removeSettings();removeEventListener('keydown',qualityKeys);safeChat?.dispose();
     firstPersonTools.dispose();removeMovementInput();removeTapControls();removeRightDragCamera();removeArrowCamera();removeCameraZoom();
-    document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
+    document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);gameCursor.center(false);combatView.reset();
     clearTimeout(reconnectTimer);
 
     if(socket)socket.close();
@@ -1106,7 +1105,7 @@ export async function startGame(options={}) {
       }
     }
     if(menuOpen){direction.set(0,0,0);jumpRequested=false;walkTarget=null;}
-    extras.destination(walkTarget);extras.update(now/1000);
+    extras.destination(walkTarget);
     if(!editor&&!orbitDragging)cursor();
     // A dead connection needs recovery, not a frozen character. Keep ordinary
     // delayed acknowledgements out of the local fixed-step simulation.
@@ -1254,6 +1253,8 @@ export async function startGame(options={}) {
     }
 
     camera.updateMatrixWorld();
+    extras.update(now/1000);
+    syncCrosshair();
     const firstPerson=camera.position.distanceTo(target)<=FIRST_PERSON_DISTANCE;
     player.visible=!local.dead&&!firstPerson;
     firstPersonTools.update(local,firstPerson);
@@ -1314,7 +1315,7 @@ export async function startGame(options={}) {
     }
   });
 
-  if(multiplayer)import('/safechat.js?v=16')
+  if(multiplayer)import('/safechat.js?v=17')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,
@@ -1344,6 +1345,6 @@ export async function startGame(options={}) {
       if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection,reflectionFPS:editor?15:0}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());
-    },dispose(){removePageLifecycle();disconnect();renderLoop.stop();terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+    },dispose(){removePageLifecycle();disconnect();renderLoop.stop();terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();extras.destroy();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

@@ -28,3 +28,11 @@ test('HTTPS dispatches both gameplay packets and removable chat listeners with t
  let calls=0;const packets=[];const fetcher=async(_url,options)=>{const body=JSON.parse(options.body);if(body.close)return Response.json({});calls++;if(body.join)return Response.json({id:'test',messages:[JSON.stringify({type:'welcome'})]});return Response.json({messages:[JSON.stringify({type:'chat',id:'other',name:'Other',text:'HTTPS chat'})],closed:{code:1000,reason:'test complete'}});};
  const connection=createGameConnection('wss://epik.test',{httpOnly:true,fetcher});t.after(()=>connection.close());let resolve;const done=new Promise(r=>resolve=r);connection.onopen=()=>connection.send(JSON.stringify({type:'join'}));connection.onmessage=e=>packets.push(JSON.parse(e.data).type);const heard=[];const listener=e=>{assert.equal(e.currentTarget,connection);heard.push(JSON.parse(e.data).type);};connection.addEventListener('message',listener);connection.onclose=resolve;await done;assert.deepEqual(packets,['welcome','chat']);assert.deepEqual(heard,packets);assert.equal(calls,2);connection.removeEventListener('message',listener);
 });
+
+test('chat stays visible inside its scroll area until its retention limit and caps the history',async t=>{
+ let now=1000;t.mock.method(performance,'now',()=>now);const {doc,win,chat,native}=await chatSetup(t);
+ const skin=doc.createElement('style');skin.textContent=await readFile(new URL('../epikblox-blank/public/classic-chat.css',import.meta.url),'utf8');doc.head.append(skin);
+ const receive=text=>native.onmessage({data:JSON.stringify({type:'chat',id:'other',name:'Other',text})});receive('A'.repeat(160));now+=60000;chat.update();
+ const log=doc.getElementById('epik-chat-log');assert.equal(log.children.length,1);assert.equal(log.querySelector('[data-faded=true]'),null);assert.equal(win.getComputedStyle(doc.getElementById('epik-chat-history')).overflow,'hidden');assert.equal(win.getComputedStyle(log).overflowY,'auto');assert.equal(win.getComputedStyle(log.firstChild).overflowWrap,'anywhere');
+ for(let i=0;i<105;i++)receive('message '+i);assert.equal(log.children.length,100);assert(log.textContent.startsWith('[Other]: message 5'));now+=180001;chat.update();assert.equal(log.children.length,0);
+});

@@ -5,7 +5,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
  const tree=await response.json(),phrases=new Map();
  function index(nodes){for(const node of nodes){if(typeof node.id!=='string'||typeof node.text!=='string'||!Array.isArray(node.children))throw Error('Invalid safe chat phrases.');phrases.set(node.id,node.text);index(node.children);}}index(tree);
  const doc=document,win=doc.defaultView,controller=new win.AbortController(),events={signal:controller.signal},make=(tag,parent,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;parent?.append(n);return n;};
- const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=1';
+ const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=2';
  const root=make('div',doc.body);root.id='epik-chat';root.dataset.minimized='false';
  const history=make('section',root);history.id='epik-chat-history';history.setAttribute('aria-label','Chat');
  const log=make('div',history);log.id='epik-chat-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');log.setAttribute('aria-label','Chat from the last 3 minutes');log.tabIndex=0;
@@ -88,13 +88,13 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const item=make('div',bubble.root,text);item.className='epik-chat-bubble';bubble.lines.push({element:item,expires:now+10000});while(bubble.lines.length>3)bubble.lines.shift().element.remove();
   const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24,line=make('div',log),role=roleFor(data.name);
   if(role?.label==='Co-owner'){const tag=make('span',line,'[Co-owner] ');tag.style.color=role.color;}
-  const name=make('span',line,'['+data.name+']: ');name.style.color=getActor(data.id)?.nameColor||playerColor(data.name);make('span',line,text);entries.push({element:line,expires:now+180000,fade:now+45000});while(entries.length>100)entries.shift().element.remove();if(atBottom)log.scrollTop=log.scrollHeight;
+  const name=make('span',line,'['+data.name+']: ');name.style.color=getActor(data.id)?.nameColor||playerColor(data.name);make('span',line,text);entries.push({element:line,expires:now+180000});while(entries.length>100)entries.shift().element.remove();if(atBottom)log.scrollTop=log.scrollHeight;
  }
  function update(){
   if(disposed)return;const connection=getSocket();
   if(connection!==socket){socket?.removeEventListener('message',receive);socket=connection;pending=null;socket?.addEventListener('message',receive);for(const bubble of bubbles.values())bubble.root.remove();bubbles.clear();}
   const now=performance.now();if(now-lastAvailability>200){availability();lastAvailability=now;}if(blocked()){closeSafe();if(doc.activeElement===input)input.blur();}
-  while(entries[0]?.expires<=now)entries.shift().element.remove();for(const row of entries)if(row.fade<=now&&row.element.dataset.faded!=='true')row.element.dataset.faded='true';
+  while(entries[0]?.expires<=now)entries.shift().element.remove();
   camera.updateMatrixWorld();for(const [id,bubble] of bubbles){
    while(bubble.lines[0]?.expires<=now)bubble.lines.shift().element.remove();const actor=getActor(id);if(!actor||!bubble.lines.length){bubble.root.remove();bubbles.delete(id);continue;}
    point.copy(actor.headPoint);point.y+=1;actor.root.localToWorld(point);const distance=point.distanceTo(camera.position);point.project(camera);

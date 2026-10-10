@@ -287,6 +287,38 @@
       "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-2008-Client/master/content/textures/Chat.png",
       "sha256": "fb48b7569c335ea5f40cbb07625474c47a1178f46409a4e5335673ad6e86b072",
       "notes": "Preserved blue chat bubble texture. Visual fallback for original ChatScript asset 97080365, which is no longer publicly downloadable. This is not a generated redraw or a claimed byte-identical copy of 97080365."
+    },
+    {
+      "file": "PlayerListExpand.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/94692731.png",
+      "sha256": "8880842089d0b5f805f1e76c94b1688a80bf2b671f7d4f3503ec84172556e317",
+      "originalAssetId": "94692731"
+    },
+    {
+      "file": "PlayerListCollapse.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/94825585.png",
+      "sha256": "926369d29708ec5f4014f75f959b4597f08bb3660453dc2f752432cb9e57039f",
+      "originalAssetId": "94825585"
+    },
+    {
+      "file": "ArrowCursor.png",
+      "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-2008-Client/master/content/textures/ArrowCursor.png",
+      "sha256": "1dbe09f3a916b9d4ed9bf2f10d9efe10d2a195436f0e11e38037da5b67d4f3bd"
+    },
+    {
+      "file": "GunCursor.png",
+      "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-2008-Client/master/content/textures/GunCursor.png",
+      "sha256": "60d45fd6e89b6b3e21bdb492685967a52d07bda7e950555e84c9afe4282b4167"
+    },
+    {
+      "file": "GunWaitCursor.png",
+      "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-2008-Client/master/content/textures/GunWaitCursor.png",
+      "sha256": "eefc7b4b99ebe9f6afdc4460fb3dd72e255e35334177953f115c9f9d7881cba1"
+    },
+    {
+      "file": "MouseLockedCursor.png",
+      "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/textures/MouseLockedCursor.png",
+      "sha256": "4a57f1011bc570878993952ec6e94b3080a9b6f6e6ac1da0b8dbe7843a969a02"
     }
   ]
 }

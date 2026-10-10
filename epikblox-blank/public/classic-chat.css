@@ -1,11 +1,11 @@
 /* Native text layout and menu rows from Roblox's original ChatScript.lua. */
 #epik-chat{--chat-width:min(500px,46vw);position:fixed;top:5px;left:2px;width:var(--chat-width);color:#fff;font:12px Arial,sans-serif;z-index:20;pointer-events:none;text-shadow:1px 1px #222}
 #epik-chat [hidden]{display:none!important}#epik-chat button,#epik-chat input{font:inherit;border-radius:0}
-#epik-chat-history{position:relative;height:120px;pointer-events:auto}
-#epik-chat-history::before{content:'';position:absolute;inset:0 -30% -45% 0;pointer-events:none;background:url('/assets/ui-2013/chat-background.png') left top/100% 100% no-repeat;opacity:0;transition:opacity .15s}
+#epik-chat-history{position:relative;height:120px;overflow:hidden;isolation:isolate;pointer-events:auto}
+#epik-chat-history::before{content:'';position:absolute;inset:0;pointer-events:none;background:url('/assets/ui-2013/chat-background.png') left top/100% 100% no-repeat;opacity:0;transition:opacity .15s}
 #epik-chat:hover #epik-chat-history::before,#epik-chat:focus-within #epik-chat-history::before{opacity:1}
 #epik-chat-log{position:relative;height:100%;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:3px 18px 3px 10px;scrollbar-width:thin;scrollbar-color:#ddd9 transparent;line-height:16px;outline:none}
-#epik-chat-log>div{overflow-wrap:anywhere;white-space:pre-wrap;margin:0;padding:0;transition:opacity .15s}#epik-chat-log>div[data-faded=true]{opacity:0}#epik-chat:hover #epik-chat-log>div,#epik-chat:focus-within #epik-chat-log>div{opacity:1}
+#epik-chat-log>div{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;margin:0;padding:0;}
 #epik-chat-compose{position:relative;display:flex;pointer-events:auto;box-sizing:border-box;width:100%;min-height:24px;background:#4448;border-top:1px solid #ececec;margin-top:2px}
 #epik-chat-input{flex:1;min-width:0;height:24px;background:transparent;border:0;color:white;padding:3px 7px;text-shadow:1px 1px #222;outline:none}#epik-chat-input::placeholder{color:#fff;opacity:1}
 #epik-chat-submit{width:38px;min-height:24px;padding:0 3px;background:#5557;color:white;border:0;border-left:1px solid #ccc7}#epik-chat-submit:disabled{opacity:.5}
@@ -27,14 +27,14 @@ body.building #epik-chat{top:40px}
 
 .epik-chat-bubbles[hidden]{display:none!important}
 
-/* Desktop's native 20px chat bar was below the game viewport in 2013. */
+/* Keep the native bottom placement, with a slightly taller 28px input. */
 #epik-chat-log{display:flex;flex-direction:column}#epik-chat-log>div{flex:none}#epik-chat-log>div:first-child{margin-top:auto}
 @media not all and (pointer:coarse){
- #epik-chat-compose{position:fixed;bottom:0;left:0;width:100%;height:20px;min-height:20px;margin:0;background:#000b;border-top:0}
- #epik-chat-input{height:20px;padding:1px 4px}#epik-chat-submit{min-height:20px;height:20px}#epik-chat-status{position:fixed;left:0;bottom:22px;max-width:450px}
- body:has(#epik-chat) #classic-menu-dock{bottom:24px}body:has(#epik-chat) #classic-health{bottom:25px}body:has(#epik-chat) #classic-inventory{bottom:57px}body:has(#epik-chat) #classic-camera-controls{bottom:24px}
- body.building #epik-chat-compose{bottom:22px}body.building #epik-chat-status{bottom:44px}
- body.building:has(#epik-chat) #classic-menu-dock{bottom:46px}body.building:has(#epik-chat) #classic-health{bottom:48px}body.building:has(#epik-chat) #classic-inventory{bottom:80px}body.building:has(#epik-chat) #classic-camera-controls{bottom:46px}
+ #epik-chat-compose{position:fixed;bottom:0;left:0;width:100%;height:28px;min-height:28px;margin:0;background:#000b;border-top:0}
+ #epik-chat-input{box-sizing:border-box;height:28px;padding:4px 6px;font-size:14px}#epik-chat-submit{min-height:28px;height:28px;width:44px}#epik-chat-status{position:fixed;left:0;bottom:30px;max-width:450px}
+ body:has(#epik-chat) #classic-menu-dock{bottom:32px}body:has(#epik-chat) #classic-health{bottom:33px}body:has(#epik-chat) #classic-inventory{bottom:65px}body:has(#epik-chat) #classic-camera-controls{bottom:32px}
+ body.building #epik-chat-compose{bottom:22px}body.building #epik-chat-status{bottom:52px}
+ body.building:has(#epik-chat) #classic-menu-dock{bottom:54px}body.building:has(#epik-chat) #classic-health{bottom:56px}body.building:has(#epik-chat) #classic-inventory{bottom:88px}body.building:has(#epik-chat) #classic-camera-controls{bottom:54px}
 }
 
 body.building #epik-chat{width:min(500px,calc(100vw - 225px))}
