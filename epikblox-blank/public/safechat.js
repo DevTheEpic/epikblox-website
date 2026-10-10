@@ -1,11 +1,11 @@
-import {createChatBubbles} from './chat-bubbles.js';
+import {createChatBubbles} from './chat-bubbles.js?v=2';
 import {playerColor} from './player-colors.js';
 export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,fetcher=fetch,createBubbles=createChatBubbles}){
  const response=await fetcher('/safechat.json',{cache:'default',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Safe chat phrases could not load.');
  const tree=await response.json(),phrases=new Map();
  function index(nodes){for(const node of nodes){if(typeof node.id!=='string'||typeof node.text!=='string'||!Array.isArray(node.children))throw Error('Invalid safe chat phrases.');phrases.set(node.id,node.text);index(node.children);}}index(tree);
  const doc=document,win=doc.defaultView,controller=new win.AbortController(),events={signal:controller.signal},make=(tag,parent,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;parent?.append(n);return n;};
- const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=4';
+ const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=5';
  const root=make('div',doc.body);root.id='epik-chat';root.dataset.minimized='false';
  const history=make('section',root);history.id='epik-chat-history';history.setAttribute('aria-label','Chat');
  const log=make('div',history);log.id='epik-chat-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');log.setAttribute('aria-label','Chat history');log.tabIndex=0;

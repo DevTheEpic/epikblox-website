@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const FONT='16px Arial,sans-serif',LINE=20,PAD=14,TAIL=20;
+const FONT='16px Arial,sans-serif',LINE=18,PAD=12,TAIL=14;
 export function layoutBubble(text,measure,maxWidth=230){
  const limit=maxWidth-PAD*2,lines=[];let line='';
  for(const word of String(text).trim().split(/\s+/u)){
@@ -9,12 +9,23 @@ export function layoutBubble(text,measure,maxWidth=230){
   for(const letter of word){if(line&&measure(line+letter)>limit){lines.push(line);line='';}line+=letter;}
  }
  if(line)lines.push(line);
- return{lines,width:Math.min(maxWidth,Math.max(55,...lines.map(measure).map(w=>Math.ceil(w)+PAD*2))),height:lines.length*LINE+20};
+ return{lines,width:Math.min(maxWidth,Math.max(50,...lines.map(measure).map(w=>Math.ceil(w)+PAD*2))),height:lines.length*LINE+16};
 }
-// Only the straight edges/centre stretch. Corners and the tail retain their art.
+// The notification image already contains a tail. Its bottom centre is not a
+// straight edge: stretching that region creates a thick, distorted lower rim.
+// Reuse its top corners/edge, mirrored below, at the original compact UI scale.
 export function drawBubbleFrame(ctx,image,x,y,width,height){
- const sx=[0,18,77,95],sy=[0,18,55,73],dx=[x,x+18,x+width-18,x+width],dy=[y,y+18,y+height-18,y+height];
- for(let row=0;row<3;row++)for(let col=0;col<3;col++)ctx.drawImage(image,sx[col],sy[row],sx[col+1]-sx[col],sy[row+1]-sy[row],dx[col],dy[row],dx[col+1]-dx[col],dy[row+1]-dy[row]);
+ const corner=10,sourceCorner=18;
+ ctx.drawImage(image,sourceCorner,sourceCorner,95-sourceCorner*2,30,x+corner,y+corner,width-corner*2,height-corner*2);
+ ctx.drawImage(image,0,sourceCorner,sourceCorner,30,x,y+corner,corner,height-corner*2);
+ ctx.drawImage(image,95-sourceCorner,sourceCorner,sourceCorner,30,x+width-corner,y+corner,corner,height-corner*2);
+ function edge(){
+  ctx.drawImage(image,0,0,sourceCorner,sourceCorner,0,0,corner,corner);
+  ctx.drawImage(image,sourceCorner,0,95-sourceCorner*2,sourceCorner,corner,0,width-corner*2,corner);
+  ctx.drawImage(image,95-sourceCorner,0,sourceCorner,sourceCorner,width-corner,0,corner,corner);
+ }
+ ctx.save();ctx.translate(x,y);edge();ctx.restore();
+ ctx.save();ctx.translate(x,y+height);ctx.scale(1,-1);edge();ctx.restore();
 }
 export function createChatBubbles({camera,getActor,getSelfId,document:doc=globalThis.document,loadImage=url=>new T.ImageLoader().loadAsync(url)}){
  const win=doc.defaultView,scene=new T.Scene(),view=new T.OrthographicCamera(0,1,1,0,.1,10);view.position.z=1;
@@ -36,15 +47,15 @@ export function createChatBubbles({camera,getActor,getSelfId,document:doc=global
  function raster(entry){
   const {canvas,ctx}=entry;ctx.font=FONT;
   const layouts=entry.lines.map(line=>layoutBubble(line.text,text=>ctx.measureText(text).width,Math.max(90,Math.min(230,width-16))));
-  const w=Math.max(...layouts.map(l=>l.width)),h=layouts.reduce((sum,l)=>sum+l.height+4,TAIL-4);
+  const w=Math.max(...layouts.map(l=>l.width)),h=layouts.reduce((sum,l)=>sum+l.height+2,TAIL-2);
   canvas.width=w*2;canvas.height=h*2;ctx.setTransform(2,0,0,2,0,0);ctx.font=FONT;ctx.textAlign='center';ctx.textBaseline='middle';
   let y=0;
   for(const [i,layout] of layouts.entries()){
    const x=(w-layout.width)/2;
    if(art)drawBubbleFrame(ctx,art[0],x,y,layout.width,layout.height);
    else{ctx.fillStyle='#fff';ctx.strokeStyle='#777';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x+2,y+2,layout.width-4,layout.height-4,10);ctx.fill();ctx.stroke();}
-   if(i===layouts.length-1){if(art)ctx.drawImage(art[1],(w-32)/2,y+layout.height-12,32,32);else{ctx.beginPath();ctx.moveTo(w/2-8,y+layout.height-2);ctx.lineTo(w/2,y+layout.height+TAIL-2);ctx.lineTo(w/2+8,y+layout.height-2);ctx.fill();ctx.stroke();}}
-   ctx.fillStyle='#222';layout.lines.forEach((text,row)=>ctx.fillText(text,w/2,y+10+LINE*(row+.5)));y+=layout.height+4;
+   if(i===layouts.length-1){if(art)ctx.drawImage(art[1],(w-20)/2,y+layout.height-6,20,20);else{ctx.beginPath();ctx.moveTo(w/2-8,y+layout.height-2);ctx.lineTo(w/2,y+layout.height+TAIL-2);ctx.lineTo(w/2+8,y+layout.height-2);ctx.fill();ctx.stroke();}}
+   ctx.fillStyle='#222';layout.lines.forEach((text,row)=>ctx.fillText(text,w/2,y+8+LINE*(row+.5)));y+=layout.height+2;
   }
   entry.sprite.scale.set(w,h,1);entry.texture.needsUpdate=true;entry.dirty=false;
  }

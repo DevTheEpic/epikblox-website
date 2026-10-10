@@ -1304,7 +1304,7 @@ export async function startGame(options={}) {
     }
   });
 
-  if(multiplayer)import('/safechat.js?v=20')
+  if(multiplayer)import('/safechat.js?v=21')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

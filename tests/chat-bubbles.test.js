@@ -4,7 +4,7 @@ import * as T from 'three';
 import {createChatBubbles,layoutBubble,drawBubbleFrame} from '../epikblox-blank/public/chat-bubbles.js';
 function setup(t){
  const canvases=[],win={innerWidth:1000,innerHeight:700};
- const doc={defaultView:win,createElement(){const ctx={measureText:s=>({width:[...s].length*8}),setTransform(){},fillText(){},drawImage(){},beginPath(){},roundRect(){},fill(){},stroke(){},moveTo(){},lineTo(){}};const canvas={getContext:()=>ctx};canvases.push(canvas);return canvas;}};
+ const doc={defaultView:win,createElement(){const ctx={measureText:s=>({width:[...s].length*8}),setTransform(){},fillText(){},drawImage(){},save(){},restore(){},translate(){},scale(){},beginPath(){},roundRect(){},fill(){},stroke(){},moveTo(){},lineTo(){}};const canvas={getContext:()=>ctx};canvases.push(canvas);return canvas;}};
  const camera=new T.PerspectiveCamera(65,1000/700,.1,1000);camera.position.set(0,5,20);camera.lookAt(0,4,0);
  const actor={headPoint:new T.Vector3(0,4,0),root:new T.Group()},actors=new Map([['other',actor],['me',actor]]);
  const layer=createChatBubbles({camera,getActor:id=>actors.get(id),getSelfId:()=> 'me',document:doc,loadImage:async()=>({})});t.after(()=>layer.dispose());
@@ -30,8 +30,8 @@ test('long text and unbroken Unicode tokens wrap within 230 pixels with bounded 
  assert(layoutBubble('Hi',s=>s.length*8).width<100);
 });
 test('bubble background keeps fixed-size corners instead of stretching the whole image',()=>{
- const calls=[],ctx={drawImage(...args){calls.push(args);}};drawBubbleFrame(ctx,{},0,0,230,180);
- assert.equal(calls.length,9);for(const i of [0,2,6,8]){assert.equal(calls[i][7],18);assert.equal(calls[i][8],18);}
+ const calls=[],ctx={save(){},restore(){},translate(){},scale(){},drawImage(...args){calls.push(args);}};drawBubbleFrame(ctx,{},0,0,230,180);
+ assert.equal(calls.length,9);for(const i of [3,5,6,8]){assert.equal(calls[i][7],10);assert.equal(calls[i][8],10);}assert(calls.every(call=>call[2]+call[4]<=48),'the built-in tail must never be stretched into the frame');
 });
 test('bubbles expire, stay bounded, hide behind the camera and dispose their GPU resources',t=>{
  const s=setup(t);s.layer.add('other','One',0);let sprite=s.frame();let released=0;sprite.material.map.addEventListener('dispose',()=>released++);sprite.material.addEventListener('dispose',()=>released++);
