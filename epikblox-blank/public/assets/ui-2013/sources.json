@@ -319,6 +319,12 @@
       "file": "MouseLockedCursor.png",
       "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/textures/MouseLockedCursor.png",
       "sha256": "4a57f1011bc570878993952ec6e94b3080a9b6f6e6ac1da0b8dbe7843a969a02"
+    },
+    {
+      "file": "RecordStop.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxApp/2012/12.2012/December%2013%20%282012.12.7.3%29/version-e2a5c1f587934fd2/content/textures/ui/RecordStop.png",
+      "sha256": "a4751840c688123a2d3e398cdb0dffbf8f694c798489d3c869a7e479bb1a1553",
+      "note": "Original client artwork for the RecordStop.png referenced by Settings.lua, preserved in the December 2012 client. The script displays it at 59 by 27 pixels."
     }
   ]
 }

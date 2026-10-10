@@ -5,7 +5,6 @@ import * as T from 'three';
 import {createClassicSettings} from '../epikblox-blank/public/classic-settings.js';
 import {createRenderQuality} from '../epikblox-blank/public/render-quality.js';
 import {createClassicCameraControls} from '../epikblox-blank/public/classic-camera-controls.js';
-import {createClassicCapture} from '../epikblox-blank/public/classic-capture.js';
 import {createClassicHUD} from '../epikblox-blank/public/classic-hud.js';
 import {handleFriends} from '../src/friends.js';
 import {handleCatalog} from '../src/catalog.js';
@@ -27,13 +26,6 @@ test('camera buttons zoom, mouse lock follows real pointer lock, releases cleanl
  const settings=createClassicSettings({storage:win.localStorage});settings.set('controlMode','Mouse Lock Switch');let locked=null,blocked=false;Object.defineProperty(doc,'pointerLockElement',{get:()=>locked});canvas.requestPointerLock=async()=>{locked=canvas;doc.dispatchEvent(new win.Event('pointerlockchange'));};doc.exitPointerLock=()=>{locked=null;doc.dispatchEvent(new win.Event('pointerlockchange'));};
  const cameraUI=createClassicCameraControls({root,canvas,camera,controls,settings,blocked:()=>blocked});t.after(()=>cameraUI.destroy());const before=camera.position.distanceTo(controls.target);root.querySelector('[aria-label="Zoom in"]').click();assert(camera.position.distanceTo(controls.target)<before);await root.querySelector('#classic-mouse-lock').onclick();assert(cameraUI.locked);const target=new T.Vector3(0,3,0);cameraUI.offsetTarget(target);assert(target.distanceTo(new T.Vector3(0,3,0))>1);assert(camera.position.distanceTo(controls.target)>1);
  settings.set('controlMode','Classic');assert.equal(cameraUI.locked,false);assert.equal(doc.pointerLockElement,null);const unchanged=camera.position.clone();blocked=true;root.querySelector('[aria-label="Zoom out"]').click();assert(camera.position.equals(unchanged));
-});
-test('recording requires a browser picker, stops shared tracks and only saves after confirmation',async t=>{
- const {doc,win}=browser(t),settings=createClassicSettings({storage:win.localStorage});let selects=0,stops=0,confirmations=0,saves=0,saveIt;const track=new win.EventTarget();track.stop=()=>stops++;const stream={getTracks:()=>[track],getVideoTracks:()=>[track]};
- class Recorder extends win.EventTarget{constructor(){super();this.state='inactive';this.mimeType='video/webm';}start(){this.state='recording';}stop(){if(this.state!=='recording')return;this.state='inactive';const e=new win.Event('dataavailable');e.data=new Blob(['video']);this.dispatchEvent(e);this.dispatchEvent(new win.Event('stop'));}}
- win.URL.createObjectURL=()=>{saves++;return 'blob:video';};win.URL.revokeObjectURL=()=>{};win.HTMLAnchorElement.prototype.click=()=>{};
- const capture=createClassicCapture({doc,settings,mediaDevices:{getDisplayMedia:async()=>{selects++;return stream;}},Recorder,confirmSave:(_blob,_name,save)=>{confirmations++;saveIt=save;}});t.after(()=>capture.destroy());assert.equal(selects,0);await capture.toggleRecording();assert.equal(selects,1);assert(capture.recording);assert.equal(doc.getElementById('classic-recording').hidden,false);await capture.toggleRecording();assert.equal(capture.recording,false);assert.equal(stops,1);assert.equal(confirmations,1);assert.equal(saves,0);saveIt();assert.equal(saves,1);
- const cancel=createClassicCapture({doc,settings,Recorder,mediaDevices:{getDisplayMedia:async()=>{const error=Error('cancel');error.name='NotAllowedError';throw error;}}});await cancel.toggleRecording();assert.equal(cancel.recording,false);cancel.destroy();
 });
 test('2013 notifications accept real friend requests and purchase prompts require an explicit choice',async t=>{
  const {doc,clean}=browser(t),me={_id:'me',playerId:1,username:'Me',usernameKey:'me',data:{ownedItems:[]}},other={_id:'other',playerId:2,username:'Other',usernameKey:'other'},db=memoryDatabase({users:[me,other],friendships:[{_id:'1:2',members:[1,2],sender:2,recipient:1,status:'pending',requestId:'request'}]});

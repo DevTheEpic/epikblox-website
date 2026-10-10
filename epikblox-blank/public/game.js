@@ -1,6 +1,6 @@
 import {createClassicSettings} from './classic-settings.js';
 import {createClassicCameraControls} from './classic-camera-controls.js';
-import {createClassicCapture} from './classic-capture.js';
+import {createClassicCapture} from './classic-capture.js?v=2';
 import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=7';
 import {createEquipmentPrediction} from './equipment-prediction.js';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
@@ -23,7 +23,7 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson} from './first-person.js?v=2';
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=4';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=16';
+import {createClassicHUD} from './classic-hud.js?v=17';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
@@ -47,7 +47,7 @@ import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-sur
 import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js';
-import {createAdminPanel} from './admin-panel.js?v=3';
+import {createAdminPanel} from './admin-panel.js?v=4';
 import {attachArrowCamera} from './arrow-camera.js?v=2';
 
 export async function startGame(options={}) {
@@ -584,7 +584,7 @@ export async function startGame(options={}) {
     if(!local.dead&&equipmentPrediction.select(slot,sendTool))showEquipment(local,equipmentPrediction.status(localStatus));
   },resetInput});
   classicCamera=createClassicCameraControls({root:hud.element,canvas,camera,controls,settings,resetInput,blocked:()=>menuOpen||accountPaused||local.dead||multiplayer&&!joined||options.cameraEnabled?.()===false,notify:hud.notify});
-  const capture=createClassicCapture({settings,notify:hud.notify,confirmSave:(blob,name,save)=>hud.menu.custom('Save Video',(dialog,{action,close})=>{
+  const capture=createClassicCapture({canvas,audioNode:listener.gain,settings,notify:hud.notify,confirmSave:(blob,name,save)=>hud.menu.custom('Save Video',(dialog,{action,close})=>{
     const text=document.createElement('p');text.textContent='Save your recording to your computer?';const buttons=document.createElement('div');buttons.className='menu-buttons';buttons.append(action('Save',()=>{save();close();}),action('Discard',close));dialog.append(text,buttons);
   })});services.capture=capture;
   const applySettings=(value,key)=>{if(!key||key==='volume')listener.setMasterVolume(value.volume);if(!key||key==='touchMode')mobile.setMode(value.touchMode);if(!key||key==='graphics'){quality.setMode(value.graphics);const level=value.graphics==='auto'?0:value.graphics>=9?2:value.graphics>=6?1:0;applyRenderDistance(RENDER_DISTANCES[level]);}};
@@ -1295,7 +1295,7 @@ export async function startGame(options={}) {
     const restoreMap=mapView.hideContaining([camera.position,target]);
     const hiddenActors=[];
     for(const actor of remotes.values())if(actor.root.visible&&actor.root.position.distanceToSquared(camera.position)<144&&Object.values(actor.parts).some(part=>new T.Box3().setFromObject(part).containsPoint(camera.position))){hiddenActors.push(actor.root);actor.root.visible=false;}
-    try{renderer.render(scene,camera);firstPersonTools.render(renderer);}
+    try{renderer.render(scene,camera);firstPersonTools.render(renderer);capture.frame(now);}
     finally{
       restoreMap();for(const root of hiddenActors)root.visible=true;
       renderer.autoClear=true;
@@ -1315,7 +1315,7 @@ export async function startGame(options={}) {
     }
   });
 
-  if(multiplayer)import('/safechat.js?v=17')
+  if(multiplayer)import('/safechat.js?v=18')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

@@ -54,9 +54,9 @@ export function createClassicMenu({root,resetInput=()=>{},onChange=()=>{},player
  function selectSetting(label,key,choices){const el=make('select'),l=make('label',label);el.id='classic-setting-'+key;l.htmlFor=el.id;for(const [value,text]of choices){const o=make('option',text);o.value=value;el.append(o);}el.value=settings.value[key];el.onchange=()=>settings.set(key,el.value);dialog.append(l,el);}
  async function capture(kind){
   const service=services.capture;if(!service){custom('Capture',body=>body.append(make('p','Screen capture is unavailable in this browser.'),action('Back',()=>render('main'))));return;}
-  // The browser's display picker must be opened directly from this trusted click.
-  const pending=kind==='screenshot'?service.screenshot():service.toggleRecording();setOpen(false);
-  try{await pending;}catch(error){if(!disposed)services.notify?.('Capture',error.message);}
+  // Close MENU before the next rendered frame is copied into the capture.
+  setOpen(false);
+  try{await (kind==='screenshot'?service.screenshot():service.toggleRecording());}catch(error){if(!disposed)services.notify?.('Capture',error.message);}
  }
  function custom(title,draw){setOpen(true);page='custom';reportGeneration++;dialog.removeAttribute('style');delete dialog.dataset.purchase;dialog.replaceChildren();dialog.dataset.page='custom';const h=make('h2',title);h.id='classic-menu-title';dialog.append(h);draw(dialog,{action,close:()=>setOpen(false),back:()=>render('main')});focusFirst();}
  function renderReport(chosen){
@@ -81,6 +81,7 @@ export function createClassicMenu({root,resetInput=()=>{},onChange=()=>{},player
  button.onclick=()=>setOpen(!open);
  const key=e=>{
   if(e.defaultPrevented)return;
+  if(!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.closest?.('input,textarea,select,[contenteditable="true"]')&&(e.key==='F12'||e.key==='PrintScreen')){e.preventDefault();capture(e.key==='F12'?'record':'screenshot');return;}
   if(e.key==='F9'&&!e.repeat){e.preventDefault();if(open&&dialog.dataset.page==='console')setOpen(false);else services.console?.();return;}
   if(e.key==='F1'&&!e.repeat){e.preventDefault();setOpen(true);render('help');return;}
   if(e.key==='Escape'&&!e.repeat){if(!open&&doc.getElementById('classic-inventory')?.dataset.open==='true')return;e.preventDefault();e.stopImmediatePropagation();if(open&&page!=='main')render('main');else setOpen(!open);return;}

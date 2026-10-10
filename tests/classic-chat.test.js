@@ -36,3 +36,9 @@ test('chat stays visible inside its scroll area until its retention limit and ca
  const log=doc.getElementById('epik-chat-log');assert.equal(log.children.length,1);assert.equal(log.querySelector('[data-faded=true]'),null);assert.equal(win.getComputedStyle(doc.getElementById('epik-chat-history')).overflow,'hidden');assert.equal(win.getComputedStyle(log).overflowY,'auto');assert.equal(win.getComputedStyle(log.firstChild).overflowWrap,'anywhere');
  for(let i=0;i<105;i++)receive('message '+i);assert.equal(log.children.length,100);assert(log.textContent.startsWith('[Other]: message 5'));now+=180001;chat.update();assert.equal(log.children.length,0);
 });
+
+test('chat shows usernames without role tags for owners and co-owners',async t=>{
+ const {doc,native}=await chatSetup(t);
+ for(const name of ['Bustus','kaynem12'])native.onmessage({data:JSON.stringify({type:'chat',id:'other',name,text:'Hello'})});
+ const lines=[...doc.getElementById('epik-chat-log').children];assert.deepEqual(lines.map(line=>line.textContent),['[Bustus]: Hello','[kaynem12]: Hello']);assert(lines.every(line=>line.children.length===2));
+});

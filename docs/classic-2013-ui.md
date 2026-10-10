@@ -1,6 +1,6 @@
 # Classic in-game interface
 
-The game and multiplayer Build share the same HUD. Browser module revision: build-41.
+The game and multiplayer Build share the same HUD. Browser module revision: build-42.
 
 ## Sources
 
@@ -30,13 +30,16 @@ The Safe Chat button uses the original blue bubble texture from MaximumADHD/Robl
 - Cursors use embedded, unmodified Roblox PNG bytes, so hovering buttons/text and slow or proxied image loading cannot replace them with an operating-system cursor. Right-click camera rotation draws the current cursor at its original click position while browser pointer lock supplies movement. Shift lock and first person draw Roblox's `MouseLockedCursor.png` at the center. Release, Escape, blur and denied/late pointer-lock approval clear the temporary cursor state.
 - Remote overhead names use outlined white Arial text (team color in team games) and a compact rectangular green health bar that remains visible at full health, with red lost health. Labels follow head height, stay a consistent readable screen size, respect depth and hide on death or out of range. This is a browser recreation of the old engine-rendered display, not recovered CoreGui artwork.
 - F1 opens Help; F9 opens/closes the local console. It contains real client messages, errors, connection state and renderer statistics with filters, clearing, dragging and resizing.
-- Screenshot and Record Video use the browser's screen picker following an explicit click. The selected surface, including its HUD when the game tab is selected, is saved locally. Video uses no microphone/audio capture. Recording has a visible Stop control and bounded duration/file size. Nothing uploads.
+- Screenshot and Record Video copy the game canvas at the end of its real render frame, after first-person tools, so WebGL buffer clearing cannot produce a blank capture. No screen-sharing or microphone permission is requested. PNG screenshots and 30fps video include the interface; recordings mix game audio from the existing master gain. Downloads remain local. Video uses a separate canvas capped at 1280×720 and the existing 10-minute/128MiB limits.
+- Interface capture loads html2canvas 1.4.1 only on demand. It excludes WebGL, media and iframes, caches unchanged HUD layouts and bounds overlay refresh work separately from the game frame rate. If overlay capture fails, a visible notice explains that only the game view can be saved.
+- The stop-recording control uses the unmodified RecordStop.png from the preserved December 2012 client, displayed at the 59×27 dimensions specified by the original Settings.lua. It sits in the top-right corner; the player list shifts below it while recording. F12 toggles recording and PrintScreen requests a screenshot when those keys reach the page. The user's existing Save/Discard preference still applies.
+- The in-game Admin button is removed for everyone. Authorized F2 admin access remains. Chat no longer adds owner/co-owner role tags; player-list badges, friendship icons and role information are preserved.
 - `engine.hud.promptPurchase(itemId)` shows the classic confirmation flow for the built-in catalog and performs the actual account-scoped purchase only after Buy/Take Free. The server remains authoritative for ownership and price.
 - `engine.hud.message(title,text)` exposes a plain-text modal message for game UI. Existing map hints, spawn protection, loading and reconnect screens remain connected.
 
 ## Browser and product differences
 
-Roblox-only Robux/Tickets/Builders Club purchasing, native recording encoders, Roblox server consoles, native Studio controls, platform dialogs and Roblox's original privileged developer commands are not simulated. The server-console tab is visibly unavailable and explains that logs live in the hosting dashboard. EpikBlox uses its own account permissions, friends, moderation and catalog APIs.
+Roblox-only Robux/Tickets/Builders Club purchasing, native Roblox recording encoders, Roblox server consoles, native Studio controls, platform dialogs and Roblox's original privileged developer commands are not simulated. The server-console tab is visibly unavailable and explains that logs live in the hosting dashboard. EpikBlox uses its own account permissions, friends, moderation and catalog APIs.
 
 The original cursor images come from MaximumADHD/Roblox-2008-Client and the retained Roblox-Client-Tracker MouseLockedCursor, as listed in the source manifest. The current retained MouseLockedCursor is verified original Roblox artwork, but is not claimed to be recovered from the November 2013 archive.
 
@@ -44,6 +47,8 @@ The user's chosen health artwork and removed Reset action deliberately take prec
 
 ## Verification
 
-JSDOM interaction tests cover chat and safe-chat routing through the real server handlers, typed text safety, receiving during MENU, settings, camera lock, recording permission/stop/save behavior, real friendship acceptance and real catalog purchase confirmation. Transport tests cover WebSocket/HTTPS message subscriptions. Existing real Rapier movement-delay tests, MENU/gravity tests, Build UI tests and the real local multiplayer-server integration test pass. Image hashes and local UI paths are checked. Browser GPU rendering and the browser's native screen-picker UI require a supported interactive browser and were not visually exercised in this environment.
+JSDOM interaction tests cover chat and safe-chat routing through the real server handlers, typed text safety, receiving during MENU, settings, camera lock, direct game capture, late-frame screenshots, game-audio cleanup, stop/save behavior, real friendship acceptance and real catalog purchase confirmation. Transport tests cover WebSocket/HTTPS message subscriptions. Existing real Rapier movement-delay tests, MENU/gravity tests, Build UI tests and the real local multiplayer-server integration test pass. Image hashes and local UI paths are checked. Actual browser GPU rendering and MediaRecorder codec output require a supported interactive browser and were not visually exercised in this environment; the capture lifecycle tests use browser API doubles.
 
 Build-41 focused verification: 39 tests passed, including actual camera movement under a frozen visible cursor, centered mouse lock, release/denial/late approval cleanup, embedded PNG integrity, nameplate projection and disposal, chat retention/containment, original player-list arrows, Build controls, real Rapier movement and loading handoff. A broader legacy `game-ui-oct6` test still has an unrelated stale ratings expectation that omits the existing `likes`/`dislikes` fields.
+
+Build-42 focused verification: 41 tests passed, covering direct capture without sharing/microphone APIs, the actual end-of-frame hook, screenshots during recording, original Stop artwork, repeated record/stop/save cycles, encoder failure, HUD failure, exit cleanup, audio branch cleanup, MENU shortcuts, removed chat tags/admin button, and retained player-list icons. Site build and Worker dry-run packaging pass.

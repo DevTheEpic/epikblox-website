@@ -1,5 +1,4 @@
 import {playerColor} from './player-colors.js';
-import {roleFor} from './chat-roles.js';
 export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,fetcher=fetch}){
  const response=await fetcher('/safechat.json',{cache:'default',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Safe chat phrases could not load.');
  const tree=await response.json(),phrases=new Map();
@@ -86,8 +85,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const now=performance.now();let bubble=bubbles.get(data.id);
   if(!bubble){if(bubbles.size>=24){const [id,old]=bubbles.entries().next().value;old.root.remove();bubbles.delete(id);}bubble={root:make('div',doc.body),lines:[]};bubble.root.className='epik-chat-bubbles';bubbles.set(data.id,bubble);}
   const item=make('div',bubble.root,text);item.className='epik-chat-bubble';bubble.lines.push({element:item,expires:now+10000});while(bubble.lines.length>3)bubble.lines.shift().element.remove();
-  const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24,line=make('div',log),role=roleFor(data.name);
-  if(role?.label==='Co-owner'){const tag=make('span',line,'[Co-owner] ');tag.style.color=role.color;}
+  const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24,line=make('div',log);
   const name=make('span',line,'['+data.name+']: ');name.style.color=getActor(data.id)?.nameColor||playerColor(data.name);make('span',line,text);entries.push({element:line,expires:now+180000});while(entries.length>100)entries.shift().element.remove();if(atBottom)log.scrollTop=log.scrollHeight;
  }
  function update(){

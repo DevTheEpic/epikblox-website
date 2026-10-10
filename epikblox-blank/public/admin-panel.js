@@ -1,6 +1,5 @@
 const CSS=`
-#admin-toggle,#admin-panel{font:14px Arial,sans-serif;color:#111;box-sizing:border-box}
-#admin-toggle{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));z-index:20;padding:8px 14px;background:#eee;border:2px solid #333;cursor:pointer}
+#admin-panel{font:14px Arial,sans-serif;color:#111;box-sizing:border-box}
 #admin-panel{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);z-index:20;width:min(310px,calc(100vw - 24px));max-height:calc(100dvh - 90px);overflow:auto;padding:10px;background:#eeef;border:2px solid #333}
 #admin-panel[hidden]{display:none}
 #admin-panel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -107,9 +106,7 @@ export function createAdminPanel({send}) {
       make('small',{textContent:'Works in every game. 1 resets, 2 is twice as slow.'})),
     status);
 
-  const toggleButton=pressable('Admin',()=>toggle(),{title:'Admin (F2)'});
-  toggleButton.id='admin-toggle';
-  document.body.append(toggleButton,panel);
+  document.body.append(panel);
 
   function render() {
     const others=roster.filter(entry=>!entry.self);
@@ -191,7 +188,6 @@ export function createAdminPanel({send}) {
       removeEventListener('keydown',onKeyDown);
       removeEventListener('keyup',onKeyUp);
       removeEventListener('blur',releaseKeys);
-      toggleButton.remove();
       panel.remove();
       style.remove();
     }
