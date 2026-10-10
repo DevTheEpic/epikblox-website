@@ -5,8 +5,8 @@ import * as T from 'three';
 export function createClassicNameplate(actor,{document:doc=globalThis.document,getViewportHeight=()=>doc.defaultView?.innerHeight||720}={}){
  const width=256,height=32,canvas=doc.createElement('canvas');canvas.width=width*2;canvas.height=height*2;
  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
- const material=new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,depthTest:true,sizeAttenuation:false,toneMapped:false});
- const label=new T.Sprite(material);label.name='ClassicNameplate';label.center.set(.5,0);label.visible=false;actor.root.add(label);
+ const material=new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,depthTest:false,sizeAttenuation:false,toneMapped:false});
+ const label=new T.Sprite(material);label.name='ClassicNameplate';label.renderOrder=1000;label.center.set(.5,0);label.visible=false;actor.root.add(label);
  const point=new T.Vector3(),viewPoint=new T.Vector3();let key='',dead=false;
  function status(data){
   dead=!!data.dead;

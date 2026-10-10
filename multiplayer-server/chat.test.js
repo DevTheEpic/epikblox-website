@@ -49,3 +49,8 @@ test('invalid safechat phrases cannot enter the chat stream',()=>{
  const user=player();assert.equal(handleSafeChat(user,{type:'safechat',phrase:'arbitrary message'},()=>assert.fail()),false);
  assert(handleChat(user,{type:'chat',text:'Ready'},()=>{}));
 });
+test('server broadcast preserves again and masks protected-fragment separator bypasses',()=>{
+ for(const [text,expected]of [['again','again'],['Can we play again','Can we play again'],['as_s','####'],['as s','####'],['f_u_c_k','#######']]){
+  const messages=[];assert(handleChat(player(),{type:'chat',text},m=>messages.push(m)));assert.equal(messages[0].text,expected);
+ }
+});

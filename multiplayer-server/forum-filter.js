@@ -79,16 +79,23 @@ const disguised=/f[*.#_-]{1,4}c?k|sh[*.#_-]{1,4}t|b[*.#_-]{1,4}tch|n[*.#_-]{1,4}
 const residual=/&#\S*|%[a-f\d]{2}\S*|\\(?:u|x)[a-f\d{]\S*/gi;
 // One inserted letter per gap catches noisy spellings without unbounded fuzzy searches.
 const noisyPatterns=[...variants(['fuck','shit','bitch','cunt','nigger','nigga','faggot'])]
-  .map(word=>[...word].map(key).filter((c,i,a)=>i===0||c!==a[i-1]).join('[a-z0-9]?'))
+  .map(word=>{const groups=groupsFor(word);return [...groups.spelling].map((c,i)=>c+'{'+groups.counts[i]+',}').join('[a-z0-9]?');})
   .map(pattern=>new RegExp(pattern,'g'));
 
 function maskWords(raw) {
   const {text,map}=normalizedSource(raw),marks=new Uint8Array(raw.length);
-  const starts=new Int32Array(text.length).fill(-1),ends=new Int32Array(text.length),protectedLetters=new Uint8Array(text.length);
+  const starts=new Int32Array(text.length).fill(-1),ends=new Int32Array(text.length),wordStarts=new Int32Array(text.length).fill(-1),wordEnds=new Int32Array(text.length),protectedLetters=new Uint8Array(text.length);
   for(const token of text.matchAll(/\S+/gu)){starts.fill(token.index,token.index,token.index+token[0].length);ends.fill(token.index+token[0].length,token.index,token.index+token[0].length);}
-  for(const word of text.matchAll(/[\p{L}\p{N}]+/gu))if(safeWords.has(word[0]))protectedLetters.fill(1,word.index,word.index+word[0].length);
+  for(const word of text.matchAll(/[\p{L}\p{N}]+/gu)){const end=word.index+word[0].length;wordStarts.fill(word.index,word.index,end);wordEnds.fill(end,word.index,end);if(safeWords.has(word[0]))protectedLetters.fill(1,word.index,end);}
   function mark(start,end,protect=true) {
-    if(protect){for(let i=start;i<end;i++)if(protectedLetters[i])return;}
+    if(protect){
+      // A harmless complete word is protected, not arbitrary fragments of an
+      // obfuscated word ("as_s"). Do not join the end/start of normal words
+      // into a new word either ("as soon", "nice place").
+      const sameWord=wordStarts[start]===wordStarts[end-1];
+      if(sameWord&&protectedLetters[start])return;
+      if(!sameWord&&(wordStarts[start]!==start||wordEnds[end-1]!==end))return;
+    }
     start=starts[start]>=0?starts[start]:start;end=ends[end-1]||end;
     if(start<end)marks.fill(1,map[start].start,map[end-1].end);
   }
@@ -115,13 +122,10 @@ function maskWords(raw) {
   for(const match of text.matchAll(residual))mark(match.index,match.index+match[0].length,false);
   for(const word of text.matchAll(/[a-z0-9]+/g)) {
     if(safeWords.has(word[0]))continue;
-    const compact=[];
-    for(let i=0;i<word[0].length;i++) {
-      const c=key(word[0][i]),last=compact.at(-1),at=word.index+i;
-      if(last?.c===c)last.end=at+1;else compact.push({c,start:at,end:at+1});
-    }
-    const spelling=compact.map(c=>c.c).join('');
-    for(const pattern of noisyPatterns)for(const match of spelling.matchAll(pattern))mark(compact[match.index].start,compact[match.index+match[0].length-1].end);
+    // Preserve repeated-letter counts: collapsing "gg" to "g" made the
+    // reversed noisy slur pattern incorrectly match innocent "again".
+    const spelling=[...word[0]].map(key).join('');
+    for(const pattern of noisyPatterns)for(const match of spelling.matchAll(pattern))mark(word.index+match.index,word.index+match.index+match[0].length);
   }
   let result='';for(let i=0;i<raw.length;i++)result+=marks[i]?'#':raw[i];return result;
 }

@@ -69,7 +69,7 @@ function nameplateSetup(t){
 test('overhead labels follow the head, use outlined names and keep a full-health bar visible',t=>{
  const {actor,camera,plate,operations}=nameplateSetup(t);plate.status({name:'Other',nameColor:'#ff00ff',health:100,maxHealth:100});plate.update(camera);
  assert(plate.label.visible);assert.equal(plate.label.parent,actor.root);assert.equal(plate.label.position.y,6.2);assert.deepEqual(operations.find(x=>x.kind==='text'),{kind:'text',text:'Other',color:'#ffffff',font:'bold 14px Arial,sans-serif'});
- assert.equal(operations.find(x=>x.color==='#00d000').width,60);assert(operations.some(x=>x.kind==='outline'));assert(plate.label.material.depthTest);assert.equal(plate.label.material.sizeAttenuation,false);
+ assert.equal(operations.find(x=>x.color==='#00d000').width,60);assert(operations.some(x=>x.kind==='outline'));assert.equal(plate.label.material.depthTest,false,'accessories cannot occlude usernames');assert.equal(plate.label.renderOrder,1000);assert.equal(plate.label.material.sizeAttenuation,false);
  plate.status({name:'Other',team:'#ff0000',health:25,maxHealth:100});assert.equal(operations.find(x=>x.color==='#00d000').width,15);assert.equal(operations.find(x=>x.kind==='text').color,'#ff0000');
  plate.status({name:'Other',health:200,maxHealth:100});assert.equal(operations.find(x=>x.color==='#00d000').width,60);
  plate.update(camera,false);assert.equal(plate.label.visible,false);plate.update(camera);assert(plate.label.visible);plate.status({name:'Other',dead:true,health:0});plate.update(camera);assert.equal(plate.label.visible,false);

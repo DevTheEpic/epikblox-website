@@ -125,10 +125,10 @@ test('MENU closes before screenshot/recording, and F12 and PrintScreen call the 
  doc.getElementById('classic-menu-button').click();[...doc.querySelectorAll('button')].find(b=>b.textContent==='Screenshot').click();await tick();assert.equal(shots,1);
  for(const key of ['F12','PrintScreen']){const event=new win.KeyboardEvent('keydown',{key,cancelable:true,bubbles:true});doc.querySelector('canvas').dispatchEvent(event);assert(event.defaultPrevented);}await tick();assert.equal(records,1);assert.equal(shots,2);
 });
-test('the real render-loop hook saves the completed world and first-person tools before the frame is released',async t=>{
+test('the real render-loop hook saves the completed world, first-person tools and current-frame bubbles before the frame is released',async t=>{
  const s=setup(t),pending=s.capture.screenshot();await tick();
  const source=await readFile(new URL('../epikblox-blank/public/game.js',import.meta.url),'utf8'),start=source.indexOf('    try{renderer.render(scene,camera);'),end=source.indexOf('\n  }\n\n  audioReady',start);
  assert(start>=0&&end>start);
- vm.runInNewContext(source.slice(start,end),{renderer:{render(){s.canvas.frameId=1;}},scene:{},camera:{position:{copy(){s.canvas.frameId=0;}},updateMatrixWorld(){}},firstPersonTools:{render(){s.canvas.frameId=2;}},capture:s.capture,now:100,restoreMap(){},hiddenActors:[],orbitPosition:{}});
- await pending;assert.equal(JSON.parse(await s.downloads[0].text()).frame,2);assert.equal(s.canvas.frameId,0);
+ vm.runInNewContext(source.slice(start,end),{renderer:{render(){s.canvas.frameId=1;}},scene:{},camera:{position:{copy(){s.canvas.frameId=0;}},updateMatrixWorld(){}},firstPersonTools:{render(){s.canvas.frameId=2;}},safeChat:{render(){s.canvas.frameId=3;}},capture:s.capture,now:100,restoreMap(){},hiddenActors:[],orbitPosition:{}});
+ await pending;assert.equal(JSON.parse(await s.downloads[0].text()).frame,3);assert.equal(s.canvas.frameId,0);
 });

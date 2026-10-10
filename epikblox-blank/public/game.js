@@ -1284,7 +1284,7 @@ export async function startGame(options={}) {
     renderer.clearDepth();
     const hiddenActors=[];
     for(const actor of remotes.values())if(actor.root.visible&&actor.root.position.distanceToSquared(camera.position)<144&&Object.values(actor.parts).some(part=>new T.Box3().setFromObject(part).containsPoint(camera.position))){hiddenActors.push(actor.root);actor.root.visible=false;}
-    try{renderer.render(scene,camera);firstPersonTools.render(renderer);capture.frame(now);}
+    try{renderer.render(scene,camera);firstPersonTools.render(renderer);safeChat?.render(renderer);capture.frame(now);}
     finally{
       for(const root of hiddenActors)root.visible=true;
       renderer.autoClear=true;
@@ -1304,7 +1304,7 @@ export async function startGame(options={}) {
     }
   });
 
-  if(multiplayer)import('/safechat.js?v=19')
+  if(multiplayer)import('/safechat.js?v=20')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,

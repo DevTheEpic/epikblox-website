@@ -1,10 +1,11 @@
+import {createChatBubbles} from './chat-bubbles.js';
 import {playerColor} from './player-colors.js';
-export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,fetcher=fetch}){
+export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,fetcher=fetch,createBubbles=createChatBubbles}){
  const response=await fetcher('/safechat.json',{cache:'default',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Safe chat phrases could not load.');
  const tree=await response.json(),phrases=new Map();
  function index(nodes){for(const node of nodes){if(typeof node.id!=='string'||typeof node.text!=='string'||!Array.isArray(node.children))throw Error('Invalid safe chat phrases.');phrases.set(node.id,node.text);index(node.children);}}index(tree);
  const doc=document,win=doc.defaultView,controller=new win.AbortController(),events={signal:controller.signal},make=(tag,parent,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;parent?.append(n);return n;};
- const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=3';
+ const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=4';
  const root=make('div',doc.body);root.id='epik-chat';root.dataset.minimized='false';
  const history=make('section',root);history.id='epik-chat-history';history.setAttribute('aria-label','Chat');
  const log=make('div',history);log.id='epik-chat-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');log.setAttribute('aria-label','Chat history');log.tabIndex=0;
@@ -15,18 +16,18 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
  const status=make('span',root);status.id='epik-chat-status';status.setAttribute('role','status');
  const toggle=make('button',root);toggle.id='epik-chat-toggle';toggle.type='button';toggle.title='Super Safe Chat';toggle.setAttribute('aria-label','Super Safe Chat');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','epik-safe-menu');
  const menu=make('div',root);menu.id='epik-safe-menu';menu.hidden=true;menu.setAttribute('aria-label','Super Safe Chat');
- const entries=[],bubbles=new Map(),trail=[],point=camera.position.clone();let socket=null,disposed=false,pending=null,cooldown=0,noticeUntil=0,notice='',lastAvailability=0,followLatest=true;
+ const entries=[],trail=[],bubbles=createBubbles({camera,getActor,getSelfId,document:doc});let socket=null,disposed=false,pending=null,cooldown=0,noticeUntil=0,notice='',lastAvailability=0,followLatest=true;
  log.addEventListener('scroll',()=>{if(!log.hidden)followLatest=log.scrollHeight-log.scrollTop-log.clientHeight<24;},events);
  const ready=()=>!blocked()&&getSocket()?.readyState===1;
  function minimizeChat(value){root.dataset.minimized=String(value);log.hidden=value;if(value){closeSafe();input.blur();}else if(followLatest)log.scrollTop=log.scrollHeight;minimize.textContent=value?'+':'−';minimize.setAttribute('aria-label',value?'Restore chat':'Minimize chat');minimize.setAttribute('aria-expanded',String(!value));}
  minimize.onclick=()=>minimizeChat(root.dataset.minimized!=='true');
  function focusChat(){if(blocked())return;resetInput();minimizeChat(false);closeSafe();if(doc.pointerLockElement)doc.exitPointerLock?.();input.focus();}
- function closeSafe(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');trail.length=0;menu.replaceChildren();}
+ function closeSafe(){if(menu.hidden&&!trail.length&&!menu.childNodes.length)return;menu.hidden=true;toggle.setAttribute('aria-expanded','false');trail.length=0;menu.replaceChildren();}
  function setNotice(text,ms=5000){notice=text;noticeUntil=performance.now()+ms;availability();}
  function availability(){
   const now=performance.now();if(pending&&now>pending.until){pending=null;setNotice('Message not confirmed. You can try again.');return;}
-  const waiting=now<cooldown||!!pending;submit.disabled=!ready()||waiting||!input.value.trim();
-  for(const b of menu.querySelectorAll('.epik-chat-send'))b.disabled=!ready()||waiting;
+  const waiting=now<cooldown||!!pending,disabled=!ready()||waiting,submitDisabled=disabled||!input.value.trim();if(submit.disabled!==submitDisabled)submit.disabled=submitDisabled;
+  if(!menu.hidden)for(const b of menu.querySelectorAll('.epik-chat-send'))if(b.disabled!==disabled)b.disabled=disabled;
   const text=now<noticeUntil?notice:'';if(status.textContent!==text)status.textContent=text;
  }
  function showSafe(){
@@ -90,24 +91,17 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   let removedHeight=0;while(entries.length>200){const old=entries.shift();removedHeight+=old.getBoundingClientRect().height;old.remove();}
   if(!log.hidden)log.scrollTop=atBottom?log.scrollHeight:Math.max(0,previousTop-removedHeight);
   if(!actor)return;
-  let bubble=bubbles.get(data.id);
-  if(!bubble){if(bubbles.size>=24){const [id,old]=bubbles.entries().next().value;old.root.remove();bubbles.delete(id);}bubble={root:make('div',doc.body),lines:[]};bubble.root.className='epik-chat-bubbles';bubbles.set(data.id,bubble);}
-  const item=make('div',bubble.root,text);item.className='epik-chat-bubble';bubble.lines.push({element:item,expires:now+10000});while(bubble.lines.length>3)bubble.lines.shift().element.remove();
+  bubbles.add(data.id,text,now);
  }
  function update(){
   if(disposed)return;const connection=getSocket();
-  if(connection!==socket){socket?.removeEventListener('message',receive);socket=connection;pending=null;socket?.addEventListener('message',receive);for(const bubble of bubbles.values())bubble.root.remove();bubbles.clear();}
+  if(connection!==socket){socket?.removeEventListener('message',receive);socket=connection;pending=null;socket?.addEventListener('message',receive);bubbles.clear();}
   const now=performance.now();if(now-lastAvailability>200){availability();lastAvailability=now;}if(blocked()){closeSafe();if(doc.activeElement===input)input.blur();}
-  camera.updateMatrixWorld();for(const [id,bubble] of bubbles){
-   while(bubble.lines[0]?.expires<=now)bubble.lines.shift().element.remove();const actor=getActor(id);if(!actor||!bubble.lines.length){bubble.root.remove();bubbles.delete(id);continue;}
-   point.copy(actor.headPoint);point.y+=1;actor.root.localToWorld(point);const distance=point.distanceTo(camera.position);point.project(camera);
-   bubble.root.hidden=id===getSelfId()&&!actor.root.visible||distance>100||point.z< -1||point.z>1||Math.abs(point.x)>1||Math.abs(point.y)>1;
-   bubble.root.style.left=((point.x+1)*win.innerWidth/2)+'px';bubble.root.style.top=((1-point.y)*win.innerHeight/2)+'px';
-  }
+  bubbles.update(now);
  }
  root.addEventListener('pointerdown',e=>e.stopPropagation(),events);root.addEventListener('keydown',e=>{if(e.target===input)e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeSafe();input.blur();}},events);
  doc.addEventListener('keydown',e=>{if(blocked()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!['/','Enter'].includes(e.key)||root.contains(e.target)||e.target.closest?.('input,textarea,select,button,a,[contenteditable="true"]'))return;e.preventDefault();e.stopPropagation();focusChat();},{...events,capture:true});
  doc.addEventListener('pointerdown',e=>{if(!root.contains(e.target))closeSafe();},events);win.addEventListener('resize',()=>{if(!menu.hidden)drawColumns();},events);
- function dispose(){if(disposed)return;disposed=true;controller.abort();socket?.removeEventListener('message',receive);for(const bubble of bubbles.values())bubble.root.remove();root.remove();skin.remove();}
- win.addEventListener('pagehide',dispose,events);availability();update();return{update,dispose,focus:focusChat,openSafe:showSafe};
+ function dispose(){if(disposed)return;disposed=true;controller.abort();socket?.removeEventListener('message',receive);bubbles.dispose();root.remove();skin.remove();}
+ win.addEventListener('pagehide',dispose,events);availability();update();return{update,render:renderer=>bubbles.render(renderer),dispose,focus:focusChat,openSafe:showSafe};
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import * as T from 'three';
+import {createChatBubbles} from '../epikblox-blank/public/chat-bubbles.js';
 import {createSafeChat} from '../epikblox-blank/public/safechat.js';
 import {createGameConnection} from '../epikblox-blank/public/game-connection.js';
 import {handleChat} from '../multiplayer-server/chat.js';
@@ -13,10 +14,11 @@ function browser(t){const dom=new JSDOM('<!doctype html><canvas tabindex="0"></c
 function fakeServer(){let native;const player={id:'me',name:'Me'},sent=[];class Socket{constructor(){native=this;}send(text){const data=JSON.parse(text);sent.push(data);const send=data=>queueMicrotask(()=>native.onmessage?.({data:JSON.stringify(data)}));if(data.type==='chat')handleChat(player,data,send,send);else if(data.type==='safechat')handleSafeChat(player,data,send);}close(){}}
  const connection=createGameConnection('wss://epik.test',{WebSocketClass:Socket});native.onopen();return{connection,sent,native,player};}
 async function chatSetup(t){const env=browser(t),network=fakeServer();t.after(()=>network.connection.close());const camera=new T.PerspectiveCamera(65,1,.1,1000);camera.position.set(0,5,10);camera.lookAt(0,3,0);const actor={headPoint:new T.Vector3(0,3,0),root:new T.Group()};let blocked=false,resets=0;
- let actorReady=true;const chat=await createSafeChat({camera,getSocket:()=>network.connection,getSelfId:()=>network.player.id,getActor:()=>actorReady?actor:null,resetInput:()=>resets++,blocked:()=>blocked,fetcher:async()=>Response.json(tree)});t.after(()=>chat.dispose());return{...env,...network,chat,setActorReady:v=>actorReady=v,setBlocked:v=>blocked=v,get resets(){return resets;}};}
+ t.mock.method(env.win.HTMLCanvasElement.prototype,'getContext',()=>({measureText:s=>({width:s.length*8}),setTransform(){},fillText(){},drawImage(){},beginPath(){},roundRect(){},fill(){},stroke(){},moveTo(){},lineTo(){}}));
+ let actorReady=true;const chat=await createSafeChat({createBubbles:options=>createChatBubbles({...options,loadImage:async()=>({})}),camera,getSocket:()=>network.connection,getSelfId:()=>network.player.id,getActor:()=>actorReady?actor:null,resetInput:()=>resets++,blocked:()=>blocked,fetcher:async()=>Response.json(tree)});t.after(()=>chat.dispose());return{...env,...network,chat,setActorReady:v=>actorReady=v,setBlocked:v=>blocked=v,get resets(){return resets;}};}
 test('classic typed chat uses the actual transport and server filter, receives during MENU, and preserves user text',async t=>{
  const state=await chatSetup(t),{doc,win,chat,native,sent}=state;const canvas=doc.querySelector('canvas');canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'/',bubbles:true,cancelable:true}));const input=doc.getElementById('epik-chat-input');assert.equal(doc.activeElement,input);assert(state.resets>0);
- input.value='<b>Hello</b>';input.dispatchEvent(new win.Event('input'));doc.getElementById('epik-chat-compose').dispatchEvent(new win.Event('submit',{cancelable:true,bubbles:true}));await tick();assert.equal(sent[0].text,'<b>Hello</b>');assert.equal(input.value,'');assert.match(doc.getElementById('epik-chat-log').textContent,/\[Me\]: <b>Hello<\/b>/);assert.equal(doc.querySelector('#epik-chat-log b'),null);assert.equal(doc.querySelectorAll('.epik-chat-bubble').length,1);
+ input.value='<b>Hello</b>';input.dispatchEvent(new win.Event('input'));doc.getElementById('epik-chat-compose').dispatchEvent(new win.Event('submit',{cancelable:true,bubbles:true}));await tick();assert.equal(sent[0].text,'<b>Hello</b>');assert.equal(input.value,'');assert.match(doc.getElementById('epik-chat-log').textContent,/\[Me\]: <b>Hello<\/b>/);assert.equal(doc.querySelector('#epik-chat-log b'),null);chat.update();chat.render({render(scene){assert.equal(scene.children.length,1);}});assert.equal(doc.querySelectorAll('.epik-chat-bubble').length,0,'moving bubbles are in the rendered frame, never a cached DOM layer');
  state.setBlocked(true);chat.update();native.onmessage({data:JSON.stringify({type:'chat',id:'other',name:'Other',text:'Still here'})});assert.match(doc.getElementById('epik-chat-log').textContent,/Still here/);assert.notEqual(doc.activeElement,input);
  native.onmessage({data:'not json'});native.onmessage({data:JSON.stringify({type:'safechat',id:'other',name:'Other',phrase:'invalid'})});assert.equal(doc.getElementById('epik-chat-log').children.length,2);
  doc.getElementById('epik-chat-minimize').click();assert.equal(doc.getElementById('epik-chat').dataset.minimized,'true');state.setBlocked(false);chat.focus();assert.equal(doc.getElementById('epik-chat').dataset.minimized,'false');
@@ -51,4 +53,15 @@ test('chat shows usernames without role tags for owners and co-owners',async t=>
  const {doc,native}=await chatSetup(t);
  for(const name of ['Bustus','kaynem12'])native.onmessage({data:JSON.stringify({type:'chat',id:'other',name,text:'Hello'})});
  const lines=[...doc.getElementById('epik-chat-log').children];assert.deepEqual(lines.map(line=>line.textContent),['[Bustus]: Hello','[kaynem12]: Hello']);assert(lines.every(line=>line.children.length===2));
+});
+
+test('idle chat and a closed Safe Chat menu do not continuously invalidate recorded HUD snapshots',async t=>{
+ let now=1000;t.mock.method(performance,'now',()=>now);const {doc,win,chat}=await chatSetup(t);await tick();const changes=[];const observer=new win.MutationObserver(batch=>changes.push(...batch));observer.observe(doc.body,{subtree:true,attributes:true,childList:true});
+ for(let i=0;i<120;i++){now+=250;chat.update();doc.querySelector('canvas').dispatchEvent(new win.Event('pointerdown',{bubbles:true}));}await tick();observer.disconnect();assert.equal(changes.length,0);
+});
+test('history artwork excludes its transparent sheet padding and clips text and scrollbar to the panel',async()=>{
+ const css=await readFile(new URL('../epikblox-blank/public/classic-chat.css',import.meta.url),'utf8');
+ const size=css.match(/left top\/([\d.]+)% ([\d.]+)%/);assert(size);
+ assert(Math.abs(785/1024*Number(size[1])-100)<.01);assert(Math.abs(311/512*Number(size[2])-100)<.01);
+ assert.match(css,/contain:layout paint/);assert.match(css,/#epik-chat-log\{[^}]*inset:2px/);
 });

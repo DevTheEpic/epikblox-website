@@ -37,3 +37,15 @@ test('UTF-8 percent encoding and inserted digits do not evade the shared filter'
   assert.equal(forumTextAllowed(input),false,input);assert.match(filteredForumText(input),/^#+$/);
  }
 });
+test('spaces and underscores cannot make protected-word fragments bypass the filter',()=>{
+ for(const word of ['fuck','shit','bitch','ass','asshole','nigger','nigga','faggot','retard','cock','cum','pussy']){
+  for(let split=1;split<word.length;split++)for(const gap of [' ','_','__',' _ ']){
+   const disguised=word.slice(0,split)+gap+word.slice(split),message='Hello '+disguised+' friend';
+   assert.equal(filteredForumText(message),'Hello '+'#'.repeat(disguised.length)+' friend',message);
+  }
+  for(const gap of [' ','_'])assert.match(filteredForumText([...word].join(gap)),/^#+$/);
+ }
+});
+test('innocent words and ordinary word boundaries are not treated as fuzzy reversed slurs',()=>{
+ for(const text of ['again','Again!','against','I will try again','We began playing again','signal','design','assigned','nice place','as soon as possible','a song','can you assist me','this is a big game','hello everyone','the sky is bright','I forgot','spring','anything','something','sometimes','is this fine','this is it','can I do it','please help','happy birthday','fishing','finish','finished','water splashing','That sounds good','I like building','I am stuck','night','lights','right','cool avatar','flashlight','Can we fight again'])assert.equal(filteredForumText(text),text);
+});
