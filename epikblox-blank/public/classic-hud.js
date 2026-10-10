@@ -3,12 +3,11 @@ import {badgeFor} from './player-badges.js';
 import {roleFor} from './chat-roles.js';
 import {EPIKCOLA_SLOT} from './epikcola-config.js';
 
-export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4],customTools=null}) {
+export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],customTools=null}) {
   const style=document.createElement('style');
   style.textContent=`
     @font-face{font-family:EpikFont;src:url('/font.ttf')}
     #classic-hud{font-family:EpikFont,Arial,sans-serif;position:fixed;inset:0;pointer-events:none;z-index:8}
-    #classic-reset{position:absolute;right:126px;top:max(12px,env(safe-area-inset-top));padding:12px 16px;background:#eee;border:2px solid #333;color:#111;font:16px EpikFont,Arial;pointer-events:auto}
     #player-list{position:absolute;right:max(12px,env(safe-area-inset-right));top:72px;width:205px;max-height:36dvh;overflow:auto;background:#7778;color:white;font-size:15px;pointer-events:auto}
     #player-list table{border-collapse:collapse;width:100%;table-layout:fixed}#player-list th{background:#7779;color:white;font-weight:normal;text-align:right;font-size:12px}
     #player-list th:first-child{text-align:left;width:65%}#player-list td{padding:3px 5px;text-align:right}#player-list td:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:1px 1px #333}
@@ -50,7 +49,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4],
   document.head.append(style);
   const root=document.createElement('div');root.id='classic-hud';
   root.dataset.touch=String(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches);
-  root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><nav id="classic-tools" aria-label="Tools"></nav></section><button id="classic-reset" type="button">Reset</button>`;
+  root.innerHTML=`<section id="player-list" aria-label="Players"><table><thead><tr><th>Player List</th><th>KOs</th><th>WOs</th></tr></thead><tbody></tbody></table></section><div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-track"><div id="health-fill"></div></div><span>Health</span></div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><nav id="classic-tools" aria-label="Tools"></nav></section>`;
   document.body.append(root);
   const tools=root.querySelector('#classic-tools'),rows=root.querySelector('tbody'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
   const names=customTools?customTools.map(t=>t.name):['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=customTools?customTools.map(t=>t.icon):['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
@@ -94,7 +93,6 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4],
       arrange();
     });
   }
-  const resetButton=root.querySelector("#classic-reset");resetButton.addEventListener("click",()=>{if(!dead){resetInput();reset();}});
   function choose(slot){if(dead||!allowedTools.includes(slot))return;selection=selection===slot?0:slot;equip(selection);paint();}
   names.forEach((name,i)=>{
     if(!allowedTools.includes(i+1)&&i+1!==EPIKCOLA_SLOT)return;
@@ -140,7 +138,7 @@ export function createClassicHUD({equip,reset,resetInput,allowedTools=[1,2,3,4],
         }
         arrange();
       }
-      dead=!!own.dead;if(dead&&backpackOpen)setBackpack(false);resetButton.disabled=dead;if(!customTools)selection=own.equipped??selection;paint();
+      dead=!!own.dead;if(dead&&backpackOpen)setBackpack(false);if(!customTools)selection=own.equipped??selection;paint();
       const max=Math.max(1,own.maxHealth||100),amount=Math.min(max,Math.max(0,own.health??100));
       health.setAttribute('aria-valuenow',String(Math.round(amount)));health.setAttribute('aria-valuemax',String(max));
       fill.style.height=(100*amount/max)+'%';

@@ -7,6 +7,7 @@ import {isCreationId,creationImageUrl} from './creations.js';
 
 let textureTask;
 const layouts = new WeakMap();
+const materialSources = new WeakMap();
 const rect = (x,y,w,h) => new T.Vector4(x,y,w,h);
 const TORSO_RECTS = [rect(231,74,128,128),rect(427,74,128,128),rect(165,74,64,128),rect(361,74,64,128),rect(231,8,128,64),rect(231,204,128,64)];
 // Roblox classic 585 × 559 template: front, back, right, left, top, bottom.
@@ -56,6 +57,7 @@ export function prepareAvatarGeometry(part) {
 function decorate(material,layout) {
   const {name,size,textures}=layout;
   const original = material.onBeforeCompile, key = material.customProgramCacheKey();
+  materialSources.set(material,{compile:original,key,render:material.onBeforeRender});
   const ratio = textures.logo.image.width/textures.logo.image.height;
   const logoHeight = Math.min(size.x*.52/ratio,size.y*.25);
   const logoWidth = logoHeight*ratio;
@@ -166,6 +168,17 @@ export function withAvatarDetails(part,material) {
   copy.onBeforeRender = material.onBeforeRender;
   copy.customProgramCacheKey = material.customProgramCacheKey;
   return layout ? decorate(copy,layout) : copy;
+}
+
+// Detached body pieces keep their own appearance, including the vertex-bound
+// face, studs and clothing. Respawning or recoloring the wearer cannot change it.
+export function snapshotAvatarMaterial(part) {
+  const source=part.material,copy=source.clone(),base=materialSources.get(source);
+  copy.onBeforeCompile=base?.compile||source.onBeforeCompile;
+  copy.onBeforeRender=base?.render||source.onBeforeRender;
+  copy.customProgramCacheKey=base?()=>base.key:source.customProgramCacheKey;
+  const layout=layouts.get(part);
+  return layout&&base?decorate(copy,{...layout,shader:null}):copy;
 }
 
 export async function createAvatarSurfaces() {

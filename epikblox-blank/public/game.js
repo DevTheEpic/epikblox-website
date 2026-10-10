@@ -18,13 +18,13 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-perso
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=9';
+import {createClassicHUD} from './classic-hud.js?v=10';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
 import {createEpikCola} from './epikcola.js?v=5';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
-import {createCombatView} from './combat-view.js?v=7';
+import {createCombatView} from './combat-view.js?v=8';
 import {createWorldColors} from './world-colors.js?v=2';
 import {createClassicSky,classicSunDirection} from './classic-sky.js?v=5';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -349,7 +349,7 @@ export async function startGame(options={}) {
 
     const actions={};
     for(const clip of [...avatarFile.animations,...danceClips]) {
-      if(clip.name==='Sit')continue;
+      if(clip.name==='Sit'||/^(dead|death|dying)$/i.test(clip.name))continue;
       const tool=clip.name.startsWith('Tool');
       const variations=tool?[[clip.name,clip.tracks.filter(t=>t.name.includes('RightShoulder'))]]:
         [[clip.name,clip.tracks],[clip.name+'Armed',clip.tracks.filter(t=>!t.name.includes('RightShoulder'))]];
@@ -570,10 +570,23 @@ export async function startGame(options={}) {
   const hasBoombox=canUseBoombox(user.username);
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const allowedTools=editor?(options.editorTools||[]).map((_,i)=>i+1):[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
-  const hud=createClassicHUD({allowedTools,customTools:editor?options.editorTools:null,equip:slot=>editor?options.onEditorEquip?.(slot):sendTool({op:'equip',slot}),reset:()=>multiplayer?sendTool({op:'reset'}):resetPlayer(),resetInput});
+  const hud=createClassicHUD({allowedTools,customTools:editor?options.editorTools:null,equip:slot=>editor?options.onEditorEquip?.(slot):sendTool({op:'equip',slot}),resetInput});
   const removeTapControls=attachTapControls(canvas,event=>{if(!editor||options.canWalkClick?.())fire(event);else options.onEditorTap?.(event);});
+  function fallApart(actor,data) {
+    if(actor.dead)return;
+    // Snapshot the current pose before stopping the mixer (which restores it).
+    combatView.death(actor,data);
+    actor.dead=true;actor.root.visible=false;
+    actor.transitions.stop();actor.mixer.stopAllAction();actor.action=null;actor.toolAction=null;actor.equipped=0;
+    actor.tool?.removeFromParent();actor.tool=null;actor.toolSlot=0;
+    footsteps(actor,'Idle',0);
+    const physical=actor===local?mine:physics.players.get(data.id);
+    if(physical)physics.setDead(physical,true);
+    if(actor===local){resetInput();direction.set(0,0,0);pending=[];history.clear();hud.status({dead:true,health:0,equipped:0});}
+  }
   function updateStatus(actor,data) {
-    if(actor.dead&&!data.dead){actor.transitions.stop();actor.action=null;actor.toolAction=null;actor.equipped=0;actor.state='';}
+    if(data.dead)fallApart(actor,data);
+    if(actor.dead&&!data.dead){combatView.respawn(actor);actor.transitions.stop();actor.action=null;actor.toolAction=null;actor.equipped=0;actor.state='';if(actor===local)resetInput();}
     actor.dead=!!data.dead;actor.nameColor=data.nameColor;
     actor.dancePlayback.sync(data.emote);
     extras.status(actor,data);
@@ -884,10 +897,8 @@ export async function startGame(options={}) {
           } else if(data.type==='combat') {
             if(data.op==='map-reset')worldState({epoch:data.epoch});
             else if(data.op==='death') {
-              combatView.message(data);
               const actor=data.id===selfId?local:remotes.get(data.id);
-              if(actor){actor.dead=true;actor.root.visible=false;actor.tool?.removeFromParent();actor.tool=null;actor.toolSlot=0;}
-              const a=data.id===selfId?mine:physics.players.get(data.id);if(a)physics.setDead(a,true);
+              if(actor)fallApart(actor,data);
             } else if(data.op==='launch'&&data.id===selfId) {
               mine.vy=data.vy;mine.grounded=false;mine.lastGround=-100;mine.stepTarget=null;
             } else combatView.message(data);
@@ -1081,7 +1092,7 @@ export async function startGame(options={}) {
       };
 
       if(inputFrame.j||Math.hypot(inputFrame.x,inputFrame.z)>.05)local.dancePlayback.cancel();
-      if(accountPaused){inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
+      if(accountPaused||local.dead){inputFrame.lookYaw=undefined;inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
       jumpRequested=false;
       physics.input(mine,inputFrame);
       physics.step();

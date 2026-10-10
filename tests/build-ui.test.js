@@ -35,4 +35,8 @@ test('Build uses the real inventory touch selection, keyboard shortcuts and mini
  document.getElementById('inventory-toggle').click();assert.equal(document.getElementById('classic-inventory').dataset.open,'true');assert.equal(document.getElementById('inventory-toggle').getAttribute('aria-label'),'Minimize backpack');
  document.getElementById('inventory-toggle').click();assert.equal(document.getElementById('classic-inventory').dataset.open,'false');assert.equal(document.getElementById('classic-tools').querySelectorAll('button').length,6);
  hud.status({equipped:0,epikColaAllowed:true,health:100});assert.equal(document.getElementById('classic-tools').querySelectorAll('button').length,6);assert.equal(copy.getAttribute('aria-pressed'),'true');
+ assert.equal(document.getElementById('classic-reset'),null);
+ hud.status({dead:true,health:0});const count=equipped.length;
+ dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'3',code:'Digit3'}));assert.equal(equipped.length,count);
+ assert.equal(copy.disabled,true);hud.status({dead:false,health:100});assert.equal(copy.disabled,false);
 });

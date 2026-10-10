@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createAvatarBreakup} from './avatar-breakup.js';
 import {TOOL_GRIPS} from './weapon-grips.js?v=4';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -95,44 +96,19 @@ export async function createCombatView({scene,physics,listener,getActor,environm
   function removeProjectile(id){const item=projectiles.get(id);if(!item)return;item.mesh.removeFromParent();if(item.audio){if(item.audio.isPlaying)item.audio.stop();item.audio.removeFromParent();item.audio.disconnect();audio.delete(item.audio);}projectiles.delete(id);}
 
   function corpse(actor,data) {
-    if(!actor)return;
-    actor.root.position.fromArray(data.p);actor.root.quaternion.fromArray(data.q);actor.root.updateWorldMatrix(true,true);
-    actor.model.traverse(m=>{if(m.isSkinnedMesh)m.skeleton.update();});
-    const R=physics.R,world=physics.world;
-    const items=[];
-    const jointNames={head:'Neck',torso:'TorsoJoint',rightarm:'RightShoulder',leftarm:'LeftShoulder',rightleg:'RightHip',leftleg:'LeftHip'};
-    const vertex=new T.Vector3();
-    let index=0;
-    for(const [name,source] of Object.entries(actor.parts)) {
-      const g=source.geometry.clone(),positions=g.getAttribute('position');
-      for(let i=0;i<positions.count;i++){source.getVertexPosition(i,vertex);vertex.applyMatrix4(source.matrixWorld);positions.setXYZ(i,vertex.x,vertex.y,vertex.z);}
-      g.computeBoundingBox();const center=g.boundingBox.getCenter(new T.Vector3()),size=g.boundingBox.getSize(new T.Vector3());
-      g.translate(-center.x,-center.y,-center.z);g.computeVertexNormals();g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');
-      const root=new T.Group(),mesh=new T.Mesh(g,source.material);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
-      const bone=actor.model.getObjectByName(jointNames[name]);
-      for(const child of bone?.children||[]) {
-        if(!child.isMesh||!child.visible||child.userData.gameTool||child.userData.spawnShield)continue;
-        const decal=child.clone();decal.geometry=child.geometry.clone().applyMatrix4(child.matrixWorld).translate(-center.x,-center.y,-center.z);
-        decal.position.set(0,0,0);decal.quaternion.identity();decal.scale.setScalar(1);root.add(decal);
-      }
-      scene.add(root);root.position.copy(center);
-      const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(center.x,center.y,center.z)
-        .setCcdEnabled(true).setLinearDamping(.35).setAngularDamping(.55));
-      const collider=world.createCollider(R.ColliderDesc.cuboid(Math.max(.1,size.x/2),Math.max(.1,size.y/2),Math.max(.1,size.z/2))
-        .setCollisionGroups(0x00040001).setFriction(.6).setRestitution(.15),body);
-      collider.userData={cosmetic:true};
-      const angle=index++*Math.PI/3,impulse=data.impulse||[0,0,0];
-      body.setLinvel({x:impulse[0]+Math.cos(angle)*6,y:impulse[1]+8,z:impulse[2]+Math.sin(angle)*6},true);
-      body.setAngvel({x:2+Math.cos(angle)*2,y:Math.sin(angle)*2,z:2},true);
-      items.push({root,body});
-    }
-    corpses.push({items,age:0});
+    if(!actor||corpses.some(c=>c.actor===actor))return false;
+    const breakup=createAvatarBreakup({scene,physics,actor,...data});
+    corpses.push({actor,breakup,age:0});
     while(corpses.length>12)removeCorpse(corpses.shift());
+    return true;
   }
-  function removeCorpse(c){for(const {root,body} of c.items){physics.world.removeRigidBody(body);root.removeFromParent();root.traverse(m=>{if(m.isMesh)m.geometry.dispose();});}}
+  function removeCorpse(c){c.breakup.dispose();}
+
 
   return {
     equip,
+    death(actor,data){if(corpse(actor,data))sound('death',data.p||actor.root.position.toArray());},
+    respawn(actor){for(let i=corpses.length-1;i>=0;i--)if(corpses[i].actor===actor){removeCorpse(corpses[i]);corpses.splice(i,1);}},
     preview(){
       const group=new T.Group();
       for(const weapon of weapons)group.add(weapon.clone());
@@ -163,7 +139,7 @@ export async function createCombatView({scene,physics,listener,getActor,environm
       else if(data.op==='bounce'){projectile(data.projectile,true);if(data.sound==='boing')sound('boing',data.projectile.p);}
       else if(data.op==='remove-projectile')removeProjectile(data.id);
       else if(data.op==='sword'){actor?.swing?.(data.lunge?'ToolLunge':'ToolSlash',data.attack);sound(data.lunge?'lunge':'slash',data.p);}
-      else if(data.op==='death'){corpse(actor,data);sound('death',data.p);}
+      else if(data.op==='death'){this.death(actor,data);}
       else if(data.op==='explosion'){
         removeProjectile(data.projectile);sound('explosion',data.p);
         const material=explosionMaterial.clone();
@@ -174,7 +150,7 @@ export async function createCombatView({scene,physics,listener,getActor,environm
       for(const [id,item] of projectiles){item.age+=dt;if(item.age>8){removeProjectile(id);continue;}if(item.kind!=='rocket')item.v.y-=(item.kind==='paintball'?106.2:196.2)*dt;item.p.addScaledVector(item.v,dt);item.mesh.position.copy(item.p);if(item.audio)item.audio.position.copy(item.p);if(item.v.lengthSq()>.001)item.mesh.quaternion.setFromUnitVectors(forward,item.v.clone().normalize());}
       for(let i=splats.length-1;i>=0;i--){const s=splats[i];s.age+=dt;if(s.age>24){s.mesh.removeFromParent();s.mesh.geometry.dispose();s.mesh.material.dispose();splats.splice(i,1);}}
       for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.age+=dt;f.mesh.scale.setScalar(Math.max(.1,f.radius*Math.min(1,f.age/.18)));f.mesh.material.opacity=.7*Math.max(0,1-f.age/.4);if(f.age>.4){f.mesh.removeFromParent();f.mesh.material.dispose();flashes.splice(i,1);}}
-      for(let i=corpses.length-1;i>=0;i--){const c=corpses[i];c.age+=dt;if(c.age>5){removeCorpse(c);corpses.splice(i,1);continue;}for(const {root,body} of c.items){root.position.copy(body.translation());root.quaternion.copy(body.rotation());}}
+      for(let i=corpses.length-1;i>=0;i--){const c=corpses[i];c.age+=dt;if(c.age>5){removeCorpse(c);corpses.splice(i,1);continue;}c.breakup.update();}
     },
     reset(){for(const id of projectiles.keys())removeProjectile(id);for(const c of corpses)removeCorpse(c);corpses.length=0;for(const s of splats){s.mesh.removeFromParent();s.mesh.geometry.dispose();s.mesh.material.dispose();}splats.length=0;}
   };

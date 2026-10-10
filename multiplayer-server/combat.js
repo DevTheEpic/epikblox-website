@@ -199,9 +199,11 @@ export class Combat {
     const killer=this.players.get(source);
     if(killer&&killer!==player)killer.kos++;
     this.onDeath(player,killer&&killer!==player?killer:null);
+    const velocity=player.actor.velocity||{x:0,y:0,z:0};
+    const v=[velocity.x,velocity.y,velocity.z];
     this.physics.setDead(player.actor,true);
     const q=player.actor.body.rotation();
-    this.event('death',{id:player.id,p:point(player.actor.body),q:[q.x,q.y,q.z,q.w],impulse});
+    this.event('death',{id:player.id,p:point(player.actor.body),q:[q.x,q.y,q.z,q.w],v,impulse});
   }
 
   respawn(player) {
