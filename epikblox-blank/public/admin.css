@@ -41,3 +41,6 @@
 
 .admin-main[data-panel="appeals-section"] > #appeals-section{display:block}
 .appeal-card{border:1px solid #b9a3c6;padding:12px;margin:12px 0;background:#fff}.appeal-card h3{margin:0 0 8px;font-size:16px}.appeal-card p{margin:7px 0;overflow-wrap:anywhere}.appeal-card .note{white-space:pre-wrap}.appeal-overdue{border-left:5px solid #bb4d00}.appeal-overdue>strong{color:#8c3300}.appeal-card textarea{width:100%}
+
+.admin-main[data-panel="reports-section"] > #reports-section{display:block}
+#reports-list article>button{margin-left:12px}

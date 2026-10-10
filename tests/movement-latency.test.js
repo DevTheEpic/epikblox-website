@@ -21,7 +21,7 @@ const localStep=new vm.Script(source.slice(start,end));
 function localContext(physics){
  const mine=physics.add('local');
  return vm.createContext({T,physics,mine,body:mine.body,STEP,remaining:0,sequence:0,lastAcknowledged:0,
-  joined:true,accountPaused:false,oldPosition:new T.Vector3(),oldRotation:new T.Quaternion(),
+  joined:true,accountPaused:false,menuOpen:false,oldPosition:new T.Vector3(),oldRotation:new T.Quaternion(),
   direction:new T.Vector3(1,0,0),mobile:{takeJump:()=>false},jumpRequested:false,
   inFirstPerson:()=>false,adminPanel:null,angle:0,local:{dead:false,dancePlayback:{cancel(){}}},
   pending:[],history:new Map(),playSound(){}});
@@ -39,6 +39,21 @@ test('the actual game loop keeps walking and lands after a jump with over two se
   assert.ok(context.body.translation().x>90,'walking must keep moving the body');
   assert.ok(height>3,'the jump must leave the ground');
   assert.ok(context.body.translation().y<.1,'gravity must complete the jump instead of freezing it in midair');
+ }finally{physics.dispose();}
+});
+
+test('MENU suppresses all controls while gravity and multiplayer input acknowledgements continue',()=>{
+ const physics=new Physics(R,structuredClone(map),{authoritative:false});
+ try{
+  const context=localContext(physics);physics.place(context.mine,[0,15,0]);context.menuOpen=true;context.jumpRequested=true;context.mobile.takeJump=()=>true;context.adminPanel={keys:{up:true,down:true}};
+  for(let tick=0;tick<180;tick++){context.remaining=STEP;localStep.runInContext(context);}
+  assert.equal(context.sequence,180);assert.equal(context.pending.length,180);
+  assert(context.pending.every(p=>p.x===0&&p.z===0&&p.j===false&&p.u===false&&p.d===false));
+  assert(context.body.translation().y<.1,'opening MENU in the air must still allow the character to land');
+  assert(Math.abs(context.body.translation().x)<.1,'held movement inputs must not move through MENU');
+  context.menuOpen=false;context.mobile.takeJump=()=>false;context.adminPanel=null;
+  for(let tick=0;tick<60;tick++){context.remaining=STEP;localStep.runInContext(context);}
+  assert(context.body.translation().x>12,'movement resumes immediately after closing MENU');
  }finally{physics.dispose();}
 });
 

@@ -10,6 +10,7 @@ const cors={
 const reply=(value,status=200)=>Response.json(value,{status,headers:cors});
 
 function allowed(path,method) {
+  if(path==='/api/player-reports')return method==='POST';
   if(path==='/api/friends')return ['GET','POST'].includes(method);
   if(path==='/api/account/email')return method==='GET';
   if(path==='/api/account/security')return method==='GET';

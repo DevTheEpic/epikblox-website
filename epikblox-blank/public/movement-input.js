@@ -1,7 +1,7 @@
-export function attachMovementInput({target=window,canvas,keys,onJump}){
+export function attachMovementInput({target=window,canvas,keys,onJump,blocked=()=>false}){
  const editable=element=>!!element&&(element.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName));
  const down=event=>{
-  if(editable(event.target))return;
+  if(blocked()||event.defaultPrevented||editable(event.target))return;
   if(/^Key[WASD]$/.test(event.code)){event.preventDefault();keys.add(event.code);}
   if(event.code==='Space'){
    // Space must still activate a keyboard-focused interface button.

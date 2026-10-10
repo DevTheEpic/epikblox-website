@@ -1,0 +1,165 @@
+{
+  "notes": "Original PNG bytes, unchanged. The menu button icon and old caption are masked at render time and replaced with MENU as requested. Behavior is adapted to EpikBlox browser input, live scores, friends and moderation; original Lua is not executed. Reset remains removed as requested.",
+  "references": [
+    "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/PlayerListScript.lua",
+    "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/Settings.lua",
+    "https://github.com/Roblox/Core-Scripts/blob/1636552cc3dd25dfb63021ed563ef57a30cdebbb/CoreScripts/BackpackScripts/BackpackBuilder.lua"
+  ],
+  "files": [
+    {
+      "file": "bottomDark.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=94691904",
+      "sha256": "faac45bdf159460a2f6301c7ccb0816a9e5f545597106646aa54fb928c4c2047"
+    },
+    {
+      "file": "bottomLight.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=94691940",
+      "sha256": "07195a671685514e24db7762d9da7639fa4b07bffc0519677bee0a75f16605a6"
+    },
+    {
+      "file": "midDark.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=94691980",
+      "sha256": "278bdd0e312badf5e2591cae2f7f0128c64133129542d13c5c88646c104f55ad"
+    },
+    {
+      "file": "midLight.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=94692025",
+      "sha256": "01c082e3370f4e3e9c42a26e2389d4df1dda3673cccbdaf4e7a5e9adea14a436"
+    },
+    {
+      "file": "LargeDark.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=96098866",
+      "sha256": "5068d6adafb8f5028ee2fe78aca7b13bf985e038c9f8a726fd0d902283f4cacc"
+    },
+    {
+      "file": "LargeLight.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=96098920",
+      "sha256": "25d6a6d2027289c363c64447c0d63c4455ad4a87a6077b2100ab47ac9dceb795"
+    },
+    {
+      "file": "LargeHeader.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=96097470",
+      "sha256": "4fccf0916be1ac43bc7b9343b15639ccd1479da66278e50639ea7e10c6c671a3"
+    },
+    {
+      "file": "NormalHeader.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=94692054",
+      "sha256": "cbb39cc73ac454fa28290d36d06908c06daf85c66b7362bc7748ba9e7ab608ab"
+    },
+    {
+      "file": "LargeBottom.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=96397271",
+      "sha256": "ea549c97e8439752dea9c2279bbdc5204650662e4a96d530325a6ce8ca96e8bf"
+    },
+    {
+      "file": "NormalBottom.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=94754966",
+      "sha256": "7a8fe2da1ec37fdf5e4b6a1fb8eb42c6f12f898ea8899eaa85a644adae00d571"
+    },
+    {
+      "file": "DarkBluePopupMid.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=97114905",
+      "sha256": "2c7f69cd36fb0d73bf7584b6e7c88cc03cf9892db96f8ea73233d26463751022"
+    },
+    {
+      "file": "DarkPopupMid.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=97112126",
+      "sha256": "1efd7cc38466a220459531597f0987aef8d93e0c5e13396fb76f9cb1ee1fc424"
+    },
+    {
+      "file": "LightPopupMid.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=97109338",
+      "sha256": "8eec2eac61e4a72246780ab5f130967d3e42ee4f944decfda55d931c8d13f0e1"
+    },
+    {
+      "file": "DarkBluePopupTop.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=97114838",
+      "sha256": "422ddbda77366cae98a8bbf3666949a8257a002be7c5aea570cc23eb1327fbf0"
+    },
+    {
+      "file": "DarkBluePopupBottom.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=97114758",
+      "sha256": "5e5b898c0ef1be94c47f07d2a7d250f93227a1f16ebb62a84e41186b9a3a2b44"
+    },
+    {
+      "file": "DarkPopupBottom.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=100869219",
+      "sha256": "969d48139e18b1e69f2586282b787c31c0cd42a492530b03d424b915ed8fe27d"
+    },
+    {
+      "file": "LightPopupBottom.png",
+      "url": "https://assetdelivery.roblox.com/v1/asset/?id=97109175",
+      "sha256": "c6b45a7aabe1ff51c8825a78a668e2e5d6c81927dcec337f785b3b05235d9120"
+    },
+    {
+      "file": "SettingsButton.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/SettingsButton.png",
+      "sha256": "acb531b08fa6460e18f1ffc9f69d74cd24201177d8183a567a46883a3b6549c1"
+    },
+    {
+      "file": "SettingsButton_ovr.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/SettingsButton_ovr.png",
+      "sha256": "800cee001c48f5cd749929bea4c6b782becef96fdf7072b39a515082b6925f15"
+    },
+    {
+      "file": "btn_grey.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/btn_grey.png",
+      "sha256": "6350a18526cbcd6abfd43e3588e9795e941056f6de965227c6e16928b4630699"
+    },
+    {
+      "file": "btn_white.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/btn_white.png",
+      "sha256": "c4299828a54e28225bd78b0bc453b17d0527c20d293d9bb8da456267428611b5"
+    },
+    {
+      "file": "bottomLeftControl.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/bottomLeftControl.png",
+      "sha256": "37eb1d9cf0e4cfbf7cef1020dc28606c1194c0244ee0ace0c3661ca30689b37c"
+    },
+    {
+      "file": "friend.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/99749771.png",
+      "sha256": "c5c342f66ea2bb8a14b8345178ba8e4383925358274bc0400bd42374b9595387"
+    },
+    {
+      "file": "incoming.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/99776838.png",
+      "sha256": "30f989a2d5b45ed14bd492104beec82147d0c5e1f6b9903fa4a7e6980d6cf306"
+    },
+    {
+      "file": "outgoing.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/99776888.png",
+      "sha256": "1a986895a47682217920e9e569aaef73307a983ac2de967ecff8b309c7785b0d"
+    },
+    {
+      "file": "../inventory/expand.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/97617958.png",
+      "sha256": "a164d26fdbdab5710660cb130ce5857b421c8dd48b7742184ff111fd5541eea8"
+    },
+    {
+      "file": "../inventory/collapse.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/97644093.png",
+      "sha256": "259a44100178c8be706bb95dc29592fa7b4ac0d774ca6d1fb0c2d770507f2c8a"
+    },
+    {
+      "file": "../inventory/loadout.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/96536002.png",
+      "sha256": "15277a3813e4e34316954939300deec9824ab511ff23ed3bb8478bcdea2f73f6"
+    },
+    {
+      "file": "../inventory/loadout-open.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/97623721.png",
+      "sha256": "cd42e234e211ad53bafb257d66f27983924bacd1311756c22f350f6550403ff5"
+    },
+    {
+      "file": "../inventory/slot.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/97613075.png",
+      "sha256": "010a9ebb5905427c737c8417f186fed940986162206e346899329a6ddf462d96"
+    },
+    {
+      "file": "../inventory/loadout-edge.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/97662207.png",
+      "sha256": "a61c18e9cb5e9de4e89e5097a410aef61cf57ffb42c15ea16a92298d5a0995e4"
+    }
+  ]
+}

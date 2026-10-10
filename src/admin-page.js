@@ -4,13 +4,13 @@ export function renderAdminPage(user) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Administration - EpikBlox</title><link rel="icon" href="/Epic.ico">
-<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/admin.css?v=2">
+<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/admin.css?v=3">
 <script src="/shared-header.js?v=3" defer></script></head>
 <body class="admin-page"><a class="skip-link" href="#admin-main">Skip to administration</a>
 <div id="shared-header"><a href="/home">EpikBlox Home</a></div>
 <main id="admin-main" class="site-main admin-main" data-panel="accounts-section">
   <header class="admin-heading"><div><p class="admin-eyebrow">EPIKBLOX · HALLOWEEN</p><h1>Admin</h1><p>Choose a section, then select a player or item.</p></div><div class="admin-session"><p id="identity">Signed in as ${escape(user.username)}</p><button id="refresh-dashboard" type="button" disabled>Refresh</button><small id="updated">Loading dashboard…</small></div></header>
-  <nav class="admin-nav" aria-label="Administration sections"><a href="#overview">Overview</a><a href="#accounts-section">Accounts</a><a href="#appeals-section" id="appeals-link" hidden>Appeals</a><a href="#bans-section" id="bans-link" hidden>Active bans</a><a href="#staff-section" id="staff-link" hidden>Administrators</a><a href="#history-section" id="history-link" hidden>History</a><a href="#faces-section" id="faces-link" hidden>Faces</a><a href="#cleanup-section" id="cleanup-link" hidden>Bot cleanup</a></nav>
+  <nav class="admin-nav" aria-label="Administration sections"><a href="#overview">Overview</a><a href="#accounts-section">Accounts</a><a href="#reports-section" id="reports-link" hidden>Player reports</a><a href="#appeals-section" id="appeals-link" hidden>Appeals</a><a href="#bans-section" id="bans-link" hidden>Active bans</a><a href="#staff-section" id="staff-link" hidden>Administrators</a><a href="#history-section" id="history-link" hidden>History</a><a href="#faces-section" id="faces-link" hidden>Faces</a><a href="#cleanup-section" id="cleanup-link" hidden>Bot cleanup</a></nav>
   <p id="status" class="admin-notice" role="status" aria-live="polite">Loading your admin permissions…</p>
   <section id="overview" aria-label="Community overview" class="admin-overview">
     <article class="admin-stat stat-blue"><p>Registered accounts</p><strong id="metric-users">—</strong><small>All EpikBlox accounts</small></article>
@@ -52,6 +52,7 @@ export function renderAdminPage(user) {
       <button class="btn-blue">Add face</button></form>
     <ul id="faces-list" class="admin-staff"></ul>
   </div></section>
+  <section id="reports-section" class="admin-panel" hidden><div class="admin-panel-title"><h2>Player reports</h2><span>In-game reports</span></div><div class="admin-panel-body"><p id="reports-message">Loading reports…</p><div id="reports-list"></div><button id="reports-more" type="button" hidden>Load more reports</button></div></section>
   <section id="appeals-section" class="admin-panel" hidden><div class="admin-panel-title"><h2>Ban appeals</h2><span id="appeals-count"></span></div><div class="admin-panel-body">
     <div class="history-filters"><div><label for="appeals-filter">Status</label><select id="appeals-filter"><option value="open">Waiting / in review</option><option value="resolved">Resolved</option></select></div><div><label for="appeals-kind">Ban type</label><select id="appeals-kind"><option value="all">Account and IP bans</option><option value="account">Account bans</option><option value="ip">IP bans</option></select></div></div>
     <p id="appeals-message" role="status">Loading appeals…</p><div id="appeals-list"></div><button id="appeals-more" type="button" hidden>Load more appeals</button>
@@ -64,5 +65,5 @@ export function renderAdminPage(user) {
   </div></section>
 <section id="cleanup-section" class="admin-panel" hidden><div class="admin-panel-title"><h2>Bot account cleanup</h2></div><div class="admin-panel-body"><button id="scan-bots" type="button">Scan for bots</button><p id="cleanup-status" role="status"></p><ul id="cleanup-list"></ul><button id="delete-bots" type="button" class="btn-red" hidden>Delete bots</button></div></section>
 </main><footer class="site-footer"><p>EpikBlox Administration · Keep moderation fair and explain your decisions.</p><a href="/home">Back to EpikBlox</a></footer>
-<script type="module" src="/admin.js?v=4"></script></body></html>`;
+<script type="module" src="/admin.js?v=5"></script></body></html>`;
 }

@@ -3,7 +3,7 @@ import {createEquipmentPrediction} from './equipment-prediction.js';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
 import {readJSONResponse} from './json-response.js';
 import {reliableJSON} from './reliable-json.js';
-import {attachMovementInput} from './movement-input.js?v=1';
+import {attachMovementInput} from './movement-input.js?v=2';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
 import {createRenderQuality} from './render-quality.js?v=3';
 import {shadowSettings,RENDER_DISTANCES} from './render-distance.js?v=1';
@@ -20,7 +20,7 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-perso
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=13';
+import {createClassicHUD} from './classic-hud.js?v=14';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
@@ -507,7 +507,7 @@ export async function startGame(options={}) {
   const stickInput=new T.Vector2();
   const direction=new T.Vector3();
 
-  let adminPanel=null,accountPaused=false;
+  let adminPanel=null,accountPaused=false,menuOpen=false;
   let jumpRequested=false;
   let walkTarget=null,walkBlocked=0,reloadUntil=0;
 
@@ -522,7 +522,7 @@ export async function startGame(options={}) {
     mobile.reset();
   }
 
-  const removeMovementInput=attachMovementInput({canvas,keys,onJump:()=>{jumpRequested=true;}});
+  const removeMovementInput=attachMovementInput({canvas,keys,blocked:()=>menuOpen,onJump:()=>{jumpRequested=true;}});
   addEventListener('blur',resetInput);
 
   let socket=null;
@@ -551,7 +551,7 @@ export async function startGame(options={}) {
     performance.now()<reloadUntil?'wait':'gun':'arrow');
   if(!editor)controls.addEventListener('end',cursor);
   function fire(event) {
-    if(local.dead||!joined||accountPaused)return;
+    if(local.dead||!joined||accountPaused||menuOpen)return;
     if(local.equipped===EPIKCOLA_SLOT){if(performance.now()>=reloadUntil)sendTool({op:'cola'});return;}
     if(lockedFirstPerson())aimPoint.set(0,0);
     else aimPoint.set((event.clientX/innerWidth)*2-1,1-(event.clientY/innerHeight)*2);
@@ -573,7 +573,7 @@ export async function startGame(options={}) {
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const allowedTools=editor?(options.editorTools||[]).map((_,i)=>i+1):[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
   function showEquipment(actor,data){actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);}
-  const hud=createClassicHUD({allowedTools,customTools:editor?options.editorTools:null,equip:slot=>{
+  const hud=createClassicHUD({playerName:user.username,gameId,onMenuChange:open=>{menuOpen=open;resetInput();controls.enabled=!open&&options.cameraEnabled?.()!==false;},getVolume:()=>listener.getMasterVolume(),setVolume:value=>listener.setMasterVolume(value),leave:()=>{const link=document.getElementById(editor?'back-build':'leave');if(link)link.click();else{disconnect();location.assign(editor?'/build':'/games');}},allowedTools,customTools:editor?options.editorTools:null,equip:slot=>{
     if(editor)return options.onEditorEquip?.(slot);
     if(!local.dead&&equipmentPrediction.select(slot,sendTool))showEquipment(local,equipmentPrediction.status(localStatus));
   },resetInput});
@@ -868,7 +868,7 @@ export async function startGame(options={}) {
             // Activate the local player before optional remote/admin UI work.
             joined=true;welcomed=true;
             clearTimeout(deadline);directJoin?.welcome();joinRetry.welcome();
-            controls.enabled=options.cameraEnabled?.()!==false;
+            controls.enabled=!menuOpen&&options.cameraEnabled?.()!==false;
             enterPlayerCamera(camera,controls,player,local.headPoint);
             previous=performance.now();remaining=0;
             renderLoop.start(frame);
@@ -1051,7 +1051,7 @@ export async function startGame(options={}) {
     if(multiplayer&&!joined){remaining=0;if(editor){renderer.autoClear=true;renderer.render(skyScene,camera);renderer.autoClear=false;renderer.render(scene,camera);renderer.autoClear=true;}else renderLoading();return;}
     // The loading overlay reports progress; it must not freeze a joined player.
     if(!accountPaused&&loading?.state==='loading')loading.ready();
-    controls.enabled=options.cameraEnabled?.()!==false;
+    controls.enabled=!menuOpen&&options.cameraEnabled?.()!==false;
     quality.sample(dt);
     remaining+=dt;
     stickInput.copy(input);
@@ -1090,6 +1090,7 @@ export async function startGame(options={}) {
         else direction.set(dx/d,0,dz/d);
       }
     }
+    if(menuOpen){direction.set(0,0,0);jumpRequested=false;walkTarget=null;}
     extras.destination(walkTarget);extras.update(now/1000);
     if(!editor&&!orbitDragging)cursor();
     // A dead connection needs recovery, not a frozen character. Keep ordinary
@@ -1111,7 +1112,7 @@ export async function startGame(options={}) {
       };
 
       if(inputFrame.j||Math.hypot(inputFrame.x,inputFrame.z)>.05)local.dancePlayback.cancel();
-      if(accountPaused||local.dead){inputFrame.lookYaw=undefined;inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
+      if(menuOpen||accountPaused||local.dead){inputFrame.lookYaw=undefined;inputFrame.x=0;inputFrame.z=0;inputFrame.j=false;inputFrame.u=false;inputFrame.d=false;}
       jumpRequested=false;
       physics.input(mine,inputFrame);
       physics.step();
@@ -1303,7 +1304,7 @@ export async function startGame(options={}) {
       getSelfId:()=>selfId,
       getActor:id=>id===selfId?local:remotes.get(id),
       resetInput,
-      blocked:()=>accountPaused
+      blocked:()=>accountPaused||menuOpen
     }))
     .then(chat=>{
       safeChat=chat;

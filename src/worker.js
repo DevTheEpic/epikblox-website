@@ -17,6 +17,7 @@ import {queueLoginEmail,queueBanEmail,startAccountMailDelivery,flushAccountEmail
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 import {consumeSecondFactor} from './totp.js';
 import {handleFriends} from './friends.js';
+import {handlePlayerReports} from './player-reports.js';
 import {handleAccountStats} from './player-stats.js';
 import {handleStatsEvents} from './game-stats.js';
 import {handleBuild,buildPath} from './build.js';
@@ -686,6 +687,7 @@ async function dispatch(request, env, context) {
       if(path==='/api/community-games'||path.startsWith('/api/community-games/')||path.startsWith('/games/community/')||/^\/(?:games|play\/community)\/[1-9][0-9]*(?:\/|$)/.test(path))return await handleCommunityGames(request,env,useDatabase);
       if(path==='/api/admin/bot-cleanup')return await handleBotCleanup(request,env,await getSignedInUser(request,env),useDatabase);
       if(path==='/api/admin/appeals'||path==='/api/admin/appeals/action')return await handleAdminAppeals(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/admin/player-reports')return await handlePlayerReports(request,env,getSignedInUser,useDatabase);
       if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase,undefined,context);
 
       if (path === "/api/multiplayer-ticket") {
@@ -700,6 +702,7 @@ async function dispatch(request, env, context) {
         return await handleAccountEmail(request,env,getSignedInUser,useDatabase,verifyPassword);
       }
       if(['/api/account/security','/api/account/security/setup','/api/account/security/enable','/api/account/security/disable'].includes(path))return await handleAccountSecurity(request,env,getSignedInUser,useDatabase,verifyPassword);
+      if(path==='/api/player-reports')return await handlePlayerReports(request,env,getSignedInUser,useDatabase);
       if(path==='/api/friends')return await handleFriends(request,env,getSignedInUser,useDatabase);
       if(path==='/api/account/stats')return await handleAccountStats(request,env,getSignedInUser,useDatabase);
 

@@ -28,14 +28,15 @@ test('real Render server shares community rooms between native WebSocket and HTT
  const customHat=crypto.randomUUID(),outfits={NativePlayer:['cone',customHat],ProxyPlayer:['2026-epikblox-visor']};
  const token=(id,equippedItems=outfits[id],gameId='community:1:2',playerId=0)=>{const now=Math.floor(Date.now()/1000),body=Buffer.from(JSON.stringify({sub:id,name:id,playerId,equippedItems,aud:'epikblox-test',iat:now,exp:now+60,jti:crypto.randomUUID(),gameId,colors:Object.fromEntries(['head','torso','leftarm','rightarm','leftleg','rightleg'].map(p=>[p,'#aaaaaa']))})).toString('base64url');return body+'.'+createHmac('sha256',secret).update(body).digest('base64url');};
  const idle=[];for(let i=0;i<8;i++){const empty=new WebSocket('ws://127.0.0.1:'+port,{origin});idle.push(empty);t.after(()=>empty.close());await once(empty,'open');}
- const signedNative=token('NativePlayer');
+ const signedNative=token('NativePlayer',outfits.NativePlayer,'community:1:2',19);
  const socket=new WebSocket('ws://127.0.0.1:'+port,['epikblox-v1','epikblox-ticket.'+signedNative],{origin});t.after(()=>socket.close());
  const nativeWelcome=new Promise((resolve,reject)=>{socket.on('open',()=>socket.send(JSON.stringify({type:'join',version:VERSION,token:signedNative})));socket.on('message',raw=>{const data=JSON.parse(raw);if(data.type==='welcome')resolve(data);});socket.on('error',reject);});
  const native=await nativeWelcome;for(const empty of idle)empty.close();assert.equal(native.gameId,'community:1:2');assert.equal(native.inputBatchSize,32);assert.equal(native.players[0].name,'NativePlayer');
  assert.deepEqual(native.players[0].equippedItems,outfits.NativePlayer);
+ assert.equal(native.players[0].playerId,19,'player-list actions use the public account number supplied by the verified ticket');
  const caughtUp=new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Buffered movement did not catch up')),5000);const receive=raw=>{const data=JSON.parse(raw),self=data.players?.find(p=>p.id==='NativePlayer');if(data.type==='world'&&self?.ack>=80){clearTimeout(timer);socket.off('message',receive);resolve(self);}};socket.on('message',receive);});
  for(let i=1;i<=80;i++)socket.send(JSON.stringify({type:'input',revision:0,frames:[{n:i,x:0,z:0,j:i===8}]}));
- const caught=await caughtUp;assert.equal(socket.readyState,WebSocket.OPEN,'an 80-message movement burst stays connected');assert.equal(caught.revision,native.players[0].revision);
+ const caught=await caughtUp;assert.equal(socket.readyState,WebSocket.OPEN,'an 80-message movement burst stays connected');assert.equal(caught.revision,native.players[0].revision);assert.equal(caught.playerId,19,'world updates keep the public account number');
  const nextProxyJoin=()=>new Promise(resolve=>{const receive=raw=>{const data=JSON.parse(raw);if(data.type==='join'&&data.player.name==='ProxyPlayer'){socket.off('message',receive);resolve(data.player);}};socket.on('message',receive);});
  const proxySeen=nextProxyJoin();
  const post=(data,id)=>fetch('http://127.0.0.1:'+port+'/api/game-transport',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(id?{Authorization:'Bearer '+id}:{})},body:JSON.stringify(data)}).then(r=>r.json());
