@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {createBuildRenderer} from './build-renderer.js';
+import {pickBuildWorld,latestPointerUpdate} from './build-picking.js';
 import {SURFACE_ATLAS_URL,createSurfaceTexture} from '../epikblox-blank/public/surface-atlas.js';
 import {TransformControls} from 'three/addons/controls/TransformControls.js';
 import {startGame} from '../epikblox-blank/public/game.js';
@@ -13,8 +14,9 @@ import {mountBuildDashboard} from '/build/dashboard.js';
 const $=id=>document.getElementById(id),Y=new T.Vector3(0,1,0);
 export async function startBuild(game,user,api) {
   let world=cleanBuildWorld(game.world),saved=JSON.stringify({name:game.name,world}),busy=false,tool='move',selected=null,shape=1,color='#c4281c',surface='studs',grid=1;
-  let drag=null,gizmoBefore=null,changing=false,stopped=false,sharedSync=null;
-  const undo=[],redo=[],meshes=new Map(),handles=[];
+  let drag=null,gizmoBefore=null,gizmoOriginal=null,changing=false,stopped=false,sharedSync=null;
+  const undo=[],redo=[],meshes=new Map(),pickGeometries=new Map(),handles=[];
+  function pickGeometry(shape){if(!pickGeometries.has(shape))pickGeometries.set(shape,partGeometry({shape,s:[1,1,1]}));return pickGeometries.get(shape);}
   const status=(message,error=false)=>{$('build-status').textContent=message;$('build-status').classList.toggle('error',error);};
   let updateEditor=()=>{},editorTap=()=>{},editorEquip=()=>{},editorStatus=()=>{},buildState=null;
   const toolNames=['move','scale','build','copy','delete','walk'];
@@ -29,12 +31,12 @@ export async function startBuild(game,user,api) {
   const options={anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())};
   const studs=createSurfaceTexture(image,0,options),inlets=createSurfaceTexture(image,1,options),batches=createBuildRenderer(scene,studs,inlets,MAX_PARTS),pickMaterial=new T.MeshBasicMaterial();
   function syncPart(part) {
-    let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh(undefined,pickMaterial);mesh.visible=false;mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=false;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
+    let mesh=meshes.get(part.id);if(!mesh){mesh=new T.Mesh(pickGeometry(part.shape),pickMaterial);mesh.visible=false;mesh.matrixAutoUpdate=false;mesh.userData.partId=part.id;mesh.userData.worldShadowReceiver=true;mesh.castShadow=false;mesh.receiveShadow=true;meshes.set(part.id,mesh);scene.add(mesh);}
     const renderKey=JSON.stringify([part.shape,part.s,part.p,part.q,part.color,part.surface]);if(mesh.userData.renderKey===renderKey)return mesh;mesh.userData.renderKey=renderKey;
-    const geometryKey=part.shape+':'+part.s.join(',');if(mesh.userData.geometryKey!==geometryKey){mesh.geometry.dispose();mesh.geometry=partGeometry(part);mesh.userData.geometryKey=geometryKey;}
-    batches.sync(part);mesh.position.fromArray(part.p);mesh.quaternion.fromArray(part.q);mesh.scale.setScalar(1);mesh.updateMatrixWorld(true);return mesh;
+    mesh.geometry=pickGeometry(part.shape);
+    batches.sync(part);mesh.position.fromArray(part.p);mesh.quaternion.fromArray(part.q);mesh.scale.fromArray(part.s);mesh.updateMatrix();mesh.updateMatrixWorld(true);return mesh;
   }
-  function syncAll(){const ids=new Set(world.parts.map(p=>p.id));for(const [id,mesh] of meshes)if(!ids.has(id)){mesh.removeFromParent();mesh.geometry.dispose();meshes.delete(id);batches.remove(id);}world.parts.forEach(syncPart);}
+  function syncAll(){const ids=new Set(world.parts.map(p=>p.id));for(const [id,mesh] of meshes)if(!ids.has(id)){mesh.removeFromParent();meshes.delete(id);batches.remove(id);}world.parts.forEach(syncPart);}
   syncAll();
   await Promise.allSettled(Object.entries({build:'/assets/2008/bass.wav',copy:'/assets/2008/bass.wav',delete:'/assets/2008/collide.wav',equip:'/assets/2008/unsheath.wav'}).map(async([name,url])=>{const response=await fetch(url);if(response.ok)sounds[name]=await listener.context.decodeAudioData(await response.arrayBuffer());}));
   const tools={};
@@ -57,8 +59,12 @@ export async function startBuild(game,user,api) {
     const part=getPart(),mesh=meshes.get(selected);outline.visible=!!part&&!part.locked;
     if(outline.visible){outline.setFromObject(mesh);$('selection-name').textContent=part.name+' · '+part.s.map(n=>+n.toFixed(2)).join(' × ');}else $('selection-name').textContent='No brick selected';
     scaleRoot.visible=outline.visible&&tool==='scale';
-    if(scaleRoot.visible)for(const handle of handles){const {axis,sign}=handle.userData;handle.position.set(0,0,0).setComponent(axis,sign*(part.s[axis]/2+.45)).applyQuaternion(mesh.quaternion).add(mesh.position);handle.scale.setScalar(Math.max(.7,camera.position.distanceTo(handle.position)/22));}
-    if(outline.visible&&tool==='move'&&!drag){if(transform.object!==mesh)transform.attach(mesh);}else transform.detach();
+    updateScaleHandles(part,mesh);
+    if(outline.visible&&tool==='move'&&!drag){if(transform.object!==mesh)transform.attach(mesh);}else if(transform.object)transform.detach();
+  }
+  function updateScaleHandles(part=getPart(),mesh=meshes.get(selected)){
+    if(!scaleRoot.visible||!part||!mesh)return;
+    for(const handle of handles){const {axis,sign}=handle.userData;handle.position.set(0,0,0).setComponent(axis,sign*(part.s[axis]/2+.45)).applyQuaternion(mesh.quaternion).add(mesh.position);handle.scale.setScalar(Math.max(.7,camera.position.distanceTo(handle.position)/22));}
   }
   const serialize=()=>JSON.stringify(world);
   const dirty=()=>sharedSync?.pending||$('game-name').value!==game.name;
@@ -66,15 +72,15 @@ export async function startBuild(game,user,api) {
   const buttons=()=>{$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;};
   function rebuildPhysics(){engine.replaceMap(physicsMap());}
   function commit(before){rebuildPhysics();record(before);updateSelection();}
-  transform.addEventListener('mouseDown',()=>{gizmoBefore=serialize();orbit.enabled=false;});
-  transform.addEventListener('objectChange',()=>{if(changing||!transform.object)return;const part=getPart();if(!part)return;const original=gizmoBefore?JSON.parse(gizmoBefore).parts.find(p=>p.id===part.id):part;part.p=transform.object.position.toArray().map((n,i)=>original.p[i]+snap(n-original.p[i],i===1?.4:grid));transform.object.position.fromArray(part.p);batches.sync(part);outline.setFromObject(transform.object);});
-  transform.addEventListener('mouseUp',()=>{orbit.enabled=true;if(gizmoBefore){const before=gizmoBefore;gizmoBefore=null;commit(before);sharedSync?.resume();}});
+  transform.addEventListener('mouseDown',()=>{gizmoBefore=serialize();gizmoOriginal=getPart()?.p.slice();orbit.enabled=false;});
+  transform.addEventListener('objectChange',()=>{if(changing||!transform.object)return;const part=getPart();if(!part)return;const original=gizmoOriginal||part.p;part.p=transform.object.position.toArray().map((n,i)=>original[i]+snap(n-original[i],i===1?.4:grid));transform.object.position.fromArray(part.p);transform.object.updateMatrix();syncPart(part);outline.setFromObject(transform.object);});
+  transform.addEventListener('mouseUp',()=>{orbit.enabled=true;if(gizmoBefore){const before=gizmoBefore;gizmoBefore=null;gizmoOriginal=null;commit(before);sharedSync?.resume();}});
   const raycaster=new T.Raycaster(),pointer=new T.Vector2();
   function ray(event){const rect=canvas.getBoundingClientRect();if(document.pointerLockElement===canvas)pointer.set(0,0);else pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);raycaster.setFromCamera(pointer,camera);return raycaster;}
-  const hitWorld=(event,exclude=null)=>ray(event).intersectObjects([...meshes.entries()].filter(([id])=>id!==exclude).map(([,mesh])=>mesh).concat(engine.terrainSurfaces),false)[0];
+  const hitWorld=(event,exclude=null)=>pickBuildWorld(engine.physics,ray(event).ray,meshes,engine.terrainRoot,exclude,camera.far);
   function stackPoint(event,part,offset=new T.Vector3()) {
     const hit=hitWorld(event,part.id);if(!hit)return null;
-    const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);if(normal.y<.65)return null;
+    const normal=hit.normal;if(normal.y<.65)return null;
     const dimensions=new T.Box3().setFromObject(meshes.get(part.id)).getSize(new T.Vector3());
     return [snap(hit.point.x+offset.x-dimensions.x/2,grid)+dimensions.x/2,+(hit.point.y+dimensions.y/2).toFixed(4),snap(hit.point.z+offset.z-dimensions.z/2,grid)+dimensions.z/2];
   }
@@ -108,7 +114,7 @@ export async function startBuild(game,user,api) {
     if(tool==='build'){
       if(world.parts.length>=MAX_PARTS){status('This game has reached its brick limit.',true);return;}
       const block={id:crypto.randomUUID(),name:shape===1?'Brick':shape===0?'Ball':'Cylinder',p:[0,0,0],s:shape===1?[4,1.2,2]:[2,2,2],q:[0,0,0,1],shape,color,surface,locked:false};
-      const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);if(normal.y<.65)return;
+      const normal=hit.normal;if(normal.y<.65)return;
       block.p=[snap(hit.point.x,grid),+(hit.point.y+block.s[1]/2).toFixed(4),snap(hit.point.z,grid)];world.parts.push(block);syncPart(block);if(tap){select(block.id);commit(before);play('build');}else startDrag(event,block,before,hit,true);return;
     }
     if(!part||part.locked){select(null);return;}
@@ -119,7 +125,7 @@ export async function startBuild(game,user,api) {
   }
   canvas.addEventListener('pointerdown',event=>editPointer(event),{capture:true});
   editorTap=event=>editPointer(event,true);
-  canvas.addEventListener('pointermove',event=>{
+  const pointerUpdate=latestPointerUpdate(event=>{
     if(!drag)return;const part=world.parts.find(p=>p.id===drag.id);if(!part)return;
     if(drag.kind==='scale'){
       const point=ray(event).ray.intersectPlane(drag.plane,new T.Vector3());if(!point)return;
@@ -132,7 +138,8 @@ export async function startBuild(game,user,api) {
     }
     syncPart(part);updateSelection();
   });
-  function endDrag(event,cancel=false){if(!drag)return;const old=drag;drag=null;orbit.enabled=true;if(event.pointerId!=null&&canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(cancel){world=JSON.parse(old.before);syncAll();rebuildPhysics();}else{commit(old.before);if(old.created)play(tool==='copy'?'copy':'build');}updateSelection();sharedSync?.resume();}
+  canvas.addEventListener('pointermove',event=>{if(drag)pointerUpdate.push(event);});
+  function endDrag(event,cancel=false){if(!drag)return;if(cancel)pointerUpdate.cancel();else pointerUpdate.flush();const old=drag;drag=null;orbit.enabled=true;if(event.pointerId!=null&&canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(cancel){world=JSON.parse(old.before);syncAll();rebuildPhysics();}else{commit(old.before);if(old.created)play(tool==='copy'?'copy':'build');}updateSelection();sharedSync?.resume();}
   canvas.addEventListener('pointerup',event=>endDrag(event));canvas.addEventListener('pointercancel',event=>endDrag(event,true));
   canvas.addEventListener('contextmenu',event=>event.preventDefault());
   function setTool(next){if(drag||transform.dragging)return;tool=next;engine.hud.select(toolNames.indexOf(tool)+1);engine.gameCursor.set('arrow');setHeldTool();engine.editorEquip(tool);updateSelection();play('equip');}
@@ -178,10 +185,10 @@ export async function startBuild(game,user,api) {
   const typing=()=>['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
   addEventListener('keydown',event=>{if(typing())return;if((event.ctrlKey||event.metaKey)&&event.code==='KeyS'){event.preventDefault();$('save-game').click();return;}if((event.ctrlKey||event.metaKey)&&['KeyZ','KeyY'].includes(event.code)){event.preventDefault();history(event.code==='KeyZ'&&!event.shiftKey);return;}});
   addEventListener('blur',()=>endDrag({},true));
-  updateEditor=updateSelection;setTool('move');buttons();
+  updateEditor=()=>{pointerUpdate.flush();if(scaleRoot.visible)updateScaleHandles();};setTool('move');buttons();
   $('build-loading').hidden=true;status('Game loaded. Choose Build to add bricks.');
   const dashboard=mountBuildDashboard($('editor-dashboard'),{game});
   $('edit-together').onclick=()=>{const open=$('team-panel').hidden;$('team-panel').hidden=!open;$('edit-together').setAttribute('aria-expanded',String(open));if(open)dashboard.refresh();};
   $('close-team').onclick=()=>{$('team-panel').hidden=true;$('edit-together').setAttribute('aria-expanded','false');$('edit-together').focus();};
-  addEventListener('pagehide',()=>{stopped=true;sharedSync.dispose();dashboard.destroy();transform.dispose();batches.dispose();pickMaterial.dispose();for(const mesh of meshes.values())mesh.geometry.dispose();studs.dispose();inlets.dispose();engine.dispose();},{once:true});
+  addEventListener('pagehide',()=>{stopped=true;sharedSync.dispose();dashboard.destroy();transform.dispose();batches.dispose();pickMaterial.dispose();pointerUpdate.cancel();for(const geometry of pickGeometries.values())geometry.dispose();studs.dispose();inlets.dispose();engine.dispose();},{once:true});
 }

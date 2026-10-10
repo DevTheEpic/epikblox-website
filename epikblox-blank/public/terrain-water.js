@@ -3,7 +3,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js';
 import {iterateWaterTriangles,waterDepthAt} from './terrain-shape.js';
 import {loadWaterNormals,waterUniforms,waterNormalGLSL} from './classic-water.js';
 
-export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDirection=new T.Vector3(.4,.8,.3)}={}){
+export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDirection=new T.Vector3(.4,.8,.3),reflectionFPS=0}={}){
  loadWaterNormals().catch(error=>console.warn('Classic water:',error.message));
  const clock={value:0};
  const positions=[],depths=[];
@@ -52,6 +52,7 @@ export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDir
  water.onBeforeRender=function(renderer,scene,camera){
   if(disposed||reflectionFailed)return;
   if(camera.position.y<water.position.y||camera.position.y-terrain.waterLevel>400){uniforms.reflected.value=0;return;}
+  if(reflectionFPS>0&&uniforms.time.value-last<1/reflectionFPS)return;
   const moved=camera.position.distanceToSquared(lastPosition)>.25||camera.quaternion.angleTo(lastRotation)>.025;
   if(!moved&&uniforms.time.value-last<1/15)return;
   lastPosition.copy(camera.position);lastRotation.copy(camera.quaternion);

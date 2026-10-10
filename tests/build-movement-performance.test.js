@@ -52,18 +52,28 @@ test('Build edits retain movement inputs and unchanged collider handles',()=>{
   }finally{physics.dispose();}
 });
 
-test('1500 Build bricks share three batches and edits keep transforms, picking and colors',()=>{
+test('1500 Build bricks use three instanced draws without multi-draw support; resizing reuses geometry',()=>{
   const scene=new T.Scene(),studs=new T.Texture(),inlets=new T.Texture(),view=createBuildRenderer(scene,studs,inlets);
   try{
     const parts=Array.from({length:1500},(_,i)=>part('p'+i,i*5));parts.forEach(view.sync);
-    assert.equal(view.meshes.length,3);assert.ok(view.meshes.every(m=>m.instanceCount===1500));
+    assert.equal(view.meshes.length,3);assert.ok(view.meshes.every(m=>m.isInstancedMesh&&m.count===1500));
+    const originalGeometry=view.meshes.map(m=>m.geometry);
     for(const mesh of view.meshes){const m=new T.Matrix4();mesh.getMatrixAt(4,m);assert.equal(m.elements[12],20);}
     const first=parts[0];view.sync({...first,p:[0,5,0],s:[4,6,4],color:'#0000ff'});
     const ray=new T.Raycaster(new T.Vector3(0,20,0),new T.Vector3(0,-1,0));scene.updateMatrixWorld(true);
     assert.ok(ray.intersectObjects(view.meshes,false).some(hit=>Math.abs(hit.point.y-8)<.01));
-    view.remove('p0');assert.ok(view.meshes.every(m=>m.instanceCount===1499));
-    view.sync({...first,surface:'smooth'});assert.deepEqual(view.meshes.map(m=>m.instanceCount),[1500,1499,1499]);
+    view.remove('p0');assert.ok(view.meshes.every(m=>m.count===1499));
+    // Removing an instance compacts the batch, but the moved instance retains
+    // its identity when a later edit changes it.
+    view.sync({...parts[1499],p:[9000,3,0],color:'#00ff00'});
+    for(const mesh of view.meshes){const m=new T.Matrix4(),c=new T.Color();mesh.getMatrixAt(0,m);mesh.getColorAt(0,c);assert.equal(m.elements[12],9000);assert.equal(c.getHex(),0x00ff00);}
+    view.sync({...first,surface:'smooth'});assert.deepEqual(view.meshes.map(m=>m.count),[1499,1499,1499,1]);
     for(let i=0;i<80;i++)view.sync({...first,s:[4+i*.4,3,4]});
-    assert.ok(view.meshes.every(m=>m.instanceCount<=1500));
+    assert.ok(view.meshes.every(m=>m.count<=1500));
+    assert.deepEqual(view.meshes.slice(0,3).map(m=>m.geometry),originalGeometry);
+    for(const mesh of view.meshes.filter(m=>m.material.map)){
+      const shader={uniforms:{},vertexShader:T.ShaderLib.phong.vertexShader,fragmentShader:T.ShaderLib.phong.fragmentShader};mesh.material.onBeforeCompile(shader,{});
+      assert.match(shader.vertexShader,/uv \* vec2\(length\(instanceMatrix\[0\].xyz\),length\(instanceMatrix\[2\].xyz\)\)/,'stud repeats follow brick dimensions');
+    }
   }finally{view.dispose();studs.dispose();inlets.dispose();}assert.equal(scene.children.length,0);
 });

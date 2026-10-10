@@ -74,15 +74,17 @@ test('water geometry stops at the shore, stays horizontal, has animated-wave uni
 test('night blend fades continuously through dusk',()=>{
  assert.equal(nightSkyAmount(0),1);assert.equal(nightSkyAmount(1),0);assert.ok(nightSkyAmount(.3)>nightSkyAmount(.6));assert.ok(nightSkyAmount(.3)<1);
 });
-test('water mirrors the real map and blended sky from the reflected camera, scales detail, and throttles only a still camera',()=>{
- const terrain={origin:[0,0],cell:4,columns:1,rows:1,heights:[-4,-4,-4,-4],materials:['sand'],waterLevel:0,bottom:-8},skyScene=new T.Scene(),scene=new T.Scene(),water=createTerrainWater(terrain,{skyScene});
+for(const reflectionFPS of [0,15])test('water mirrors the map and sky with '+(reflectionFPS?'bounded Build reflection updates':'immediate moving-camera updates'),()=>{
+ const terrain={origin:[0,0],cell:4,columns:1,rows:1,heights:[-4,-4,-4,-4],materials:['sand'],waterLevel:0,bottom:-8},skyScene=new T.Scene(),scene=new T.Scene(),water=createTerrainWater(terrain,{skyScene,reflectionFPS});
  const camera=new T.PerspectiveCamera(60,16/9,.1,1000);camera.position.set(2,10,2);camera.lookAt(2,0,2);camera.updateMatrixWorld();scene.add(water.mesh);scene.updateMatrixWorld();
  const calls=[],renderer={autoClear:false,xr:{enabled:true},shadowMap:{autoUpdate:true},state:{buffers:{depth:{setMask(){}}}},getDrawingBufferSize:out=>out.set(1280,720),getRenderTarget:()=>null,setRenderTarget(){},clear(){},render(world,view){calls.push({world,y:view.position.y,hidden:!water.mesh.visible});}};
  try{
   water.mesh.onBeforeRender(renderer,scene,camera);assert.deepEqual(calls.map(c=>c.world),[skyScene,scene]);assert.ok(calls.every(c=>Math.abs(c.y+9.95)<.001&&c.hidden));
   assert.equal(renderer.autoClear,false);assert.equal(renderer.xr.enabled,true);assert.equal(renderer.shadowMap.autoUpdate,true);assert.equal(water.mesh.getRenderTarget().width,768);assert.equal(water.mesh.getRenderTarget().height,432);
   water.mesh.onBeforeRender(renderer,scene,camera);assert.equal(calls.length,2);
-  camera.position.x+=1;camera.updateMatrixWorld();water.mesh.onBeforeRender(renderer,scene,camera);assert.equal(calls.length,4,'camera movement updates perspective immediately');
+  camera.position.x+=1;camera.updateMatrixWorld();water.mesh.onBeforeRender(renderer,scene,camera);
+  if(reflectionFPS){assert.equal(calls.length,2);water.update(1/reflectionFPS);water.mesh.onBeforeRender(renderer,scene,camera);}
+  assert.equal(calls.length,4,'reflection resumes within its frame budget');
   camera.position.y=-1;water.mesh.onBeforeRender(renderer,scene,camera);assert.equal(water.mesh.material.uniforms.reflected.value,0);
  }finally{water.dispose();}
 });

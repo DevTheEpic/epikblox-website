@@ -264,7 +264,7 @@ export async function startGame(options={}) {
   if(loadingView){controls.enabled=false;loading?.world();renderLoop.start(renderLoading);}
   const mapView=await addMap(scene,editor?{...mapData,parts:[]}:mapData,count=>{loading?.count(count);loadingView?.reveal(count);},Math.min(8,renderer.capabilities.getMaxAnisotropy()));
   loadingView?.finish();
-  let terrainView=await addClassicTerrain(scene,mapData.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}),terrainReady=Promise.resolve(),terrainGeneration=0;
+  let terrainView=await addClassicTerrain(scene,mapData.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection,reflectionFPS:editor?15:0}),terrainReady=Promise.resolve(),terrainGeneration=0;
 
   const defaults={
     head:'#f5cd30',
@@ -1303,7 +1303,7 @@ export async function startGame(options={}) {
       if(!editor)throw Error('Only Build can edit the local map.');
       next=expandTerrainMap(next);const changed=mapData.terrain!==next.terrain;
       physics.replaceMap(next);Object.assign(mapData,next);if(!next.terrain)delete mapData.terrain;if(!next.terrainSpec)delete mapData.terrainSpec;
-      if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
+      if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection,reflectionFPS:editor?15:0}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());
     },dispose(){removePageLifecycle();disconnect();renderLoop.stop();terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
