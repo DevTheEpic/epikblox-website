@@ -1,0 +1,43 @@
+# Classic in-game interface
+
+The game and multiplayer Build share the same HUD. Browser module revision: build-40.
+
+## Sources
+
+The layout, dimensions, button wording and interactions are adapted from Roblox's original Core-Scripts, earliest official snapshot `c5634e6bc762c4e25815982a6e4a4c367013f743` (April 2014, retaining the textured 2013 interface):
+
+- `CoreScripts/ChatScript.lua`: 500×120 desktop chat history, 20px bottom chat input, 45-second fade and cascading Super Safe Chat.
+- `CoreScripts/PlayerListScript.lua`: original player list art, score rows, expansion, minimization, dragging and player actions.
+- `CoreScripts/Settings.lua`: game menu, settings, help, screenshots, recording, reporting, leaving and local developer console.
+- `CoreScripts/NotificationScript.lua` and `PopupScript.lua`: friend notifications and confirmation prompts.
+- `CoreScripts/TouchControls.lua`: original touch sheet rectangles and thumbstick/jump controls.
+- `CoreScripts/BackpackScripts/BackpackBuilder.lua`: original inventory images and loadout fade.
+
+Original image bytes, source URLs and SHA-256 hashes are recorded in `epikblox-blank/public/assets/ui-2013/sources.json`. Most additional camera, bubble, menu and mouse-lock images come from the preserved November 14, 2013 Roblox Studio client at archive.roblonium.com. The legacy touch sheet is preserved in MaximumADHD/Roblox-Client-Tracker. No generated artwork is used.
+
+The Safe Chat button uses the original blue bubble texture from MaximumADHD/Roblox-2008-Client, also matching the old bubble treatment. The exact numbered asset used by ChatScript (97080365) is no longer publicly downloadable; this fallback is documented, rather than described as a byte-identical recovery.
+
+## Connected behavior
+
+- MENU is a clearly readable, larger text button using the original dark hover artwork. Escape opens/closes the menu. Reset stays removed as specifically requested.
+- MENU clears held controls but physics and multiplayer input acknowledgements continue. It does not freeze the character in midair.
+- Chat works through both WebSocket and HTTPS, in games and shared Build. Both transports now supply message subscriptions with consistent connection identity. Messages continue arriving while MENU is open. Text is rendered as text, and the existing authoritative chat filter and cooldown remain active.
+- Super Safe Chat retains server-approved phrase IDs. Cascades support mouse, touch, keyboard navigation, long-menu scrolling and narrow screens.
+- Chat history is retained for three minutes, with the native-style 45-second fade; hovering/focusing reveals it. Bubbles expire and are hidden behind the camera or outside the view.
+- Existing original player list, friend actions, report submission, health artwork and backpack behavior remain connected. Friend request notifications reuse the existing background friend read and use the real API for Accept/Decline.
+- Volume, automatic/manual graphics quality, mouse lock, touch movement and capture preferences persist locally. Manual quality actually changes render resolution and shadow range; F10/Shift+F10 adjusts it.
+- Camera zoom/tilt buttons, I/O zoom keys and Shift mouse lock operate the real game camera. Mouse lock uses browser pointer lock, follows camera-facing movement, offsets the third-person camera and releases on menu, death, blur or disconnection.
+- F1 opens Help; F9 opens/closes the local console. It contains real client messages, errors, connection state and renderer statistics with filters, clearing, dragging and resizing.
+- Screenshot and Record Video use the browser's screen picker following an explicit click. The selected surface, including its HUD when the game tab is selected, is saved locally. Video uses no microphone/audio capture. Recording has a visible Stop control and bounded duration/file size. Nothing uploads.
+- `engine.hud.promptPurchase(itemId)` shows the classic confirmation flow for the built-in catalog and performs the actual account-scoped purchase only after Buy/Take Free. The server remains authoritative for ownership and price.
+- `engine.hud.message(title,text)` exposes a plain-text modal message for game UI. Existing map hints, spawn protection, loading and reconnect screens remain connected.
+
+## Browser and product differences
+
+Roblox-only Robux/Tickets/Builders Club purchasing, native recording encoders, Roblox server consoles, native Studio controls, platform dialogs and Roblox's original privileged developer commands are not simulated. The server-console tab is visibly unavailable and explains that logs live in the hosting dashboard. EpikBlox uses its own account permissions, friends, moderation and catalog APIs.
+
+The user's chosen health artwork and removed Reset action deliberately take precedence over a blanket historical replica. Touch hit targets are larger where needed, and the desktop bottom input moves beneath the chat history on touch devices. The game loading view remains above the map while it builds, as previously requested.
+
+## Verification
+
+JSDOM interaction tests cover chat and safe-chat routing through the real server handlers, typed text safety, receiving during MENU, settings, camera lock, recording permission/stop/save behavior, real friendship acceptance and real catalog purchase confirmation. Transport tests cover WebSocket/HTTPS message subscriptions. Existing real Rapier movement-delay tests, MENU/gravity tests, Build UI tests and the real local multiplayer-server integration test pass. Image hashes and local UI paths are checked. Browser GPU rendering and the browser's native screen-picker UI require a supported interactive browser and were not visually exercised in this environment.

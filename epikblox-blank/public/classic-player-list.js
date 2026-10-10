@@ -5,7 +5,7 @@ import {readJSONResponse} from './json-response.js';
 
 // Texture IDs and interactions follow the original Roblox PlayerListScript.
 // See assets/ui-2013/sources.json for the unmodified images and source scripts.
-export function createClassicPlayerList({root,playerName='',blocked=()=>false,resetInput=()=>{},report=()=>{},fetcher=(...args)=>fetch(...args)}) {
+export function createClassicPlayerList({root,playerName='',blocked=()=>false,resetInput=()=>{},report=()=>{},onFriends=()=>{},fetcher=(...args)=>fetch(...args)}) {
  const doc=root.ownerDocument,win=doc.defaultView,asset='/assets/ui-2013/';
  const list=doc.createElement('section');list.id='player-list';list.setAttribute('aria-label','Players');
  list.innerHTML='<button type="button" class="pl-header" aria-label="Expand player list" title="Expand player list (Tab); right-click to collapse"><span class="pl-own-name"></span><span class="pl-own-score"></span></button><div class="pl-columns" aria-hidden="true"><span>Players</span><span>KOs</span><span>WOs</span></div><div class="pl-scroll" role="list" aria-label="Players and scores"></div><button type="button" class="pl-bottom" aria-label="Minimize player list" title="Minimize, or drag to resize"></button>';
@@ -13,7 +13,7 @@ export function createClassicPlayerList({root,playerName='',blocked=()=>false,re
  const header=list.querySelector('.pl-header'),scroll=list.querySelector('.pl-scroll'),bottom=list.querySelector('.pl-bottom');
  const popup=doc.createElement('div');popup.className='pl-popup';popup.hidden=true;popup.setAttribute('role','dialog');popup.setAttribute('aria-label','Player actions');root.append(popup);
  const make=(tag,text,cls)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
- let roster=[],signature='',own=null,expanded=false,maximized=false,minimized=false,tabified=false,disposed=false,popupGeneration=0,selected=null,drag=null,skipClick=false,friendLoaded=false;
+ let roster=[],signature='',own=null,expanded=false,maximized=false,minimized=false,tabified=doc.body.classList.contains('building')&&win.innerWidth<800,disposed=false,popupGeneration=0,selected=null,drag=null,skipClick=false,friendLoaded=false;
  const relationships=new Map();
  function closePopup(){popupGeneration++;popup.hidden=true;popup.replaceChildren();selected=null;}
  function layout(){
@@ -33,7 +33,7 @@ export function createClassicPlayerList({root,playerName='',blocked=()=>false,re
   if(Math.abs(e.clientY-drag.y)>3){drag.moved=true;minimized=false;list.dataset.minimized='false';scroll.inert=false;scroll.setAttribute('aria-hidden','false');scroll.style.maxHeight=Math.max(20,Math.min(win.innerHeight*.7,drag.height+e.clientY-drag.y))+'px';}
  };
  const end=e=>{if(!drag||e.pointerId!==drag.id)return;skipClick=drag.moved;drag=null;};
- bottom.addEventListener('pointerdown',e=>{if(e.button!==0)return;resetInput();closePopup();drag={id:e.pointerId,y:e.clientY,height:scroll.getBoundingClientRect().height,moved:false};bottom.setPointerCapture?.(e.pointerId);});
+ bottom.addEventListener('pointerdown',e=>{if(e.button!==0)return;skipClick=false;resetInput();closePopup();drag={id:e.pointerId,y:e.clientY,height:scroll.getBoundingClientRect().height,moved:false};bottom.setPointerCapture?.(e.pointerId);});
  bottom.addEventListener('pointermove',move);bottom.addEventListener('pointerup',end);bottom.addEventListener('pointercancel',()=>{drag=null;skipClick=false;});
  function key(e){
   if(blocked()||e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -101,7 +101,7 @@ export function createClassicPlayerList({root,playerName='',blocked=()=>false,re
  }
  async function loadFriends(){
   if(friendLoaded||!playerName)return;friendLoaded=true;
-  try{const data=await json('/api/friends');if(disposed)return;for(const row of data.items||[])relationships.set(row.player.playerId,row);paintRows();}catch{friendLoaded=false;}
+  try{const data=await json('/api/friends');if(disposed)return;for(const row of data.items||[])relationships.set(row.player.playerId,row);paintRows();onFriends(data);}catch{friendLoaded=false;}
  }
  // One background read; never poll from a render frame or delay the game loading.
  const timer=playerName?win.setInterval(()=>{friendLoaded=false;loadFriends();},60000):null;

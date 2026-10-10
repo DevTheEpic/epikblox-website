@@ -1,11 +1,14 @@
-import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=6';
+import {createClassicSettings} from './classic-settings.js';
+import {createClassicCameraControls} from './classic-camera-controls.js';
+import {createClassicCapture} from './classic-capture.js';
+import {createGameConnection,CONNECTION_OPEN,CONNECTION_CONNECTING} from './game-connection.js?v=7';
 import {createEquipmentPrediction} from './equipment-prediction.js';
 import {createJoinRetry,shouldFallbackToHTTP,watchDirectJoin,prefersHTTPS,rememberHTTPS} from './join-retry.js?v=3';
 import {readJSONResponse} from './json-response.js';
 import {reliableJSON} from './reliable-json.js';
 import {attachMovementInput} from './movement-input.js?v=2';
 import {createFirstPersonToolView} from './first-person-tools.js?v=2';
-import {createRenderQuality} from './render-quality.js?v=3';
+import {createRenderQuality} from './render-quality.js?v=4';
 import {shadowSettings,RENDER_DISTANCES} from './render-distance.js?v=1';
 import {installGameCursor} from './game-cursor.js';
 import {createMapLoadingView} from './map-loading-view.js';
@@ -20,7 +23,7 @@ import {FIRST_PERSON_DISTANCE,isFirstPerson,createCrosshair} from './first-perso
 import {attachCameraZoom} from './camera-zoom.js?v=1';
 import {createClassicExtras,createSpawnShield} from './classic-extras.js?v=3';
 import * as T from 'three';
-import {createClassicHUD} from './classic-hud.js?v=14';
+import {createClassicHUD} from './classic-hud.js?v=15';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
 import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=10';
@@ -33,7 +36,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=20';
-import {createMobileControls} from './mobile-controls.js?v=3';
+import {createMobileControls} from './mobile-controls.js?v=4';
 import {addMap} from './map.js?v=22';
 import {bindGameLifecycle} from './game-lifecycle.js';
 import {addClassicTerrain} from './terrain-view.js';
@@ -45,7 +48,7 @@ import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
 import {createBustusOverride} from './bustus-override.js';
 import {createAdminPanel} from './admin-panel.js?v=3';
-import {attachArrowCamera} from './arrow-camera.js?v=1';
+import {attachArrowCamera} from './arrow-camera.js?v=2';
 
 export async function startGame(options={}) {
   const loading=options.loading||window.epikLoading;
@@ -88,7 +91,9 @@ export async function startGame(options={}) {
 
   const touchDevice=matchMedia('(pointer:coarse)').matches;
   const renderer=new T.WebGLRenderer({antialias:!touchDevice,powerPreference:'high-performance'});
+  const settings=createClassicSettings();let classicCamera=null;
   const quality=createRenderQuality(renderer,touchDevice?{}:{initial:1,max:1});
+  quality.setMode(settings.value.graphics);
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NoToneMapping;
   renderer.shadowMap.enabled=true;
@@ -136,9 +141,9 @@ export async function startGame(options={}) {
   addEventListener('blur',stopDrag);
   const inFirstPerson=()=>isFirstPerson(camera,controls);
   const removeArrowCamera=attachArrowCamera(camera,controls);
-  const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:inFirstPerson});
+  const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:()=>inFirstPerson()||classicCamera?.wantsLock});
   const crosshair=createCrosshair();
-  const lockedFirstPerson=()=>document.pointerLockElement===canvas&&inFirstPerson();
+  const lockedFirstPerson=()=>document.pointerLockElement===canvas&&(inFirstPerson()||classicCamera?.locked);
   const syncCrosshair=()=>{crosshair.hidden=!lockedFirstPerson();};
   document.addEventListener('pointerlockchange',syncCrosshair);
   controls.addEventListener('change',syncCrosshair);
@@ -154,6 +159,7 @@ export async function startGame(options={}) {
   resize();
 
   const listener=new T.AudioListener();
+  listener.setMasterVolume(settings.value.volume);
   camera.add(listener);
   scene.add(camera);
   const epikCola=createEpikCola({listener});
@@ -511,7 +517,7 @@ export async function startGame(options={}) {
   let jumpRequested=false;
   let walkTarget=null,walkBlocked=0,reloadUntil=0;
 
-  const mobile=createMobileControls((x,y)=>input.set(x,y));
+  const mobile=createMobileControls((x,y)=>input.set(x,y),{mode:settings.value.touchMode});
 
   function resetInput() {
     keys.clear();
@@ -573,10 +579,18 @@ export async function startGame(options={}) {
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const allowedTools=editor?(options.editorTools||[]).map((_,i)=>i+1):[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
   function showEquipment(actor,data){actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);}
-  const hud=createClassicHUD({playerName:user.username,gameId,onMenuChange:open=>{menuOpen=open;resetInput();controls.enabled=!open&&options.cameraEnabled?.()!==false;},getVolume:()=>listener.getMasterVolume(),setVolume:value=>listener.setMasterVolume(value),leave:()=>{const link=document.getElementById(editor?'back-build':'leave');if(link)link.click();else{disconnect();location.assign(editor?'/build':'/games');}},allowedTools,customTools:editor?options.editorTools:null,equip:slot=>{
+  const services={};
+  const hud=createClassicHUD({settings,services,playerName:user.username,gameId,onMenuChange:open=>{menuOpen=open;if(open)classicCamera?.release();resetInput();controls.enabled=!open&&options.cameraEnabled?.()!==false;},getVolume:()=>listener.getMasterVolume(),setVolume:value=>listener.setMasterVolume(value),leave:()=>{const link=document.getElementById(editor?'back-build':'leave');if(link)link.click();else{disconnect();location.assign(editor?'/build':'/games');}},allowedTools,customTools:editor?options.editorTools:null,equip:slot=>{
     if(editor)return options.onEditorEquip?.(slot);
     if(!local.dead&&equipmentPrediction.select(slot,sendTool))showEquipment(local,equipmentPrediction.status(localStatus));
   },resetInput});
+  classicCamera=createClassicCameraControls({root:hud.element,canvas,camera,controls,settings,resetInput,blocked:()=>menuOpen||accountPaused||local.dead||multiplayer&&!joined||options.cameraEnabled?.()===false,notify:hud.notify});
+  const capture=createClassicCapture({settings,notify:hud.notify,confirmSave:(blob,name,save)=>hud.menu.custom('Save Video',(dialog,{action,close})=>{
+    const text=document.createElement('p');text.textContent='Save your recording to your computer?';const buttons=document.createElement('div');buttons.className='menu-buttons';buttons.append(action('Save',()=>{save();close();}),action('Discard',close));dialog.append(text,buttons);
+  })});services.capture=capture;
+  const applySettings=(value,key)=>{if(!key||key==='volume')listener.setMasterVolume(value.volume);if(!key||key==='touchMode')mobile.setMode(value.touchMode);if(!key||key==='graphics'){quality.setMode(value.graphics);const level=value.graphics==='auto'?0:value.graphics>=9?2:value.graphics>=6?1:0;applyRenderDistance(RENDER_DISTANCES[level]);}};
+  const removeSettings=settings.subscribe(applySettings);applySettings(settings.value);
+  const qualityKeys=e=>{if(e.defaultPrevented||e.repeat||e.key!=='F10'||menuOpen||e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;e.preventDefault();const before=settings.value.graphics==='auto'?5:settings.value.graphics;const next=Math.max(1,Math.min(10,before+(e.shiftKey?-1:1)));settings.set('graphics',next);hud.notify('Graphics Quality',String(next)+' / 10');};addEventListener('keydown',qualityKeys);
   const removeTapControls=attachTapControls(canvas,event=>{if(!editor||options.canWalkClick?.())fire(event);else options.onEditorTap?.(event);});
   function fallApart(actor,data) {
     if(actor.dead)return;
@@ -588,7 +602,7 @@ export async function startGame(options={}) {
     footsteps(actor,'Idle',0);
     const physical=actor===local?mine:physics.players.get(data.id);
     if(physical)physics.setDead(physical,true);
-    if(actor===local){equipmentPrediction.status({dead:true});resetInput();direction.set(0,0,0);pending=[];history.clear();hud.status({dead:true,health:0,equipped:0});}
+    if(actor===local){classicCamera?.release();equipmentPrediction.status({dead:true});resetInput();direction.set(0,0,0);pending=[];history.clear();hud.status({dead:true,health:0,equipped:0});}
   }
   function updateStatus(actor,data) {
     if(actor===local&&!editor){localStatus=data;data=equipmentPrediction.status(data);}
@@ -866,7 +880,7 @@ export async function startGame(options={}) {
             reconcile(own,true);
             resetInput();
             // Activate the local player before optional remote/admin UI work.
-            joined=true;welcomed=true;
+            joined=true;welcomed=true;hud.log('info','Joined '+game.name+' using '+(useHTTP?'HTTPS':'WebSocket')+'.');
             clearTimeout(deadline);directJoin?.welcome();joinRetry.welcome();
             controls.enabled=!menuOpen&&options.cameraEnabled?.()!==false;
             enterPlayerCamera(camera,controls,player,local.headPoint);
@@ -944,7 +958,7 @@ export async function startGame(options={}) {
         options.onConnection?.(false,event.reason);
 
         socket=null;
-        joined=false;
+        joined=false;classicCamera?.release();hud.log('warning','Game connection closed ('+event.code+').');
         equipmentPrediction.reset();
         sampling?.dispose();sampling=null;samplingAllowed=false;
         roster.clear();hud.players([]);boombox.clear();epikCola.clear();
@@ -983,6 +997,7 @@ export async function startGame(options={}) {
     stopped=true;
     joined=false;
     sampling?.dispose();sampling=null;samplingAllowed=false;
+    classicCamera?.destroy();capture.destroy();removeSettings();removeEventListener('keydown',qualityKeys);safeChat?.dispose();
     firstPersonTools.dispose();removeMovementInput();removeTapControls();removeRightDragCamera();removeArrowCamera();removeCameraZoom();
     document.removeEventListener('pointerlockchange',syncCrosshair);controls.removeEventListener('change',syncCrosshair);crosshair.remove();combatView.reset();
     clearTimeout(reconnectTimer);
@@ -1106,7 +1121,7 @@ export async function startGame(options={}) {
         x:direction.x,
         z:direction.z,
         j:mobile.takeJump()||jumpRequested,
-        lookYaw:inFirstPerson()?Math.atan2(-Math.sin(angle),-Math.cos(angle)):undefined,
+        lookYaw:(inFirstPerson()||classicCamera?.locked)?Math.atan2(-Math.sin(angle),-Math.cos(angle)):undefined,
         u:adminPanel?.keys.up===true?true:undefined,
         d:adminPanel?.keys.down===true?true:undefined
       };
@@ -1208,6 +1223,7 @@ export async function startGame(options={}) {
     player.updateWorldMatrix(true,true);
     target.copy(local.headPoint);
     player.localToWorld(target);
+    classicCamera?.offsetTarget(target);
 
     camera.position.add(
       cameraOffset.copy(target).sub(controls.target)
@@ -1269,6 +1285,7 @@ export async function startGame(options={}) {
     classicSky?.update(sunlightDirection);
     updateWorldColors(scene);
     sampling?.update(now);
+    hud.tick(dt,renderer.info,joined?(useHTTP?'HTTPS connected':'WebSocket connected'):'Connecting');
     options.onFrame?.(dt);
     renderer.autoClear=true;
     renderer.render(skyScene,camera);
@@ -1297,7 +1314,7 @@ export async function startGame(options={}) {
     }
   });
 
-  if(!editor)import('/safechat.js?v=15')
+  if(multiplayer)import('/safechat.js?v=16')
     .then(({createSafeChat})=>createSafeChat({
       camera,
       getSocket:()=>joined?socket:null,
@@ -1307,7 +1324,7 @@ export async function startGame(options={}) {
       blocked:()=>accountPaused||menuOpen
     }))
     .then(chat=>{
-      safeChat=chat;
+      if(stopped)chat.dispose();else safeChat=chat;
     })
     .catch(console.error);
 

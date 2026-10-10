@@ -23,7 +23,7 @@ function localContext(physics){
  return vm.createContext({T,physics,mine,body:mine.body,STEP,remaining:0,sequence:0,lastAcknowledged:0,
   joined:true,accountPaused:false,menuOpen:false,oldPosition:new T.Vector3(),oldRotation:new T.Quaternion(),
   direction:new T.Vector3(1,0,0),mobile:{takeJump:()=>false},jumpRequested:false,
-  inFirstPerson:()=>false,adminPanel:null,angle:0,local:{dead:false,dancePlayback:{cancel(){}}},
+  inFirstPerson:()=>false,classicCamera:null,adminPanel:null,angle:0,local:{dead:false,dancePlayback:{cancel(){}}},
   pending:[],history:new Map(),playSound(){}});
 }
 

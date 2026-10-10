@@ -1,8 +1,10 @@
-import {createClassicPlayerList} from './classic-player-list.js?v=1';
-import {createClassicMenu} from './classic-menu.js?v=1';
+import {createClassicSettings} from './classic-settings.js';
+import {createClassicWidgets} from './classic-widgets.js';
+import {createClassicPlayerList} from './classic-player-list.js?v=2';
+import {createClassicMenu} from './classic-menu.js?v=2';
 import {EPIKCOLA_SLOT} from './epikcola-config.js';
 
-export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],customTools=null,playerName='',gameId='',onMenuChange=()=>{},getVolume,setVolume,leave,fetcher}) {
+export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],customTools=null,playerName='',gameId='',onMenuChange=()=>{},getVolume,setVolume,leave,fetcher,settings=createClassicSettings(),services={}}) {
   const style=document.createElement('style');
   style.textContent=`
     @font-face{font-family:EpikFont;src:url('/font.ttf')}
@@ -42,7 +44,7 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
     @media(max-width:500px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:160px;--pack-height:min(400px,calc(100dvh - 290px))}}
     @media(min-width:501px) and (min-height:501px){#classic-hud[data-touch=true] #classic-inventory{bottom:42px;--pack-height:min(400px,calc(100dvh - 210px))}}
   `;
-  const skin=document.createElement('link');skin.rel='stylesheet';skin.href='/classic-ui-2013.css?v=1';
+  const skin=document.createElement('link');skin.rel='stylesheet';skin.href='/classic-ui-2013.css?v=2';
   document.head.append(style,skin);
   const root=document.createElement('div');root.id='classic-hud';
   root.dataset.touch=String(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches);
@@ -51,9 +53,10 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
   const healthBar=`<div id="health-track" aria-hidden="true"><div id="health-interior"><div id="health-fill" data-low="false"></div></div><img id="health-label" src="/assets/health-classic/label.png" alt="" draggable="false"></div>`;
   root.innerHTML=`<div id="classic-health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">${healthBar}</div><section id="classic-inventory" aria-label="Inventory" data-open="false"><button id="inventory-toggle" type="button" aria-controls="classic-backpack" aria-expanded="false" aria-label="Open backpack" title="Open backpack (backtick)"><img alt="" src="/assets/inventory/expand.png"></button><section id="classic-backpack" aria-label="Backpack" aria-hidden="true" inert><div id="backpack-search-row"><input id="backpack-search" type="search" placeholder="Search..." aria-label="Search tools" autocomplete="off"></div><div id="backpack-grid" aria-label="Stored tools"></div></section><div id="classic-tool-area"><nav id="classic-tools" aria-label="Tools"></nav></div></section>`;
   document.body.append(root);
-  let menu;
-  const playerList=createClassicPlayerList({root,playerName,resetInput,fetcher,blocked:()=>!!menu?.open,report:p=>menu.showReport(p)});
-  menu=createClassicMenu({root,playerName,gameId,resetInput,fetcher,getVolume,setVolume,leave,players:()=>playerList.players,onChange:open=>{if(open)playerList.closePopup();onMenuChange(open);}});
+  let menu,widgets;
+  const playerList=createClassicPlayerList({root,playerName,resetInput,fetcher,blocked:()=>!!menu?.open,report:p=>menu.showReport(p),onFriends:data=>widgets?.friends(data)});
+  menu=createClassicMenu({root,playerName,gameId,resetInput,fetcher,getVolume,setVolume,leave,settings,services,players:()=>playerList.players,onChange:open=>{if(open)playerList.closePopup();onMenuChange(open);}});
+  widgets=createClassicWidgets({root,menu,fetcher,resetInput});services.console=()=>widgets.showConsole();services.notify=widgets.notify;
   playerList.ready();
   const tools=root.querySelector('#classic-tools'),health=root.querySelector('#classic-health'),fill=root.querySelector('#health-fill');
   const names=customTools?customTools.map(t=>t.name):['Rocket','Sword','Slingshot','Superball','Timebomb','Paintball','Trowel','Delete','Grab','Copy','Boombox','EpikCola'],icons=customTools?customTools.map(t=>t.icon):['Rocket.png','Sword128.png','Slingshot.png','Superball.png','Bomb.png','PaintballIcon.png','Wall.png','Hammer.png','GameTool.png','Clone.png','/assets/boombox/BoomboxIcon.png','/assets/epikcola/icon.png?v=2'];
@@ -127,6 +130,7 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
   }
   addEventListener('keydown',onKey);
   return {
+    element:root,menu,notify:widgets.notify,log:widgets.log,tick:widgets.tick,promptPurchase:widgets.promptPurchase,message:widgets.message,
     get slot(){return selection;},
     select(slot){selection=allowedTools.includes(slot)?slot:0;paint();},
     status(own){
@@ -151,6 +155,6 @@ export function createClassicHUD({equip,resetInput,allowedTools=[1,2,3,4],custom
       fill.dataset.low=String(fraction<=.25);
     },
     players(players){playerList.update(players);},
-    destroy(){removeEventListener('keydown',onKey);menu.destroy();playerList.destroy();root.remove();style.remove();skin.remove();}
+    destroy(){removeEventListener('keydown',onKey);menu.destroy();widgets.destroy();playerList.destroy();root.remove();style.remove();skin.remove();}
   };
 }

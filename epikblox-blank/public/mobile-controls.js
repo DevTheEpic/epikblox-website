@@ -1,4 +1,4 @@
-export function createMobileControls(onMove) {
+export function createMobileControls(onMove,{mode='Thumbstick'}={}) {
   const root = document.createElement('div');
   root.id = 'mobile-controls';
 
@@ -15,7 +15,7 @@ export function createMobileControls(onMove) {
         --bottom:90px;
       }
 
-      #mobile-controls[hidden] {
+      #mobile-controls[hidden], #mobile-controls button[hidden] {
         display:none;
       }
 
@@ -77,16 +77,16 @@ export function createMobileControls(onMove) {
 
     <button id="mobile-stick" type="button" aria-label="Move character">
       <svg viewBox="0 0 220 220" aria-hidden="true">
-        <image href="/img/TouchControlsSheet.png" width="512" height="512"/>
+        <image href="/assets/ui-2013/TouchControlsSheet.png" width="512" height="512"/>
       </svg>
       <svg id="mobile-knob" viewBox="220 0 111 111" aria-hidden="true">
-        <image href="/img/TouchControlsSheet.png" width="512" height="512"/>
+        <image href="/assets/ui-2013/TouchControlsSheet.png" width="512" height="512"/>
       </svg>
     </button>
 
     <button id="mobile-jump" type="button" aria-label="Jump">
       <svg viewBox="176 222 174 174" aria-hidden="true">
-        <image href="/img/TouchControlsSheet.png" width="512" height="512"/>
+        <image href="/assets/ui-2013/TouchControlsSheet.png" width="512" height="512"/>
       </svg>
     </button>
   `;
@@ -100,7 +100,7 @@ export function createMobileControls(onMove) {
   const jump = root.querySelector('#mobile-jump');
   const jumpImage = jump.querySelector('svg');
 
-  const listeners = new AbortController();
+  const listeners = new document.defaultView.AbortController();
   const options = {
     signal:listeners.signal,
     passive:false
@@ -111,7 +111,8 @@ export function createMobileControls(onMove) {
   let queuedJump = false;
   let centerX = 0;
   let centerY = 0;
-  let radius = 60;
+  let radius = 60, originX=0, originY=0;
+  stick.hidden=mode==='Click to Move';
 
   function stop(event) {
     event.preventDefault();
@@ -157,6 +158,7 @@ export function createMobileControls(onMove) {
     const rect = stick.getBoundingClientRect();
 
     radius = rect.width/2;
+    originX=rect.left+radius;originY=rect.top+radius;
     centerX = event.clientX;
     centerY = event.clientY;
     movePointer = event.pointerId;
@@ -176,8 +178,11 @@ export function createMobileControls(onMove) {
 
     stop(event);
 
-    const dx = event.clientX-centerX;
-    const dy = event.clientY-centerY;
+    let dx = event.clientX-centerX, dy = event.clientY-centerY;
+    if(mode==='Follow Thumbstick'){
+      const length=Math.hypot(dx,dy);
+      if(length>radius){centerX+=dx*(1-radius/length);centerY+=dy*(1-radius/length);dx=event.clientX-centerX;dy=event.clientY-centerY;stick.style.transform='translate('+(centerX-originX)+'px,'+(centerY-originY)+'px)';}
+    }
     const scale = Math.max(radius,Math.hypot(dx,dy));
 
     const x = dx/scale;
@@ -255,6 +260,7 @@ export function createMobileControls(onMove) {
     },
 
     reset,
+    setMode(next){if(!['Thumbstick','Follow Thumbstick','Click to Move'].includes(next))return;reset();mode=next;stick.hidden=next==='Click to Move';},
 
     destroy() {
       reset();

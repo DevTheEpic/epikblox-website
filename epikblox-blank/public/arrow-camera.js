@@ -14,7 +14,7 @@ export function attachArrowCamera(camera,controls,{speed=2.2,minPhi=0.09}={}) {
   }
 
   function onKeyDown(event) {
-    if(!ARROWS.has(event.code)||typing(event))return;
+    if(event.defaultPrevented||!controls.enabled||!ARROWS.has(event.code)||typing(event))return;
     event.preventDefault();
     held.add(event.code);
   }
@@ -31,7 +31,7 @@ export function attachArrowCamera(camera,controls,{speed=2.2,minPhi=0.09}={}) {
     frame=requestAnimationFrame(tick);
     const dt=Math.min(0.05,(now-last)/1000);
     last=now;
-    if(!held.size||!controls.enabled)return;
+    if(!controls.enabled){held.clear();return;}if(!held.size)return;
 
     const turn=Number(held.has('ArrowLeft'))-Number(held.has('ArrowRight'));
     const tilt=Number(held.has('ArrowUp'))-Number(held.has('ArrowDown'));

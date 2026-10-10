@@ -23,7 +23,7 @@ test('original image bytes are unchanged and every texture is supplied locally',
  for(const item of sources.files){const bytes=await readFile(new URL(item.file,base));assert.equal(createHash('sha256').update(bytes).digest('hex'),item.sha256,item.file);assert.equal(bytes.subarray(1,4).toString(),'PNG');}
  assert(sources.files.some(f=>f.file==='NormalHeader.png'&&f.url.endsWith('94692054')));
  assert(sources.files.some(f=>f.file==='../inventory/loadout.png'&&f.url.endsWith('96536002.png')));
- const css=await readFile(new URL('../epikblox-blank/public/classic-ui-2013.css',import.meta.url),'utf8');
+ const css=(await Promise.all(['classic-ui-2013.css','classic-chat.css'].map(file=>readFile(new URL('../epikblox-blank/public/'+file,import.meta.url),'utf8')))).join('\n');
  for(const [,path] of css.matchAll(/url\('([^']+)'\)/g))await readFile(new URL('../epikblox-blank/public'+path,import.meta.url));
 });
 
@@ -63,6 +63,7 @@ test('MENU blocks game input, retains normal typing, changes volume, confirms le
  press('Escape');action(doc,'Leave Game').click();assert.equal(left,0);action(doc,'Cancel').click();assert.equal(left,0);action(doc,'Leave Game').click();action(doc,'Leave').click();assert.equal(left,1);
  press('Escape');press('Escape');assert.equal(open,false);press('w','KeyW');assert(keys.has('KeyW'));press('2','Digit2');assert.equal(equipped.at(-1),2);
  doc.getElementById('inventory-toggle').click();press('Escape');assert.equal(doc.getElementById('classic-inventory').dataset.open,'false');assert.equal(open,false);
+ press('F9');assert(open);assert.equal(doc.getElementById('classic-menu-dialog').dataset.page,'console');press('F9');assert.equal(open,false);
  assert.equal(doc.querySelector('#classic-reset'),null);assert.equal(doc.querySelector('#classic-menu-button text').textContent,'MENU');
 });
 

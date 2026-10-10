@@ -1,12 +1,13 @@
 export function createRenderQuality(renderer,{initial=.95,min=.75,max=.95,onResize=()=>{}}={}) {
- let scale=initial,elapsed=0,samples=0,slow=0,fast=0,cooldown=5;
+ let mode='auto',scale=initial,elapsed=0,samples=0,slow=0,fast=0,cooldown=5;
  const apply=()=>renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,2)*scale);
  apply();
  return {
   get scale(){return scale;},
   refresh(){apply();},
+  setMode(next){if(next!=='auto'&&!(Number.isInteger(next)&&next>=1&&next<=10))return;mode=next;scale=mode==='auto'?initial:.5+next*.05;elapsed=samples=slow=fast=0;cooldown=5;apply();onResize();},
   sample(dt){
-   if(!(dt>0&&dt<.15))return;
+   if(mode!=='auto'||!(dt>0&&dt<.15))return;
    cooldown-=dt;elapsed+=dt;samples++;if(dt>1/40)slow++;if(dt<1/55)fast++;
    if(elapsed<3)return;
    let next=scale;

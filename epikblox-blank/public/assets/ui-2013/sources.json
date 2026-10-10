@@ -3,7 +3,12 @@
   "references": [
     "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/PlayerListScript.lua",
     "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/Settings.lua",
-    "https://github.com/Roblox/Core-Scripts/blob/1636552cc3dd25dfb63021ed563ef57a30cdebbb/CoreScripts/BackpackScripts/BackpackBuilder.lua"
+    "https://github.com/Roblox/Core-Scripts/blob/1636552cc3dd25dfb63021ed563ef57a30cdebbb/CoreScripts/BackpackScripts/BackpackBuilder.lua",
+    "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/ChatScript.lua",
+    "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/NotificationScript.lua",
+    "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/PopupScript.lua",
+    "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/TouchControls.lua",
+    "https://github.com/Roblox/Core-Scripts/blob/c5634e6bc762c4e25815982a6e4a4c367013f743/CoreScripts/PurchasePromptScript.lua"
   ],
   "files": [
     {
@@ -160,6 +165,128 @@
       "file": "../inventory/loadout-edge.png",
       "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/97662207.png",
       "sha256": "a61c18e9cb5e9de4e89e5097a410aef61cf57ffb42c15ea16a92298d5a0995e4"
+    },
+    {
+      "file": "CameraTiltDown.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/CameraTiltDown.png",
+      "sha256": "4d5b714ce850239fdb04679d87f392efe717e953fdd891da5c32ca8715ed1f3f"
+    },
+    {
+      "file": "CameraTiltUp.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/CameraTiltUp.png",
+      "sha256": "963be8207b18b56d0d038b85214f97143088e83cbf12726c833a8644aab8cdb3"
+    },
+    {
+      "file": "CameraZoomIn.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/CameraZoomIn.png",
+      "sha256": "fc84a7594054a3efc65f6fcac10a25a496b84205b6fffa850c231c28257ec982"
+    },
+    {
+      "file": "CameraZoomOut.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/CameraZoomOut.png",
+      "sha256": "a045621a91d0686fab505c5d2d045cafcb024bd2766d29cc104d0c845cdee540"
+    },
+    {
+      "file": "chatBubble_white_notify_bkg.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/chatBubble_white_notify_bkg.png",
+      "sha256": "61e9e5f552b4915cb63ed545f7dba38bc225cfe5d1ea3f6da7ea9658c0b407fa"
+    },
+    {
+      "file": "chatBubble_white_tail.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/chatBubble_white_tail.png",
+      "sha256": "95a1e6d26fe9abc5ac8cc03ef0fa617de3e9291d99305b6f38664c768795ebcd"
+    },
+    {
+      "file": "chatBubble_bot_notify_dotDotDot.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/chatBubble_bot_notify_dotDotDot.png",
+      "sha256": "76538cc4b8a656b84856cf6e971dab419872154169e3e8d18c99159ef7ac480b"
+    },
+    {
+      "file": "Help.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/Help.png",
+      "sha256": "725b34b7e066cb583e9d28cb09992ab2a4aacb532b153a5fe5d66cf29bd5d7e8"
+    },
+    {
+      "file": "Screenshot.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/Screenshot.png",
+      "sha256": "46e5413be2aef87298680f150aaee24c650866d0ef24d71a03914c7ca15d28d6"
+    },
+    {
+      "file": "RecordToggle.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/RecordToggle.png",
+      "sha256": "dcc8d1a97a3810c780eff61fc33abfed1d94a5b06e7aea0181a8bb7b3a2b4b48"
+    },
+    {
+      "file": "blackBkg_round.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/blackBkg_round.png",
+      "sha256": "ba7b5081addee71ce7114d286b37a6651c67029219172c62d565736152b64cd8"
+    },
+    {
+      "file": "mouseLock_off.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/mouseLock_off.png",
+      "sha256": "593633c394566b23b197d786bfc99c9d0ebcf239f5e8e4b4f6690555e29c03e1"
+    },
+    {
+      "file": "mouseLock_off_ovr.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/mouseLock_off_ovr.png",
+      "sha256": "c203eeb7dfd676cf9731f48c2a559764e1db29496b31c5e0e0db973f001d24a7"
+    },
+    {
+      "file": "mouseLock_on_ovr.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/mouseLock_on_ovr.png",
+      "sha256": "b01625a45ee2c0903c3e340eb57747d8212172d729703868c0bd3a9312add898"
+    },
+    {
+      "file": "SearchIcon.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/SearchIcon.png",
+      "sha256": "3f60abb752d8d10b20a8e0cafb724d9ea79686fe6c1ea27789c6257b5215b297"
+    },
+    {
+      "file": "Slider_dn.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/Slider_dn.png",
+      "sha256": "e191ccaa92c0a1366673d6a1c7374dd7e5fec2a9c39980b17584398492a22af7"
+    },
+    {
+      "file": "Slider_sel.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/Slider_sel.png",
+      "sha256": "e191ccaa92c0a1366673d6a1c7374dd7e5fec2a9c39980b17584398492a22af7"
+    },
+    {
+      "file": "scrollbar.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/scrollbar.png",
+      "sha256": "1bd4fc01515cebde64f9227f7de06d74373e0875b2914e7665ba1262e230ee65"
+    },
+    {
+      "file": "scrollbuttonUp.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/scrollbuttonUp.png",
+      "sha256": "877e4d804251b3c5c06136cc21e8fe51c141414e7e3652dfe3b2b9bd0928c469"
+    },
+    {
+      "file": "scrollbuttonDown_dn.png",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2013/11.2013/November%2014%20%282013.11.13.1%29/version-7538edb6089d461b/content/textures/ui/scrollbuttonDown_dn.png",
+      "sha256": "a6198e5b99c10db095aa2b80251534f670425a746f0ab0f66b0f458b9ae5b7e7"
+    },
+    {
+      "file": "chat-background.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/97120937.png",
+      "sha256": "562aa601d0590d3a1de3cdf79ea0067b0b0528ec11a38c64e97de429a85a1de5"
+    },
+    {
+      "file": "popup-background.png",
+      "url": "https://raw.githubusercontent.com/tp-link-extender/2013/b87d6fac9378493cbb493b36a602fa277bd0567e/Assets/47574181.png",
+      "sha256": "4072358e5de517fc82f970d7634d32d91b6bfd691a85c294cad50aa566be4b98"
+    },
+    {
+      "file": "TouchControlsSheet.png",
+      "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/textures/ui/TouchControlsSheet.png",
+      "sha256": "f22303265b526abc797d8e8fd60e33e7a6cbe60f236ca35b0ee9907c7fb85378",
+      "note": "Legacy sheet retained in the client; sprite rectangles verified against original TouchControls.lua."
+    },
+    {
+      "file": "SafeChat.png",
+      "url": "https://raw.githubusercontent.com/MaximumADHD/Roblox-2008-Client/master/content/textures/Chat.png",
+      "sha256": "fb48b7569c335ea5f40cbb07625474c47a1178f46409a4e5335673ad6e86b072",
+      "notes": "Preserved blue chat bubble texture. Visual fallback for original ChatScript asset 97080365, which is no longer publicly downloadable. This is not a generated redraw or a claimed byte-identical copy of 97080365."
     }
   ]
 }
