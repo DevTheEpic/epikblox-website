@@ -37,3 +37,10 @@ test('changed releases ignore stale If-Range; missing assets return an error ins
  assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
  const missing=await handleWindowsDownload(request(),fixture({missing:true}).env);assert.equal(missing.status,503);assert.equal(missing.headers.has('Content-Disposition'),false);
 });
+
+test('immutable installer requests require the exact release hash',async()=>{
+ const hash='a'.repeat(64),parts=[new Uint8Array([77,90,1,2])],path='/download/releases/'+hash+'/part-000.bin';
+ const seen=[],env={ASSETS:{async fetch(request){const u=new URL(request.url);seen.push(u.pathname);if(u.pathname.endsWith('/windows.json'))return Response.json({size:4,sha256:hash,parts:[{path,size:4}]});return new Response(parts[0]);}}};
+ let r=await handleWindowsDownload(new Request('https://example.test/download/Epikblox-'+hash+'.exe'),env);assert.equal(r.status,200);assert.deepEqual(new Uint8Array(await r.arrayBuffer()),parts[0]);assert.equal(seen[0],'/download/releases/'+hash+'/windows.json');assert.match(r.headers.get('Cache-Control'),/immutable/);
+ r=await handleWindowsDownload(new Request('https://example.test/download/Epikblox-'+'b'.repeat(64)+'.exe'),env);assert.equal(r.status,503);
+});

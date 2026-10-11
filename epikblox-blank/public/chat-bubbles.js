@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const FONT='16px Arial,sans-serif',LINE=18,PAD=12,TAIL=14;
+const FONT='16px EpikFont,Arial,sans-serif',LINE=18,PAD=12,TAIL=14;
 export function layoutBubble(text,measure,maxWidth=230){
  const limit=maxWidth-PAD*2,lines=[];let line='';
  for(const word of String(text).trim().split(/\s+/u)){

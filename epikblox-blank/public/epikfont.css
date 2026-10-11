@@ -1,0 +1,2 @@
+@font-face{font-family:EpikFont;src:url('/font.ttf') format('truetype');font-display:swap;font-style:normal;font-weight:400}
+html,body,body *,body *::before,body *::after{font-family:EpikFont,Arial,sans-serif!important}

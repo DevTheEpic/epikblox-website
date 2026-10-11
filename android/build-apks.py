@@ -25,7 +25,7 @@ dex = build / 'dex'
 dex.mkdir(exist_ok=True)
 run(sdk / 'd8', '--release', '--min-api', '28', '--lib', platform, '--output', dex, *sorted(classes.rglob('*.class')))
 
-for edition in ('online', 'offline'):
+for edition in os.environ.get('EPIK_ANDROID_EDITIONS', 'online,offline').split(','):
     edition_root = build / edition
     if edition_root.exists():
         shutil.rmtree(edition_root)
@@ -37,11 +37,11 @@ for edition in ('online', 'offline'):
     (resources / 'drawable' / 'app_icon.xml').write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="'''+('#3067a4' if edition == 'online' else '#4c7727')+'''" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#c4281c" android:pathData="M19,19h70v70h-70z"/><path android:fillColor="#ffffff" android:pathData="M33,29h44v11h-31v9h26v11h-26v10h31v11h-44z"/></vector>''')
     permission = '<uses-permission android:name="android.permission.INTERNET"/>' if edition == 'online' else ''
     manifest = edition_root / 'AndroidManifest.xml'
-    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="1" android:versionName="1.0">
+    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="2" android:versionName="1.1">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>{permission}
 <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
 <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
-<application android:label="EpikBlox {edition.title()}" android:icon="@drawable/app_icon" android:theme="@style/AppTheme" android:hardwareAccelerated="true" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true" android:debuggable="false">
+<application android:label="Epikblox" android:icon="@drawable/app_icon" android:theme="@style/AppTheme" android:hardwareAccelerated="true" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true" android:debuggable="false">
 <activity android:name="com.epikblox.android.MainActivity" android:exported="true" android:screenOrientation="user" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density" android:windowSoftInputMode="adjustResize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity></application></manifest>''')

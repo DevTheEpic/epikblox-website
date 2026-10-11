@@ -2,10 +2,11 @@ const unavailable=()=>new Response('The Windows download is temporarily unavaila
 export async function handleWindowsDownload(request,env){
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
   try{
-    const origin=new URL(request.url).origin;
-    const manifestResponse=await env.ASSETS.fetch(new Request(origin+'/download/windows.json'));
+    const url=new URL(request.url),origin=url.origin,release=/^\/download\/Epikblox-([a-f0-9]{64})\.exe$/.exec(url.pathname)?.[1];
+    const manifestResponse=await env.ASSETS.fetch(new Request(origin+(release?'/download/releases/'+release+'/windows.json':'/download/windows.json')));
     if(!manifestResponse.ok)return unavailable();
     const manifest=await manifestResponse.json();
+    if(release&&manifest.sha256!==release)return unavailable();
     if(!Number.isSafeInteger(manifest.size)||manifest.size<=0||!/^[a-f0-9]{64}$/.test(manifest.sha256)||!Array.isArray(manifest.parts)||!manifest.parts.length||manifest.parts.length>32)return unavailable();
     let offset=0;
     const parts=manifest.parts.map((part,index)=>{
@@ -15,7 +16,7 @@ export async function handleWindowsDownload(request,env){
     });
     if(offset!==manifest.size)return unavailable();
     const etag='"'+manifest.sha256+'"';
-    const headers=new Headers({'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="Epikblox.exe"','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Cache-Control':'public, max-age=300, no-transform',ETag:etag});
+    const headers=new Headers({'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="Epikblox.exe"','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Cache-Control':release?'public, max-age=31536000, immutable, no-transform':'public, max-age=300, no-transform',ETag:etag});
     let start=0,end=manifest.size-1,status=200;
     const range=request.headers.get('Range'),ifRange=request.headers.get('If-Range');
     if(range&&(!ifRange||ifRange===etag)){

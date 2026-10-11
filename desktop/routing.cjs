@@ -13,13 +13,13 @@ function gameRoute(url){
  return id?{attribute:'data-game',id}:null;
 }
 function isGameLocation(url){const u=safeWebURL(url);return !!u&&u.origin===SITE&&(u.pathname.startsWith('/play/')||/^\/build(?:\/|$)/.test(u.pathname));}
-function createRouter({engineRoot,manifest,gameHTML,remoteFetch,isPlaying=()=>false}){
+function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity}){
  const root=path.resolve(engineRoot);
  async function localFile(key,request){
   const entry=manifest.files[key];if(!entry)return null;
   const filename=path.resolve(root,'.'+key);if(!filename.startsWith(root+path.sep))return new Response('Not found',{status:404});
   const {size}=await fs.stat(filename);let start=0,end=size-1,status=200;
-  const headers={'Content-Type':entry.type,'X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=31536000, immutable','Accept-Ranges':'bytes'};
+  const headers={'Content-Type':entry.type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache','Accept-Ranges':'bytes'};
   const range=request.headers.get('range');
   if(range){const m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m||(!m[1]&&!m[2]))return new Response(null,{status:416,headers:{'Content-Range':`bytes */${size}`}});
    if(!m[1])start=Math.max(0,size-Number(m[2]));else start=Number(m[1]);
@@ -37,13 +37,25 @@ function createRouter({engineRoot,manifest,gameHTML,remoteFetch,isPlaying=()=>fa
    const route=gameRoute(u.href);
    if(route){const html=gameHTML.replace('data-game="crossroads"',`${route.attribute}="${route.id}"`);return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
    if(u.pathname.startsWith('/play/'))return new Response('This game address is not supported. Return to Games and select a game.',{status:404});
-   // API data, clothing and player creations always stay live. Only bundled
-   // static engine paths can be read from disk, and only while running a game.
-   if(!u.pathname.startsWith('/api/')&&(isPlaying()||isGameLocation(request.referrer))){
+   // Pages and static resources come from this installed repository snapshot.
+   // Account, moderation, creations and multiplayer remain live API requests.
+   if(!u.pathname.startsWith('/api/')&&!/^\/download\/.*\.(?:exe|apk|yml|json|bin)$/.test(u.pathname)){
     let key;try{key=decodeURIComponent(u.pathname);}catch{return new Response('Bad path',{status:400});}
     if(key.includes('\\')||key.includes('\0')||key.split('/').includes('..'))return new Response('Bad path',{status:400});
-    const file=await localFile(key,request);if(file)return file;
-    if(/\.(?:m?js|wasm)$/.test(key))return new Response('The bundled game engine needs an app update.',{status:404});
+    const community=/^\/games\/(?:community\/)?([1-9]\d{0,14}|[a-f0-9-]{36})(?:\/[^/]+)?\/?$/.exec(key);
+    if(community&&renderCommunity){
+     try{const data=await remoteFetch(new Request(SITE+'/api/community-games/'+community[1],{headers:request.headers}));
+      if(!data.ok)return new Response('Game unavailable.',{status:data.status});
+      return new Response(request.method==='HEAD'?null:renderCommunity(await data.json()),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+     }catch{return new Response('Could not load game details. Please reconnect.',{status:503});}
+    }
+    if(/^\/users\/[1-9]\d{0,14}\/?$/.test(key))key='/users/';
+    if(key==='/')key='/home/';
+    const clean=key.replace(/\/$/,'');
+    for(const candidate of [key,clean+'/index.html',clean+'.html']){const file=await localFile(candidate,request);if(file)return file;}
+    const page=await localFile('/404/index.html',request);
+    if(page)return new Response(page.body,{status:404,headers:page.headers});
+    return new Response('This page is not included in this app version. Please update Epikblox.',{status:404});
    }
   }
   try{return await remoteFetch(request);}catch{

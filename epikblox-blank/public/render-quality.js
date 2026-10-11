@@ -1,6 +1,6 @@
 export function createRenderQuality(renderer,{initial=.95,min=.75,max=.95,onResize=()=>{}}={}) {
  let mode='auto',scale=initial,elapsed=0,samples=0,slow=0,fast=0,cooldown=5;
- const apply=()=>renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,2)*scale);
+ const apply=()=>renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,globalThis.matchMedia?.("(pointer:coarse)").matches?1.25:1.5)*scale);
  apply();
  return {
   get scale(){return scale;},

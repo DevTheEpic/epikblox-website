@@ -41,3 +41,13 @@ on that device.
 Android references: [local WebView content](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content),
 [APK signing](https://developer.android.com/tools/apksigner), and
 [alignment](https://developer.android.com/tools/zipalign).
+
+### Published online edition
+
+The download page now serves `Epikblox.apk`, online edition versionCode 2. To
+build only that edition use `EPIK_ANDROID_EDITIONS=online npm run build`; the
+original signing key and certificate are required as above. Its label is
+Epikblox, and Build as well as Play uses landscape orientation. The native
+shell loads the live website, so mobile page fixes and fonts update immediately.
+APK signature/alignment and compilation are verified during the build; this
+session did not have a physical Android device for an installation test.

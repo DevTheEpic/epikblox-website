@@ -1,3 +1,4 @@
+import {createCameraBodyCheck} from './camera-body-check.js';
 import {createClassicSettings} from './classic-settings.js';
 import {createClassicCameraControls} from './classic-camera-controls.js';
 import {createClassicCapture} from './classic-capture.js?v=4';
@@ -91,9 +92,9 @@ export async function startGame(options={}) {
   const updateWorldColors=createWorldColors(1.3);
 
   const touchDevice=matchMedia('(pointer:coarse)').matches;
-  const renderer=new T.WebGLRenderer({antialias:!touchDevice,powerPreference:'high-performance'});
+  const renderer=new T.WebGLRenderer({antialias:!touchDevice&&(devicePixelRatio||1)<=1,powerPreference:'high-performance'});
   const settings=createClassicSettings();let classicCamera=null;
-  const quality=createRenderQuality(renderer,touchDevice?{}:{initial:1,max:1});
+  const quality=createRenderQuality(renderer,touchDevice?{}:{initial:1,min:.6,max:1});
   quality.setMode(settings.value.graphics);
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NoToneMapping;
@@ -104,6 +105,7 @@ export async function startGame(options={}) {
   const canvas=renderer.domElement;
   const renderLoop=createGameRenderLoop(renderer,{onError:error=>console.error('Game frame:',error),onFatal:()=>loading?.fail('The game could not finish drawing. Please retry to reload the graphics.')});
   canvas.style.filter = 'brightness(1.25)';
+  const cameraBodyCheck=createCameraBodyCheck(),hiddenActors=[],shadowOrigin=new T.Vector3(),shadowUp=new T.Vector3(0,1,0);
   const camera=new T.PerspectiveCamera(65,1,0.03,1000);
   const controls=new OrbitControls(camera,canvas);
 
@@ -146,7 +148,7 @@ export async function startGame(options={}) {
   const removeArrowCamera=attachArrowCamera(camera,controls);
   const removeRightDragCamera=attachRightDragCamera(canvas,camera,controls,{isFirstPerson:()=>inFirstPerson()||classicCamera?.wantsLock,onHold:(x,y)=>gameCursor.freeze(x,y),onRelease:()=>gameCursor.unfreeze()});
   const lockedFirstPerson=()=>document.pointerLockElement===canvas&&(inFirstPerson()||classicCamera?.locked);
-  const syncCrosshair=()=>gameCursor.center(lockedFirstPerson(),classicCamera?.locked?'arrow':'locked');
+  const syncCrosshair=()=>gameCursor.center(lockedFirstPerson(),classicCamera?.locked?'selected':'locked');
   document.addEventListener('pointerlockchange',syncCrosshair);
   controls.addEventListener('change',syncCrosshair);
 
@@ -1259,7 +1261,7 @@ export async function startGame(options={}) {
     skyScene.backgroundIntensity=T.MathUtils.lerp(.08,1,daylight);
     dayNightSky.update(dt,daylight);
     shadowOffset.copy(lightDirection).multiplyScalar(shadowReach);
-    shadowBasis.lookAt(shadowOffset,new T.Vector3(),new T.Vector3(0,1,0));
+    shadowBasis.lookAt(shadowOffset,shadowOrigin,shadowUp);
     shadowView.copy(shadowBasis).invert();
     shadowAnchor.copy(player.position).applyMatrix4(shadowView);
     shadowAnchor.x=Math.round(shadowAnchor.x/shadowTexelSize)*shadowTexelSize;
@@ -1282,8 +1284,8 @@ export async function startGame(options={}) {
     renderer.render(skyScene,camera);
     renderer.autoClear=false;
     renderer.clearDepth();
-    const hiddenActors=[];
-    for(const actor of remotes.values())if(actor.root.visible&&actor.root.position.distanceToSquared(camera.position)<144&&Object.values(actor.parts).some(part=>new T.Box3().setFromObject(part).containsPoint(camera.position))){hiddenActors.push(actor.root);actor.root.visible=false;}
+    hiddenActors.length=0;
+    for(const actor of remotes.values())if(actor.root.visible&&actor.root.position.distanceToSquared(camera.position)<144&&cameraBodyCheck(actor,camera.position)){hiddenActors.push(actor.root);actor.root.visible=false;}
     try{renderer.render(scene,camera);firstPersonTools.render(renderer);safeChat?.render(renderer);capture.frame(now);}
     finally{
       for(const root of hiddenActors)root.visible=true;

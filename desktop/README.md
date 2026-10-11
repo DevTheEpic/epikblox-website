@@ -1,20 +1,42 @@
 # Epikblox for Windows
 
-Portable Windows x64 app. Website pages are fetched from the real Epikblox website. Official and community game documents, engine modules, physics, maps, textures, tools, sounds and UI are bundled. Accounts, multiplayer tickets, community maps, clothing and player data use the existing authenticated service.
+The installed Windows x64 app bundles the website pages and game engine from
+this repository. Navigation, styles, fonts, UI, maps and static assets load from
+the installed app. It does not fetch website HTML or executable page scripts.
+Community game pages use the repository's page template plus live JSON data.
+Accounts, moderation, friends, clothing, player creations and multiplayer still
+use the real HTTPS APIs and game server. This is not an offline multiplayer app.
 
-The renderer stays sandboxed without Node integration. The persistent browser session owns login cookies; there is no password or cookie export bridge. External navigation allows ordinary web URLs only.
+## Build and update
 
-Build from the repository root:
+Run `npm ci` at the repository root, then `npm run build`. The build creates an
+NSIS installer at `desktop/release-final/Epikblox.exe` and prepares the website's
+download assets and `latest.yml` update feed. The version is derived from the
+commit timestamp so a newly published commit has a newer app version.
 
-```sh
-npm ci
-npm run build
-npm ci --prefix desktop
-npm run prepare:engine --prefix desktop
-npm test --prefix desktop
-npm run dist:win --prefix desktop
-```
+Users of the old portable app need to download and install this release once.
+Thereafter the installed app checks for updates at startup and every 15 minutes,
+downloads them automatically, verifies the SHA-512 digest supplied over HTTPS,
+and applies them when not in Play or Build, or when the app is closed. Failed
+checks do not interrupt startup. Downgrades and differential downloads are off.
+Updates use an immutable hash-specific download URL. The installer is unsigned;
+a production Authenticode certificate can be configured separately.
 
-Output: `desktop/release-final/Epikblox.exe`. It runs without an administrator installation and stores its browser profile in the user's application-data folder.
+The app retains a persistent account cookie partition across updates. The
+renderer is sandboxed, has no Node bridge, and cannot access arbitrary files.
+Only HTTP/HTTPS external links are opened; custom executable schemes are denied.
 
-The app-only engine build shares the Three runtime with dynamically loaded UI, reuses camera-check scratch objects, caps automatic high-DPI rendering at 1.5 device pixels per CSS pixel and adjusts resolution during sustained slow frames. Multiplayer simulation and server authority are retained. Performance gains depend on hardware; the Windows runtime still needs end-to-end testing on a Windows PC. The executable is unsigned.
+## Verification
+
+`npm test --prefix desktop` exercises page/API routing, byte ranges, traversal
+protection, camera-bound checks, updater failures and safe update timing.
+The repository's cursor/capture tests cover native pointer movement, tool cursor
+selection during shift lock and screenshot/video overlays. The build was also
+checked in Chromium at desktop, tablet and phone sizes. Windows installation,
+real GPU performance and live authenticated play require an actual Windows
+machine; Linux packaging and simulated updater tests do not prove those flows.
+
+On Linux, `build-windows.cjs` uses electron-builder's own `UninstallerReader`
+(the parser used by its macOS path) to extract the generated NSIS uninstaller.
+The builder is pinned to 26.15.3; compilation fails if extraction is invalid.
+This avoids requiring Wine or running a Windows executable on the build host.

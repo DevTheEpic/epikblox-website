@@ -1,8 +1,8 @@
 {
   "name": "epikblox-desktop",
   "productName": "Epikblox",
-  "version": "1.0.0",
-  "description": "Epikblox with live website pages and the bundled desktop game engine",
+  "version": "1.1.0",
+  "description": "Epikblox with bundled website pages, game engine and automatic updates",
   "author": "Epikblox",
   "private": true,
   "main": "main.cjs",
@@ -10,7 +10,7 @@
     "prepare:engine": "node build-engine.mjs",
     "test": "node --test tests/*.test.cjs",
     "start": "electron .",
-    "dist:win": "electron-builder --win portable --x64"
+    "dist:win": "node build-windows.cjs"
   },
   "devDependencies": {
     "electron": "44.7.0",
@@ -29,14 +29,16 @@
       "package.json",
       "game.html",
       "engine/**/*",
-      "icon.ico"
+      "icon.ico",
+      "updates.cjs",
+      "community-template.cjs"
     ],
     "asar": true,
     "compression": "normal",
     "win": {
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
@@ -45,11 +47,25 @@
       "icon": "icon.ico",
       "signAndEditExecutable": false
     },
-    "portable": {
-      "requestExecutionLevel": "user",
-      "unpackDirName": "Epikblox-1.0.0",
-      "useZip": true
-    }
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Epikblox"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://epikblox-website.justusguy421.workers.dev/download/",
+        "useMultipleRangeRequest": false
+      }
+    ]
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "electron-updater": "6.8.9"
+  }
 }

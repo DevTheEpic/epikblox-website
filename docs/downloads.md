@@ -25,3 +25,21 @@ redistributed. Buttons use yellow #ffdf00, black text, and a 3px black border at
 normal display size. Apple and Linux SVG silhouettes come from Simple Icons
 16.11.0 (https://github.com/simple-icons/simple-icons, CC0); the Windows mark uses
 four flat blue squares. These marks identify the supported operating systems.
+
+## Installed client and Android release (October 11, 2026)
+
+Windows now uses an NSIS installer with bundled site pages and electron-updater.
+The immutable EXE URL, byte-range streaming and update checksums are generated
+together; never publish a YAML feed independently of its matching executable.
+`/download/latest.yml` and `/download/windows.json` must not be cached.
+The previous portable app must be replaced manually once to gain updates.
+
+Android's online edition is available at `/download/Epikblox.apk`. It is a
+hardware-accelerated Android WebView client for the live mobile website, not an
+Electron port. It uses the original Android release signing certificate and
+versionCode 2. Page improvements become available online immediately. Changing
+the native shell requires another signed APK installation. The private signing
+backup remains separate from the repository and public download files.
+
+The four download buttons are raster PNGs using the website's EpikFont. The
+Android logo is from Simple Icons 16.11.0 (CC0), matching the existing icons.

@@ -792,7 +792,7 @@ const MAIL_FLUSH_PATH='/api/internal/account-mail';
 // bindings. Account data and pending mail live in the shared Mongo database.
 const apiBackendName=env=>'epikblox-api-'+(env.CF_VERSION_METADATA?.id||'request-v3');
 const worker={async fetch(request,env,context){
- if(new URL(request.url).pathname==='/download/Epikblox.exe')return handleWindowsDownload(request,env);
+ if(/^\/download\/Epikblox(?:-[a-f0-9]{64})?\.exe$/.test(new URL(request.url).pathname))return handleWindowsDownload(request,env);
  // Only the scheduled handler may reach the private mail dispatcher.
  if(new URL(request.url).pathname.replace(/\/$/,'')===MAIL_FLUSH_PATH)return json({error:'Not found.'},404);
  // Keep the edge handler small: the database driver, password checks, uploads

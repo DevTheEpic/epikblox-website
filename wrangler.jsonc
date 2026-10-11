@@ -16,7 +16,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/download/Epikblox.exe",
+      "/download/Epikblox*",
       "/api/*",
       "/login",
       "/signup",

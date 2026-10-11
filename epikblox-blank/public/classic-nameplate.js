@@ -15,7 +15,7 @@ export function createClassicNameplate(actor,{document:doc=globalThis.document,g
   const name=String(data.name||'').slice(0,40),color=/^#[0-9a-f]{6}$/i.test(data.team||'')?data.team:'#ffffff';
   const next=JSON.stringify([name,color,Math.round(ratio*1000)]);if(next===key)return;key=next;
   ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,width,height);
-  ctx.font='bold 14px Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineJoin='round';ctx.lineWidth=2;ctx.strokeStyle='#000000';
+  ctx.font='bold 14px EpikFont,Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineJoin='round';ctx.lineWidth=2;ctx.strokeStyle='#000000';
   ctx.strokeText(name,width/2,15,width-8);ctx.fillStyle=color;ctx.fillText(name,width/2,15,width-8);
   ctx.fillStyle='#171717';ctx.fillRect(97,20,62,7);
   ctx.fillStyle='#d51c1c';ctx.fillRect(98,21,60,5);

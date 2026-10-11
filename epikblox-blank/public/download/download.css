@@ -1,6 +1,6 @@
 .download-page { padding:0; }
 .download-page > h1 { margin:0; padding:12px 20px; background:#70309b; color:#fff; border-bottom:1px solid #000; font-size:24px; }
-.download-platforms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:#fff; }
+.download-platforms { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:#fff; }
 .download-platform { min-width:0; padding:42px 18px 32px; text-align:center; color:#111; }
 .download-platform + .download-platform { border-left:1px solid #000; }
 .platform-logo { display:block; width:100px; height:100px; object-fit:contain; margin:0 auto 28px; }
@@ -19,3 +19,6 @@ button.download-button:disabled { cursor:default; }
   .download-platform h2 { min-height:0; }
   .platform-logo { margin-bottom:20px; }
 }
+
+.download-platform:nth-child(3){border-left:0}
+.download-platform:nth-child(n+3){border-top:1px solid #000}

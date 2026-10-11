@@ -1,0 +1,5 @@
+
+/download/latest.yml
+  Cache-Control: no-store
+/download/windows.json
+  Cache-Control: no-store

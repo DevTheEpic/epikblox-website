@@ -1,6 +1,6 @@
 // Package the Windows client as static assets and serve it as one streamed EXE.
 // Each asset stays below Cloudflare's 25 MiB limit; no large binary enters git.
-import {spawnSync} from 'node:child_process';
+import {spawnSync,execFileSync} from 'node:child_process';
 import {createReadStream} from 'node:fs';
 import {open,mkdir,readFile,writeFile,stat,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -16,7 +16,10 @@ let exe=process.env.EPIKBLOX_WINDOWS_EXE;
 if(!exe){
   run('npm',['ci','--prefix','desktop','--no-audit','--no-fund']);
   run(process.execPath,['desktop/build-engine.mjs']);
-  run('npm',['run','dist:win','--prefix','desktop']);
+  const epoch=Number(execFileSync('git',['show','-s','--format=%ct'],{cwd:root,encoding:'utf8'}))*1000;
+  const date=new Date(epoch),days=Math.floor((epoch-Date.UTC(2026,0,1))/86400000),halfSeconds=Math.floor((date.getUTCHours()*3600+date.getUTCMinutes()*60+date.getUTCSeconds())/2);
+  const version='1.'+days+'.'+halfSeconds;
+  run('npm',['run','dist:win','--prefix','desktop','--','-c.extraMetadata.version='+version]);
   exe=join(root,'desktop/release-final/Epikblox.exe');
 }
 exe=resolve(exe);
@@ -38,5 +41,12 @@ try{
     parts.push({path:'/download/releases/'+sha256+'/'+name,size:bytes.length});
   }
 }finally{await file.close();}
-await writeFile(join(root,'dist/download/windows.json'),JSON.stringify({filename:'Epikblox.exe',size,sha256,parts}));
+const manifest=JSON.stringify({filename:'Epikblox.exe',size,sha256,parts});
+await writeFile(join(root,'dist/download/windows.json'),manifest);
+await writeFile(join(directory,'windows.json'),manifest);
+const updateFile=join(root,'desktop/release-final/latest.yml');
+const update=await readFile(updateFile,'utf8');
+// Hash-specific URLs prevent a deployment mid-download from mixing releases.
+await writeFile(join(root,'dist/download/latest.yml'),update.replaceAll('Epikblox.exe','Epikblox-'+sha256+'.exe'));
+
 console.log('Windows download prepared:',size,'bytes, SHA-256',sha256);

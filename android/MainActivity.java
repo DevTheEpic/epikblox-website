@@ -119,7 +119,7 @@ public final class MainActivity extends Activity {
                 lastPage = url;
                 failure.setVisibility(View.GONE);
                 view.setVisibility(View.VISIBLE);
-                boolean playing = Uri.parse(url).getPath().startsWith("/play");
+                boolean playing = Uri.parse(url).getPath().matches("^/(play|build)(/.*)?$");
                 setRequestedOrientation(playing ? ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_USER);
                 if (playing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -203,7 +203,7 @@ public final class MainActivity extends Activity {
         catch (android.content.ActivityNotFoundException ignored) { }
     }
     @Override public void onBackPressed() {
-        if (web != null && Uri.parse(lastPage).getPath().startsWith("/play")) {
+        if (web != null && Uri.parse(lastPage).getPath().matches("^/(play|build)(/.*)?$")) {
             new AlertDialog.Builder(this).setTitle("Leave this game?")
                 .setPositiveButton("Leave", (d, w) -> web.loadUrl("https://" + (offline ? LOCAL_HOST + "/" : LIVE_HOST + "/games/")))
                 .setNegativeButton("Keep playing", null).show();

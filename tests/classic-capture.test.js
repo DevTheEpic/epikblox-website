@@ -7,7 +7,7 @@ import {createClassicCapture} from '../epikblox-blank/public/classic-capture.js'
 import {createCaptureHUD,prepareCaptureDocument} from '../epikblox-blank/public/capture-hud.js';
 import {createClassicHUD} from '../epikblox-blank/public/classic-hud.js';
 import {createAdminPanel} from '../epikblox-blank/public/admin-panel.js';
-import {installGameCursor} from '../epikblox-blank/public/game-cursor.js';
+import {installGameCursor,getGameCursorCapture} from '../epikblox-blank/public/game-cursor.js';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function setup(t,{mode='save',rejectHUD=false,recorderFailure=false}={}){
@@ -63,9 +63,9 @@ test('normal unlocked cursor above the larger Stop button is included in video a
  const s=setup(t),cursor=installGameCursor(s.doc);t.after(()=>cursor.dispose());await s.start();
  const button=s.doc.getElementById('classic-recording'),art=button.querySelector('img');assert.equal(art.width,89);assert.equal(art.height,41);
  button.dispatchEvent(new s.win.MouseEvent('pointermove',{bubbles:true,clientX:s.win.innerWidth-5,clientY:10}));
- const image=s.doc.getElementById('epik-locked-cursor');assert(!image.hidden);assert(!s.doc.pointerLockElement);
+ const image=getGameCursorCapture(s.doc).image;assert(s.doc.getElementById('epik-locked-cursor').hidden);assert(!s.doc.pointerLockElement);
  Object.defineProperties(image,{complete:{value:true},naturalWidth:{value:80}});
- image.getBoundingClientRect=()=>({left:parseFloat(image.style.left),top:parseFloat(image.style.top),width:80,height:80});
+ image.getBoundingClientRect=()=>{throw Error('Cursor capture must not read layout');};
  s.capture.frame(100);assert(s.streams[0].canvas.layers.includes(image));
  const shot=s.capture.screenshot();await tick();s.capture.frame(150);await shot;
  assert(s.outputs.at(-1).layers.includes(image));await s.capture.toggleRecording();

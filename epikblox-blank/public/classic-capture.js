@@ -1,3 +1,4 @@
+import {getGameCursorCapture} from './game-cursor.js';
 import {CAPTURE_WIDTH,CAPTURE_HEIGHT,CAPTURE_FPS,CAPTURE_BITRATE} from './capture-profile.js';
 // Capture this game's own rendered canvas and audio graph. No display picker,
 // microphone, browser chrome or other tabs are involved.
@@ -34,7 +35,7 @@ export function createClassicCapture({doc=document,canvas,audioNode,settings,not
   ctx.filter='none';ctx.fillStyle='#000';ctx.fillRect(0,0,out.width,out.height);
   ctx.filter=canvas.style.filter||'none';ctx.drawImage(canvas,(out.width-width)/2,(out.height-height)/2,width,height);ctx.filter='none';
   if(overlayImage)ctx.drawImage(overlayImage,(out.width-width)/2,(out.height-height)/2,width,height);
-  const cursor=doc.getElementById('epik-locked-cursor');if(cursor&&!cursor.hidden&&cursor.complete&&cursor.naturalWidth){const rect=cursor.getBoundingClientRect(),sx=width/win.innerWidth,sy=height/win.innerHeight;ctx.drawImage(cursor,(out.width-width)/2+rect.left*sx,(out.height-height)/2+rect.top*sy,rect.width*sx,rect.height*sy);}
+  const cursor=getGameCursorCapture(doc);if(cursor?.image.complete&&cursor.image.naturalWidth){const sx=width/win.innerWidth,sy=height/win.innerHeight;ctx.drawImage(cursor.image,(out.width-width)/2+cursor.left*sx,(out.height-height)/2+cursor.top*sy,cursor.width*sx,cursor.height*sy);}
  }
  async function screenshot(){
   if(disposed||screenshotBusy)return;screenshotBusy=true;
