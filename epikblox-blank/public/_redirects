@@ -1,2 +1,1 @@
-/download /games 302
-/download/* /games 302
+# Download pages and installer assets are served directly.
