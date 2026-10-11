@@ -9,9 +9,8 @@ function fixture({missing=false}={}){
   const path=new URL(request.url).pathname;calls.push(path);
   if(path==='/download/windows.json')return Response.json({size:bytes.length,sha256,parts});
   const index=parts.findIndex(part=>part.path===path);if(missing||index<0)return new Response(null,{status:404});
-  let chunk=chunks[index],status=200;const range=request.headers.get('Range');
-  if(range){const [,start,end]=/^bytes=(\d+)-(\d+)$/.exec(range);chunk=chunk.subarray(Number(start),Number(end)+1);status=206;}
-  return new Response(chunk,{status});
+  assert.equal(request.headers.has('Range'),false,'Static Assets only supports full chunks');
+  return new Response(chunks[index]);
  }}}};
 }
 const request=(headers={},method='GET')=>new Request('https://epikblox.test/download/Epikblox.exe',{headers,method});
@@ -20,17 +19,19 @@ test('one click streams the original EXE in order with attachment headers',async
  assert.equal(response.status,200);assert.equal(response.headers.get('Content-Disposition'),'attachment; filename="Epikblox.exe"');
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);assert.equal(calls.length,4);
 });
-test('resumes across asset boundaries and handles suffix ranges',async()=>{
- for(const [range,expected]of [['bytes=4-23',bytes.subarray(4,24)],['bytes=8-',bytes.subarray(8)],['bytes=-5',bytes.subarray(-5)]]){
+test('interrupted downloads safely restart with a full 200 when asset ranges are unsupported',async()=>{
+ for(const range of ['bytes=4-23','bytes=8-','bytes=-5','bytes=999-','bytes=0-1,3-4','bad']){
   const {env}=fixture(),response=await handleWindowsDownload(request({Range:range}),env);
-  assert.equal(response.status,206);assert.deepEqual(Buffer.from(await response.arrayBuffer()),expected);
+  assert.equal(response.status,200);assert.equal(response.headers.get('Accept-Ranges'),'none');
+  assert.equal(response.headers.has('Content-Range'),false);
+  assert.equal(response.headers.get('Content-Length'),String(bytes.length));
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
  }
 });
-test('HEAD reads only metadata; invalid ranges and methods never download bytes',async()=>{
- const {env,calls}=fixture();const head=await handleWindowsDownload(request({},'HEAD'),env);
- assert.equal(head.headers.get('Content-Length'),String(bytes.length));assert.equal(await head.text(),'');assert.equal(calls.length,1);
- for(const range of ['bytes=999-','bytes=9-3','bytes=-0','bytes=0-1,3-4','bad'])assert.equal((await handleWindowsDownload(request({Range:range}),env)).status,416);
- assert.equal((await handleWindowsDownload(request({},'POST'),env)).status,405);
+test('HEAD reads only metadata; unsupported methods never download bytes',async()=>{
+ const {env,calls}=fixture();const head=await handleWindowsDownload(request({Range:'bytes=8-'},'HEAD'),env);
+ assert.equal(head.status,200);assert.equal(head.headers.get('Content-Length'),String(bytes.length));assert.equal(await head.text(),'');assert.equal(calls.length,1);
+ assert.equal((await handleWindowsDownload(request({},'POST'),env)).status,405);assert.equal(calls.length,1);
 });
 test('changed releases ignore stale If-Range; missing assets return an error instead of a fake EXE',async()=>{
  const {env}=fixture(),response=await handleWindowsDownload(request({Range:'bytes=5-','If-Range':'"older"'}),env);
