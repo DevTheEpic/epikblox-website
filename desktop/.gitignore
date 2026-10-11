@@ -1,0 +1,7 @@
+node_modules/
+engine/
+.engine-source/
+release/
+icon.ico
+game.html
+release-final/

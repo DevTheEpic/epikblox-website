@@ -1,0 +1,21 @@
+.download-page { padding:0; }
+.download-page > h1 { margin:0; padding:12px 20px; background:#70309b; color:#fff; border-bottom:1px solid #000; font-size:24px; }
+.download-platforms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:#fff; }
+.download-platform { min-width:0; padding:42px 18px 32px; text-align:center; color:#111; }
+.download-platform + .download-platform { border-left:1px solid #000; }
+.platform-logo { display:block; width:100px; height:100px; object-fit:contain; margin:0 auto 28px; }
+.download-platform h2 { margin:0 0 24px; min-height:54px; font:700 19px/1.4 "Comic Sans MS",Verdana,sans-serif; }
+.download-button,.download-button:hover,.download-button:disabled { display:inline-block; max-width:100%; padding:0; border:0; background:transparent; border-radius:0; opacity:1; line-height:0; }
+.download-button img { display:block; width:230px; max-width:100%; height:auto; }
+a.download-button:focus-visible { outline:3px solid #532082; outline-offset:5px; }
+a.download-button:hover { filter:brightness(1.06); }
+a.download-button:active { transform:translateY(1px); }
+button.download-button:disabled { cursor:default; }
+.platform-note { margin:12px 0 0; color:#555; font-size:12px; }
+@media(max-width:680px) {
+  .download-platforms { grid-template-columns:1fr; }
+  .download-platform { padding:28px 18px; }
+  .download-platform + .download-platform { border-left:0; border-top:1px solid #000; }
+  .download-platform h2 { min-height:0; }
+  .platform-logo { margin-bottom:20px; }
+}

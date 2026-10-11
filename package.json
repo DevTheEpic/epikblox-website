@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/copy-assets.mjs",
+    "build": "node scripts/copy-assets.mjs && node scripts/build-download.mjs",
     "deploy": "wrangler deploy"
   },
   "dependencies": {

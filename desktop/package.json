@@ -1,0 +1,55 @@
+{
+  "name": "epikblox-desktop",
+  "productName": "Epikblox",
+  "version": "1.0.0",
+  "description": "Epikblox with live website pages and the bundled desktop game engine",
+  "author": "Epikblox",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:engine": "node build-engine.mjs",
+    "test": "node --test tests/*.test.cjs",
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "44.7.0",
+    "electron-builder": "26.15.3"
+  },
+  "build": {
+    "appId": "com.epikblox.app",
+    "productName": "Epikblox",
+    "artifactName": "Epikblox.${ext}",
+    "directories": {
+      "output": "release-final"
+    },
+    "files": [
+      "main.cjs",
+      "routing.cjs",
+      "package.json",
+      "game.html",
+      "engine/**/*",
+      "icon.ico"
+    ],
+    "asar": true,
+    "compression": "normal",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "requestExecutionLevel": "user",
+      "unpackDirName": "Epikblox-1.0.0",
+      "useZip": true
+    }
+  },
+  "type": "module"
+}

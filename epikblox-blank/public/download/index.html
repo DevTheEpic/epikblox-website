@@ -3,40 +3,40 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>EpikBlox – Download</title>
+  <title>Download Epikblox</title>
   <link rel="icon" href="/Epic.ico">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/download/download.css">
 </head>
 <body>
   <div id="shared-header"></div>
-
-  <main class="site-main">
-    <h1>Download EpikBlox!</h1>
-
-    <div class="panel">
-      <h2 class="panel-title">EpikBlox for PC!</h2>
-
-      <div class="panel-body">
-        <p>Get the EpikBlox desktop app for Windows. It opens as an exe in its own window, so you don't need a browser tab open to play.</p>
-        <p class="muted">Only Windows. On Mac, Linux, or mobile, play EpikBlox in the browser instead.</p>
-
-        <div class="actions">
-          <a class="button yellow" href="https://www.mediafire.com/file/n7qki9skcpvstwb/EpikBlox+Setup+1.0.0.exe/file">Download for PC</a>
-          <a class="button" href="/games">Play in browser instead</a>
-        </div>
-      </div>
+  <main class="site-main download-page">
+    <h1>Download Epikblox</h1>
+    <div class="download-platforms">
+      <section class="download-platform" aria-labelledby="windows-title">
+        <img class="platform-logo" src="/download/windows.svg" width="100" height="100" alt="Windows">
+        <h2 id="windows-title">Download Epikblox for Windows</h2>
+        <a class="download-button" href="/download/Epikblox.exe" download="Epikblox.exe" aria-label="Download Epikblox for Windows">
+          <img src="/download/download.png" width="230" height="58" alt="DOWNLOAD">
+        </a>
+        <p class="platform-note">Windows 64-bit</p>
+      </section>
+      <section class="download-platform" aria-labelledby="mac-title">
+        <img class="platform-logo" src="/download/apple.svg" width="100" height="100" alt="Apple">
+        <h2 id="mac-title">Download Epikblox for Mac</h2>
+        <button class="download-button" type="button" disabled aria-label="Epikblox for Mac is unavailable">
+          <img src="/download/unavailable.png" width="230" height="58" alt="UNAVAILABLE">
+        </button>
+      </section>
+      <section class="download-platform" aria-labelledby="linux-title">
+        <img class="platform-logo" src="/download/linux.svg" width="100" height="100" alt="Linux">
+        <h2 id="linux-title">Download Epikblox for Linux</h2>
+        <button class="download-button" type="button" disabled aria-label="Epikblox for Linux is unavailable">
+          <img src="/download/unavailable.png" width="230" height="58" alt="UNAVAILABLE">
+        </button>
+      </section>
     </div>
   </main>
-
-  <footer class="site-footer">
-    <nav aria-label="Footer">
-      <a href="/about">About EpikBlox</a>
-      <a href="/parents">Parents</a>
-      <a href="/news">News</a>
-    </nav>
-    &copy; EpikBlox Corporation <span data-year></span>
-  </footer>
-
   <script src="/shared-header.js" defer></script>
   <script type="module" src="/site.js"></script>
 </body>
