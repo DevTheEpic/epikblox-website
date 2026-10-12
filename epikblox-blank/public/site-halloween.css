@@ -52,3 +52,7 @@ html body .site-main :is(button,.button,.classic-play,.yellow,.btn-blue,button[t
 html body .site-main .download-button:hover{background:none}
 
 html body .site-auth:has([data-member]:not([hidden])){background:none;border:0}
+/* Supplied community banner; keep the existing logo centered above the artwork. */
+html body .site-topbar{background:url('/assets/branding/community-banner.png') center top/100% auto no-repeat;grid-template-rows:165px 36px;min-height:201px}
+html body .site-logo-link,html body.home-page .site-logo-link{justify-self:center}
+@media(max-width:760px){html body .site-topbar{background-position:center;background-size:cover;min-height:76px;grid-template-rows:auto}html body .site-logo-link,html body.home-page .site-logo-link{margin-inline:auto}}

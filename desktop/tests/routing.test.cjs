@@ -43,3 +43,14 @@ test('packaged app contains pages, font, Build, chat fixes, original icon and lo
  assert(!html.includes('cdn.jsdelivr'));assert.match(html,/data-game="crossroads"/);
  for(const [p,f]of Object.entries(manifest.files)){assert(!/\.(exe|apk)$/.test(p));assert.equal((await fs.stat(path.join(root,'engine',p))).size,f.size,p);}
 });
+
+test('warm conditional requests avoid disk reads and app upgrades invalidate validators',async t=>{
+ const {createHash}=require('node:crypto'),dir=await fs.mkdtemp(path.join(os.tmpdir(),'epik-etag-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const body='immutable engine',sha256=createHash('sha256').update(body).digest('hex');await fs.writeFile(path.join(dir,'game.js'),body);
+ const events=[],make=version=>createRouter({engineRoot:dir,manifest:{engineVersion:version,files:{'/game.js':{type:'text/javascript',size:Buffer.byteLength(body),sha256}}},gameHTML:'',remoteFetch:()=>assert.fail('must stay bundled'),onMetric:e=>events.push(e)});
+ const router=make('v1'),first=await router(new Request(SITE+'/game.js'));assert.equal(await first.text(),body);const etag=first.headers.get('ETag');
+ for(let i=0;i<10;i++)assert.equal((await router(new Request(SITE+'/game.js',{headers:{'If-None-Match':etag}}))).status,304);
+ assert.equal(events.filter(e=>e.name==='stat').length,1);assert.equal(events.filter(e=>e.name==='read').length,1);
+ const upgraded=await make('v2')(new Request(SITE+'/game.js',{headers:{'If-None-Match':etag}}));assert.equal(upgraded.status,200);assert.notEqual(upgraded.headers.get('ETag'),etag);await upgraded.arrayBuffer();
+ const ranged=await router(new Request(SITE+'/game.js',{headers:{Range:'bytes=0-2','If-Range':'"stale"'}}));assert.equal(ranged.status,200);await ranged.arrayBuffer();
+});

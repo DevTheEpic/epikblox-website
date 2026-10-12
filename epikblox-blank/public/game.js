@@ -1,3 +1,6 @@
+import {bounded} from './asset-loading.js';
+import {loadWaterNormals} from './classic-water.js';
+import {warmAvatar} from './avatar-readiness.js';
 import {createCameraBodyCheck} from './camera-body-check.js';
 import {createClassicSettings} from './classic-settings.js';
 import {createClassicCameraControls} from './classic-camera-controls.js';
@@ -45,10 +48,11 @@ import {addClassicTerrain} from './terrain-view.js';
 import {expandTerrainMap} from './procedural-terrain.js';
 import {cubeFromCross,createDayNightSky} from './day-night-sky.js';
 import {createSwimmingMotion} from './swimming-motion.js';
-import {createAvatarSurfaces,setAvatarFace,setAvatarClothing} from './avatar-surfaces.js';
+import {createAvatarSurfaces,prepareAvatarFace,applyAvatarFace,prepareAvatarClothing,setAvatarClothingTextures} from './avatar-surfaces.js';
 import {loadCreationInfos} from './creations.js';
-import {prepareAccessories,attachAccessories,attachCreationAccessories} from './accessories.js';
-import {createBustusOverride} from './bustus-override.js';
+import {prepareAccessories,attachAccessories,prepareCreationAccessories,applyCreationAccessories} from './accessories.js';
+import {createBustusOverride,loadClassicMaterial} from './bustus-override.js';
+import {materialFor} from './avatar-materials.js';
 import {createAdminPanel} from './admin-panel.js?v=4';
 import {attachArrowCamera} from './arrow-camera.js?v=2';
 
@@ -343,18 +347,44 @@ export async function startGame(options={}) {
     const headPoint=headBox.getCenter(new T.Vector3());
 
     addAvatarSurfaces(model, parts, ownedGeometry, ownedMaterials);
-    setAvatarFace(parts,profile.face);
-    const outfit=createOutfitSync(async ids=>{
-      const [builtins,uploaded,infos]=await Promise.all([
-        prepareAccessories(ids),attachCreationAccessories(model,parts,ids),loadCreationInfos(ids)
+    // Keep a neutral body while the first complete appearance is prepared.
+    const placeholder=clone(model);placeholder.traverse(p=>{if(p.isMesh){p.userData.avatarAccessory=true;p.material=new T.MeshPhongMaterial({color:0xa3a3a3,shininess:18});ownedMaterials.push(p.material);}});root.add(placeholder);model.visible=false;
+    let revealed=false,appearanceGeneration=0;
+    let materialReady=null;
+    const prepareMaterial=()=>materialReady ||= Promise.resolve().then(()=>{const id=materialFor(profile.name,profile.material);return id==='normal'?null:loadClassicMaterial(id);}).then(()=>profile.material==='water'?loadWaterNormals():null).then(()=>true).catch(()=>{materialReady=null;return false;});
+    const reveal=()=>{if(disposed)return;revealed=true;model.visible=true;placeholder.removeFromParent();};
+    let timeoutReady;const readinessDeadline=new Promise(resolve=>{timeoutReady=resolve;});
+    const deadline=setTimeout(()=>{root.userData.appearanceState='fallback';reveal();timeoutReady({ok:false,status:'timeout'});},8000);
+    const outfit=createOutfitSync(async(ids,{isCurrent})=>{
+      const generation=++appearanceGeneration;
+      const [builtins,uploaded,face,material,clothing]=await Promise.all([
+        prepareAccessories(ids),prepareCreationAccessories(ids),prepareAvatarFace(profile.face),prepareMaterial(),
+        loadCreationInfos(ids).then(prepareAvatarClothing)
       ]);
-      if(disposed)return true;
-      attachAccessories(model,parts,ids);
-      await setAvatarClothing(parts,infos);
-      return builtins&&uploaded;
+      if(disposed||!isCurrent())return {ok:false,status:'superseded'};
+      // Warm a detached rest-pose copy. The live rig, mixer and physics stay intact.
+      const staged=clone(avatarFile.scene),stagedParts={},stagedGeometry=[],stagedMaterials=[],stagedOverride=await createBustusOverride();
+      staged.scale.copy(model.scale);staged.position.copy(model.position);
+      staged.traverse(part=>{if(part.isLight)part.visible=false;if(!part.isMesh)return;const name=normalize(part.name);part.material=plastic(parts[name]?.material.color||defaults[name]||'#aaaaaa');part.castShadow=true;part.receiveShadow=true;stagedMaterials.push(part.material);if(defaults[name])stagedParts[name]=part;});
+      let warmed=false;
+      try{
+        staged.updateMatrixWorld(true);addAvatarSurfaces(staged,stagedParts,stagedGeometry);
+        if(material)await stagedOverride.apply(staged,stagedParts,profile.name,profile.material).catch(()=>{});
+        attachAccessories(staged,stagedParts,ids);applyCreationAccessories(staged,stagedParts,uploaded);applyAvatarFace(stagedParts,face);setAvatarClothingTextures(stagedParts,clothing.textures);
+        updateWorldColors(staged);
+        warmed=await bounded(warmAvatar(renderer,staged,stagedParts,scene,camera).then(()=>true),1500).catch(()=>false);
+      }finally{stagedOverride.restore(staged);stagedGeometry.forEach(g=>g.dispose());stagedMaterials.forEach(m=>m.dispose());staged.traverse(p=>{if(p.isSkinnedMesh)p.skeleton.dispose();});}
+      if(disposed||!isCurrent())return {ok:false,status:'superseded'};
+      if(material)await bustusOverride.apply(root,parts,profile.name,profile.material);else bustusOverride.restore(root);
+      if(disposed||!isCurrent())return {ok:false,status:'superseded'};
+      attachAccessories(model,parts,ids);applyCreationAccessories(model,parts,uploaded);applyAvatarFace(parts,face);setAvatarClothingTextures(parts,clothing.textures);
+      if(disposed||!isCurrent()||generation!==appearanceGeneration)return {ok:false,status:'superseded'};
+      clearTimeout(deadline);reveal();
+      const ok=builtins&&uploaded.ok&&face.ok&&material&&clothing.ok;
+      root.userData.appearanceState=ok?'ready':'fallback';
+      return {ok,status:root.userData.appearanceState,body:true,warmed,face:face.ok,material,accessories:builtins&&uploaded.ok,clothing:clothing.ok};
     });
-    outfit.update(profile.equippedItems||[]);
-    bustusOverride.apply(root,parts,profile.name,profile.material).catch(error=>console.warn(error.message));
+    const appearanceReady=Promise.race([outfit.update(profile.equippedItems||[]),readinessDeadline]);
     const mixer=new T.AnimationMixer(model);
 
     const actions={};
@@ -387,8 +417,9 @@ export async function startGame(options={}) {
     }
 
     const actor={
-      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,outfit,transitions:createAnimationTransitions(),swimMotion:createSwimmingMotion(R,model),
+      root,model,parts,headPoint,mixer,actions,sounds,spawnShield,outfit,appearanceReady,transitions:createAnimationTransitions(),swimMotion:createSwimmingMotion(R,model),
       material:profile.material,
+      setMaterial(value){profile.material=value;this.material=value;materialReady=null;return outfit.refresh();},
       state:'',dead:false,equipped:0,toolAction:null,attackId:0,team:null,
       action:null,
       samples:[],
@@ -422,7 +453,7 @@ export async function startGame(options={}) {
         this.transitions.transition('tool',next,ANIMATION_BLEND.attack);
       },
       dispose() {
-        disposed=true;outfit.dispose();model.userData.creationRevision++;
+        disposed=true;clearTimeout(deadline);timeoutReady({ok:false,status:'disposed'});appearanceGeneration++;outfit.dispose();model.userData.creationRevision++;placeholder.traverse(p=>{if(p.isSkinnedMesh)p.skeleton.dispose();});
         this.swimMotion.dispose();
         bustusOverride.restore(root);
         for(const sound of Object.values(sounds)) {
@@ -674,9 +705,7 @@ export async function startGame(options={}) {
       actor=makeAvatar(data);
       remotes.set(data.id,actor);
     } else if (actor.material!==data.material) {
-      actor.material=data.material;
-      bustusOverride.apply(actor.root,actor.parts,data.name,data.material)
-        .catch(error=>console.warn(error.message));
+      actor.setMaterial(data.material);
     }
 
     actor.outfit.update(data.equippedItems);
@@ -1339,6 +1368,7 @@ export async function startGame(options={}) {
 
   loading?.stage('Preparing the game...');
   renderLoop.stop();
+  await local.appearanceReady;
   await warmRenderer(renderer,scene,skyScene,camera,mapView,combatView,updateWorldColors);
   previous=performance.now();remaining=0;
   renderLoop.start(frame);
