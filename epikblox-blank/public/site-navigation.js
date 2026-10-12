@@ -50,5 +50,8 @@ export function installNavigation(header, win = window) {
   doc.addEventListener('click', event => { if (!compact.matches && !more.contains(event.target)) more.open = false; });
   compact.addEventListener('change', resize);
   if (doc.documentElement.dataset.epikApp) header.querySelectorAll('[data-browser-only]').forEach(el => el.remove());
+  if(doc.documentElement.dataset.epikApp==='android'){
+    const link=doc.createElement('a');link.href='/app/check-updates';link.textContent='App updates';link.dataset.icon='refresh';header.querySelector('.site-extra-links')?.append(link);
+  }
   resize();
 }

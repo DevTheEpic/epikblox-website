@@ -42,7 +42,7 @@ export function createClassicMenu({root,resetInput=()=>{},onChange=()=>{},player
    }
    const fullscreen=action(doc.fullscreenElement?'Exit Fullscreen':'Fullscreen',async()=>{
     try{if(doc.fullscreenElement)await doc.exitFullscreen();else await doc.documentElement.requestFullscreen();fullscreen.textContent=doc.fullscreenElement?'Exit Fullscreen':'Fullscreen';}catch{note.textContent='Fullscreen is unavailable in this browser.';}
-   });fullscreen.disabled=!doc.documentElement.requestFullscreen;const note=make('p');note.setAttribute('role','status');dialog.append(fullscreen,note,action('Back',()=>render('main')));
+   });fullscreen.disabled=!doc.documentElement.requestFullscreen;const note=make('p');note.setAttribute('role','status');if(!doc.documentElement.dataset.epikApp)dialog.append(fullscreen);dialog.append(note,action('Back',()=>render('main')));
   }else if(next==='help'){
    const dl=make('dl');for(const [key,value] of [['W A S D / arrows','Move / turn camera'],['Space / Jump','Jump'],['Right mouse / drag','Move camera'],['Mouse wheel / I O','Zoom camera'],['Shift','Toggle Mouse Lock (enable in Settings)'],['1–0','Equip tool'],['Backtick (`)','Open backpack'],['Tab','Expand player list'],['/ or Enter','Chat'],['Chat bubble button','Super Safe Chat'],['Escape','MENU'],['F1','Help'],['F9','Developer Console'],['F10 / Shift+F10','Graphics quality up / down'],['Touch controls','Joystick, jump and camera drag']])dl.append(make('dt',key),make('dd',value));dialog.append(dl,action('Developer Console',()=>{setOpen(false);services.console?.();}),action('Back',()=>render('main')));
   }else if(next==='leave'){

@@ -32,12 +32,12 @@ for edition in os.environ.get('EPIK_ANDROID_EDITIONS', 'online,offline').split('
     resources = edition_root / 'res'
     (resources / 'drawable').mkdir(parents=True)
     (resources / 'values').mkdir()
-    (resources / 'values' / 'styles.xml').write_text('''<resources><style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#3067a4</item><item name="android:windowLightStatusBar">false</item><item name="android:windowActionModeOverlay">true</item><item name="android:windowBackground">#a7c9e5</item></style></resources>''')
+    (resources / 'values' / 'styles.xml').write_text('''<resources><style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#b34700</item><item name="android:windowLightStatusBar">false</item><item name="android:windowActionModeOverlay">true</item><item name="android:windowBackground">#a7c9e5</item></style></resources>''')
     # Preserve the supplied artwork; Android scales this square PNG for launcher densities.
     shutil.copyfile(root / 'app-icon.png', resources / 'drawable' / 'app_icon.png')
     permission = '<uses-permission android:name="android.permission.INTERNET"/>' if edition == 'online' else ''
     manifest = edition_root / 'AndroidManifest.xml'
-    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="3" android:versionName="1.2">
+    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="4" android:versionName="1.3">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>{permission}
 <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
 <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>

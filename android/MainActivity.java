@@ -8,6 +8,10 @@ import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.widget.Toast;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -42,13 +46,17 @@ public final class MainActivity extends Activity {
     private boolean offline;
     private boolean brokenRenderer;
     private String lastPage;
-    private boolean updateChecked;
+    private boolean updateChecking;
+    private long nextUpdateCheck;
+    private int pendingVersion, offeredVersion;
+    private final Handler updateHandler = new Handler(Looper.getMainLooper());
+    private final Runnable updatePoll = new Runnable() { public void run() { checkForUpdates(false); updateHandler.postDelayed(this,60000); } };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         offline = getPackageName().endsWith(".offline");
         lastPage = "https://" + (offline ? LOCAL_HOST : LIVE_HOST) + "/";
-        getWindow().setStatusBarColor(Color.rgb(43, 96, 156));
+        getWindow().setStatusBarColor(Color.rgb(111, 40, 153));
         getWindow().setNavigationBarColor(Color.BLACK);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         root = new LinearLayout(this);
@@ -78,10 +86,12 @@ public final class MainActivity extends Activity {
     private void createWebView() {
         brokenRenderer = false;
         web = new WebView(this);
+        web.setVerticalScrollBarEnabled(false); web.setHorizontalScrollBarEnabled(false);
+        web.setLongClickable(false); web.setOnLongClickListener(v -> true);
         web.setBackgroundColor(Color.rgb(167, 201, 229));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString()+" EpikbloxApp/Android/1.2");
+        settings.setUserAgentString(settings.getUserAgentString()+" EpikbloxApp/Android/1.3");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -95,6 +105,7 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(!offline);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) { callback.onCustomViewHidden(); }
             @Override public void onProgressChanged(WebView view, int value) {
                 progress.setProgress(value);
                 progress.setVisibility(value < 100 ? View.VISIBLE : View.GONE);
@@ -104,6 +115,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (isAppPage(uri)) {
+                    if (request.isForMainFrame() && "/app/check-updates".equals(uri.getPath())) { if (request.hasGesture()) { nextUpdateCheck=0; checkForUpdates(true); } return true; }
                     if (request.isForMainFrame() && "/download/Epikblox.apk".equals(uri.getPath())) { if (request.hasGesture()) openExternal(uri); return true; }
                     if (request.isForMainFrame() && uri.getPath().matches("^/download(?:/(?:index\\.html)?)?$")) { view.loadUrl("https://"+LIVE_HOST+"/home/"); return true; }
                     return false;
@@ -133,6 +145,7 @@ public final class MainActivity extends Activity {
                 if (playing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
+            @Override public void onPageFinished(WebView view, String url) { offerUpdate(); }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) showFailure();
             }
@@ -211,32 +224,46 @@ public final class MainActivity extends Activity {
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
         catch (android.content.ActivityNotFoundException ignored) { }
     }
-    private void checkForUpdates() {
-        if (offline || updateChecked) return;
-        updateChecked = true;
+    private void offerUpdate() {
+        if (pendingVersion <= offeredVersion || isFinishing() || isDestroyed() || Uri.parse(lastPage).getPath().matches("^/(play|build)(/.*)?$")) return;
+        offeredVersion=pendingVersion;
+        new AlertDialog.Builder(this).setTitle("Epikblox update available")
+            .setMessage("Download the latest Epikblox APK, then approve its installation in Android.")
+            .setPositiveButton("Update", (dialog, which) -> openExternal(Uri.parse("https://"+LIVE_HOST+"/download/Epikblox.apk")))
+            .setNegativeButton("Later", null).show();
+    }
+    private void checkForUpdates(boolean manual) {
+        if (offline || updateChecking || SystemClock.elapsedRealtime() < nextUpdateCheck) return;
+        updateChecking = true;
+        if(manual)Toast.makeText(this,"Checking for updates…",Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             HttpURLConnection connection = null;
+            boolean success=false;
             try {
                 connection = (HttpURLConnection)new URL("https://" + LIVE_HOST + "/download/android.json").openConnection();
+                connection.setUseCaches(false); connection.setRequestProperty("Cache-Control","no-cache");
                 connection.setConnectTimeout(10000); connection.setReadTimeout(10000); connection.setInstanceFollowRedirects(false);
-                if (connection.getResponseCode() != 200) return;
+                if (connection.getResponseCode() != 200) throw new IOException("Update service unavailable");
                 java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream();
                 try (java.io.InputStream input = connection.getInputStream()) {
                     byte[] chunk = new byte[1024]; int count;
-                    while ((count = input.read(chunk)) != -1) { if (data.size()+count > 8192) return; data.write(chunk,0,count); }
+                    while ((count = input.read(chunk)) != -1) { if (data.size()+count > 8192) throw new IOException("Invalid update response"); data.write(chunk,0,count); }
                 }
                 int available = new JSONObject(data.toString("UTF-8")).getInt("versionCode");
                 long installed = getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode();
-                if (available <= installed) return;
+                success=true;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    new AlertDialog.Builder(this).setTitle("Epikblox update available")
-                        .setMessage("Download the latest Epikblox APK. Android will ask you to approve its installation.")
-                        .setPositiveButton("Update", (dialog, which) -> openExternal(Uri.parse("https://"+LIVE_HOST+"/download/Epikblox.apk")))
-                        .setNegativeButton("Later", null).show();
+                    if (available > installed) { pendingVersion=available; if(manual)offeredVersion=0; offerUpdate(); }
+                    else if(manual)Toast.makeText(this,"Epikblox is up to date.",Toast.LENGTH_SHORT).show();
                 });
-            } catch (Exception ignored) { /* Offline checks never prevent the app opening. */ }
-            finally { if (connection != null) connection.disconnect(); }
+            } catch (Exception ignored) {
+                if(manual)runOnUiThread(() -> { if(!isFinishing())Toast.makeText(this,"Could not check. Epikblox will retry automatically.",Toast.LENGTH_LONG).show(); });
+            } finally {
+                if (connection != null) connection.disconnect();
+                final long pause=success?15*60*1000:60000;
+                runOnUiThread(() -> { updateChecking=false;nextUpdateCheck=SystemClock.elapsedRealtime()+pause; });
+            }
         }, "epikblox-update").start();
     }
     @Override public void onBackPressed() {
@@ -252,6 +279,7 @@ public final class MainActivity extends Activity {
         if (web != null) web.saveState(state);
     }
     @Override protected void onPause() {
+        updateHandler.removeCallbacks(updatePoll);
         if (web != null) web.onPause();
         CookieManager.getInstance().flush();
         super.onPause();
@@ -259,9 +287,10 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
-        checkForUpdates();
+        updateHandler.removeCallbacks(updatePoll); updateHandler.post(updatePoll); offerUpdate();
     }
     @Override protected void onDestroy() {
+        updateHandler.removeCallbacks(updatePoll);
         if (web != null) { root.removeView(web); web.destroy(); web = null; }
         super.onDestroy();
     }

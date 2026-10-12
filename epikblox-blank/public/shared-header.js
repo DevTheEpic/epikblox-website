@@ -24,7 +24,7 @@
     placeholder.replaceWith(header);
     }
 
-    const {installNavigation} = await import('/site-navigation.js?v=1');
+    const {installNavigation} = await import('/site-navigation.js?v=2');
     installNavigation(header);
     const path = location.pathname.replace(/\/+$/,'') || '/home';
 
