@@ -93,27 +93,25 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
 
   revisions.set(image,revision);
   const fallback=username?'/api/avatar-image?user='+encodeURIComponent(username):catalog&&equipped[0]?'/api/avatar-image?item='+encodeURIComponent(equipped[0]):null;
-  let fallbackAttempts=0;
-  image.onerror=fallback?()=>{if(revisions.get(image)!==revision||fallbackAttempts>=3)return;const attempt=++fallbackAttempts;setTimeout(()=>{if(revisions.get(image)===revision&&image.isConnected)image.src=fallback+'&retry='+attempt;},attempt*2500);}:null;
-  image.src = fallback||loadingImage;
-  image.style.visibility = 'visible';
-  image.setAttribute('aria-busy','true');
-  image.removeAttribute('title');
-
-  // Static portraits already contain the real model, hats, face and clothing.
-  // Keep them lightweight; only load WebGL when the image service fails.
+  image.loading='lazy';image.decoding='async';image.style.visibility='visible';
+  image.setAttribute('aria-busy','true');image.removeAttribute('title');
+  // A failed portrait stays lightweight; list failures must never start WebGL.
   if(fallback){
     return new Promise(resolve=>{
-      let attempts=0;
-      image.onload=()=>{if(revisions.get(image)===revision){image.setAttribute('aria-busy','false');image.onload=image.onerror=null;}resolve();};
+      let attempts=0,timer,done=false;
+      const finish=()=>{if(done)return;done=true;clearTimeout(timer);image.onload=image.onerror=null;image.setAttribute('aria-busy','false');portraitCancels.delete(image);resolve();};
+      const fail=()=>{if(revisions.get(image)!==revision){finish();return;}image.src=unavailableImage;image.title='Avatar unavailable. Reload to retry.';finish();};
+      portraitCancels.set(image,finish);
+      image.onload=finish;
       image.onerror=()=>{
-        if(revisions.get(image)!==revision){resolve();return;}
-        if(attempts++===0){setTimeout(()=>{if(revisions.get(image)===revision)image.src=fallback+'&retry=1';},300);return;}
-        image.onload=image.onerror=null;
-        renderPreview().finally(resolve);
+        if(attempts++===0&&image.isConnected&&inView(image)){
+          timer=setTimeout(()=>{if(revisions.get(image)===revision&&image.isConnected&&inView(image)){image.src=fallback+'&retry=1';timer=setTimeout(fail,10000);}else fail();},500);
+        }else fail();
       };
+      timer=setTimeout(fail,10000);image.src=fallback;
     });
   }
+  image.src=loadingImage;
 
   return renderPreview();
   async function renderPreview(){
@@ -162,11 +160,27 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
 export function paintCatalogAccessory(image,id){return paintAvatar(image,{},'','normal',[id],'Smile',true);}
 
 export function paintCatalogClothing(image,id,kind){return paintAvatar(image,{},'','normal',[id],'Smile',kind);}
-const lazyPreviews=new WeakMap();
-let catalogObserver;
-export function queueCatalogPreview(image,item){
-  if(!('IntersectionObserver' in window)){return paintCatalogItem(image,item);}
-  catalogObserver ||= new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){const info=lazyPreviews.get(entry.target);catalogObserver.unobserve(entry.target);if(info)paintCatalogItem(entry.target,info);}}, {rootMargin:'100px'});
-  lazyPreviews.set(image,item);image.src=loadingImage;catalogObserver.observe(image);
+const lazyPreviews=new WeakMap(),portraitCancels=new WeakMap();
+let catalogObserver,activePreviews=0;
+const previewQueue=[];
+function inView(image){const b=image.getBoundingClientRect();return b.bottom>=0&&b.top<=innerHeight+100&&b.right>=0&&b.left<=innerWidth;}
+function pump(){
+  while(activePreviews<4&&previewQueue.length){
+    const image=previewQueue.shift(),paint=lazyPreviews.get(image);if(!paint||!image.isConnected)continue;
+    lazyPreviews.delete(image);activePreviews++;
+    Promise.resolve().then(paint).catch(()=>{}).finally(()=>{activePreviews--;pump();});
+  }
 }
-function paintCatalogItem(image,item){return ['shirt','pants','tshirt'].includes(item.kind)?paintCatalogClothing(image,item.id,item.kind):paintCatalogAccessory(image,item.id);}
+function queuePreview(image,paint){
+  cancelAvatarPreview(image);lazyPreviews.set(image,paint);image.src=loadingImage;image.loading='lazy';image.decoding='async';
+  if(!('IntersectionObserver' in window)){previewQueue.push(image);queueMicrotask(pump);return;}
+  catalogObserver ||= new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){catalogObserver.unobserve(entry.target);previewQueue.push(entry.target);}pump();},{rootMargin:'100px'});
+  catalogObserver.observe(image);
+}
+export function cancelAvatarPreview(image){catalogObserver?.unobserve(image);lazyPreviews.delete(image);portraitCancels.get(image)?.();revisions.set(image,(revisions.get(image)||0)+1);image.onload=image.onerror=null;}
+export function queueCatalogPreview(image,item){queuePreview(image,()=>['shirt','pants','tshirt'].includes(item.kind)?paintCatalogClothing(image,item.id,item.kind):paintCatalogAccessory(image,item.id));}
+export function queueAvatarPortrait(image,...args){queuePreview(image,()=>paintAvatar(image,...args));}
+globalThis.addEventListener?.('pagehide',()=>{catalogObserver?.disconnect();previewQueue.length=0;});
+
+// Back/Forward must recreate previews and lazy observers disposed on pagehide.
+globalThis.addEventListener?.('pageshow',event=>{if(event.persisted)location.reload();});

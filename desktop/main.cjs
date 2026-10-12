@@ -1,6 +1,7 @@
 const {app,BrowserWindow,Menu,shell,session,ipcMain}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
+const {createProfiler}=require('./profiling.cjs');
 const {SITE,safeWebURL,isGameLocation,createRouter}=require('./routing.cjs');
 const {autoUpdater}=require('electron-updater');
 const {installUpdates}=require('./updates.cjs');
@@ -13,6 +14,7 @@ let win,playing=false;
 if(!app.requestSingleInstanceLock()){app.quit();}else{
  app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus();}});
  app.whenReady().then(async()=>{
+  const profiler=createProfiler(app);
   const ses=session.fromPartition('persist:epikblox');
   ses.setUserAgent(ses.getUserAgent()+' EpikbloxApp/Desktop/'+app.getVersion());
   // Drop stale immutable assets after an app upgrade, preserving account cookies.
@@ -20,7 +22,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
   let previous='';try{previous=fs.readFileSync(versionFile,'utf8');}catch{}
   if(previous!==app.getVersion()){await ses.clearCache();fs.mkdirSync(path.dirname(versionFile),{recursive:true});fs.writeFileSync(versionFile,app.getVersion());}
   const engineRoot=path.join(__dirname,'engine'),manifest=JSON.parse(fs.readFileSync(path.join(engineRoot,'manifest.json'),'utf8'));
-  await ses.protocol.handle('https',createRouter({engineRoot,manifest,renderCommunity:communityGamePage,gameHTML:fs.readFileSync(path.join(__dirname,'game.html'),'utf8'),remoteFetch:createDesktopNetwork(ses)}));
+  await ses.protocol.handle('https',createRouter({engineRoot,manifest,onMetric:profiler.metric,renderCommunity:communityGamePage,gameHTML:fs.readFileSync(path.join(__dirname,'game.html'),'utf8'),remoteFetch:createDesktopNetwork(ses)}));
   const permitted=(url,permission)=>{const u=safeWebURL(url);return u?.origin===SITE&&['pointerLock','keyboardLock'].includes(permission);};
   ses.setPermissionRequestHandler((contents,permission,callback,details)=>callback(permitted(details.requestingUrl||contents.getURL(),permission)));
   ses.setPermissionCheckHandler((contents,permission,origin)=>permitted(origin||contents?.getURL(),permission));
@@ -43,7 +45,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
   autoUpdater.requestHeaders={'Cache-Control':'no-cache'};
   const updateLog=path.join(app.getPath('userData'),'updates.log');
   const logger={warn:(...items)=>{try{if(fs.existsSync(updateLog)&&fs.statSync(updateLog).size>131072)fs.writeFileSync(updateLog,'');fs.appendFileSync(updateLog,new Date().toISOString()+' '+items.join(' ')+'\n');}catch{}}};
-  createWindow();updates=installUpdates({updater:autoUpdater,app,isPlaying:()=>playing,getWindow:()=>win,logger,onState:state=>{if(win&&!win.isDestroyed())win.webContents.send('epik:update-state',state);}});app.on('activate',()=>{if(!win)createWindow();});
+  createWindow();updates=installUpdates({updater:autoUpdater,app,isPlaying:()=>playing,getWindow:()=>win,logger,onState:state=>{profiler.update(state);if(win&&!win.isDestroyed())win.webContents.send('epik:update-state',state);}});app.on('activate',()=>{if(!win)createWindow();});
  }).catch(error=>{console.error('Epikblox startup failed:',error);app.quit();});
  app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
 }

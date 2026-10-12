@@ -16,7 +16,7 @@ const infos = new Map();
 export function loadCreationInfo(id) {
   if (!isCreationId(id)) return Promise.resolve(null);
   if (!infos.has(id)||Date.now()-infos.get(id).at>60000) {
-    infos.set(id, {at:Date.now(),promise:fetch(creationInfoUrl(id))
+    infos.set(id, {at:Date.now(),promise:fetch(creationInfoUrl(id),{signal:AbortSignal.timeout(8000)})
       .then(response => response.ok ? response.json() : null)
       .catch(() => null)
       .then(info => {

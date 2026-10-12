@@ -1,3 +1,4 @@
+import {assetImage,bounded} from './asset-loading.js';
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
 import {surfaceColorGLSL} from './surface-shader.js?v=7';
@@ -17,12 +18,12 @@ const clothRects = name => name === 'torso' ? TORSO_RECTS : name.startsWith('rig
 
 async function loadTextures() {
   const loader = new T.TextureLoader();
-  const [image,face,logo,frown] = await Promise.all([
+  const [image,face,logo,frown] = await bounded(Promise.all([
     new T.ImageLoader().loadAsync(SURFACE_ATLAS_URL),
     loader.loadAsync('/src/Face.webp'),
     loader.loadAsync('/src/Logo.png'),
     loader.loadAsync('/src/Frown.webp')
-  ]);
+  ]),8000);
   frown.colorSpace = face.colorSpace = logo.colorSpace = T.SRGBColorSpace;
   face.anisotropy = logo.anisotropy = 4;
   const ink=[0,1].map(section=>createSurfaceTexture(image,section,{cell:true}));
@@ -199,49 +200,44 @@ export async function createAvatarSurfaces() {
 
 const customFaces=new Map();
 
-function customFace(id){
-  if(!customFaces.has(id)){
-    customFaces.set(id,new T.TextureLoader().loadAsync(faceImageUrl(id)).then(texture=>{
-      texture.colorSpace=T.SRGBColorSpace;
-      texture.anisotropy=4;
-      return texture;
-    }).catch(()=>null));
+function cachedTexture(cache,id,url,clothing=false){
+  if(!cache.has(id)){
+    const task=assetImage(url).then(async image=>{
+      const texture=new T.Texture(clothing?await cleanClothingImage(image):image);
+      texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;texture.needsUpdate=true;
+      if(clothing){texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;}
+      return {ok:true,status:'ready',texture};
+    }).catch(error=>{cache.delete(id);return {ok:false,status:error.transient===false?'missing':'unavailable',texture:null};});
+    cache.set(id,task);
   }
-  return customFaces.get(id);
+  return cache.get(id);
 }
-
-export async function setAvatarFace(parts,face){
+export async function prepareAvatarFace(face='Smile'){
+  textureTask ||= loadTextures().catch(error=>{textureTask=null;throw error;});
+  const textures=await textureTask;
+  if(face==='Smile'||face==='Frown'||!isFaceId(face))return {ok:true,status:'ready',texture:face==='Frown'?textures.frown:textures.face};
+  const result=await cachedTexture(customFaces,face,faceImageUrl(face));
+  return {...result,texture:result.texture||textures.face};
+}
+export function applyAvatarFace(parts,result){
   const layout=layouts.get(parts.head);if(!layout)return;
-  const apply=texture=>{
-    layout.face=texture;
-    if(layout.shader?.uniforms.epikFace)layout.shader.uniforms.epikFace.value=texture;
-  };
-  layout.requested=face;
-  if(face==='Frown'){apply(layout.textures.frown);return;}
-  apply(layout.textures.face);
-  if(!isFaceId(face)||face==='Smile')return;
-  const texture=await customFace(face);
-  if(texture&&layout.requested===face)apply(texture);
+  layout.face=result.texture;
+  if(layout.shader?.uniforms.epikFace)layout.shader.uniforms.epikFace.value=result.texture;
 }
-
+export async function setAvatarFace(parts,face){
+  const layout=layouts.get(parts.head);if(!layout)return {ok:false,status:'uninitialized'};
+  const generation=(layout.faceGeneration||0)+1;layout.faceGeneration=generation;
+  const result=await prepareAvatarFace(face);
+  if(layout.faceGeneration===generation)applyAvatarFace(parts,result);
+  return result;
+}
 const customClothing=new Map();
-
-function clothingTexture(id){
-  if(!customClothing.has(id)){
-    customClothing.set(id,new T.TextureLoader().loadAsync(creationImageUrl(id)).then(async texture=>{
-      texture.image=await cleanClothingImage(texture.image).catch(()=>texture.image);texture.needsUpdate=true;
-      texture.colorSpace=T.SRGBColorSpace;
-      texture.anisotropy=4;
-      texture.generateMipmaps=false;
-      texture.minFilter=T.LinearFilter;
-      texture.magFilter=T.LinearFilter;
-      texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;
-      return texture;
-    }).catch(()=>{customClothing.delete(id);return null;}));
-  }
-  return customClothing.get(id);
+export async function prepareAvatarClothing(infos=[]){
+  const wanted={tshirt:null,shirt:null,pants:null};
+  for(const info of infos)if(info&&Object.hasOwn(wanted,info.kind)&&isCreationId(info.id))wanted[info.kind]=info.id;
+  const entries=await Promise.all(Object.entries(wanted).map(async([kind,id])=>[kind,id?await cachedTexture(customClothing,id,creationImageUrl(id),true):{ok:true,status:'empty',texture:null}]));
+  return {ok:entries.every(([,r])=>r.ok),status:entries.every(([,r])=>r.ok)?'ready':'fallback',textures:Object.fromEntries(entries.map(([kind,r])=>[kind,r.texture])),resources:Object.fromEntries(entries)};
 }
-
 function wearClothing(layout,tee,top,bottom){
   layout.shirt=tee||null;
   layout.top=top||null;
@@ -257,13 +253,11 @@ function wearClothing(layout,tee,top,bottom){
 }
 
 export async function setAvatarClothing(parts,infos=[]){
-  const wanted={tshirt:null,shirt:null,pants:null};
-  for(const info of infos)if(info&&Object.hasOwn(wanted,info.kind)&&isCreationId(info.id))wanted[info.kind]=info.id;
-  const key=JSON.stringify(wanted);
-  const layoutsToDress=['torso','leftarm','rightarm','leftleg','rightleg'].map(name=>layouts.get(parts[name])).filter(Boolean);
-  for(const layout of layoutsToDress)layout.clothingKey=key;
-  const [tee,top,bottom]=await Promise.all([wanted.tshirt,wanted.shirt,wanted.pants].map(id=>id?clothingTexture(id):null));
-  for(const layout of layoutsToDress)if(layout.clothingKey===key)wearClothing(layout,tee,top,bottom);
+  const targets=Object.values(parts).map(p=>layouts.get(p)).filter(Boolean),ticket={};
+  for(const layout of targets)layout.clothingTicket=ticket;
+  const result=await prepareAvatarClothing(infos);
+  for(const layout of targets)if(layout.clothingTicket===ticket)wearClothing(layout,result.textures.tshirt,result.textures.shirt,result.textures.pants);
+  return result;
 }
 
 export function setAvatarBlank(parts,blank){

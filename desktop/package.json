@@ -34,7 +34,8 @@
       "icon.ico",
       "updates.cjs",
       "community-template.cjs",
-      "app-controls.cjs"
+      "app-controls.cjs",
+      "profiling.cjs"
     ],
     "asar": true,
     "compression": "normal",

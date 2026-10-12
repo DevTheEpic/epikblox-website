@@ -1,3 +1,4 @@
+import {assetBytes} from './asset-loading.js';
 import * as T from 'three';
 import {withAvatarDetails} from './avatar-surfaces.js';
 import {materialChoices,materialFor} from './avatar-materials.js';
@@ -48,13 +49,7 @@ function tiledGeometry(mesh) {
   return geometry;
 }
 
-async function fetchFile(url) {
-  const response = await fetch(url,{signal:AbortSignal.timeout(15000)});
-  if (!response.ok || response.headers.get('content-type')?.includes('text/html')) {
-    throw new Error('Could not load '+url);
-  }
-  return response;
-}
+async function fetchFile(url) {return new Response(await assetBytes(url));}
 
 function repeatTexture(texture,repeat) {
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
@@ -80,7 +75,7 @@ export async function loadClassicMaterial(id) {
       material.normalMap.repeat.setScalar(choice.repeat);
       material.normalScale.set(.45,-.45);
       material.name='Classic2013:water';
-      loadWaterNormals().then(texture=>texture.repeat.setScalar(choice.repeat)).catch(()=>{loaded.delete(id);console.warn('Water texture unavailable; keeping the avatar visible.');});
+      loadWaterNormals().then(texture=>texture.repeat.setScalar(choice.repeat)).catch(()=>{loaded.delete(id);});
       return animateWaterMaterial(material,()=>waterUniforms().epikWaterAtlas.value);
     }
     async function texture(file,color=false,url=null){
@@ -95,12 +90,12 @@ export async function loadClassicMaterial(id) {
       return repeatTexture(map,choice.repeat);
     }
     try{
-      material.normalMap=await texture(id==='normal'||id==='sand'?'plastic-normaldetail':id+'-normal');
+      const settled=await Promise.allSettled([texture(id==='normal'||id==='sand'?'plastic-normaldetail':id+'-normal'),id==='normal'?null:texture(id+'-diffuse',true,id==='sand'?'/assets/terrain/sandTop.png':null),['normal','sand'].includes(id)?null:texture(id+'-specular')]);
+      if(settled.some(r=>r.status==='rejected')){for(const r of settled)if(r.status==='fulfilled')r.value?.dispose();throw settled.find(r=>r.status==='rejected').reason;}
+      const [normal,diffuse,specular]=settled.map(r=>r.value);
+      material.normalMap=normal;material.map=diffuse;material.specularMap=specular;
       material.normalScale.set(id==='normal'?.5:1,id==='normal'?-.5:-1);
-      if(id!=='normal'){
-        material.map=await texture(id+'-diffuse',true,id==='sand'?'/assets/terrain/sandTop.png':null);
-        if(id!=='sand')material.specularMap=await texture(id+'-specular');
-      }
+
       material.name='Classic2013:'+id;
       return material;
     }catch(error){

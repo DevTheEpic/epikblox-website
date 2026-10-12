@@ -1,7 +1,7 @@
 export function watchGameActivity({document:page=document,EventSource:Source=EventSource,onCounts=()=>{}}={}) {
-  const elements=[...page.querySelectorAll('[data-player-count]')];if(!elements.length)return ()=>{};
+  const elements=()=>page.querySelectorAll('[data-player-count]');
   let source=null,retry=null,stopped=false;
-  const unavailable=()=>{for(const node of elements)node.textContent='Player count unavailable';};
+  const unavailable=()=>{for(const node of elements())node.textContent='Player count unavailable';};
   function connect(){
     if(source||page.hidden||stopped)return;
     retry=null;
@@ -11,7 +11,7 @@ export function watchGameActivity({document:page=document,EventSource:Source=Eve
         const data=JSON.parse(event.data);if(!Array.isArray(data.games))throw new Error();
         const counts=new Map();
         for(const game of data.games)if(typeof game.id==='string'&&Number.isSafeInteger(game.players)&&game.players>=0){const id=game.id.replace(/^community:([1-9][0-9]*):[1-9][0-9]*$/,'community-$1');counts.set(id,(counts.get(id)||0)+game.players);}
-        for(const node of elements){const id=node.dataset.playerCount,count=counts.get(id)??(/^community-[1-9][0-9]*$/.test(id)?0:undefined);node.textContent=count===undefined?'Player count unavailable':count+' active '+(count===1?'player':'players');}
+        for(const node of elements()){const id=node.dataset.playerCount,count=counts.get(id)??(/^community-[1-9][0-9]*$/.test(id)?0:undefined);node.textContent=count===undefined?'Player count unavailable':count+' active '+(count===1?'player':'players');}
         onCounts(counts);
       }catch{unavailable();}
     };

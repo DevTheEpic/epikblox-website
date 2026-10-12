@@ -1,3 +1,4 @@
+import {bounded} from './asset-loading.js';
 import * as T from 'three';
 
 export const WATER_FRAMES=25,WATER_FPS=12;
@@ -51,7 +52,7 @@ flat.needsUpdate=true;
 const atlas={value:flat},ready={value:0},time={value:0};
 let task;
 export function loadWaterNormals(){
- task ||= new T.TextureLoader().loadAsync('/textures/2013/water-normal-atlas.png?v=1').then(texture=>{
+ task ||= bounded(new T.TextureLoader().loadAsync('/textures/2013/water-normal-atlas.png?v=1'),8000).then(texture=>{
   texture.flipY=false;texture.colorSpace=T.NoColorSpace;
   texture.minFilter=texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;
   texture.needsUpdate=true;atlas.value=texture;ready.value=1;return texture;

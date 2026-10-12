@@ -13,14 +13,25 @@ function gameRoute(url){
  return id?{attribute:'data-game',id}:null;
 }
 function isGameLocation(url){const u=safeWebURL(url);return !!u&&u.origin===SITE&&(u.pathname.startsWith('/play/')||/^\/build(?:\/|$)/.test(u.pathname));}
-function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity}){
- const root=path.resolve(engineRoot);
+function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,onMetric=()=>{}}){
+ const root=path.resolve(engineRoot),validated=new Map();
+ const metric=(name,extra={})=>{try{onMetric({name,...extra});}catch{}};
  async function localFile(key,request){
   const entry=manifest.files[key];if(!entry)return null;
   const filename=path.resolve(root,'.'+key);if(!filename.startsWith(root+path.sep))return new Response('Not found',{status:404});
-  const {size}=await fs.stat(filename);let start=0,end=size-1,status=200;
-  const headers={'Content-Type':entry.type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache','Accept-Ranges':'bytes'};
-  const range=request.headers.get('range');
+  const immutable=!/\.(?:html|json)$/i.test(key)&&/^[a-f0-9]{64}$/.test(entry.sha256||'')&&Number.isSafeInteger(entry.size)&&entry.size>=0;
+  let metadata=immutable?validated.get(key):null;
+  if(!metadata){metric('stat',{key});metadata=fs.stat(filename).then(stat=>{if(!stat.isFile()||(immutable&&stat.size!==entry.size))throw Error('Invalid packaged resource');return stat;});if(immutable)validated.set(key,metadata);}
+  let size;try{size=(await metadata).size;}catch{validated.delete(key);return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});}
+  let start=0,end=size-1,status=200;
+  const headers={'Content-Type':entry.type,'X-Content-Type-Options':'nosniff','Cache-Control':immutable?'private, max-age=0, must-revalidate':'no-store','Accept-Ranges':'bytes'};
+  const etag=immutable?'"'+(manifest.engineVersion||'')+'-'+entry.sha256+'"':null;
+  if(etag)headers.ETag=etag;
+  const conditional=request.headers.get('if-none-match');
+  if(etag&&conditional?.split(',').some(value=>value.trim()==='*'||value.trim().replace(/^W\//,'')===etag)){metric('not-modified',{key});return new Response(null,{status:304,headers});}
+
+  const ifRange=request.headers.get('if-range');
+  const range=(!ifRange||ifRange===etag)?request.headers.get('range'):null;
   if(range){const m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m||(!m[1]&&!m[2]))return new Response(null,{status:416,headers:{'Content-Range':`bytes */${size}`}});
    if(!m[1])start=Math.max(0,size-Number(m[2]));else start=Number(m[1]);
    if(m[1]&&m[2])end=Math.min(end,Number(m[2]));
@@ -28,9 +39,11 @@ function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity}
    status=206;headers['Content-Range']=`bytes ${start}-${end}/${size}`;
   }
   headers['Content-Length']=String(Math.max(0,end-start+1));
+  if(request.method!=='HEAD'&&size)metric('read',{key,bytes:end-start+1});
   return new Response(request.method==='HEAD'||!size?null:Readable.toWeb(createReadStream(filename,{start,end})),{status,headers});
  }
  return async request=>{
+  metric('protocol',{method:request.method});
   const u=safeWebURL(request.url);if(!u)return new Response('Unsupported address',{status:400});
   const local=u.origin===SITE,read=request.method==='GET'||request.method==='HEAD';
   if(local&&read){
