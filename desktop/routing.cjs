@@ -34,6 +34,7 @@ function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity}
   const u=safeWebURL(request.url);if(!u)return new Response('Unsupported address',{status:400});
   const local=u.origin===SITE,read=request.method==='GET'||request.method==='HEAD';
   if(local&&read){
+   if(/^\/download(?:\/(?:index\.html)?)?$/.test(u.pathname))return new Response(null,{status:302,headers:{Location:SITE+'/home/','Cache-Control':'no-store'}});
    const route=gameRoute(u.href);
    if(route){const html=gameHTML.replace('data-game="crossroads"',`${route.attribute}="${route.id}"`);return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
    if(u.pathname.startsWith('/play/'))return new Response('This game address is not supported. Return to Games and select a game.',{status:404});

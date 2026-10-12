@@ -815,6 +815,11 @@ export async function startGame(options={}) {
       }
 
       if(!response.ok) {
+        if([400,403,404,409,422].includes(response.status)) {
+          stopped=true;
+          loading?.fail(ticket.error||'This game cannot be joined. Return to Games and try again.');
+          return;
+        }
         throw new Error(
           ticket.error||'Could not get multiplayer ticket.'
         );
@@ -844,7 +849,7 @@ export async function startGame(options={}) {
         if(socket!==connection||stopped)return;
         useHTTP=true;
         connection.onclose?.({code:4005,reason:'Direct connection unavailable.'});
-      }):null;
+      },document.documentElement.dataset.epikApp==='desktop'?{timeoutMs:20000}:{}):null;
       const deadline=direct?null:setTimeout(
         ()=>connection.close(4005,'Joining timed out. Please retry.'),50000
       );
@@ -995,7 +1000,7 @@ export async function startGame(options={}) {
       connection.onerror=error=>{if(direct){if(!welcomed)directJoin.fail();else connection.close();}else console.warn(error?.message||'HTTPS game connection failed.');};
     } catch(error) {
       console.warn(error.message);
-      loading?.stage('Could not reach the server. Retrying...');
+      loading?.stage((error.message||'Could not reach the server.')+' Retrying...');
       retry();
     } finally {connecting=false;}
   }

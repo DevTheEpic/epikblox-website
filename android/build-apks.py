@@ -33,11 +33,11 @@ for edition in os.environ.get('EPIK_ANDROID_EDITIONS', 'online,offline').split('
     (resources / 'drawable').mkdir(parents=True)
     (resources / 'values').mkdir()
     (resources / 'values' / 'styles.xml').write_text('''<resources><style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#3067a4</item><item name="android:windowLightStatusBar">false</item><item name="android:windowActionModeOverlay">true</item><item name="android:windowBackground">#a7c9e5</item></style></resources>''')
-    # Vector resource keeps the launcher icon sharp at all Android densities.
-    (resources / 'drawable' / 'app_icon.xml').write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="'''+('#3067a4' if edition == 'online' else '#4c7727')+'''" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#c4281c" android:pathData="M19,19h70v70h-70z"/><path android:fillColor="#ffffff" android:pathData="M33,29h44v11h-31v9h26v11h-26v10h31v11h-44z"/></vector>''')
+    # Preserve the supplied artwork; Android scales this square PNG for launcher densities.
+    shutil.copyfile(root / 'app-icon.png', resources / 'drawable' / 'app_icon.png')
     permission = '<uses-permission android:name="android.permission.INTERNET"/>' if edition == 'online' else ''
     manifest = edition_root / 'AndroidManifest.xml'
-    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="2" android:versionName="1.1">
+    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="3" android:versionName="1.2">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>{permission}
 <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
 <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>

@@ -3,3 +3,5 @@
   Cache-Control: no-store
 /download/windows.json
   Cache-Control: no-store
+/download/android.json
+  Cache-Control: no-store

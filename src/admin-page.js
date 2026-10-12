@@ -1,3 +1,4 @@
+import {presentationAssets} from './site-presentation.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function renderAdminPage(user) {
@@ -5,11 +6,11 @@ export function renderAdminPage(user) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Administration - EpikBlox</title><link rel="icon" href="/Epic.ico">
 <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/admin.css?v=3">
-<script src="/shared-header.js?v=3" defer></script></head>
+<script src="/shared-header.js?v=3" defer></script>${presentationAssets}</head>
 <body class="admin-page"><a class="skip-link" href="#admin-main">Skip to administration</a>
 <div id="shared-header"><a href="/home">EpikBlox Home</a></div>
 <main id="admin-main" class="site-main admin-main" data-panel="accounts-section">
-  <header class="admin-heading"><div><p class="admin-eyebrow">EPIKBLOX · HALLOWEEN</p><h1>Admin</h1><p>Choose a section, then select a player or item.</p></div><div class="admin-session"><p id="identity">Signed in as ${escape(user.username)}</p><button id="refresh-dashboard" type="button" disabled>Refresh</button><small id="updated">Loading dashboard…</small></div></header>
+  <header class="admin-heading"><div><p class="admin-eyebrow">EPIKBLOX · ADMINISTRATION</p><h1>Admin</h1><p>Choose a section, then select a player or item.</p></div><div class="admin-session"><p id="identity">Signed in as ${escape(user.username)}</p><button id="refresh-dashboard" type="button" disabled>Refresh</button><small id="updated">Loading dashboard…</small></div></header>
   <nav class="admin-nav" aria-label="Administration sections"><a href="#overview">Overview</a><a href="#accounts-section">Accounts</a><a href="#reports-section" id="reports-link" hidden>Player reports</a><a href="#appeals-section" id="appeals-link" hidden>Appeals</a><a href="#bans-section" id="bans-link" hidden>Active bans</a><a href="#staff-section" id="staff-link" hidden>Administrators</a><a href="#history-section" id="history-link" hidden>History</a><a href="#faces-section" id="faces-link" hidden>Faces</a><a href="#cleanup-section" id="cleanup-link" hidden>Bot cleanup</a></nav>
   <p id="status" class="admin-notice" role="status" aria-live="polite">Loading your admin permissions…</p>
   <section id="overview" aria-label="Community overview" class="admin-overview">

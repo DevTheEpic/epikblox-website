@@ -1,0 +1,1 @@
+export const presentationAssets = '<script src="/app-context.js?v=site-2011-1"></script><link rel="stylesheet" href="/site-2011.css?v=1"><link rel="stylesheet" href="/site-icons.css?v=1"><script src="/site-icons.js?v=1" defer></script>';

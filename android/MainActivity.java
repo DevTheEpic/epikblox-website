@@ -25,6 +25,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONObject;
 import java.util.Collections;
 import java.util.Locale;
 
@@ -39,6 +42,7 @@ public final class MainActivity extends Activity {
     private boolean offline;
     private boolean brokenRenderer;
     private String lastPage;
+    private boolean updateChecked;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -77,6 +81,7 @@ public final class MainActivity extends Activity {
         web.setBackgroundColor(Color.rgb(167, 201, 229));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setUserAgentString(settings.getUserAgentString()+" EpikbloxApp/Android/1.2");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -98,7 +103,11 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (isAppPage(uri)) return false;
+                if (isAppPage(uri)) {
+                    if (request.isForMainFrame() && "/download/Epikblox.apk".equals(uri.getPath())) { if (request.hasGesture()) openExternal(uri); return true; }
+                    if (request.isForMainFrame() && uri.getPath().matches("^/download(?:/(?:index\\.html)?)?$")) { view.loadUrl("https://"+LIVE_HOST+"/home/"); return true; }
+                    return false;
+                }
                 if (request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme())) openExternal(uri);
                 return true;
             }
@@ -202,6 +211,34 @@ public final class MainActivity extends Activity {
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
         catch (android.content.ActivityNotFoundException ignored) { }
     }
+    private void checkForUpdates() {
+        if (offline || updateChecked) return;
+        updateChecked = true;
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL("https://" + LIVE_HOST + "/download/android.json").openConnection();
+                connection.setConnectTimeout(10000); connection.setReadTimeout(10000); connection.setInstanceFollowRedirects(false);
+                if (connection.getResponseCode() != 200) return;
+                java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream input = connection.getInputStream()) {
+                    byte[] chunk = new byte[1024]; int count;
+                    while ((count = input.read(chunk)) != -1) { if (data.size()+count > 8192) return; data.write(chunk,0,count); }
+                }
+                int available = new JSONObject(data.toString("UTF-8")).getInt("versionCode");
+                long installed = getPackageManager().getPackageInfo(getPackageName(),0).getLongVersionCode();
+                if (available <= installed) return;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    new AlertDialog.Builder(this).setTitle("Epikblox update available")
+                        .setMessage("Download the latest Epikblox APK. Android will ask you to approve its installation.")
+                        .setPositiveButton("Update", (dialog, which) -> openExternal(Uri.parse("https://"+LIVE_HOST+"/download/Epikblox.apk")))
+                        .setNegativeButton("Later", null).show();
+                });
+            } catch (Exception ignored) { /* Offline checks never prevent the app opening. */ }
+            finally { if (connection != null) connection.disconnect(); }
+        }, "epikblox-update").start();
+    }
     @Override public void onBackPressed() {
         if (web != null && Uri.parse(lastPage).getPath().matches("^/(play|build)(/.*)?$")) {
             new AlertDialog.Builder(this).setTitle("Leave this game?")
@@ -222,6 +259,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        checkForUpdates();
     }
     @Override protected void onDestroy() {
         if (web != null) { root.removeView(web); web.destroy(); web = null; }

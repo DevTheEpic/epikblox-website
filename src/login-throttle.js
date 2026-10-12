@@ -1,3 +1,4 @@
+import {presentationAssets} from './site-presentation.js';
 import {networkKey} from './network-bans.js';
 
 const WINDOW=300000,encoder=new TextEncoder();
@@ -19,5 +20,5 @@ export async function consumeLoginAttempt(db,request,env,username,now=Date.now()
   return {allowed:true};
 }
 export function throttledLogin(retryAfter){
-  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in - EpikBlox</title><link rel="stylesheet" href="/site.css"></head><body><main><h1>Too many sign-in attempts</h1><p>Please wait '+retryAfter+' seconds and try again.</p><a href="/login">Return to sign in</a></main></body></html>',{status:429,headers:{'Content-Type':'text/html; charset=utf-8','Retry-After':String(retryAfter),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in - EpikBlox</title><link rel="stylesheet" href="/site.css">'+presentationAssets+'</head><body><main><h1>Too many sign-in attempts</h1><p>Please wait '+retryAfter+' seconds and try again.</p><a href="/login">Return to sign in</a></main></body></html>',{status:429,headers:{'Content-Type':'text/html; charset=utf-8','Retry-After':String(retryAfter),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 }

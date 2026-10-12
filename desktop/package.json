@@ -26,6 +26,7 @@
     "files": [
       "main.cjs",
       "routing.cjs",
+      "network.cjs",
       "package.json",
       "game.html",
       "engine/**/*",

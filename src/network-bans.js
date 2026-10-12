@@ -1,3 +1,4 @@
+import {presentationAssets} from './site-presentation.js';
 // Network identifiers never leave server code or appear in public user data.
 export const TRUSTED_NETWORK_KEY=Symbol('trusted-network-key');
 const encoder=new TextEncoder(),requests=new WeakMap();
@@ -54,6 +55,6 @@ export async function rememberNetwork(db,user,key,options={}){
 }
 export const networkBanVersion=ban=>JSON.stringify([ban?.issuedAt?new Date(ban.issuedAt).toISOString():null,ban?.expiresAt?new Date(ban.expiresAt).toISOString():null,ban?.reason||'',ban?.note||'']);
 export function networkBlockedResponse(request){
-  if(request?.headers.get('Accept')?.includes('text/html'))return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IP ban - EpikBlox</title><link rel="stylesheet" href="/moderation.css"></head><body><main><h1>IP ban</h1><p>This network is currently blocked from creating accounts.</p><p><a href="/appeals">Appeal this IP ban</a> — no login is required.</p><p><a href="/login">Log in to an existing account</a></p></main></body></html>',{status:403,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  if(request?.headers.get('Accept')?.includes('text/html'))return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IP ban - EpikBlox</title><link rel="stylesheet" href="/moderation.css">'+presentationAssets+'</head><body><main><h1>IP ban</h1><p>This network is currently blocked from creating accounts.</p><p><a href="/appeals">Appeal this IP ban</a> — no login is required.</p><p><a href="/login">Log in to an existing account</a></p></main></body></html>',{status:403,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   return Response.json({code:'NETWORK_BANNED',banned:true,error:'This network is banned. You can appeal at /appeals.',appealUrl:'/appeals'},{status:403,headers:{'Cache-Control':'no-store'}});
 }

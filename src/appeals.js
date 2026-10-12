@@ -1,3 +1,4 @@
+import {presentationAssets} from './site-presentation.js';
 import {accountBan,permissionsFor,isOwner,notifyModeration} from './moderation.js';
 import {networkKey,networkBanVersion,setNetworkBan} from './network-bans.js';
 import {isBotPolicyBanned} from './username-policy.js';
@@ -49,7 +50,7 @@ async function indexes(db){
 }
 
 export function appealsPage(){
- const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ban appeals - EpikBlox</title><link rel="stylesheet" href="/moderation.css"></head><body class="appeals-page"><main>
+ const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ban appeals - EpikBlox</title><link rel="stylesheet" href="/moderation.css">${presentationAssets}</head><body class="appeals-page"><main>
  <h1>Ban appeals</h1><p>Think a ban was a mistake? Explain what happened so another moderator can review it.</p>
  <p id="appeal-identity">Loading your account and network status…</p><p id="appeal-status" role="status" aria-live="polite"></p>
  <form id="appeal-form" hidden><label for="appeal-kind">What are you appealing?</label><select id="appeal-kind" required></select>

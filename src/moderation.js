@@ -1,3 +1,4 @@
+import {presentationAssets} from './site-presentation.js';
 import {isBotPolicyBanned,botNameBan,botNamePattern} from './username-policy.js';
 import {setNetworkBan} from './network-bans.js';
 import {ObjectId} from 'mongodb';
@@ -30,7 +31,7 @@ const activeBansFilter=(now=new Date())=>({$or:[
   {'moderation.ban':{$ne:null},$or:[{'moderation.ban.expiresAt':null},{'moderation.ban.expiresAt':{$gt:now}}]}
 ]});
 const headers={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
-const document=(title,body,script='')=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - EpikBlox</title><link rel="stylesheet" href="/moderation.css"></head><body><main>'+body+'</main>'+script+'</body></html>';
+const document=(title,body,script='')=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - EpikBlox</title><link rel="stylesheet" href="/moderation.css">'+presentationAssets+'</head><body><main>'+body+'</main>'+script+'</body></html>';
 export function banPage(user) {
   const ban=activeBan(user);
   if(!ban)return new Response(null,{status:303,headers:{Location:'/', 'Cache-Control':'no-store'}});
