@@ -22,7 +22,6 @@ html body .site-more>summary::-webkit-details-marker{display:none}
 html body .site-extra-links{position:absolute;right:0;top:100%;min-width:190px;background:#fff;border:1px solid #aaa;box-shadow:0 3px 5px #0003;padding:5px 0;z-index:2}
 html body .site-extra-links a{color:#333;padding:7px 14px;min-height:34px}
 html body .site-extra-links a:hover,html body .site-extra-links a[aria-current=page]{background:#e6eef7;color:#124e8c}
-html body .site-nav a.site-create{margin:0;border:0;font-weight:normal;background:transparent;color:inherit}
 html body .site-menu-toggle,html body .site-drawer-heading{display:none}
 html body .site-menu-backdrop{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;background:#0006;z-index:900}
 html body .site-menu-backdrop::before{display:none}

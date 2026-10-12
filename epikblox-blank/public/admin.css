@@ -44,3 +44,16 @@
 
 .admin-main[data-panel="reports-section"] > #reports-section{display:block}
 #reports-list article>button{margin-left:12px}
+@media(min-width:1101px) and (pointer:fine){
+html body.admin-page .site-header .site-nav>a,html body.admin-page .site-header .site-nav>.site-more>summary{color:#fff;text-shadow:0 1px #2a0f45}
+html body.admin-page .site-header .site-nav>a:hover,html body.admin-page .site-header .site-nav>.site-more>summary:hover,html body.admin-page .site-header .site-nav>.site-more[open]>summary{background:#572373;color:#fff;text-shadow:none}
+html body.admin-page .site-header .site-nav>a[aria-current=page]{background:#f8d968;color:#18334f;text-shadow:none}
+}
+@media(max-width:1100px),(pointer:coarse){html body.admin-page .site-header .site-nav{background:none}}
+.creation-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px;border-top:1px solid #ddd;list-style:none}
+.creation-info{flex:1 1 220px;min-width:0}
+.creation-info strong,.creation-info small{display:block;overflow-wrap:anywhere}
+.creation-removed{color:#a31616}
+.creation-media audio{width:240px;max-width:100%}
+.creation-media img{max-width:80px;max-height:80px;background:#eee}
+.creation-actions{display:flex;gap:6px;flex-wrap:wrap}

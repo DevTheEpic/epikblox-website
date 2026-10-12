@@ -9,7 +9,7 @@ import {queueBanEmail,startAccountMailDelivery} from './account-notifications.js
 
 export const OWNER_PLAYER_ID=4;
 export const COOWNER_PLAYER_ID=72;
-export const PERMISSIONS=['ban','unban','kick','history','faces'];
+export const PERMISSIONS=['ban','unban','kick','history','faces','creations'];
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const isCoOwner=user=>user?.playerId===COOWNER_PLAYER_ID&&user.username?.toLowerCase()==='kaynem12';

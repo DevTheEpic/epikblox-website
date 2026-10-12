@@ -31,7 +31,7 @@ import * as T from 'three';
 import {createClassicHUD} from './classic-hud.js?v=19';
 import {createAnimationTransitions,ANIMATION_BLEND} from './animation-transitions.js';
 import {createDancePlayback} from './dance-playback.js?v=2';
-import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=11';
+import {createBoombox,canUseBoombox,BOOMBOX_SLOT} from './boombox.js?v=12';
 import {createEpikCola} from './epikcola.js?v=5';
 import {EPIKCOLA_SLOT,canUseEpikCola} from './epikcola-config.js';
 import {createCombatView} from './combat-view.js?v=9';

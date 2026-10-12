@@ -23,7 +23,7 @@ export async function handleCatalog(request,env,getUser,useDatabase){
     const users=database.collection('users');
     let item=builtIn;
     if(!item){
-      const found=await database.collection('creations').findOne({_id:itemId,kind:{$in:CREATION_KINDS}},{projection:{kind:1}});
+      const found=await database.collection('creations').findOne({_id:itemId,kind:{$in:CREATION_KINDS},removed:{$ne:true}},{projection:{kind:1}});
       if(!found)return reply({error:'Item not found.'},404);
       item={id:itemId,slot:found.kind,price:0,creation:true};
     }

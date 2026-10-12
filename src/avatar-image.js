@@ -10,7 +10,7 @@ export async function handleAvatarImage(request,env,useDatabase,fetchImage=fetch
  if(url.pathname==='/api/avatar-profile')return useDatabase(env,async db=>{
   let user;if(username){user=await db.collection('users').findOne({...publicMemberFilter(),usernameKey:username.toLowerCase()},{projection:publicProjection});if(!user)return new Response(null,{status:404});}
   const profile=user?{username:user.username,bodyColors:user.data?.bodyColors,equippedItems:user.data?.equippedItems||[],face:user.data?.face,material:materialFor(user.username,user.data?.avatarMaterial)}:{equippedItems:[itemId]};
-  const ids=creationIdsOf(profile.equippedItems),items=ids.length?await db.collection('creations').find({_id:{$in:ids}},{projection:{_id:1,name:1,kind:1,fit:1,attach:1,updatedAt:1}}).toArray():[];
+  const ids=creationIdsOf(profile.equippedItems),items=ids.length?await db.collection('creations').find({_id:{$in:ids},removed:{$ne:true}},{projection:{_id:1,name:1,kind:1,fit:1,attach:1,updatedAt:1}}).toArray():[];
   if(itemId&&!CATALOG_ITEMS.some(i=>i.id===itemId)&&!items.length)return new Response(null,{status:404});
   return Response.json({profile,items,catalog:username?false:items[0]?.kind||'accessory'},{headers:{'Cache-Control':'no-store'}});
  });

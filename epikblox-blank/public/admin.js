@@ -2,9 +2,9 @@ import {createReportQueue} from '/admin-reports.js?v=1';
 import {createAppealQueue} from '/admin-appeals.js?v=1';
 import {GAMES} from '/game-definitions.js?v=2';
 const $=id=>document.getElementById(id);
-const labels={ban:'Ban accounts',unban:'Remove bans',kick:'Remove from game',history:'View history',faces:'Add faces'};
-const descriptions={ban:'Suspend game access',unban:'Restore account access',kick:'End the current session',history:'Read the moderation log',faces:'Upload new avatar faces'};
-const actionLabels={ban:'Ban',unban:'Unban',kick:'Game removal',permissions:'Permissions'};
+const labels={ban:'Ban accounts',unban:'Remove bans',kick:'Remove from game',history:'View history',faces:'Add faces',creations:'Moderate creations'};
+const descriptions={ban:'Suspend game access',unban:'Restore account access',kick:'End the current session',history:'Read the moderation log',faces:'Upload new avatar faces',creations:'Remove or restore songs and items'};
+const actionLabels={ban:'Ban',unban:'Unban',kick:'Game removal',permissions:'Permissions',creation:'Creation'};
 const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const date=value=>value?new Date(value).toLocaleString():'Permanent';
 let appeals=async()=>{},reports=async()=>{};
@@ -65,6 +65,38 @@ async function faces(){
   li.append(image,make('strong','',face.name));return li;
  }));
 }
+const kindNames={song:'Song',accessory:'Accessory',tshirt:'T-Shirt',shirt:'Shirt',pants:'Pants'};
+async function creations(){
+ if($('creations-section').hidden)return;
+ const params=new URLSearchParams({kind:$('creations-kind').value,state:$('creations-state').value,q:$('creations-search').value.trim()});
+ const data=await api('creations?'+params);
+ $('creations-count').textContent=data.items.length+' shown';
+ $('creations-message').textContent=data.items.length?'Remove hides an item from the catalog and boombox. Delete removes it permanently.':'No creations match these filters.';
+ $('creations-list').replaceChildren(...data.items.map(item=>{
+  const li=make('li','creation-row'),info=make('div','creation-info'),media=make('div','creation-media'),actions=make('div','creation-actions');
+  info.append(make('strong','',item.name),make('small','',kindNames[item.kind]+' · by '+item.creator+' · '+date(item.createdAt)+(item.artist?' · '+item.artist:'')));
+  if(item.removed)info.append(make('small','creation-removed','Removed: '+(item.reason||'No reason given')));
+  if(item.kind==='song'){const audio=make('audio');audio.controls=true;audio.preload='none';audio.src='/api/admin/creations/file?kind=song&id='+item.id;media.append(audio);}
+  else if(item.kind!=='accessory'){const image=new Image();image.alt=item.name;image.loading='lazy';image.src='/api/admin/creations/file?kind='+item.kind+'&id='+item.id;media.append(image);}
+  const button=(text,className,run)=>{const node=make('button',className,text);node.type='button';node.onclick=run;return node;};
+  if(item.removed)actions.append(button('Restore','btn-green',()=>moderate(item,'restore')));
+  else actions.append(button('Remove','btn-gold',()=>moderate(item,'remove')));
+  actions.append(button('Delete','btn-red',()=>moderate(item,'delete')));
+  li.append(info,media,actions);return li;
+ }));
+}
+async function moderate(item,kind){
+ if(busy)return;
+ let reason='';
+ if(kind==='remove'){reason=(prompt('Why is "'+item.name+'" being removed? This is saved in the moderation history.')||'').trim().slice(0,160);if(!reason)return;}
+ else if(!confirm((kind==='delete'?'Permanently delete "':'Restore "')+item.name+'"?'))return;
+ setBusy(true);status('Saving…');
+ try{
+  await api('creations',{action:kind,kind:item.kind,id:item.id,reason});
+  await Promise.all([creations(),history()]);
+  status('Updated "'+item.name+'".');
+ }catch(error){status(error.message,true);}finally{setBusy(false);$('refresh-dashboard').disabled=refreshing;}
+}
 function renderHistory(){
  const query=$('history-search').value.trim().toLowerCase(),filter=$('history-action').value;
  const filtered=records.filter(row=>(!filter||row.action===filter)&&(!query||[row.actorName,row.targetName,row.reason,row.note].join(' ').toLowerCase().includes(query)));
@@ -122,7 +154,7 @@ async function findAccount(query){
 }
 async function refresh(){
  if(refreshing)return;refreshing=true;$('refresh-dashboard').disabled=true;$('updated').textContent='Refreshing…';
- const tasks=[['Overview',summary,'metric-users'],['Active bans',bans,'bans-message'],['Administrators',staff,'staff-message'],['History',history,'history-count'],['Faces',faces,'faces-count'],['Appeals',appeals,'appeals-message'],['Player reports',reports,'reports-message']];
+ const tasks=[['Overview',summary,'metric-users'],['Active bans',bans,'bans-message'],['Administrators',staff,'staff-message'],['History',history,'history-count'],['Faces',faces,'faces-count'],['Creations',creations,'creations-message'],['Appeals',appeals,'appeals-message'],['Player reports',reports,'reports-message']];
  const results=await Promise.allSettled(tasks.map(async([name,load])=>{await load();return name;}));
  const failures=[];results.forEach((result,i)=>{if(result.status==='rejected'){failures.push(tasks[i][0]);if(i)$(tasks[i][2]).textContent=result.reason.message;}});
  $('updated').textContent=(failures.length?'Some panels could not refresh · ':'Updated ')+new Date().toLocaleTimeString();
@@ -171,6 +203,9 @@ $('unban').onclick=()=>action('unban');$('kick').onclick=()=>action('kick');
 $('reason-preset').onchange=()=>{if($('reason-preset').value)$('reason').value=$('reason-preset').value;preview();};
 for(const id of ['reason','note','duration'])$(id).addEventListener('input',preview);
 for(const id of ['history-search','history-action'])$(id).addEventListener('input',renderHistory);
+for(const id of ['creations-kind','creations-state'])$(id).addEventListener('change',()=>creations().catch(error=>status(error.message,true)));
+let creationsTimer;
+$('creations-search').addEventListener('input',()=>{clearTimeout(creationsTimer);creationsTimer=setTimeout(()=>creations().catch(error=>status(error.message,true)),300);});
 $('account-history').onclick=()=>{$('history-search').value=target?.username||'';$('history-action').value='';renderHistory();selectPanel('history-section');$('history-section').scrollIntoView({behavior:'smooth'});};
 $('refresh-history').onclick=async()=>{if(busy)return;$('refresh-history').disabled=true;try{await history();}catch(error){status(error.message,true);}finally{$('refresh-history').disabled=busy;}};
 $('face-form').addEventListener('submit',async event=>{
@@ -200,6 +235,7 @@ try{
  for(const name of ['history-section','history-link'])$(name).hidden=!me.permissions.includes('history');
  for(const name of ['bans-section','bans-link'])$(name).hidden=!me.permissions.some(p=>['ban','unban','history'].includes(p));
  for(const name of ['faces-section','faces-link'])$(name).hidden=!me.permissions.includes('faces');
+ for(const name of ['creations-section','creations-link'])$(name).hidden=!me.permissions.includes('creations');
  setBusy(false);connectLive();const failures=await refresh();status(failures?.length?'Some dashboard panels could not load. You can refresh to try again.':'',!!failures?.length);
 }catch(error){status(error.message,true);setBusy(true);}
 

@@ -25,7 +25,8 @@ import {handleAccountStats} from './player-stats.js';
 import {handleStatsEvents} from './game-stats.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
-import {handleCreate,handleCreations} from './create.js';
+import {handleCreate,handleCreations,handleSongs} from './create.js';
+import {handleAdminCreations} from './creations-admin.js';
 import {canCreate} from '../epikblox-blank/public/creators.js';
 import {handleGameActivity} from './game-activity.js';
 import {handleFaces} from './faces.js';
@@ -696,7 +697,7 @@ async function dispatch(request, env, context) {
         const user=await getSignedInUser(request,env);
         return user?banPage(user):redirect('/login');
       }
-      const publicRead=['GET','HEAD'].includes(request.method)&&(path==='/api/avatar-image'||path==='/api/avatar-profile'||path==='/api/members'||path==='/api/faces'||path.startsWith('/api/faces/')||path.startsWith('/api/catalog/creations')||path.startsWith('/api/community-games'));
+      const publicRead=['GET','HEAD'].includes(request.method)&&(path==='/api/avatar-image'||path==='/api/avatar-profile'||path==='/api/members'||path==='/api/faces'||path.startsWith('/api/faces/')||path.startsWith('/api/catalog/creations')||path.startsWith('/api/catalog/songs')||path.startsWith('/api/community-games'));
       if(path.startsWith('/api/')&&!publicRead||/^\/(?:play|admin)(?:\/|$)/.test(path)) {
         const user=await getSignedInUser(request,env);
         if(activeBan(user))return path.startsWith('/api/')?bannedResponse(user):redirect('/banned');
@@ -708,6 +709,7 @@ async function dispatch(request, env, context) {
       if(path==='/api/admin/bot-cleanup')return await handleBotCleanup(request,env,await getSignedInUser(request,env),useDatabase);
       if(path==='/api/admin/appeals'||path==='/api/admin/appeals/action')return await handleAdminAppeals(request,env,getSignedInUser,useDatabase);
       if(path==='/api/admin/player-reports')return await handlePlayerReports(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/admin/creations'||path==='/api/admin/creations/file')return await handleAdminCreations(request,env,getSignedInUser,useDatabase);
       if(path.startsWith('/api/admin/'))return await handleAdmin(request,env,getSignedInUser,useDatabase,undefined,context);
 
       if (path === "/api/multiplayer-ticket") {
@@ -727,6 +729,7 @@ async function dispatch(request, env, context) {
       if(path==='/api/account/stats')return await handleAccountStats(request,env,getSignedInUser,useDatabase);
 
       if(path==='/api/catalog/creations'||/^\/api\/catalog\/creations\/[a-f0-9-]{36}(?:\/(?:image|model))?$/.test(path))return await handleCreations(request,env,useDatabase);
+      if(path==='/api/catalog/songs'||/^\/api\/catalog\/songs\/[a-f0-9-]{36}\/audio$/.test(path))return await handleSongs(request,env,useDatabase);
       if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(path))return await handleCatalog(request,env,getSignedInUser,useDatabase);
 
       if (path === "/api/avatar") {

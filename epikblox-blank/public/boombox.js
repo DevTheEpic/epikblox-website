@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createRadioHolder,createRadioAudio} from './radio-tools.js?v=3';
+import {isUserSongId,songAudioUrl} from './songs.js';
 
 export const BOOMBOX_SLOT = 11;
 
@@ -9,7 +10,7 @@ const OWNERS = ['gnarpy', 'bob', 'bustus'];
 export const canUseBoombox = name =>
   typeof name === 'string' && OWNERS.includes(name.trim().toLowerCase());
 
-export const SONGS = Object.freeze([
+export const SONGS = [
   {id: 'town-talk-remastered', title: 'Town Talk Remastered', note: 'Gerhard Narholz', url: '/assets/boombox/town-talk-remastered.mp3'},
   {id: 'prima-bossa-nova', title: 'Prima Bossa Nova', note: 'Anthony Mawer', url: '/assets/boombox/prima-bossa-nova.mp3'},
   {id: 'lazy-sunday', title: 'Lazy Sunday', note: 'Duncan Lamont', url: '/assets/boombox/lazy-sunday.mp3'},
@@ -19,7 +20,27 @@ export const SONGS = Object.freeze([
   {id: 'calm-before-the-storm', title: 'Calm Before the Storm', note: 'Lith2ium', url: '/assets/boombox/calm-before-the-storm.mp3'},
   {id: 'jersey-nova', title: 'Jersey Nova', note: 'REGRETEVATOR OST', url: '/secret-button/regretevator-ost.mp3'},
   {id: 'raining-tacos', title: "It's Raining Tacos", note: '', url: '/assets/boombox/its-raining-tacos.mp3'}
-]);
+];
+
+const songFor = id => SONGS.find(item => item.id === id) || (isUserSongId(id) ? {id, title: 'Community song', note: '', url: songAudioUrl(id)} : null);
+
+function syncCommunity(songs) {
+  for (let i = SONGS.length - 1; i >= 0; i--) if (SONGS[i].community) SONGS.splice(i, 1);
+  SONGS.push(...songs);
+}
+
+async function fetchCommunitySongs() {
+  try {
+    const response = await fetch('/api/catalog/songs', {cache: 'no-store', signal: AbortSignal.timeout(8000)});
+    if (!response.ok) return null;
+    const data = await response.json();
+    return (Array.isArray(data.songs) ? data.songs : [])
+      .filter(song => isUserSongId(song.id) && typeof song.title === 'string' && song.title)
+      .map(song => ({id: song.id, title: song.title.slice(0, 40), note: typeof song.artist === 'string' ? song.artist.slice(0, 40) : '', url: songAudioUrl(song.id), community: true}));
+  } catch {
+    return null;
+  }
+}
 
 const MODEL_URL = '/assets/boombox/music-radio.glb?v=1';
 const VOLUME_KEY = 'epikblox.boombox.volume';
@@ -96,8 +117,10 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
 
   const buttons = new Map();
 
-  for (const song of SONGS) {
+  function addSong(song) {
+    if (buttons.has(song.id)) return;
     const button = document.createElement('button');
+    if (song.community) button.dataset.community = '1';
     button.type = 'button';
     button.dataset.song = song.id;
     button.setAttribute('aria-pressed', 'false');
@@ -117,6 +140,21 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
 
     buttons.set(song.id, button);
     list.append(button);
+  }
+
+  for (const song of SONGS) addSong(song);
+
+  function setCommunity(songs) {
+    const wanted = new Set(songs.map(song => song.id));
+    for (const [id, button] of buttons) {
+      if (button.dataset.community && !wanted.has(id)) {
+        button.remove();
+        buttons.delete(id);
+      }
+    }
+    for (const song of songs) addSong(song);
+    painted = null;
+    paintSongs(current);
   }
 
   const controls = document.createElement('div');
@@ -174,6 +212,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
   let looping = loop;
   let level = volume;
   let painted = null;
+  let current = null;
 
   function paintControls() {
     repeat.textContent = 'Loop: ' + (looping ? 'On' : 'Off');
@@ -182,6 +221,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
   }
 
   function paintSongs(info) {
+    current = info;
     const key = info ? info.song + ':' + info.n : '';
     if (key === painted) return;
     painted = key;
@@ -190,7 +230,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
       button.setAttribute('aria-pressed', String(info?.song === id));
     }
 
-    const song = info ? SONGS.find(item => item.id === info.song) : null;
+    const song = info ? songFor(info.song) : null;
     now.textContent = song?.url ? 'Now playing: ' + song.title : song ? 'Audio needed: ' + song.title : 'Nothing playing';
   }
 
@@ -230,6 +270,7 @@ function createPanel({onSong, onStop, onLoop, onVolume, resetInput, volume, loop
     get looping() {
       return looping;
     },
+    setCommunity,
     show(info) {
       root.hidden = false;
       paintSongs(info);
@@ -382,7 +423,7 @@ export function createBoombox({listener, sendTool, local, enabled, resetInput=()
     }
 
     stopAudio(state);
-    const song = SONGS.find(item => item.id === info.song);
+    const song = songFor(info.song);
     if (song?.url) startAudio(state, song, info);
   }
 
@@ -431,7 +472,24 @@ export function createBoombox({listener, sendTool, local, enabled, resetInput=()
     }
   }) : null;
 
-  if (enabled) ensureModel();
+  let songsAt = -Infinity;
+
+  async function refreshSongs() {
+    if (!panel || disposed || performance.now() - songsAt < 30000) return;
+    songsAt = performance.now();
+    const songs = await fetchCommunitySongs();
+    if (!songs || disposed) {
+      songsAt = -Infinity;
+      return;
+    }
+    syncCommunity(songs);
+    panel.setCommunity(songs);
+  }
+
+  if (enabled) {
+    ensureModel();
+    refreshSongs();
+  }
 
   addEventListener('pointerdown', retryWaiting, {capture: true});
   addEventListener('keydown', retryWaiting, {capture: true});
@@ -474,7 +532,10 @@ export function createBoombox({listener, sendTool, local, enabled, resetInput=()
 
       if (actor === local) {
         localInfo = holding ? state.info : null;
-        if (holding) panel?.show(localInfo);
+        if (holding) {
+          panel?.show(localInfo);
+          refreshSongs();
+        }
         else panel?.hide();
       }
     },
