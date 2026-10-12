@@ -172,9 +172,9 @@ export async function handleCreate(request, env, getUser, useDatabase) {
     if (artist.length > 40 || !SONG_TEXT.test(artist)) return reply({error: 'The artist can use up to 40 letters, numbers, spaces or basic punctuation.'}, 400);
     const declared = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
     if (!['audio/mpeg', 'audio/mp3'].includes(declared)) return reply({error: 'Upload an MP3 file.'}, 415);
-    if (Number(request.headers.get('Content-Length') || 0) > SONG_MAX_BYTES) return reply({error: 'The song must be 5 MB or smaller.'}, 413);
+    if (Number(request.headers.get('Content-Length') || 0) > SONG_MAX_BYTES) return reply({error: 'The song must be 10 MB or smaller.'}, 413);
     const bytes = new Uint8Array(await request.arrayBuffer());
-    if (bytes.length > SONG_MAX_BYTES) return reply({error: 'The song must be 5 MB or smaller.'}, 413);
+    if (bytes.length > SONG_MAX_BYTES) return reply({error: 'The song must be 10 MB or smaller.'}, 413);
     const problem = inspectSongFile(bytes);
     if (problem) return reply({error: problem}, 400);
     return useDatabase(env, async db => {
