@@ -5,3 +5,10 @@
   Cache-Control: no-store
 /download/android.json
   Cache-Control: no-store
+
+/terms*
+  Cache-Control: no-cache
+/privacy*
+  Cache-Control: no-cache
+/policy-notice.js
+  Cache-Control: no-cache

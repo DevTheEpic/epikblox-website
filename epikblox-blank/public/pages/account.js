@@ -3,6 +3,7 @@ import {paintAvatar} from '/avatars.js';
 import {setupEmailSettings} from '/account-email.js?v=1';
 import {setupAccountSecurity} from '/account-security.js?v=2';
 import {renderProfileStats} from '/profile-stats.js?v=1';
+import {setupDiscordSettings} from '/account-discord.js?v=1';
 
 try {
   const user = await requireUser();
@@ -19,6 +20,7 @@ try {
     let emailStarted=false;
     emailPanel.addEventListener("toggle",()=>{if(emailPanel.open&&!emailStarted){emailStarted=true;setupEmailSettings();}});
     setupAccountSecurity();
+    setupDiscordSettings();
     fetch('/api/account/stats',{cache:'no-store',signal:AbortSignal.timeout(15000)})
       .then(async response=>{if(!response.ok)throw Error();return response.json();})
       .then(({stats})=>renderProfileStats(document,stats))

@@ -37,7 +37,7 @@ for edition in os.environ.get('EPIK_ANDROID_EDITIONS', 'online,offline').split('
     shutil.copyfile(root / 'app-icon.png', resources / 'drawable' / 'app_icon.png')
     permission = '<uses-permission android:name="android.permission.INTERNET"/>' if edition == 'online' else ''
     manifest = edition_root / 'AndroidManifest.xml'
-    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="4" android:versionName="1.3">
+    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.epikblox.android.{edition}" android:versionCode="5" android:versionName="1.4">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>{permission}
 <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
 <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>

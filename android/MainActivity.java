@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
         web.setBackgroundColor(Color.rgb(167, 201, 229));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString()+" EpikbloxApp/Android/1.3");
+        settings.setUserAgentString(settings.getUserAgentString()+" EpikbloxApp/Android/1.4");
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -115,6 +115,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (isAppPage(uri)) {
+                    if (request.isForMainFrame() && "/api/account/discord/browser".equals(uri.getPath())) { if (request.hasGesture()) openExternal(Uri.parse("https://"+LIVE_HOST+"/account?discord=browser#discord-settings")); return true; }
                     if (request.isForMainFrame() && "/app/check-updates".equals(uri.getPath())) { if (request.hasGesture()) { nextUpdateCheck=0; checkForUpdates(true); } return true; }
                     if (request.isForMainFrame() && "/download/Epikblox.apk".equals(uri.getPath())) { if (request.hasGesture()) openExternal(uri); return true; }
                     if (request.isForMainFrame() && uri.getPath().matches("^/download(?:/(?:index\\.html)?)?$")) { view.loadUrl("https://"+LIVE_HOST+"/home/"); return true; }

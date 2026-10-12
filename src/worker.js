@@ -1,4 +1,6 @@
 import {handleAvatarImage} from './avatar-image.js';
+import {handleAccountDiscord} from './account-discord.js';
+import {handlePolicy,communityStatus,communityRestriction} from './community-policy.js';
 import {handleWindowsDownload} from './download.js';
 import {DatabasePool} from './database-pool.js';
 import {ensureDatabaseSetup} from './database-setup.js';
@@ -415,6 +417,8 @@ async function loadSignedInUser(request, env) {
           username: 1,
           playerId: 1,
           credentialVersion: 1,
+          policyAcceptance: 1,
+          discord: 1,
           moderation: 1,
           networkKeys: 1,
           data: 1
@@ -449,6 +453,7 @@ async function handleCurrentUser(request, env) {
     canBuild: canBuild(user),
     playerId: user.playerId,
     username: user.username,
+    community: communityStatus(user,env),
     data: user.data
   });
 }
@@ -632,6 +637,20 @@ async function dispatch(request, env, context) {
     }
 
     try {
+      // Linking, legal review, sign-out and appeals remain available while
+      // community access is restricted. All game ticket transports share this API.
+      if(path==='/api/policy')return await handlePolicy(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/policy/reject'){
+        if(request.method!=='POST'||request.headers.get('Origin')!==url.origin)return json({error:'Forbidden.'},403);
+        return await handleLogout(request,env);
+      }
+      if(path.startsWith('/api/account/discord'))return await handleAccountDiscord(request,env,getSignedInUser,useDatabase,verifyPassword);
+      if(/^\/play(?:\/|$)/.test(path)){
+        const player=await getSignedInUser(request,env);
+        if(activeBan(player))return redirect('/banned');
+        const restriction=communityRestriction(player,env);
+        if(restriction)return redirect('/account?restricted='+restriction.code);
+      }
       if(/^\/api\/game-transport\/?$/.test(path))return await handleGameTransport(request,env);
       if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);
       if(/^\/(?:api\/)?create(?:\/|$)/i.test(path))return await handleCreate(request,env,getSignedInUser,useDatabase);

@@ -1,4 +1,5 @@
 import {activeBan,bannedResponse} from './moderation.js';
+import {communityRestriction,restrictionResponse} from './community-policy.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import {gameById} from '../epikblox-blank/public/game-definitions.js';
 import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
@@ -46,6 +47,8 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
   }
 
   if(activeBan(user))return bannedResponse(user);
+  const restriction=communityRestriction(user,env);
+  if(restriction)return restrictionResponse(restriction);
 
   const gameId=new URL(request.url).searchParams.get('game')||'crossroads';
   const build=/^build:([a-f0-9-]{36})$/.exec(gameId);

@@ -74,6 +74,7 @@ export async function startGame(options={}) {
   if(!response.ok)throw new Error('Could not load your account.');
 
   const user=await readJSONResponse(response,'The account server');
+  if(user.community&&(!user.community.accepted||user.community.suspended)){location.replace('/account');return;}
   let sampling=null,samplingLoad=null,samplingAllowed=false;
 
   if(!user.loggedIn) {
@@ -807,6 +808,7 @@ export async function startGame(options={}) {
       });
 
       const ticket=await readJSONResponse(response,'The multiplayer server');
+      if(['POLICY_AGREEMENT_REQUIRED','DISCORD_REQUIRED'].includes(ticket.code)){stopped=true;location.replace('/account');return;}
       if(ticket.banned){stopped=true;location.replace('/banned');return;}
 
       if(response.status===401) {
@@ -979,7 +981,17 @@ export async function startGame(options={}) {
 
         for(const id of [...remotes.keys()])removeRemote(id);
 
-        if(event.code===4003){stopped=true;location.replace('/banned');return;}
+        if(event.code===4003||event.code===4004){
+          stopped=true;
+          // Older Render instances report all access restrictions as bans.
+          // Resolve the account's current state before choosing the destination.
+          fetch('/api/policy',{cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).then(policy=>{
+            if(policy&&(!policy.accepted||policy.suspended))location.replace('/account');
+            else if(event.code===4003)location.replace('/banned');
+            else loading?.fail(event.reason||'Your game access changed. Return to Games to rejoin.');
+          }).catch(()=>loading?.fail('Your game access changed. Open My Account, then try again.'));
+          return;
+        }
         if(direct&&shouldFallbackToHTTP(event,{welcomed})&&!stopped){
           useHTTP=true;
           rememberHTTPS();

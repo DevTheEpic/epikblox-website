@@ -17,7 +17,7 @@ function browser(t,html){
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 test('Build dashboard accepts an invitation through the real API, shows the shared game and renders names as text',async t=>{
- const dom=browser(t,renderBuildPage()),id=crypto.randomUUID(),owner={_id:new ObjectId(),playerId:4,username:'Bustus',usernameKey:'bustus'},editor={_id:new ObjectId(),playerId:50,username:'Example',usernameKey:'example'},name='<img src=x onerror=alert(1)>';
+ const dom=browser(t,renderBuildPage()),id=crypto.randomUUID(),owner={_id:new ObjectId(),playerId:4,username:'Bustus',usernameKey:'bustus',policyAcceptance:{version:'2026-10-12'}},editor={_id:new ObjectId(),playerId:50,username:'Example',usernameKey:'example',policyAcceptance:{version:'2026-10-12'}},name='<img src=x onerror=alert(1)>';
  const db=memoryDatabase({users:[owner,editor],privateBuildGames:[{_id:'4:'+id,id,name,owner:4,collaborators:[],world:newBuildWorld(),revision:1}]});
  const request=(path,body)=>new Request('https://epik.test'+path,{method:body?'POST':'GET',headers:{Origin:'https://epik.test','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
  await handleBuild(request('/api/build/invite',{gameId:id,username:'Example'}),{},async()=>owner,(_,cb)=>cb(db));

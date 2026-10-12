@@ -8,7 +8,7 @@ import {signModerationRequest,verifyModerationRequest} from '../multiplayer-serv
 import {createModerationGate} from '../multiplayer-server/moderation-gate.js';
 import {memoryDatabase} from './helpers/memory-database.js';
 const origin='https://epikblox.test',secret='moderation-test-secret-at-least-32-characters';
-const user=(id,name,moderation={})=>({_id:new ObjectId(id.toString(16).padStart(24,'0')),playerId:id,username:name,usernameKey:name.toLowerCase(),moderation});
+const user=(id,name,moderation={})=>({_id:new ObjectId(id.toString(16).padStart(24,'0')),playerId:id,username:name,usernameKey:name.toLowerCase(),policyAcceptance:{version:'2026-10-12'},moderation});
 function fixture(){const db=memoryDatabase({users:[user(4,'Bustus'),user(5,'Moderator'),user(6,'Player'),user(7,'Other')]});let actor=4;const notify=[];return {db,notify,set actor(value){actor=value;},async api(path,body,from=origin){const request=new Request(origin+'/api/admin/'+path,{method:body?'POST':'GET',headers:{Origin:from,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const response=await handleAdmin(request,{MULTIPLAYER_SECRET:secret},async()=>db.rows.users.find(u=>u.playerId===actor),async(_,cb)=>cb(db),async(...args)=>notify.push(args));return {status:response.status,data:await response.json()};}};}
 test('dashboard summaries and ban lists count active bans and preserve permission boundaries',async()=>{
  const f=fixture();
@@ -62,7 +62,7 @@ test('banned login shows letter, old sessions cannot play or mint tickets, logou
  const env={USE_DATABASE:cb=>cb(f.db),MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://game.test',ASSETS:{fetch:()=>new Response('PUBLIC')}};
  const request=(path,method='GET',body)=>worker.fetch(new Request(origin+path,{method,headers:{Origin:origin,Cookie:'__Host-epikblox_session='+token,...(body?{'Content-Type':'application/x-www-form-urlencoded'}:{})},...(body?{body}:{})}),env);
  for(const path of ['/api/me','/api/multiplayer-ticket','/api/avatar','/api/admin/me']){const response=await request(path,path==='/api/multiplayer-ticket'?'POST':'GET');assert.equal(response.status,403);assert.equal((await response.json()).banned,true);}
- for(const path of ['/play/test/','/play/doomspire/index.html','/home','/admin','/admin/index.html'])assert.equal((await request(path)).headers.get('Location'),'/banned');
+ for(const path of ['/play/test/','/play/doomspire/index.html','/admin','/admin/index.html'])assert.equal((await request(path)).headers.get('Location'),'/banned');
  const letter=await request('/banned');assert.equal(letter.status,403);const html=await letter.text();assert.match(html,/Logout/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>|href="\/play/);
  const login=await request('/login','POST',new URLSearchParams({username:'Player',password}).toString());assert.equal(login.headers.get('Location'),'/banned');assert(login.headers.has('Set-Cookie'));
  const logout=await request('/logout','POST');assert.equal(logout.headers.get('Location'),'/login');assert.match(logout.headers.get('Set-Cookie'),/Max-Age=0/);
@@ -77,5 +77,5 @@ test('game gate rejects stale pre-ban tickets and removes connected banned playe
  const identity={id:'a',authVersion:0},players=new Map(),removed=[];let banned=false,version=0,clock=20000,fail=false;
  const gate=createModerationGate({origin,secret,players,now:()=>clock,onRemove:(p,reason)=>removed.push(reason),fetchStatus:async()=>{if(fail)throw new Error('offline');return Response.json({accounts:[{id:'a',banned,version}]});}});
  assert.equal(await gate.join(identity),null);players.set('a',{...identity,moderationChecked:clock});banned=true;assert.equal(await gate.join(identity),'banned');await gate.refresh();assert.deepEqual(removed,['banned']);banned=false;version=1;assert.equal(await gate.join(identity),'revoked');
- fail=true;clock+=13000;const previousRemovals=removed.length;await gate.refresh();assert.equal(removed.length,previousRemovals);clock+=60000;await assert.rejects(()=>gate.join(identity));await gate.refresh();assert.equal(removed.at(-1),'unavailable');
+ fail=true;clock+=13000;const previousRemovals=removed.length;await gate.refresh();assert.equal(removed.length,previousRemovals);clock+=60000;await assert.rejects(()=>gate.join(identity));await gate.refresh();assert.equal(removed.length,previousRemovals);assert.equal(players.get('a').accountPaused,true,'unverified players are paused until account checks recover');
 });

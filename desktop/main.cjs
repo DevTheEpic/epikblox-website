@@ -29,7 +29,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
    Menu.setApplicationMenu(null);
    configureWindowControls(win);
    const openExternal=value=>{const u=safeWebURL(value);if(u)shell.openExternal(u.href).catch(()=>{});};
-   for(const event of ['will-navigate','will-redirect'])win.webContents.on(event,(e,url)=>{const u=safeWebURL(url);if(!u||u.origin!==SITE){e.preventDefault();if(u)openExternal(url);}});
+   for(const event of ['will-navigate','will-redirect'])win.webContents.on(event,(e,url)=>{const u=safeWebURL(url);if(u?.origin===SITE&&u.pathname==='/api/account/discord/browser'){e.preventDefault();openExternal(SITE+'/account?discord=browser#discord-settings');return;}if(!u||u.origin!==SITE){e.preventDefault();if(u)openExternal(url);}});
    win.webContents.on('did-start-navigation',(_event,url,_inPlace,mainFrame)=>{if(mainFrame)playing=isGameLocation(url);});
    win.webContents.on('did-finish-load',()=>{if(!playing)updates?.applyWhenSafe();});
    win.webContents.setWindowOpenHandler(({url})=>{const u=safeWebURL(url);if(u?.origin===SITE)win.loadURL(u.href);else if(u)openExternal(u.href);return{action:'deny'};});

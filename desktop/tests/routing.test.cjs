@@ -30,6 +30,13 @@ test('app download pages redirect home while update feed downloads remain online
  assert.equal(s.requests.length,0);
  assert.equal(await(await s.router(new Request(SITE+'/download/latest.yml'))).text(),'LIVE');
 });
+test('legal pages always fetch the current policy and never fall back to an outdated agreement',async t=>{
+ const s=await fixture(t);
+ for(const route of ['/terms','/terms/','/terms/index.html','/privacy','/privacy/'])assert.equal(await(await s.router(new Request(SITE+route))).text(),'LIVE');
+ assert.equal(s.requests.length,5);
+ const offline=createRouter({engineRoot:__dirname,manifest:{files:{}},gameHTML:'',remoteFetch:async()=>{throw Error('offline');}});
+ const response=await offline(new Request(SITE+'/terms'));assert.equal(response.status,503);assert.match(await response.text(),/before agreeing/);
+});
 test('packaged app contains pages, font, Build, chat fixes, original icon and local engine resources',async()=>{
  const root=path.resolve(__dirname,'..'),manifest=JSON.parse(await fs.readFile(path.join(root,'engine/manifest.json'))),html=await fs.readFile(path.join(root,'game.html'),'utf8');
  for(const p of ['/home/index.html','/login/index.html','/account/index.html','/catalog/index.html','/forums.html','/build/index.html','/build/client.js','/build/hub.js','/font.ttf','/epikfont.css','/responsive.css','/game.js','/chat-bubbles.js','/safechat.js','/vendor/rapier/rapier.mjs','/vendor/three/build/three.module.js','/src/Avatar-2008.glb','/src/walk.mp3','/src/jump.wav','/src/fall.wav','/Epic.ico'])assert(manifest.files[p],p);

@@ -10,6 +10,9 @@ const cors={
 const reply=(value,status=200)=>Response.json(value,{status,headers:cors});
 
 function allowed(path,method) {
+  if(path==='/api/policy')return ['GET','POST'].includes(method);
+  if(path==='/api/policy/reject'||path==='/api/account/discord/unlink'||path==='/api/account/discord/start')return method==='POST';
+  if(path==='/api/account/discord')return method==='GET';
   if(path==='/api/catalog')return method==='GET';
   if(path==='/api/catalog/buy')return method==='POST';
   if(path==='/api/player-reports')return method==='POST';

@@ -1,4 +1,5 @@
 import {presentationAssets} from './site-presentation.js';
+import {communityRestriction} from './community-policy.js';
 import {isBotPolicyBanned,botNameBan,botNamePattern} from './username-policy.js';
 import {setNetworkBan} from './network-bans.js';
 import {ObjectId} from 'mongodb';
@@ -68,13 +69,13 @@ export async function handleModerationStatus(request,env,useDatabase) {
   }catch{return reply({error:'Forbidden'},403);}
   if(!Array.isArray(data.ids)||data.ids.length>64||data.ids.some(id=>typeof id!=='string'||!ObjectId.isValid(id)))return reply({error:'Invalid accounts'},400);
   return useDatabase(env,async db=>{
-    const rows=await db.collection('users').find({_id:{$in:data.ids.map(id=>new ObjectId(id))}},{projection:{username:1,playerId:1,networkKeys:1,'moderation.ban':1,'moderation.botNameApproved':1,'moderation.authVersion':1}}).toArray();
+    const rows=await db.collection('users').find({_id:{$in:data.ids.map(id=>new ObjectId(id))}},{projection:{username:1,playerId:1,networkKeys:1,policyAcceptance:1,discord:1,'moderation.ban':1,'moderation.botNameApproved':1,'moderation.authVersion':1}}).toArray();
     const found=new Map(rows.map(user=>[String(user._id),user]));
     // One indexed lookup for the entire batch instead of up to 64 serial queries.
     const keys=[...new Set(rows.filter(user=>!isOwner(user)).flatMap(user=>user.networkKeys||[]).filter(key=>/^[a-f0-9]{64}$/.test(key)))];
     const bans=keys.length?await db.collection('networkBans').find({key:{$in:keys},$or:[{expiresAt:null},{expiresAt:{$gt:new Date()}}]},{projection:{key:1}}).toArray():[];
     const blocked=new Set(bans.map(ban=>ban.key));
-    return reply({accounts:data.ids.map(id=>{const user=found.get(id);const networkBan=user&&!isOwner(user)&&user.networkKeys?.some(key=>blocked.has(key));return {id,banned:!user||Boolean(activeBan(user)||networkBan),version:user?.moderation?.authVersion||0};})});
+    return reply({accounts:data.ids.map(id=>{const user=found.get(id);const networkBan=user&&!isOwner(user)&&user.networkKeys?.some(key=>blocked.has(key));return {id,banned:!user||Boolean(activeBan(user)||networkBan||communityRestriction(user,env)),version:user?.moderation?.authVersion||0};})});
   });
 }
 export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify=notifyModeration,context) {

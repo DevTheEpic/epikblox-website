@@ -167,6 +167,11 @@ export async function handleForums(request,env,getSignedInUser,useDatabase) {
       return reply({error:'Please log in.'},401);
     }
 
+    if(request.method==='POST'){
+      const restriction=communityRestriction(user,env);
+      if(restriction)return restrictionResponse(restriction);
+    }
+
     const topicId = route[1] ? new ObjectId(route[1]) : null;
     let body, title;
 
@@ -314,3 +319,4 @@ export async function handleForums(request,env,getSignedInUser,useDatabase) {
     },500);
   }
 }
+import {communityRestriction,restrictionResponse} from './community-policy.js';

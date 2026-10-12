@@ -13,7 +13,7 @@ import {createBuildRoomSync,replaceBuildPhysics} from '../multiplayer-server/bui
 import {Physics} from '../multiplayer-server/physics.js';
 
 const origin='https://epik.test',secret='test-only-secret-32-characters-long';
-const owner={_id:new ObjectId(),playerId:4,username:'Bustus',usernameKey:'bustus'},editor={_id:new ObjectId(),playerId:50,username:'Example',usernameKey:'example'},other={_id:new ObjectId(),playerId:51,username:'Somebody',usernameKey:'somebody'};
+const owner={_id:new ObjectId(),playerId:4,username:'Bustus',usernameKey:'bustus',policyAcceptance:{version:'2026-10-12'}},editor={_id:new ObjectId(),playerId:50,username:'Example',usernameKey:'example',policyAcceptance:{version:'2026-10-12'}},other={_id:new ObjectId(),playerId:51,username:'Somebody',usernameKey:'somebody',policyAcceptance:{version:'2026-10-12'}};
 const req=(path,body)=>new Request(origin+path,{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
 function setup(){const id=crypto.randomUUID(),world=newBuildWorld(),game={_id:'4:'+id,id,owner:4,creator:'Bustus',collaborators:[],name:'Together',revision:1,world};const db=memoryDatabase({users:[owner,editor,other],privateBuildGames:[game],publishedGames:[{_id:id,id,owner:4,name:game.name}]});const env={MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://render.example',ASSETS:{fetch:()=>new Response('asset')}};return {id,world,game,db,env,use:(_,cb)=>cb(db),run:(user,path,body)=>handleBuild(req(path,body),env,async()=>user,(_,cb)=>cb(db))};}
 const brick=(id,x=0)=>({id,name:'Brick',p:[x,2,0],s:[4,1.2,2],q:[0,0,0,1],shape:1,color:'#c4281c',surface:'studs',locked:false});

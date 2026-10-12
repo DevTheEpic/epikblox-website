@@ -1,4 +1,5 @@
 import {canBuild} from './build-access.js';
+import {communityRestriction,restrictionResponse} from './community-policy.js';
 import {ensurePlaceIds,nextPlaceId,placeURL} from './place-ids.js';
 import {renderBuildPage} from './build-page.js';
 import {cleanBuildName,cleanBuildWorld,newBuildWorld,MAX_BUILD_BYTES} from './build-model.js';
@@ -26,6 +27,8 @@ export async function handleBuild(request,env,getUser,database) {
   if(new URL(request.url).pathname==='/api/build/internal/status')return handleBuildStatus(request,env,useDatabase,readBody);
   const user=await getUser(request,env);
   if(!canVisitBuild(user))return denied();
+  const restriction=communityRestriction(user,env);
+  if(restriction)return new URL(request.url).pathname.startsWith('/api/')?restrictionResponse(restriction):new Response(null,{status:303,headers:{Location:'/account?restricted='+restriction.code,'Cache-Control':'no-store'}});
   const url=new URL(request.url),path=buildPath(url.pathname),method=request.method;
   if(!['GET','HEAD','POST','PUT'].includes(method))return reply({error:'Method not allowed.'},405);
   if(method==='POST'||method==='PUT') {

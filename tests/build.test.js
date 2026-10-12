@@ -9,7 +9,7 @@ import {Physics} from '../epikblox-blank/public/physics.js';
 import {heldToolRoots,createFirstPersonToolView} from '../epikblox-blank/public/first-person-tools.js';
 import {memoryDatabase} from './helpers/memory-database.js';
 
-const owner={playerId:4,username:'Bustus'},origin='https://example.test';
+const owner={playerId:4,username:'Bustus',policyAcceptance:{version:'2026-10-12'}},origin='https://example.test';
 function database(){
   const db=memoryDatabase({privateBuildGames:[]});return {collection:db.collection,get rows(){return db.rows.privateBuildGames;}};
 }

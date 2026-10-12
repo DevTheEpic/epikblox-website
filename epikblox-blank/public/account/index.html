@@ -51,6 +51,20 @@
             <dt>Profile Score</dt><dd id="profile-score">Loading…</dd>
           </dl>
 
+          <details id="discord-settings" class="account-settings" open>
+            <summary>Discord <span data-discord-summary>Checking…</span></summary>
+            <p class="discord-access-note" data-discord-status role="status">Checking your connection…</p>
+            <p>Connect your own Discord account to help enforce bans and keep EpikBlox a safe community. When required, games and forum posting are suspended while disconnected. Account settings and appeals stay available.</p>
+            <p>We request your Discord identity only. We do not read messages, join servers, or ask for your Discord password.</p>
+            <p data-discord-disconnect-note hidden>You can disconnect and then connect a different Discord account. Existing bans remain. Identity associations are kept for ban enforcement; see the <a href="/privacy">Privacy Policy</a>.</p>
+            <p data-discord-browser hidden><a id="discord-browser" href="/api/account/discord/browser">Connect Discord in your browser</a>. Log into the same EpikBlox account there, connect Discord, then return here.</p>
+            <form class="auth-form" hidden>
+              <label>Current EpikBlox password <input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+              <label hidden>Authenticator or recovery code <input name="code" type="text" autocomplete="one-time-code" maxlength="32"></label>
+              <button type="submit">Connect Discord</button>
+            </form>
+            <p data-discord-message class="status" role="status" aria-live="polite"></p>
+          </details>
           <details id="email-settings" class="account-settings">
           <summary>Email <span id="email-summary">Manage your email</span></summary>
           <p>Verify your email to use it with your password when logging in. Your email stays private.</p>
@@ -121,6 +135,6 @@
 
   <script src="/shared-header.js" defer></script>
   <script type="module" src="/site.js"></script>
-  <script type="module" src="/pages/account.js?v=4"></script>
+  <script type="module" src="/pages/account.js?v=5"></script>
 </body>
 </html>

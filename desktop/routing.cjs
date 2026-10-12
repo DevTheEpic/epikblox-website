@@ -34,6 +34,11 @@ function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity}
   const u=safeWebURL(request.url);if(!u)return new Response('Unsupported address',{status:400});
   const local=u.origin===SITE,read=request.method==='GET'||request.method==='HEAD';
   if(local&&read){
+   // Agreement links must always show the version currently required by the
+   // account API, even before the installed app receives its next update.
+   if(/^\/(?:terms|privacy)(?:\/(?:index\.html)?)?$/.test(u.pathname)){
+    try{return await remoteFetch(request);}catch{return new Response('The current policy could not load. Reconnect and refresh before agreeing.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});}
+   }
    if(/^\/download(?:\/(?:index\.html)?)?$/.test(u.pathname))return new Response(null,{status:302,headers:{Location:SITE+'/home/','Cache-Control':'no-store'}});
    const route=gameRoute(u.href);
    if(route){const html=gameHTML.replace('data-game="crossroads"',`${route.attribute}="${route.id}"`);return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
