@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-export const SURFACE_ATLAS_URL='/img/Surfaces.png?v=7';
+export const SURFACE_ATLAS_URL='/img/Surfaces.png?v=8';
 // Five bands: studs, inlets, Xs, circles, mixed. Each band spans four rows.
 // Source width need not be even; normalize crops to the same in-game density.
 export function createSurfaceTexture(image,section,{cell=false,anisotropy=4}={}){

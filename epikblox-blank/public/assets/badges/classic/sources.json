@@ -1,6 +1,6 @@
 {
   "description": "Original Roblox badge artwork reused for EpikBlox account achievements; the EpikBlox badge names and award rules are different.",
   "reference": "https://www.roblox.com/info/roblox-badges",
-  "veteran.png": {"originalName":"Veteran","source":"https://www.roblox.com/images/Badges/Veteran-75x75.png","usedFor":"Alpha Tester"},
+  "veteran.png": {"originalName":"Alpha Tester","source":"Supplied by the EpikBlox project owner","usedFor":"Alpha Tester"},
   "inviter.png": {"originalName":"Inviter","source":"https://www.roblox.com/images/Badges/Inviter-75x75.png","usedFor":"Email Verified"}
 }
