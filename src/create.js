@@ -58,6 +58,7 @@ const publicItem = item => ({
   ...(item.updatedAt?{updatedAt:item.updatedAt}:{}),
   ...(item.removed?{removed:true}:{})
 });
+const newestFirst = (x, y) => new Date(y.createdAt) - new Date(x.createdAt);
 const songDb = async (env, useDatabase, run) => {
   try {
     return await useDatabase(env, run);
@@ -185,7 +186,7 @@ export async function handleCreate(request, env, getUser, useDatabase) {
   if (path === '/api/create/items' && method === 'GET' && url.searchParams.get('kind') === 'song') {
     return songDb(env, useDatabase, async db => {
       await ensureCreateIndexes(db);
-      const songs = await db.collection('songs').find({ownerId: user._id}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
+      const songs = (await db.collection('songs').find({ownerId: user._id}, {projection: {data: 0}}).toArray()).sort(newestFirst).slice(0, MAX_ITEMS);
       return reply({items: songs.map(publicSong)});
     });
   }
@@ -316,7 +317,7 @@ export async function handleSongs(request, env, useDatabase) {
   if (path !== '/api/catalog/songs') return reply({error: 'Not found.'}, 404);
   return songDb(env, useDatabase, async db => {
     await ensureCreateIndexes(db);
-    const found = await db.collection('songs').find({removed: {$ne: true}}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(MAX_SONGS).toArray();
+    const found = (await db.collection('songs').find({removed: {$ne: true}}, {projection: {data: 0}}).toArray()).sort(newestFirst).slice(0, MAX_SONGS);
     return Response.json({songs: found.map(song => ({...publicSong(song), title: song.title, creator: {name: song.ownerName}}))}, {headers: {'Cache-Control': 'public, max-age=30', 'X-Content-Type-Options': 'nosniff'}});
   });
 }
