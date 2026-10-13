@@ -317,6 +317,6 @@ export async function handleSongs(request, env, useDatabase) {
   return songDb(env, useDatabase, async db => {
     await ensureCreateIndexes(db);
     const found = await db.collection('songs').find({removed: {$ne: true}}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(MAX_SONGS).toArray();
-    return Response.json({items: found.map(song => ({...publicSong(song), title: song.title, creator: {name: song.ownerName}}))}, {headers: {'Cache-Control': 'public, max-age=30', 'X-Content-Type-Options': 'nosniff'}});
+    return Response.json({songs: found.map(song => ({...publicSong(song), title: song.title, creator: {name: song.ownerName}}))}, {headers: {'Cache-Control': 'public, max-age=30', 'X-Content-Type-Options': 'nosniff'}});
   });
 }
