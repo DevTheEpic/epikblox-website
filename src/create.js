@@ -293,9 +293,14 @@ export async function handleSongs(request, env, useDatabase) {
       return audioResponse(request, decode(song.data));
     });
   }
-  if (path !== '/api/catalog/songs') return reply({error: 'Not found.'}, 404);
+if (path === '/api/catalog/songs' && method === 'GET') {
   return songDb(env, useDatabase, async db => {
-    const found = await db.collection('songs').find({removed: {$ne: true}}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_SONGS).toArray();
-    return Response.json({songs: found.map(song => ({id: song._id, title: song.title, artist: song.artist || '', createdAt: song.createdAt, creator: song.ownerName}))}, {headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
+    const list = await db.collection('songs')
+      .find({removed: {$ne: true}})
+      .sort({createdAt: -1})
+      .allowDiskUse(true)
+      .limit(MAX_SONGS)
+      .toArray();
+    return reply({songs: list.map(publicSong)});
   });
 }
