@@ -301,3 +301,22 @@ export async function handleCreations(request, env, useDatabase) {
     return reply({items: found.map(item => ({...publicItem(item), creator: {name: item.ownerName, id: playerIds.get(String(item.ownerId)) ?? null}}))});
   });
 }
+
+export async function handleSongs(request, env, useDatabase) {
+  const url = new URL(request.url), path = url.pathname;
+  if (!['GET', 'HEAD'].includes(request.method)) return reply({error: 'Use GET.'}, 405);
+  const audio = /^\/api\/catalog\/songs\/([a-f0-9-]{36})\/audio$/.exec(path);
+  if (audio) {
+    return songDb(env, useDatabase, async db => {
+      const song = await db.collection('songs').findOne({_id: audio[1], removed: {$ne: true}}, {projection: {data: 1}});
+      if (!song) return reply({error: 'Not found.'}, 404);
+      return audioResponse(request, decode(song.data));
+    });
+  }
+  if (path !== '/api/catalog/songs') return reply({error: 'Not found.'}, 404);
+  return songDb(env, useDatabase, async db => {
+    await ensureCreateIndexes(db);
+    const found = await db.collection('songs').find({removed: {$ne: true}}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(MAX_SONGS).toArray();
+    return Response.json({items: found.map(song => ({...publicSong(song), title: song.title, creator: {name: song.ownerName}}))}, {headers: {'Cache-Control': 'public, max-age=30', 'X-Content-Type-Options': 'nosniff'}});
+  });
+}
