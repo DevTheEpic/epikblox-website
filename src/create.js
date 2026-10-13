@@ -4,6 +4,7 @@ import {CREATION_KINDS, CLOTHING_KINDS, ATTACH_MODES} from '../epikblox-blank/pu
 import {cleanAccessoryFit} from '../epikblox-blank/public/accessory-fit.js';
 import {inspectAccessoryFile} from '../epikblox-blank/public/accessory-file.js';
 import {SONG_MAX_BYTES, SONG_TEXT, inspectSongFile} from '../epikblox-blank/public/songs.js';
+import {ensureDatabaseSetup} from './database-setup.js';
 import {faceSlug, faceImageType, encodeFace, RESERVED_FACES, FACE_MAX_BYTES, MAX_FACES} from './face-files.js';
 
 const IMAGE = {max: 512 * 1024, types: ['image/png']};
@@ -26,6 +27,21 @@ const PAGE_FILES = new Set(['/create/', '/create/index.html', '/create/create.cs
 const headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow'};
 const reply = (data, status = 200) => Response.json(data, {status, headers});
 const denied = () => new Response('Not found', {status: 404, headers});
+
+// These lists sort by createdAt and each record carries its file in `data`, so without an
+// index MongoDB sorts whole documents in memory and hits the 32 MB limit (a few MP3s are enough).
+// With these indexes the sort is served by the index; allowDiskUse is only a safety net.
+const SORT_OPTIONS = {allowDiskUse: true};
+const ensureCreateIndexes = async db => {
+  try {
+    await ensureDatabaseSetup(db, 'create-sort-indexes-v1', () => Promise.all([
+      db.collection('songs').createIndex({ownerId: 1, createdAt: -1}, {name: 'songs_owner_recent'}),
+      db.collection('faces').createIndex({ownerId: 1, createdAt: -1}, {name: 'faces_owner_recent'}),
+      db.collection('creations').createIndex({ownerId: 1, kind: 1, createdAt: -1}, {name: 'creations_owner_kind_recent'}),
+      db.collection('creations').createIndex({kind: 1, createdAt: -1}, {name: 'creations_kind_recent'})
+    ]));
+  } catch {}
+};
 
 const encode = bytes => {
   let text = '';
@@ -127,7 +143,8 @@ export async function handleCreate(request, env, getUser, useDatabase) {
 
   if (path === '/api/create/items' && method === 'GET' && url.searchParams.get('kind') === 'face') {
     return useDatabase(env, async db => {
-      const faces = await db.collection('faces').find({ownerId: user._id}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
+      await ensureCreateIndexes(db);
+      const faces = await db.collection('faces').find({ownerId: user._id}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
       return reply({items: faces.map(face => ({id: face._id, name: face.name, kind: 'face', createdAt: face.createdAt, totalSales: 0, lastWeekSales: 0}))});
     });
   }
@@ -167,7 +184,8 @@ export async function handleCreate(request, env, getUser, useDatabase) {
 
   if (path === '/api/create/items' && method === 'GET' && url.searchParams.get('kind') === 'song') {
     return songDb(env, useDatabase, async db => {
-      const songs = await db.collection('songs').find({ownerId: user._id}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
+      await ensureCreateIndexes(db);
+      const songs = await db.collection('songs').find({ownerId: user._id}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
       return reply({items: songs.map(publicSong)});
     });
   }
@@ -198,7 +216,8 @@ export async function handleCreate(request, env, getUser, useDatabase) {
     const kind = url.searchParams.get('kind');
     if (!KINDS[kind]) return reply({error: KIND_ERROR}, 400);
     return useDatabase(env, async db => {
-      const items = await db.collection('creations').find({ownerId: user._id, kind}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
+      await ensureCreateIndexes(db);
+      const items = await db.collection('creations').find({ownerId: user._id, kind}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
       return reply({items: items.map(i => ({...publicItem(i), totalSales: 0, lastWeekSales: 0}))});
     });
   }
@@ -274,37 +293,8 @@ export async function handleCreations(request, env, useDatabase) {
   const kind = url.searchParams.get('kind');
   if (kind && !CREATION_KINDS.includes(kind)) return reply({error: KIND_ERROR}, 400);
   return useDatabase(env, async db => {
-    const found = await db.collection('creations').find({kind: kind || {$in: CREATION_KINDS}, removed: {$ne: true}}, {projection: {data: 0}}).sort({createdAt: -1}).limit(1000).toArray();
-    const ids = [...new Set(found.map(item => item.ownerId))];
-    const owners = ids.length ? await db.collection('users').find({_id: {$in: ids}}, {projection: {playerId: 1}}).toArray() : [];
-    const playerIds = new Map(owners.map(owner => [String(owner._id), owner.playerId]));
-    return reply({items: found.map(item => ({...publicItem(item), creator: {name: item.ownerName, id: playerIds.get(String(item.ownerId)) ?? null}}))});
-  });
-}
-
-export async function handleCreations(request, env, useDatabase) {
-  const url = new URL(request.url), path = url.pathname;
-  if (!['GET', 'HEAD'].includes(request.method)) return reply({error: 'Use GET.'}, 405);
-  const single = /^\/api\/catalog\/creations\/([a-f0-9-]{36})(?:\/(image|model))?$/.exec(path);
-  if (single) {
-    const [, id, part] = single;
-    const query = part === 'image' ? {_id: id, kind: {$in: CLOTHING_KINDS}, removed: {$ne: true}} : part === 'model' ? {_id: id, kind: 'accessory', removed: {$ne: true}} : {_id: id, removed: {$ne: true}};
-    return useDatabase(env, async db => {
-      const item = await db.collection('creations').findOne(query, {projection: part ? {data: 1, type: 1} : {data: 0}});
-      if (!item) return reply({error: 'Not found.'}, 404);
-      if (!part) return Response.json(publicItem(item), {headers: {'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff'}});
-      return new Response(request.method === 'HEAD' ? null : decode(item.data), {headers: {'Content-Type': item.type, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff'}});
-    });
-  }
-  if (path !== '/api/catalog/creations') return reply({error: 'Not found.'}, 404);
-  const kind = url.searchParams.get('kind');
-  if (kind && !CREATION_KINDS.includes(kind)) return reply({error: KIND_ERROR}, 400);
-  return useDatabase(env, async db => {
-    const found = await db.collection('creations').find(
-      {kind: kind || {$in: CREATION_KINDS}, removed: {$ne: true}}, 
-      {projection: {data: 0}, allowDiskUse: true}
-    ).sort({createdAt: -1}).limit(1000).toArray();
-    
+    await ensureCreateIndexes(db);
+    const found = await db.collection('creations').find({kind: kind || {$in: CREATION_KINDS}, removed: {$ne: true}}, {projection: {data: 0}, ...SORT_OPTIONS}).sort({createdAt: -1}).limit(1000).toArray();
     const ids = [...new Set(found.map(item => item.ownerId))];
     const owners = ids.length ? await db.collection('users').find({_id: {$in: ids}}, {projection: {playerId: 1}}).toArray() : [];
     const playerIds = new Map(owners.map(owner => [String(owner._id), owner.playerId]));
