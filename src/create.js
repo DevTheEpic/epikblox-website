@@ -42,6 +42,13 @@ const publicItem = item => ({
   ...(item.updatedAt?{updatedAt:item.updatedAt}:{}),
   ...(item.removed?{removed:true}:{})
 });
+const songDb = async (env, useDatabase, run) => {
+  try {
+    return await useDatabase(env, run);
+  } catch (error) {
+    return reply({error: 'Songs error: ' + String(error?.message || error).slice(0, 200)}, 500);
+  }
+};
 const publicSong = song => ({
   id: song._id,
   name: song.title,
@@ -152,14 +159,14 @@ export async function handleCreate(request, env, getUser, useDatabase) {
   const songOne = /^\/api\/create\/songs\/([a-f0-9-]{36})$/.exec(path);
 
   if (songOne && method === 'DELETE') {
-    return useDatabase(env, async db => {
+    return songDb(env, useDatabase, async db => {
       const result = await db.collection('songs').deleteOne({_id: songOne[1], ownerId: user._id});
       return result.deletedCount ? reply({deleted: true}) : reply({error: 'Not found.'}, 404);
     });
   }
 
   if (path === '/api/create/items' && method === 'GET' && url.searchParams.get('kind') === 'song') {
-    return useDatabase(env, async db => {
+    return songDb(env, useDatabase, async db => {
       const songs = await db.collection('songs').find({ownerId: user._id}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_ITEMS).toArray();
       return reply({items: songs.map(publicSong)});
     });
@@ -177,7 +184,7 @@ export async function handleCreate(request, env, getUser, useDatabase) {
     if (bytes.length > SONG_MAX_BYTES) return reply({error: 'The song must be 10 MB or smaller.'}, 413);
     const problem = inspectSongFile(bytes);
     if (problem) return reply({error: problem}, 400);
-    return useDatabase(env, async db => {
+    return songDb(env, useDatabase, async db => {
       const songs = db.collection('songs');
       if (await songs.countDocuments({ownerId: user._id}) >= MAX_SONGS_PER_USER) return reply({error: `You can keep up to ${MAX_SONGS_PER_USER} songs. Delete one first.`}, 409);
       if (await songs.countDocuments({}) >= MAX_SONGS) return reply({error: 'The song limit has been reached.'}, 409);
@@ -280,14 +287,14 @@ export async function handleSongs(request, env, useDatabase) {
   if (!['GET', 'HEAD'].includes(request.method)) return reply({error: 'Use GET.'}, 405);
   const audio = /^\/api\/catalog\/songs\/([a-f0-9-]{36})\/audio$/.exec(path);
   if (audio) {
-    return useDatabase(env, async db => {
+    return songDb(env, useDatabase, async db => {
       const song = await db.collection('songs').findOne({_id: audio[1], removed: {$ne: true}}, {projection: {data: 1}});
       if (!song) return reply({error: 'Not found.'}, 404);
       return audioResponse(request, decode(song.data));
     });
   }
   if (path !== '/api/catalog/songs') return reply({error: 'Not found.'}, 404);
-  return useDatabase(env, async db => {
+  return songDb(env, useDatabase, async db => {
     const found = await db.collection('songs').find({removed: {$ne: true}}, {projection: {data: 0}}).sort({createdAt: -1}).limit(MAX_SONGS).toArray();
     return Response.json({songs: found.map(song => ({id: song._id, title: song.title, artist: song.artist || '', createdAt: song.createdAt, creator: song.ownerName}))}, {headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
   });
