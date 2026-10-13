@@ -293,14 +293,16 @@ export async function handleSongs(request, env, useDatabase) {
       return audioResponse(request, decode(song.data));
     });
   }
-if (path === '/api/catalog/songs' && method === 'GET') {
-  return songDb(env, useDatabase, async db => {
-    const list = await db.collection('songs')
-      .find({removed: {$ne: true}})
-      .sort({createdAt: -1})
-      .allowDiskUse(true)
-      .limit(MAX_SONGS)
-      .toArray();
-    return reply({songs: list.map(publicSong)});
-  });
+
+  if (path === '/api/catalog/songs' && request.method === 'GET') {
+    return songDb(env, useDatabase, async db => {
+      const list = await db.collection('songs')
+        .find({removed: {$ne: true}})
+        .sort({createdAt: -1})
+        .allowDiskUse(true)
+        .limit(MAX_SONGS)
+        .toArray();
+      return reply({songs: list.map(publicSong)});
+    });
+  }
 }
