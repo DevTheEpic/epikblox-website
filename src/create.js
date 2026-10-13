@@ -282,27 +282,32 @@ export async function handleCreations(request, env, useDatabase) {
   });
 }
 
-export async function handleSongs(request, env, useDatabase) {
+export async function handleCreations(request, env, useDatabase) {
   const url = new URL(request.url), path = url.pathname;
   if (!['GET', 'HEAD'].includes(request.method)) return reply({error: 'Use GET.'}, 405);
-  const audio = /^\/api\/catalog\/songs\/([a-f0-9-]{36})\/audio$/.exec(path);
-  if (audio) {
-    return songDb(env, useDatabase, async db => {
-      const song = await db.collection('songs').findOne({_id: audio[1], removed: {$ne: true}}, {projection: {data: 1}});
-      if (!song) return reply({error: 'Not found.'}, 404);
-      return audioResponse(request, decode(song.data));
+  const single = /^\/api\/catalog\/creations\/([a-f0-9-]{36})(?:\/(image|model))?$/.exec(path);
+  if (single) {
+    const [, id, part] = single;
+    const query = part === 'image' ? {_id: id, kind: {$in: CLOTHING_KINDS}, removed: {$ne: true}} : part === 'model' ? {_id: id, kind: 'accessory', removed: {$ne: true}} : {_id: id, removed: {$ne: true}};
+    return useDatabase(env, async db => {
+      const item = await db.collection('creations').findOne(query, {projection: part ? {data: 1, type: 1} : {data: 0}});
+      if (!item) return reply({error: 'Not found.'}, 404);
+      if (!part) return Response.json(publicItem(item), {headers: {'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff'}});
+      return new Response(request.method === 'HEAD' ? null : decode(item.data), {headers: {'Content-Type': item.type, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff'}});
     });
   }
-
-  if (path === '/api/catalog/songs' && request.method === 'GET') {
-    return songDb(env, useDatabase, async db => {
-      const list = await db.collection('songs')
-        .find({removed: {$ne: true}})
-        .sort({createdAt: -1})
-        .allowDiskUse(true)
-        .limit(MAX_SONGS)
-        .toArray();
-      return reply({songs: list.map(publicSong)});
-    });
-  }
+  if (path !== '/api/catalog/creations') return reply({error: 'Not found.'}, 404);
+  const kind = url.searchParams.get('kind');
+  if (kind && !CREATION_KINDS.includes(kind)) return reply({error: KIND_ERROR}, 400);
+  return useDatabase(env, async db => {
+    const found = await db.collection('creations').find(
+      {kind: kind || {$in: CREATION_KINDS}, removed: {$ne: true}}, 
+      {projection: {data: 0}, allowDiskUse: true}
+    ).sort({createdAt: -1}).limit(1000).toArray();
+    
+    const ids = [...new Set(found.map(item => item.ownerId))];
+    const owners = ids.length ? await db.collection('users').find({_id: {$in: ids}}, {projection: {playerId: 1}}).toArray() : [];
+    const playerIds = new Map(owners.map(owner => [String(owner._id), owner.playerId]));
+    return reply({items: found.map(item => ({...publicItem(item), creator: {name: item.ownerName, id: playerIds.get(String(item.ownerId)) ?? null}}))});
+  });
 }
