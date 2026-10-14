@@ -1,4 +1,4 @@
-import {createChatBubbles} from './chat-bubbles.js?v=2';
+import {createChatBubbles} from './chat-bubbles.js?v=3';
 import {playerColor} from './player-colors.js';
 export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,fetcher=fetch,createBubbles=createChatBubbles}){
  const response=await fetcher('/safechat.json',{cache:'default',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Safe chat phrases could not load.');
@@ -84,8 +84,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const text=data.type==='safechat'?phrases.get(data.phrase):data.type==='chat'?data.text:null;
   if(typeof text!=='string'||!text.length||text.length>160||typeof data.id!=='string'||typeof data.name!=='string'||data.name.length>40)return;
   if(data.type==='chat'&&data.id===getSelfId()){if(pending&&input.value===pending.raw)input.value='';pending=null;noticeUntil=0;availability();}
-  const now=performance.now(),actor=getActor(data.id);
-  // History belongs to the connection, not the lifetime/loading of an avatar.
+  const now=performance.now(),actor=getActor(data.id)
   const atBottom=followLatest,previousTop=log.scrollTop,line=make('div',log);
   const name=make('span',line,'['+data.name+']: ');name.style.color=actor?.nameColor||playerColor(data.name);make('span',line,text);entries.push(line);
   let removedHeight=0;while(entries.length>200){const old=entries.shift();removedHeight+=old.getBoundingClientRect().height;old.remove();}
