@@ -48,7 +48,8 @@ export function createChatBubbles({camera,getActor,getSelfId,document:doc=global
   const {canvas,ctx}=entry;ctx.font=FONT;
   const layouts=entry.lines.map(line=>layoutBubble(line.text,text=>ctx.measureText(text).width,Math.max(90,Math.min(230,width-16))));
   const w=Math.max(...layouts.map(l=>l.width)),h=layouts.reduce((sum,l)=>sum+l.height+2,TAIL-2);
-  canvas.width=w*2;canvas.height=h*2;ctx.setTransform(2,0,0,2,0,0);ctx.font=FONT;ctx.textAlign='center';ctx.textBaseline='middle';
+  if(canvas.width!==w*2||canvas.height!==h*2){entry.texture.dispose();canvas.width=w*2;canvas.height=h*2;}
+  ctx.setTransform(2,0,0,2,0,0);ctx.font=FONT;ctx.textAlign='center';ctx.textBaseline='middle';
   let y=0;
   for(const [i,layout] of layouts.entries()){
    const x=(w-layout.width)/2;
