@@ -4,6 +4,7 @@ import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {assetBytes,latestTask,bounded} from './asset-loading.js';
 import {warmAvatar} from './avatar-readiness.js';
+import {createPreviewRenderLoop} from './preview-render-loop.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {attachAccessories,prepareCreationAccessories,applyCreationAccessories,prepareAccessories} from './accessories.js';
@@ -49,7 +50,7 @@ export async function createAvatarPreview(host,{interactive=true,autoRotate=true
   }
   function release(state){if(!state)return;state.override.restore(state.model);state.model.removeFromParent();state.geometries.forEach(g=>g.dispose());state.materials.forEach(m=>m.dispose());state.model.traverse(p=>{if(p.isSkinnedMesh)p.skeleton.dispose();});}
   const controls=interactive?new OrbitControls(camera,canvas):null;
-  let view='full',frameId=0,blank=false,locked=!autoRotate,visible=true,animated=false;
+  let view='full',blank=false,locked=!autoRotate,visible=true,animated=false;
   const resetCamera=()=>{camera.position.set(-6,3.2,15);camera.lookAt(0,0,0);if(controls){controls.target.set(0,0,0);controls.update();}};
   resetCamera();
   if(controls){controls.enablePan=false;controls.enableZoom=false;controls.enableDamping=false;controls.autoRotate=!locked;controls.autoRotateSpeed=.45;controls.minPolarAngle=.45;controls.maxPolarAngle=Math.PI-.45;controls.touches.ONE=T.TOUCH.ROTATE;}
@@ -72,20 +73,16 @@ export async function createAvatarPreview(host,{interactive=true,autoRotate=true
   }
   function resize(w=host.clientWidth||280,h=host.clientHeight||400){width=Math.max(1,w);heightPx=Math.max(1,h);renderer.setSize(width,heightPx,false);frame(view,false);}
   resize();const observer=interactive?new ResizeObserver(()=>{resize();requestDraw();}):null;observer?.observe(host);
-  function draw(){if(!disposed)renderer.render(scene,camera);}
-  let last=performance.now();
+  function draw(){if(!disposed&&(!interactive||visible&&!document.hidden))renderer.render(scene,camera);}
   function needsFrames(){return interactive&&visible&&!document.hidden&&(!locked||animated);}
-  function requestDraw(){if(disposed||frameId||document.hidden||!visible)return;frameId=requestAnimationFrame(animate);}
-  function animate(now){
-    frameId=0;if(disposed||document.hidden||!visible)return;
-    if(renderer.isSoftwareRenderer&&now-last<100){if(needsFrames())requestDraw();return;}
-    const dt=Math.min((now-last)/1000,.05);last=now;controls?.update(dt);draw();
-    if(needsFrames())requestDraw();
-  }
+  const renderLoop=createPreviewRenderLoop(dt=>{controls?.update(dt);draw();},{continuous:needsFrames,software:renderer.isSoftwareRenderer,requestFrame:requestAnimationFrame,cancelFrame:cancelAnimationFrame});
+  function requestDraw(){if(!disposed)renderLoop.invalidate();}
   controls?.addEventListener('change',requestDraw);
-  const visibility=()=>{cancelAnimationFrame(frameId);frameId=0;if(!document.hidden)requestDraw();};
+  controls?.addEventListener('start',()=>renderLoop.setDragging(true));
+  controls?.addEventListener('end',()=>renderLoop.setDragging(false));
+  const visibility=()=>renderLoop.setSuspended(document.hidden||!visible);
   document.addEventListener('visibilitychange',visibility);
-  const intersection=interactive&&typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible)requestDraw();else{cancelAnimationFrame(frameId);frameId=0;}}):null;
+  const intersection=interactive&&typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;visibility();}):null;
   intersection?.observe(host);
   const appearances=latestTask(async({profile,catalog},isCurrent)=>{
     const state=await construct();
@@ -119,7 +116,7 @@ export async function createAvatarPreview(host,{interactive=true,autoRotate=true
     reset(){resetCamera();frame('full');draw();},
     frame(...args){frame(...args);requestDraw();},resize(...args){resize(...args);requestDraw();},
     snapshot(){draw();return canvas.toDataURL('image/png');},
-    dispose(){if(disposed&&cleaned)return;disposed=true;cleaned=true;appearances.dispose();cancelAnimationFrame(frameId);observer?.disconnect();intersection?.disconnect();controls?.dispose();document.removeEventListener('visibilitychange',visibility);signal?.removeEventListener('abort',onAbort);removeEventListener('pagehide',onAbort);release(current);current=null;renderer.dispose();canvas.remove();}
+    dispose(){if(disposed&&cleaned)return;disposed=true;cleaned=true;appearances.dispose();renderLoop.dispose();observer?.disconnect();intersection?.disconnect();controls?.dispose();document.removeEventListener('visibilitychange',visibility);signal?.removeEventListener('abort',onAbort);removeEventListener('pagehide',onAbort);release(current);current=null;renderer.dispose();canvas.remove();}
   };
   let cleaned=false;const onAbort=()=>api.dispose();signal?.removeEventListener('abort',earlyAbort);removeEventListener('pagehide',earlyAbort);signal?.addEventListener('abort',onAbort,{once:true});addEventListener('pagehide',onAbort,{once:true});
   try{current=await construct();}catch(error){api.dispose();throw error;}model=current.model;parts=current.parts;for(const part of Object.values(parts))part.material.color.set('#a3a3a3');setAvatarBlank(parts,true);scene.add(model);draw();

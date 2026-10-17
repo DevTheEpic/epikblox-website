@@ -183,6 +183,7 @@ const server=http.createServer(async(request,response)=>{
           map:'Crossroads',
           games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
           release:'build-v45',
+          revision:process.env.RENDER_GIT_COMMIT||null,
           profileStats:gameStats.diagnostics(),
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
         }

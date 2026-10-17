@@ -22,7 +22,7 @@ test('a loading render error cannot stop the actual Three animation scheduler be
 test('persistent render failure exposes recovery instead of leaving a frozen overhead picture',()=>{
   const f=frames();let fatal=0;
   const loop=createGameRenderLoop(f.renderer,{onError(){},onFatal(){fatal++;}});
-  loop.start(()=>{throw Error('broken graphics');});for(let i=0;i<8;i++)f.step();
+  loop.start(()=>{throw Error('broken graphics');});for(let i=0;i<8&&f.pending;i++)f.step();
   assert.equal(fatal,1);loop.stop();assert.equal(f.pending,0);
 });
 test('welcome restores a normal orbit at the actual terrain spawn and keeps camera rotation usable',()=>{

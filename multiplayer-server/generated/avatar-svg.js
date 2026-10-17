@@ -525,20 +525,23 @@ var n = (value) => Number(value.toFixed(6));
 var textureClip = (points, padding = 0.6) => triangleOutline(points, padding);
 async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
   const model = clone2((await baseAvatar(env)).scene), parts = {}, scene = new T5.Scene(), textures = /* @__PURE__ */ new Map(), defs = [];
+  defs.push('<clipPath id="avatar-unit-panel"><rect width="1" height="1"/></clipPath>');
   const texture = (markup, clamp = false) => {
     const key = (clamp ? "clamp:" : "") + markup;
     if (!textures.has(key)) {
       const id = "t" + textures.size;
       textures.set(key, id);
-      if (!clamp) defs.push(`<svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg>`);
+      if (!clamp) defs.push(`<g id="${id}">${markup}</g>`);
       else {
         const panel = id + "-panel", pieces = [`<use href="#${panel}"/>`], edge = 16 / 256, sample = 1 / 256;
         for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
           if (!x && !y) continue;
           const left2 = x < 0 ? -edge : x > 0 ? 1 : 0, top = y < 0 ? -edge : y > 0 ? 1 : 0, w = x ? edge : 1, h = y ? edge : 1;
-          pieces.push(`<svg x="${left2}" y="${top}" width="${w}" height="${h}" viewBox="${x > 0 ? 1 - sample : 0} ${y > 0 ? 1 - sample : 0} ${x ? sample : 1} ${y ? sample : 1}" preserveAspectRatio="none" overflow="hidden"><use href="#${panel}"/></svg>`);
+          const clip = id + "-edge-" + (x + 1) + (y + 1), sx = x > 0 ? 1 - sample : 0, sy = y > 0 ? 1 - sample : 0, a = w / (x ? sample : 1), d = h / (y ? sample : 1);
+          defs.push(`<clipPath id="${clip}"><rect x="${left2}" y="${top}" width="${w}" height="${h}"/></clipPath>`);
+          pieces.push(`<g clip-path="url(#${clip})"><use href="#${panel}" transform="matrix(${a} 0 0 ${d} ${left2 - a * sx} ${top - d * sy})"/></g>`);
         }
-        defs.push(`<svg id="${panel}" width="1" height="1" viewBox="0 0 1 1" overflow="hidden">${markup}</svg><svg id="${id}" width="1" height="1" viewBox="0 0 1 1" overflow="visible">${pieces.join("")}</svg>`);
+        defs.push(`<g id="${panel}" clip-path="url(#avatar-unit-panel)">${markup}</g><g id="${id}">${pieces.join("")}</g>`);
       }
     }
     return textures.get(key);
@@ -599,15 +602,23 @@ async function renderAvatarSVG(profile, items, env, { catalog = false } = {}) {
     if (custom) face = `data:${custom.type};base64,${custom.data}`;
     else face = dataURI(await asset(env, id === "Frown" ? "/src/Frown.webp" : "/src/Face.webp"), "image/webp");
   }
+  const materialPatterns = /* @__PURE__ */ new Set();
   function bodyTexture(part, f) {
     const name = part.userData.body, color = "#" + part.material.color.getHexString(), rect2 = (name === "torso" ? torso : name.startsWith("right") ? right : left)[f];
     let markup = `<rect width="1" height="1" fill="${color}"/>`;
     if (materialImage) {
-      const width2 = (f < 2 || f > 3 ? name === "torso" ? 2 : name === "head" ? 2 : 1 : 1) * material.repeat, height2 = (f < 4 ? 2 : 1) * material.repeat;
-      markup += `<svg width="1" height="1" viewBox="0 0 ${width2} ${height2}" preserveAspectRatio="none"><use href="#classic-material" filter="url(#classic-tint-${name})"/></svg>`;
+      const width2 = (f < 2 || f > 3 ? name === "torso" ? 2 : name === "head" ? 2 : 1 : 1) * material.repeat, height2 = (f < 4 ? 2 : 1) * material.repeat, id = `classic-pattern-${name}-${width2}-${height2}`;
+      if (!materialPatterns.has(id)) {
+        materialPatterns.add(id);
+        defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" width="${1 / width2}" height="${1 / height2}"><use href="#classic-material" transform="scale(${1 / width2} ${1 / height2})" filter="url(#classic-tint-${name})"/></pattern>`);
+      }
+      markup += `<rect width="1" height="1" fill="url(#${id})"/>`;
     }
     const layer = (uri) => {
-      if (uri) markup += `<svg width="1" height="1" viewBox="${[rect2[0] + 0.5, rect2[1] + 0.5, rect2[2] - 1, rect2[3] - 1].join(" ")}" preserveAspectRatio="none"><use href="${uri}"/></svg>`;
+      if (uri) {
+        const x = rect2[0] + 0.5, y = rect2[1] + 0.5, w = rect2[2] - 1, h = rect2[3] - 1;
+        markup += `<g clip-path="url(#avatar-unit-panel)"><use href="${uri}" transform="matrix(${1 / w} 0 0 ${1 / h} ${-x / w} ${-y / h})"/></g>`;
+      }
     };
     if (name === "torso" || name.endsWith("leg")) layer(clothes.pants);
     if (name === "torso" || name.endsWith("arm")) layer(clothes.shirt);

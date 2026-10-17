@@ -3,7 +3,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js';
 import {iterateWaterTriangles,waterDepthAt} from './terrain-shape.js';
 import {loadWaterNormals,waterUniforms,waterNormalGLSL} from './classic-water.js';
 
-export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDirection=new T.Vector3(.4,.8,.3),reflectionFPS=0}={}){
+export function createTerrainWater(terrain,{getSky=()=>null,skyScene=null,sunDirection=new T.Vector3(.4,.8,.3),reflectionFPS=20}={}){
  loadWaterNormals().catch(error=>console.warn('Classic water:',error.message));
  const clock={value:0};
  const positions=[],depths=[];

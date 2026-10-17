@@ -25,6 +25,9 @@ export const defaults = {
 let task;
 const pictures = new Map();
 const revisions = new WeakMap();
+// The portrait worker includes queue wait in its 16s budget; the edge allows
+// 20s. Do not cancel a valid cold render at the old client-side 10s deadline.
+const portraitTimeout=22000;
 
 function cleanColors(colors) {
   return Object.fromEntries(
@@ -89,6 +92,7 @@ export function createAvatarRenderer() {
 }
 
 export async function paintAvatar(image,colors,username='',selection,equipped=[],face='Smile',catalog=false) {
+  portraitCancels.get(image)?.();
   const revision = (revisions.get(image) || 0)+1;
 
   revisions.set(image,revision);
@@ -101,14 +105,15 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
       let attempts=0,timer,done=false;
       const finish=()=>{if(done)return;done=true;clearTimeout(timer);image.onload=image.onerror=null;image.setAttribute('aria-busy','false');portraitCancels.delete(image);resolve();};
       const fail=()=>{if(revisions.get(image)!==revision){finish();return;}image.src=unavailableImage;image.title='Avatar unavailable. Reload to retry.';finish();};
-      portraitCancels.set(image,finish);
+      portraitCancels.set(image,()=>{finish();image.removeAttribute('src');});
       image.onload=finish;
       image.onerror=()=>{
+        clearTimeout(timer);
         if(attempts++===0&&image.isConnected&&inView(image)){
-          timer=setTimeout(()=>{if(revisions.get(image)===revision&&image.isConnected&&inView(image)){image.src=fallback+'&retry=1';timer=setTimeout(fail,10000);}else fail();},500);
+          timer=setTimeout(()=>{if(revisions.get(image)===revision&&image.isConnected&&inView(image)){image.src=fallback+'&retry=1';timer=setTimeout(fail,portraitTimeout);}else fail();},500);
         }else fail();
       };
-      timer=setTimeout(fail,10000);image.src=fallback;
+      timer=setTimeout(fail,portraitTimeout);image.src=fallback;
     });
   }
   image.src=loadingImage;

@@ -51,7 +51,7 @@ export function createAvatarImages({origin,deadlineMs=16000,maxPending=8,workerF
    job.run=async()=>{
     const data=await profile(query,controller.signal);if(controller.signal.aborted)throw Error('Cancelled');
     // Version is derived from authoritative appearance metadata, never a caller's query parameter.
-    const version=createHash('sha256').update('avatar-render-v2:'+JSON.stringify(data)).digest('hex');
+    const version=createHash('sha256').update('avatar-render-v3:'+JSON.stringify(data)).digest('hex');
     const hit=cache.get(version);if(hit)return hit;
     const svg=await generate(data,started+deadlineMs,controller.signal);if(controller.signal.aborted)throw Error('Cancelled');
     const value={svg,version};if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(version,value);return value;

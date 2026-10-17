@@ -45,6 +45,7 @@ function verify(token,requirePortable=false,consume=true) {
      data.name.length>40||
      typeof data.jti!=='string'||
      usedTickets.has(data.jti)||
+     (/^community:/.test(data.gameId||'')&&!['desktop','android'].includes(data.appClient))||
      !hasGame(data.gameId||'crossroads')) {
     throw new Error();
   }

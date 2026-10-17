@@ -1,0 +1,16 @@
+// This page is served only by the installed app's protocol handler. It keeps
+// startup updates visible and prevents entering a game before a ready update
+// can be installed. It does not receive filesystem or general-purpose IPC.
+const startupHTML=`<!doctype html><html data-epik-app="desktop"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'"><title>Epikblox</title><link rel="stylesheet" href="/epikfont.css"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#6f3693;color:#171717;font-family:EpikFont,Arial,sans-serif}main{width:min(480px,calc(100% - 64px));padding:24px;background:white;border:3px solid #171717}h1{margin:0 0 16px;color:#713399}progress{width:100%;accent-color:#ffbd23}button{font:inherit;background:#ffcd37;border:2px solid #171717;padding:8px 14px;cursor:pointer}p{line-height:1.5}small{display:block;margin-top:12px}</style></head><body><main><h1>Epikblox</h1><p role="status" id="status">Checking for updates…</p><progress id="progress" aria-label="Update download"></progress><p id="detail">Updates install automatically before Epikblox opens.</p><button id="continue" type="button">Open current version</button><small id="version"></small></main><script src="/__app/startup.js"></script></body></html>`;
+const startupScript=`(()=>{const api=window.epikAppUpdates;if(!api){location.replace('/home/');return;}const status=document.getElementById('status'),progress=document.getElementById('progress'),version=document.getElementById('version'),button=document.getElementById('continue');const render=state=>{status.textContent=state.message;version.textContent='Installed version: '+state.version;button.disabled=state.phase==='installing';if(state.phase==='downloading'&&Number.isFinite(state.percent)){progress.value=state.percent;progress.max=100;}else progress.removeAttribute('value');};const unsubscribe=api.subscribe(render);api.state().then(render).catch(()=>{});button.onclick=()=>{button.disabled=true;api.continueStartup().catch(()=>button.disabled=false);};window.addEventListener('pagehide',unsubscribe,{once:true});})();`;
+function createStartupGate({updates,onContinue,maxWait=180000,inactivity=20000,installWait=15000}){
+ let active=true,disposed=false,phase='checking',idleTimer,maxTimer;
+ const clear=()=>{clearTimeout(idleTimer);clearTimeout(maxTimer);};
+ const finish=()=>{if(!active)return false;active=false;clear();onContinue();return true;};
+ const arm=ms=>{clearTimeout(idleTimer);idleTimer=setTimeout(finish,ms);idleTimer.unref?.();};
+ const observe=state=>{if(!active)return;phase=state.phase;if(['current','error','unavailable'].includes(phase)){finish();return;}arm(phase==='installing'?installWait:inactivity);};
+ maxTimer=setTimeout(finish,maxWait);maxTimer.unref?.();arm(inactivity);
+ Promise.resolve().then(()=>{if(!disposed)return updates.check();}).then(()=>{if(phase!=='installing')finish();},finish);
+ return{observe,continue:()=>phase==='installing'?false:finish(),dispose(){active=false;disposed=true;clear();}};
+}
+module.exports={startupHTML,startupScript,createStartupGate};

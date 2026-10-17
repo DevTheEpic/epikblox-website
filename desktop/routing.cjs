@@ -13,7 +13,7 @@ function gameRoute(url){
  return id?{attribute:'data-game',id}:null;
 }
 function isGameLocation(url){const u=safeWebURL(url);return !!u&&u.origin===SITE&&(u.pathname.startsWith('/play/')||/^\/build(?:\/|$)/.test(u.pathname));}
-function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,onMetric=()=>{}}){
+function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,startupHTML,startupScript,onMetric=()=>{}}){
  const root=path.resolve(engineRoot),validated=new Map();
  const metric=(name,extra={})=>{try{onMetric({name,...extra});}catch{}};
  async function localFile(key,request){
@@ -47,6 +47,8 @@ function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,
   const u=safeWebURL(request.url);if(!u)return new Response('Unsupported address',{status:400});
   const local=u.origin===SITE,read=request.method==='GET'||request.method==='HEAD';
   if(local&&read){
+   if(u.pathname==='/__app/startup'&&startupHTML)return new Response(request.method==='HEAD'?null:startupHTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+   if(u.pathname==='/__app/startup.js'&&startupScript)return new Response(request.method==='HEAD'?null:startupScript,{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
    // Agreement links must always show the version currently required by the
    // account API, even before the installed app receives its next update.
    if(/^\/(?:terms|privacy)(?:\/(?:index\.html)?)?$/.test(u.pathname)){

@@ -29,3 +29,10 @@ test('installer launch failure remains retryable and disposal removes all listen
  updater.emit('update-downloaded',{version:'1.2.4'});assert.equal(control.getState().phase,'error');assert.equal(control.applyWhenSafe(),true);assert.equal(attempts,2);
  control.dispose();for(const event of ['error','update-downloaded','download-progress','update-available'])assert.equal(updater.listenerCount(event),0);
 });
+test('electron-updater emits installer errors without throwing and the verified download remains retryable',t=>{
+ const updater=new EventEmitter();let attempts=0,checks=0;
+ updater.checkForUpdates=async()=>{checks++;return{};};updater.quitAndInstall=()=>{if(++attempts===1)updater.emit('error',Error('installer temporarily locked'));};
+ const control=installUpdates({updater,app:{isPackaged:true},platform:'win32',isPlaying:()=>false,getWindow:()=>null,logger:{warn(){}}});t.after(()=>control.dispose());
+ updater.emit('update-downloaded',{version:'1.290.1'});assert.equal(control.getState().phase,'error');
+ assert.equal(control.applyWhenSafe(),true);assert.equal(attempts,2);assert.equal(checks,0);assert.equal(control.getState().phase,'installing');
+});
