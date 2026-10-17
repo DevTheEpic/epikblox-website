@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGameRenderLoop} from '../epikblox-blank/public/game-render-loop.js';
+import {createRenderQuality} from '../epikblox-blank/public/render-quality.js';
 
 function fixture(){
   const page=Object.assign(new EventTarget(),{hidden:false,focused:true,hasFocus(){return this.focused;}}),surface=new EventTarget();
@@ -30,4 +31,12 @@ test('unfocused visible game reduces render work and focus restores the foregrou
   const old=frames;f.page.focused=true;f.surface.dispatchEvent(new Event('focus'));
   for(let n=145;n<=288;n++)f.step(n*1000/144);assert.ok(frames-old>=59);
   loop.stop();
+});
+test('automatic resolution recovers after a slowdown with 60fps paced across a 144Hz display',()=>{
+  const quality=createRenderQuality({setPixelRatio(){}});
+  for(let n=0;n<1800;n++)quality.sample(1/25);
+  assert.equal(quality.scale,.75);
+  const cadence=[2/144,2/144,3/144,2/144,3/144];
+  for(let n=0;n<6000;n++)quality.sample(cadence[n%cadence.length]);
+  assert.equal(quality.scale,.95);
 });
