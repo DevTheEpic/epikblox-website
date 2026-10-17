@@ -6,6 +6,7 @@ import {open,mkdir,readFile,writeFile,stat,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve,join} from 'node:path';
+import {validateWindowsUpdateFeed} from './windows-update-feed.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const run=(command,args)=>{
   const result=spawnSync(command,args,{cwd:root,stdio:'inherit',env:{...process.env,ELECTRON_SKIP_BINARY_DOWNLOAD:'1',CSC_IDENTITY_AUTO_DISCOVERY:'false'}});
@@ -23,9 +24,12 @@ if(!exe){
   exe=join(root,'desktop/release-final/Epikblox.exe');
 }
 exe=resolve(exe);
-const size=(await stat(exe)).size,hash=createHash('sha256');
-for await(const bytes of createReadStream(exe))hash.update(bytes);
-const sha256=hash.digest('hex'),chunkSize=24*1024*1024;
+const size=(await stat(exe)).size,hash=createHash('sha256'),updateHash=createHash('sha512');
+for await(const bytes of createReadStream(exe)){hash.update(bytes);updateHash.update(bytes);}
+const sha256=hash.digest('hex'),sha512=updateHash.digest('base64'),chunkSize=24*1024*1024;
+const updateFile=join(root,'desktop/release-final/latest.yml');
+const update=await readFile(updateFile,'utf8');
+const {version}=validateWindowsUpdateFeed(update,{size,sha512});
 const directory=join(root,'dist/download/releases',sha256);
 await rm(join(root,'dist/download/releases'),{recursive:true,force:true});
 await mkdir(directory,{recursive:true});
@@ -41,11 +45,9 @@ try{
     parts.push({path:'/download/releases/'+sha256+'/'+name,size:bytes.length});
   }
 }finally{await file.close();}
-const manifest=JSON.stringify({filename:'Epikblox.exe',size,sha256,parts});
+const manifest=JSON.stringify({filename:'Epikblox.exe',version,size,sha256,parts});
 await writeFile(join(root,'dist/download/windows.json'),manifest);
 await writeFile(join(directory,'windows.json'),manifest);
-const updateFile=join(root,'desktop/release-final/latest.yml');
-const update=await readFile(updateFile,'utf8');
 // Hash-specific URLs prevent a deployment mid-download from mixing releases.
 await writeFile(join(root,'dist/download/latest.yml'),update.replaceAll('Epikblox.exe','Epikblox-'+sha256+'.exe'));
 

@@ -35,7 +35,8 @@
       "updates.cjs",
       "community-template.cjs",
       "app-controls.cjs",
-      "profiling.cjs"
+      "profiling.cjs",
+      "startup.cjs"
     ],
     "asar": true,
     "compression": "normal",

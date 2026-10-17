@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import * as T from 'three';
 import {latestTask,assetBytes} from '../epikblox-blank/public/asset-loading.js';
+import {createPreviewRenderLoop} from '../epikblox-blank/public/preview-render-loop.js';
 const source=async file=>(await readFile(new URL('../epikblox-blank/public/'+file,import.meta.url),'utf8')).replace(/^import .*;\n/gm,'').replaceAll('export ','');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -66,6 +67,7 @@ test('locked previews stop idle frames, resume for changes, and discard loads af
  let resolveFace;const deps={T:{...T,WebGLRenderer:Renderer},GLTFLoader:class{async parseAsync(){return {scene:base};}},OrbitControls:Controls,clone:model=>model.clone(true),assetBytes:async()=>new ArrayBuffer(0),latestTask,bounded:async p=>p,
   document:w.document,addEventListener:w.addEventListener.bind(w),removeEventListener:w.removeEventListener.bind(w),requestAnimationFrame:fn=>{frames.set(++frame,fn);return frame;},cancelAnimationFrame:id=>frames.delete(id),ResizeObserver:Observer,IntersectionObserver:Observer,performance,
   createSoftwareAvatarRenderer(){throw Error('Unexpected fallback');},createAvatarSurfaces:async()=>()=>{},createBustusOverride:async()=>({apply:async()=>{},restore(){}}),accessoryAnchors(){},attachAccessories(){},prepareAccessories:async()=>true,prepareCreationAccessories:async()=>({ok:true,loaded:[]}),applyCreationAccessories(){},loadCreationInfos:async()=>[],prepareAvatarFace:async face=>face==='slow'?new Promise(resolve=>resolveFace=resolve):{ok:true},prepareAvatarClothing:async()=>({ok:true,textures:{}}),applyAvatarFace(){},setAvatarClothingTextures(){},setAvatarBlank(){},fitCreationAccessory(){},clearCreationAccessories(){},warmAvatar:async()=>{warmed++;},loadWaterNormals:async()=>{}};
+ deps.createPreviewRenderLoop=createPreviewRenderLoop;
  const create=new Function(...Object.keys(deps),await source('avatar-preview.js')+';return createAvatarPreview;')(...Object.values(deps));
  const view=await create(w.document.getElementById('host'),{autoRotate:false});await view.setAppearance({});
  for(const [id,callback] of [...frames]){frames.delete(id);callback(1000);}const idle=renders;assert.equal(frames.size,0);assert.equal(renders,idle);assert.equal(warmed,1);

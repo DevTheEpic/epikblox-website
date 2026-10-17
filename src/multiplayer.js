@@ -6,6 +6,7 @@ import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
 import {cleanFace} from '../epikblox-blank/public/faces.js';
 import {creationIdsOf} from '../epikblox-blank/public/creations.js';
 import {buildAccessQuery} from './build-collaboration.js';
+import {communityAppClient,communityAppRequired} from './community-access.js';
 export async function handleMultiplayerTicket(request, env, getSignedInUser,useDatabase) {
   const reply = (body, status = 200) => Response.json(body, {
     status,
@@ -51,12 +52,14 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
   if(restriction)return restrictionResponse(restriction);
 
   const gameId=new URL(request.url).searchParams.get('game')||'crossroads';
+  let appClient;
   const build=/^build:([a-f0-9-]{36})$/.exec(gameId);
   if(build){
     const place=useDatabase&&await useDatabase(env,db=>db.collection('privateBuildGames').findOne({id:build[1],...buildAccessQuery(user)},{projection:{id:1}}));
     if(!place)return reply({error:'You do not have editing access to this game.'},404);
   }else if(!gameById(gameId)){
     const match=/^community:([1-9][0-9]{0,14}):([1-9][0-9]{0,14})$/.exec(gameId);
+    if(match){appClient=communityAppClient(request,env);if(!appClient)return communityAppRequired();}
     const place=match&&useDatabase&&await useDatabase(env,db=>db.collection('publishedGames').findOne({placeId:Number(match[1])},{projection:{revision:1}}));
     if(!place)return reply({error:'Game not found.'},404);
     if((place.revision||1)!==Number(match[2]))return reply({error:'This game was updated. Refresh to join the new version.'},409);
@@ -105,6 +108,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
     jti: crypto.randomUUID()
   };
   if(env.PORTABLE_CLIENT===true)payload.portable=true;
+  if(appClient)payload.appClient=appClient;
 
   const encode = bytes => btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')

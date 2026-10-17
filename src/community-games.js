@@ -1,11 +1,14 @@
 import {communityGamePage} from './community-game-page.js';
 import {ensurePlaceIds,placeURL,placeSlug,placeGameId} from './place-ids.js';
 import {buildWorldToMap} from './build-model.js';
+import {communityAppClient} from './community-access.js';
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const metadata=game=>({id:game.placeId,placeId:game.placeId,gameId:placeGameId(game),ratingId:'community-'+game.placeId,revision:game.revision||1,name:game.name,creator:game.creator,creatorId:Number.isSafeInteger(game.owner)&&game.owner>0?game.owner:null,description:'',partCount:game.partCount??game.world?.parts?.length??0,publishedAt:game.publishedAt,url:placeURL(game),playURL:`/play/community/${game.placeId}/${placeSlug(game.name)}`,thumbnail:'/api/community-games/'+game.placeId+'/thumbnail'});
 export async function handleCommunityGames(request,env,useDatabase){
  const url=new URL(request.url),path=url.pathname;if(!['GET','HEAD'].includes(request.method))return reply({error:'Use GET.'},405);
+ const app=communityAppClient(request,env);
+ if(/^\/play\/community\/[1-9][0-9]{0,14}(?:\/[^/]+)?\/?$/.test(path)&&!app)return new Response(null,{status:302,headers:{Location:path.replace('/play/community/','/games/'),'Cache-Control':'no-store'}});
  return useDatabase(env,async db=>{
   await ensurePlaceIds(db);
   if(path==='/api/community-games'){
@@ -31,6 +34,6 @@ export async function handleCommunityGames(request,env,useDatabase){
    const html=(await source.text()).replace(/<title>[\s\S]*?<\/title>/,`<title>${escape(game.name)} – EpikBlox</title>`).replace(/data-game="[^"]*"/,`data-community="${game.placeId}"`).replace(/Crossroads/g,escape(game.name));
    return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
   }
-  return new Response(request.method==='HEAD'?null:communityGamePage(info),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  return new Response(request.method==='HEAD'?null:communityGamePage(info,{app:Boolean(app)}),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  });
 }

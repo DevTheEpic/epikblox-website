@@ -1,7 +1,7 @@
 const {SITE,safeWebURL}=require('./routing.cjs');
-function bindUpdateIPC({ipcMain,getWindow,getUpdates}){
+function bindUpdateIPC({ipcMain,getWindow,getUpdates,onContinueStartup=()=>false}){
  const authorized=event=>{const contents=getWindow()?.webContents;return !!contents&&event.sender===contents&&event.senderFrame===contents.mainFrame&&safeWebURL(event.senderFrame.url)?.origin===SITE;};
- const actions={state:()=>getUpdates()?.getState(),check:()=>{getUpdates()?.check();return true;},install:()=>getUpdates()?.applyWhenSafe()||false};
+ const actions={state:()=>getUpdates()?.getState(),check:()=>{getUpdates()?.check();return true;},install:()=>getUpdates()?.applyWhenSafe()||false,continue:()=>onContinueStartup()};
  for(const [name,action] of Object.entries(actions))ipcMain.handle('epik:update-'+name,event=>{if(!authorized(event))throw Error('Unavailable');return action();});
 }
 function configureWindowControls(win){

@@ -15,10 +15,14 @@ download assets and `latest.yml` update feed. The version is derived from the
 commit timestamp so a newly published commit has a newer app version.
 
 Users of the old portable app need to download and install this release once.
-Thereafter the installed app checks for updates at startup and every 15 minutes,
-downloads them automatically, verifies the SHA-512 digest supplied over HTTPS,
-and applies them when not in Play or Build, or when the app is closed. Failed
-checks do not interrupt startup. Downgrades and differential downloads are off.
+Thereafter the installed app checks immediately in a startup update screen,
+downloads updates automatically, verifies the SHA-512 digest supplied over HTTPS,
+and installs before opening Home. Download progress is visible. The user can
+explicitly open the current version; an offline/stalled check also falls back
+after 20 seconds without progress (with a three-minute overall startup limit).
+A downloaded update installs automatically outside Play/Build or on app quit;
+checks continue every 15 minutes. An update failure cannot trap the app on its
+startup screen. Downgrades and differential downloads are off.
 Updates use an immutable hash-specific download URL. The installer is unsigned;
 a production Authenticode certificate can be configured separately.
 

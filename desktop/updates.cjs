@@ -5,12 +5,12 @@ function installUpdates({updater,app,isPlaying,getWindow,onState=()=>{},logger=c
  const publish=patch=>{state={...state,...patch};onState({...state});};
  updater.autoDownload=true;updater.autoInstallOnAppQuit=true;updater.allowDowngrade=false;updater.disableDifferentialDownload=true;updater.disableWebInstaller=true;
  function scheduleRetry(){if(stopped||retryTimer)return;retryTimer=setTimeout(()=>{retryTimer=null;check();},retryDelay);retryTimer.unref?.();}
- function error(err){if(stopped)return;getWindow()?.setProgressBar(-1);logger.warn?.('Epikblox update failed',err?.code||err?.message||'Unknown error');publish({phase:'error',message:'Update could not finish. Retrying automatically; you can also retry now.'});scheduleRetry();}
+ function error(err){if(stopped)return;if(state.phase==='installing')ready=true;getWindow()?.setProgressBar(-1);logger.warn?.('Epikblox update failed',err?.code||err?.message||'Unknown error');publish({phase:'error',message:'Update could not finish. Retrying automatically; you can also retry now.'});scheduleRetry();}
  function apply(){
   if(stopped||!ready)return false;
   if(isPlaying()){publish({phase:'ready',message:'Update ready. Return to Home to install it.'});return false;}
   ready=false;publish({phase:'installing',message:'Installing update. Epikblox will reopen.'});getWindow()?.setProgressBar(-1);
-  try{updater.quitAndInstall(true,true);return true;}catch(err){ready=true;error(err);return false;}
+  try{updater.quitAndInstall(true,true);return state.phase==='installing';}catch(err){ready=true;error(err);return false;}
  }
  const handlers={
   'checking-for-update':()=>publish({phase:'checking',message:'Checking for updates…'}),
@@ -29,7 +29,7 @@ function installUpdates({updater,app,isPlaying,getWindow,onState=()=>{},logger=c
   try{const result=await updater.checkForUpdates();if(result?.downloadPromise)await result.downloadPromise;}
   catch(err){error(err);}finally{busy=false;}
  }
- const initial=setTimeout(check,delay),timer=setInterval(check,interval);initial.unref?.();timer.unref?.();
+ const initial=delay===null?null:setTimeout(check,delay),timer=setInterval(check,interval);initial?.unref?.();timer.unref?.();
  return{check,getState:()=>({...state}),applyWhenSafe:apply,dispose(){stopped=true;clearTimeout(initial);clearInterval(timer);clearTimeout(retryTimer);for(const [event,handler] of Object.entries(handlers))updater.removeListener(event,handler);}};
 }
 module.exports={installUpdates};
