@@ -50,7 +50,7 @@
         }
       ],
       "icon": "icon.ico",
-      "signAndEditExecutable": false
+      "signExecutable": false
     },
     "nsis": {
       "oneClick": true,
@@ -58,6 +58,8 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "differentialPackage": false,
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
       "createDesktopShortcut": true,
       "shortcutName": "Epikblox"
     },

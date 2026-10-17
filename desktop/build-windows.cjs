@@ -5,6 +5,7 @@ const path=require('node:path'),fs=require('node:fs/promises');
 const {build,Platform,Arch}=require('electron-builder');
 const {NsisTarget}=require('app-builder-lib/out/targets/nsis/NsisTarget.js');
 const {UninstallerReader,nsisTemplatesDir}=require('app-builder-lib/out/targets/nsis/nsisUtil.js');
+const {verifyWindowsIcon}=require('./windows-icon.cjs');
 const original=NsisTarget.prototype.computeScriptAndSignUninstaller;
 if(process.platform==='linux')NsisTarget.prototype.computeScriptAndSignUninstaller=async function(defines,commands,installerPath,sharedHeader,archs){
  if(this.options.script)throw Error('The Linux extractor requires the standard NSIS installer template.');
@@ -15,6 +16,7 @@ if(process.platform==='linux')NsisTarget.prototype.computeScriptAndSignUninstall
  await UninstallerReader.exec(installerPath,uninstallerPath);
  const bytes=await fs.readFile(uninstallerPath);
  if(bytes.length<16384||bytes.subarray(0,2).toString()!=='MZ')throw Error('Invalid extracted uninstaller.');
+ await verifyWindowsIcon(uninstallerPath,path.join(this.packager.projectDir,'icon.ico'));
  await this.packager.signIf(uninstallerPath);
  delete defines.BUILD_UNINSTALLER;defines.UNINSTALLER_OUT_FILE=uninstallerPath;
  return{script,isCustomScript:false};
@@ -22,6 +24,12 @@ if(process.platform==='linux')NsisTarget.prototype.computeScriptAndSignUninstall
 const versionArg=process.argv.slice(2).find(arg=>arg.startsWith('-c.extraMetadata.version='));
 const version=versionArg?.split('=')[1];
 if(version&&!/^\d+\.\d+\.\d+$/.test(version))throw Error('Invalid release version');
-build({targets:Platform.WINDOWS.createTarget(['nsis'],Arch.x64),publish:'never',...(version?{config:{extraMetadata:{version}}}:{})})
+build({targets:Platform.WINDOWS.createTarget(['nsis'],Arch.x64),publish:'never',config:{
+ ...(version?{extraMetadata:{version}}:{}),
+ afterSign:async context=>{
+  if(context.electronPlatformName==='win32')console.info('Verified Windows app icon',await verifyWindowsIcon(path.join(context.appOutDir,`${context.packager.appInfo.productFilename}.exe`),path.join(context.packager.projectDir,'icon.ico')));
+ }
+}})
+ .then(async artifacts=>{for(const artifact of artifacts)if(artifact.endsWith('.exe'))console.info('Verified Windows installer icon',await verifyWindowsIcon(artifact,path.join(__dirname,'icon.ico')));})
  .catch(error=>{console.error(error);process.exitCode=1;})
  .finally(()=>{NsisTarget.prototype.computeScriptAndSignUninstaller=original;});
