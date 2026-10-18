@@ -1,6 +1,6 @@
 import {createChatBubbles} from './chat-bubbles.js?v=3';
 import {playerColor} from './player-colors.js';
-export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,fetcher=fetch,createBubbles=createChatBubbles}){
+export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,runCommand=()=>false,fetcher=fetch,createBubbles=createChatBubbles}){
  const response=await fetcher('/safechat.json',{cache:'default',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Safe chat phrases could not load.');
  const tree=await response.json(),phrases=new Map();
  function index(nodes){for(const node of nodes){if(typeof node.id!=='string'||typeof node.text!=='string'||!Array.isArray(node.children))throw Error('Invalid safe chat phrases.');phrases.set(node.id,node.text);index(node.children);}}index(tree);
@@ -11,7 +11,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
  const log=make('div',history);log.id='epik-chat-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');log.setAttribute('aria-label','Chat history');log.tabIndex=0;
  const minimize=make('button',history,'−');minimize.id='epik-chat-minimize';minimize.type='button';minimize.setAttribute('aria-label','Minimize chat');minimize.setAttribute('aria-expanded','true');
  const form=make('form',root);form.id='epik-chat-compose';
- const input=make('input',form);input.id='epik-chat-input';input.maxLength=160;input.autocomplete='off';input.setAttribute('aria-label','Chat message');input.placeholder='To chat click here or press "/" key';
+ const input=make('input',form);input.id='epik-chat-input';input.maxLength=160;input.autocomplete='off';input.setAttribute('aria-label','Chat message');input.placeholder='To chat click here or press "/" or "-" key';
  const submit=make('button',form,'Send');submit.id='epik-chat-submit';submit.type='submit';
  const status=make('span',root);status.id='epik-chat-status';status.setAttribute('role','status');
  const toggle=make('button',root);toggle.id='epik-chat-toggle';toggle.type='button';toggle.title='Super Safe Chat';toggle.setAttribute('aria-label','Super Safe Chat');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','epik-safe-menu');
@@ -72,6 +72,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
  },events);
  function sendText(){
   if(!ready()||!input.value.trim()||pending||performance.now()<cooldown)return;const connection=getSocket(),raw=input.value;
+  if(runCommand(raw)){input.value='';input.blur();availability();return;}
   if(connection.bufferedAmount>65536){setNotice('Connection is busy. Try again in a moment.');return;}
   try{connection.send(JSON.stringify({type:'chat',text:raw}));pending={raw,until:performance.now()+10000};cooldown=performance.now()+1500;input.blur();availability();}catch{setNotice('Message could not send. Try again.');}
  }
@@ -99,8 +100,15 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   bubbles.update(now);
  }
  root.addEventListener('pointerdown',e=>e.stopPropagation(),events);root.addEventListener('keydown',e=>{if(e.target===input)e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeSafe();input.blur();}},events);
- doc.addEventListener('keydown',e=>{if(blocked()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!['/','Enter'].includes(e.key)||root.contains(e.target)||e.target.closest?.('input,textarea,select,button,a,[contenteditable="true"]'))return;e.preventDefault();e.stopPropagation();focusChat();},{...events,capture:true});
+ doc.addEventListener('keydown',e=>{if(blocked()||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||!['/','-','Enter'].includes(e.key)||root.contains(e.target)||e.target.closest?.('input,textarea,select,button,a,[contenteditable="true"]'))return;e.preventDefault();e.stopPropagation();focusChat();},{...events,capture:true});
  doc.addEventListener('pointerdown',e=>{if(!root.contains(e.target))closeSafe();},events);win.addEventListener('resize',()=>{if(!menu.hidden)drawColumns();},events);
+ function system(text){
+  const atBottom=followLatest,previousTop=log.scrollTop,line=make('div',log);
+  make('span',line,text).style.color='#ffd24a';entries.push(line);
+  let removedHeight=0;while(entries.length>200){const old=entries.shift();removedHeight+=old.getBoundingClientRect().height;old.remove();}
+  if(!log.hidden)log.scrollTop=atBottom?log.scrollHeight:Math.max(0,previousTop-removedHeight);
+  setNotice(text);
+ }
  function dispose(){if(disposed)return;disposed=true;controller.abort();socket?.removeEventListener('message',receive);bubbles.dispose();root.remove();skin.remove();}
- win.addEventListener('pagehide',dispose,events);availability();update();return{update,render:renderer=>bubbles.render(renderer),dispose,focus:focusChat,openSafe:showSafe};
+ win.addEventListener('pagehide',dispose,events);availability();update();return{update,render:renderer=>bubbles.render(renderer),dispose,focus:focusChat,openSafe:showSafe,system};
 }

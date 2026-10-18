@@ -44,16 +44,18 @@ import {Physics,STEP,VERSION,WALK_SPEED} from './physics.js?v=20';
 import {createMobileControls} from './mobile-controls.js?v=4';
 import {addMap} from './map.js?v=22';
 import {bindGameLifecycle} from './game-lifecycle.js';
-import {addClassicTerrain} from './terrain-view.js';
+import {addClassicTerrain} from './terrain-view.js?v=2';
 import {expandTerrainMap} from './procedural-terrain.js';
-import {cubeFromCross,createDayNightSky} from './day-night-sky.js';
+import {cubeFromCross,createDayNightSky} from './day-night-sky.js?v=2';
 import {createSwimmingMotion} from './swimming-motion.js';
 import {createAvatarSurfaces,prepareAvatarFace,applyAvatarFace,prepareAvatarClothing,setAvatarClothingTextures} from './avatar-surfaces.js';
 import {loadCreationInfos} from './creations.js';
 import {prepareAccessories,attachAccessories,prepareCreationAccessories,applyCreationAccessories} from './accessories.js';
 import {createBustusOverride,loadClassicMaterial} from './bustus-override.js';
 import {materialFor} from './avatar-materials.js';
-import {createAdminPanel} from './admin-panel.js?v=4';
+import {createAdminPanel} from './admin-panel.js?v=5';
+import {createChatCommands,canUseStaffCommands} from './chat-commands.js?v=1';
+import {createAmbience} from './ambience.js?v=1';
 import {attachArrowCamera} from './arrow-camera.js?v=2';
 
 export async function startGame(options={}) {
@@ -550,7 +552,7 @@ export async function startGame(options={}) {
   const stickInput=new T.Vector2();
   const direction=new T.Vector3();
 
-  let adminPanel=null,accountPaused=false,menuOpen=false;
+  let adminPanel=null,serverAdmin=false,accountPaused=false,menuOpen=false;
   let jumpRequested=false;
   let walkTarget=null,walkBlocked=0,reloadUntil=0;
 
@@ -615,9 +617,27 @@ export async function startGame(options={}) {
     sendTool({op:'use',aim:aimDirection.toArray(),muzzle,target:target.toArray()});
   }
   const hasBoombox=canUseBoombox(user.username);
+  const ambience=editor?null:createAmbience({scene,dayNightSky,mapData,listener});
+  function sendAdmin(message) {
+    if(!joined||accountPaused||socket?.readyState!==CONNECTION_OPEN||socket.bufferedAmount>=65536)return false;
+    socket.send(JSON.stringify({type:'admin',...message}));
+    return true;
+  }
   const boombox=createBoombox({listener,sendTool,local,enabled:hasBoombox,resetInput});
   const allowedTools=editor?(options.editorTools||[]).map((_,i)=>i+1):[...game.tools,...(hasBoombox?[BOOMBOX_SLOT]:[]),...(canUseEpikCola(user.username)?[EPIKCOLA_SLOT]:[])];
   function showEquipment(actor,data){actor.setEquipment(data.equipped||0);combatView.equip(actor,actor.equipped);boombox.sync(actor,data);epikCola.sync(actor,data);}
+  function giveTool(item) {
+    const slot=item==='boombox'?BOOMBOX_SLOT:EPIKCOLA_SLOT,label=item==='boombox'?'Boombox':'EpikCola';
+    if(editor||!joined||accountPaused)return 'You cannot equip gear right now.';
+    if(local.dead)return 'You cannot equip the '+label+' while dead.';
+    if(!allowedTools.includes(slot))return 'You do not have access to the '+label+'.';
+    if(local.equipped===slot)return 'The '+label+' is already equipped.';
+    if(!equipmentPrediction.select(slot,sendTool))return 'Could not equip the '+label+'. Try again.';
+    showEquipment(local,equipmentPrediction.status(localStatus));
+    hud.select(slot);
+    return 'Equipped the '+label+'.';
+  }
+  const chatCommands=editor?null:createChatCommands({username:user.username,giveTool,sendAdmin,canAdmin:()=>serverAdmin,reply:text=>safeChat?.system(text)});
   const services={};
   const hud=createClassicHUD({settings,services,playerName:user.username,gameId,onMenuChange:open=>{menuOpen=open;if(open)classicCamera?.release();resetInput();controls.enabled=!open&&options.cameraEnabled?.()!==false;},getVolume:()=>listener.getMasterVolume(),setVolume:value=>listener.setMasterVolume(value),leave:()=>{const link=document.getElementById(editor?'back-build':'leave');if(link)link.click();else{disconnect();location.assign(editor?'/build':'/games');}},allowedTools,customTools:editor?options.editorTools:null,equip:slot=>{
     if(editor)return options.onEditorEquip?.(slot);
@@ -932,11 +952,12 @@ export async function startGame(options={}) {
             if(!accountPaused)loading?.ready();
             samplingAllowed=data.sampling===true&&data.profileVersion===2;
             if(samplingAllowed&&!editor)prepareSampling();
-            if(data.admin===true&&!adminPanel&&!editor) {
-              adminPanel=createAdminPanel({send:message=>{
-                if(joined&&!accountPaused&&socket?.readyState===CONNECTION_OPEN&&socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'admin',...message}));
-              }});
-            } else if(data.admin!==true&&adminPanel) {
+            serverAdmin=data.admin===true;
+            if((serverAdmin||canUseStaffCommands(user.username))&&!adminPanel&&!editor) {
+              adminPanel=createAdminPanel({send:sendAdmin,ambience,serverAdmin});
+            } else if(adminPanel&&(serverAdmin||canUseStaffCommands(user.username))) {
+              adminPanel.setServerAdmin(serverAdmin);
+            } else if(!serverAdmin&&!canUseStaffCommands(user.username)&&adminPanel) {
               adminPanel.destroy();
               adminPanel=null;
             }
@@ -976,6 +997,7 @@ export async function startGame(options={}) {
             } else combatView.message(data);
           } else if(data.type==='admin') {
             adminPanel?.message(data);
+            chatCommands?.message(data);
           } else if(data.type==='join') {
             receivePlayer(data.player,now);
           } else if(data.type==='leave') {
@@ -1359,7 +1381,8 @@ export async function startGame(options={}) {
       getSelfId:()=>selfId,
       getActor:id=>id===selfId?local:remotes.get(id),
       resetInput,
-      blocked:()=>accountPaused||menuOpen
+      blocked:()=>accountPaused||menuOpen,
+      runCommand:text=>chatCommands?.run(text)||false
     }))
     .then(chat=>{
       if(stopped)chat.dispose();else safeChat=chat;
@@ -1383,6 +1406,6 @@ export async function startGame(options={}) {
       if(changed){const generation=++terrainGeneration;terrainView?.dispose();terrainView=null;terrainReady=addClassicTerrain(scene,next.terrain,{skyScene,getSky:()=>dayNightSky.reflection(),sunDirection:sunlightDirection,reflectionFPS:editor?15:20}).then(view=>{if(generation!==terrainGeneration){view?.dispose();return;}terrainView=view;});}
       mine=physics.players.get('local');body=mine.body;
       oldPosition.copy(body.translation());oldRotation.copy(body.rotation());
-    },dispose(){removePageLifecycle();disconnect();renderLoop.stop();terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();extras.destroy();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
+    },dispose(){removePageLifecycle();disconnect();adminPanel?.destroy();adminPanel=null;ambience?.destroy();renderLoop.stop();terrainGeneration++;terrainView?.dispose();dayNightSky.dispose();sky.dispose();local.swimMotion.dispose();for(const actor of remotes.values())actor.swimMotion.dispose();loadingView?.finish();gameCursor.dispose();extras.destroy();hud.destroy();mobile.destroy?.();controls.dispose();physics.world.free();renderer.dispose();}
   };
 }

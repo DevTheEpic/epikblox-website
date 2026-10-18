@@ -34,6 +34,6 @@ export async function addClassicTerrain(scene,terrain,options={}){
  }
  const water=createTerrainWater(terrain,options);root.add(water.mesh);scene.add(root);
  const fog=new T.Fog(0x378bab,2,65),previousFog=scene.fog;
- return {root,surfaces,update(dt,camera){water.update(dt);const p=camera.position;scene.fog=p.y<terrain.waterLevel&&waterDepthAt(terrain,p.x,p.z)>0?fog:previousFog;},
-  dispose(){root.removeFromParent();scene.fog=previousFog;water.dispose();geometries.forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}};
+ return {root,surfaces,update(dt,camera){water.update(dt);const p=camera.position;scene.fog=p.y<terrain.waterLevel&&waterDepthAt(terrain,p.x,p.z)>0?fog:(scene.userData.ambienceFog||previousFog);},
+  dispose(){root.removeFromParent();scene.fog=scene.userData.ambienceFog||previousFog;water.dispose();geometries.forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}};
 }
