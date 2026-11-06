@@ -1,0 +1,44 @@
+{
+  "idle": {
+    "id": 180435571,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=180435571",
+    "bytes": 4369,
+    "sha256": "ce4d11f42a49d4697fb44e4a32d7334684d58d0f5e6db31d031390df2e3707a4",
+    "header": "b'<roblox!\\x89\\xff\\r\\n\\x1a\\n\\x00\\x00\\x03\\x00\\x00\\x00\\xa6\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00INST%\\x00\\x00\\x00i\\x00\\x00\\x00\\x00'"
+  },
+  "idle-variation": {
+    "id": 180435792,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=180435792",
+    "bytes": 1253,
+    "sha256": "03fceb96c74ea76060e33a6525b48cee505eac0a91ee16e44c66ccb97c380b27",
+    "header": "b'<roblox!\\x89\\xff\\r\\n\\x1a\\n\\x00\\x00\\x03\\x00\\x00\\x00 \\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00INST\\x1f\\x00\\x00\\x00)\\x00\\x00\\x00\\x00'"
+  },
+  "run": {
+    "id": 180426354,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=180426354",
+    "bytes": 6086,
+    "sha256": "b4d5cca77daaac4c3e28629f7bff0bbb97a67ca4ad150ee78a767c99bac57a44",
+    "header": "b'<roblox!\\x89\\xff\\r\\n\\x1a\\n\\x00\\x00\\x03\\x00\\x00\\x00\\xb1\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00INST%\\x00\\x00\\x00m\\x00\\x00\\x00\\x00'"
+  },
+  "climb": {
+    "id": 180436334,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=180436334",
+    "bytes": 3708,
+    "sha256": "32c66711effecfcf9da185c03577258814371dc8f5ee469ee5f7ac789f409c4e",
+    "header": "b'<roblox!\\x89\\xff\\r\\n\\x1a\\n\\x00\\x00\\x03\\x00\\x00\\x00R\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00INST&\\x00\\x00\\x00A\\x00\\x00\\x00\\x00'"
+  },
+  "jump": {
+    "id": 125750702,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=125750702",
+    "bytes": 77680,
+    "sha256": "0bf7af41f151dff9fb693f80f1d8b101bfa5a0704d2bc0119405c0ab256daf5a",
+    "header": "b'<roblox xmlns:xmime=\"http://www.w3.org/2005/0'"
+  },
+  "fall": {
+    "id": 180436148,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=180436148",
+    "bytes": 4680,
+    "sha256": "0967346488ea2aabf61657d3505f58053513ed8f1195a050a27e6e0559581636",
+    "header": "b'<roblox!\\x89\\xff\\r\\n\\x1a\\n\\x00\\x00\\x03\\x00\\x00\\x00r\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00INST%\\x00\\x00\\x00Q\\x00\\x00\\x00\\x00'"
+  }
+}

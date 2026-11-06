@@ -1,0 +1,36 @@
+/* Flat color/layout integration over the preserved 2016 People/Friends DOM. */
+body.new-people-page #wrap{padding-left:175px;padding-right:20px}
+body.new-people-page .container-main{margin-top:56px;padding:24px 12px 40px}
+body.new-people-page .content{max-width:970px;width:100%;padding-top:0}
+body.new-people-page .row.page-content{margin:0}
+body.new-people-page :is(.avatar-card-container,.avatar-card-fullbody,.rbx-tab-content){background:var(--new-surface);color:var(--new-text);box-shadow:none;border-color:var(--new-line)}
+body.new-people-page .avatar-card-container{border:1px solid var(--new-line)}
+body.new-people-page .avatar-card-image{object-fit:contain}
+body.new-people-page .avatar-cards{list-style:none;margin:16px -5px 0;padding:0}
+body.new-people-page .avatar-name{color:var(--new-text);font-weight:600}
+body.new-people-page .avatar-card-label{color:var(--new-muted);line-height:1.5;overflow-wrap:anywhere}
+body.new-people-page .friends-subtitle{padding:12px 0}
+body.new-people-page .rbx-tab{width:33.3333%}
+body.new-people-page .rbx-tab a{background:none;color:var(--new-muted);border:0;border-bottom:3px solid var(--new-line)}
+body.new-people-page .rbx-tab.active a{color:var(--new-text);border-bottom-color:var(--new-text);background:none}
+body.new-people-page .rbx-tab a:hover{background:var(--new-hover)}
+body.new-people-page :is(button,.btn-primary,.btn-small){background:var(--new-action);color:var(--new-action-text);border:1px solid var(--new-line);box-shadow:none;text-shadow:none;background-image:none}
+body.new-people-page :is(input,select){background:var(--new-surface);color:var(--new-text);border:1px solid var(--new-line);border-radius:3px;padding:7px 9px;font:inherit;max-width:100%}
+body.new-people-page #PeopleSearchContainer{margin:0}
+body.new-people-page #members-search{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:20px 0}
+body.new-people-page #members-search>.form-label{display:none}
+body.new-people-page .people-search-textbox{margin:0;flex:1;min-width:140px;width:auto}
+body.new-people-page .people-sort{display:flex;gap:6px;flex-direction:column;font-size:14px;max-width:100%}
+body.new-people-page .search-button-image-container{margin:0}
+body.new-people-page #peoplesearch-search-button{min-height:38px;font-size:16px;padding:7px 14px}
+body.new-people-page #Results{float:none;width:100%;margin-top:16px}
+body.new-people-page #status{color:var(--new-muted);margin:14px 0}
+body.new-people-page .people-empty{padding:20px 5px;color:var(--new-muted)}
+body.new-people-page :is(#friends-more,#members-more){clear:both;display:block;margin:20px auto;padding:8px 18px}
+html.site-sidebar-collapsed body.new-people-page #wrap{padding-left:20px}
+@media(max-width:991px){body.new-people-page #wrap{padding-left:0;padding-right:0}body.new-people-page .container-main{margin-top:112px;padding:22px 12px}body.new-people-page .content{margin:0}body.new-people-page .rbx-tab a .text-lead{font-size:16px}}
+@media(max-width:543px){body.new-people-page #members-search .people-search-textbox{flex-basis:100%}body.new-people-page .people-sort{flex:1}body.new-people-page .avatar-card{width:100%}body.new-people-page .rbx-tab a{padding:10px 5px}body.new-people-page .rbx-tab a .text-lead{font-size:14px}body.new-people-page button{min-height:40px}}
+
+/* Person portraits use a square upper-body headshot, with no CSS crop or stretch. */
+body.new-people-page .avatar-card-fullbody{aspect-ratio:1;width:90px;height:90px;overflow:hidden;border-radius:0}
+body.new-people-page .avatar-card-fullbody :is(a,img){display:block;width:100%;height:100%;object-fit:contain;object-position:center}

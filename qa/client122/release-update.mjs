@@ -1,0 +1,12 @@
+import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';import {createHash}from'node:crypto';import {applyFiles,loadRelease}from'../../native-desktop/updater/files.mjs';
+const baseline=process.env.EPIK_BASELINE||'stage122/baseline-0.3.3';
+const root=path.resolve('stage122/update-install/EpikBloxClient'),preview=path.resolve('native-desktop/build/preview');const sha=b=>createHash('sha256').update(b).digest('hex');
+await fs.mkdir(path.join(root,'versions'),{recursive:true});await fs.cp(baseline,path.join(root,'versions/0.3.3'),{recursive:true});await fs.writeFile(path.join(root,'current.ini'),'[client]\r\nversion=0.3.3\r\n');await fs.mkdir(path.join(root,'UserData'),{recursive:true});await fs.writeFile(path.join(root,'UserData','sentinel'),'preserve accounts and preferences');
+const launcher=Buffer.from('Stable shortcut target — fixture');await fs.writeFile(path.join(root,'EpikBloxClient.exe'),launcher);
+const feed=JSON.parse(await fs.readFile('stage122/update-feed.json')),requests=[];
+const fetchImpl=async url=>{const key=new URL(url).pathname;requests.push(key);return new Response(await fs.readFile('stage122/assets'+key));};const m=await loadRelease(feed,{fetchImpl});
+const result=await applyFiles(m,root,{fetchImpl});assert(result.activated);assert.equal(await fs.readFile(path.join(root,'UserData','sentinel'),'utf8'),'preserve accounts and preferences');assert.deepEqual(await fs.readFile(path.join(root,'EpikBloxClient.exe')),launcher);
+for(const file of m.files){assert.equal(sha(await fs.readFile(path.join(result.target,file.path))),sha(await fs.readFile(path.join(preview,file.path))),file.path);}
+const old=JSON.parse(await fs.readFile(path.join(baseline,'integrity.json')));for(const[file,desc]of Object.entries(old.files))assert.equal(sha(await fs.readFile(path.join(root,'versions/0.3.3',file))),desc.sha256,'Previous version changed: '+file);
+const bytes=result.downloadedBytes+feed.manifest.size;
+const report={...result,target:undefined,metadataBytes:feed.manifest.size,transitionBytes:0,totalMigrationBytes:bytes,verifiedFiles:m.files.length,previousFilesVerified:Object.keys(old.files).length,dataPreserved:true,launcherPreserved:true,requests:requests.length,environment:'Real packaged 0.3.3 files updated to real 0.3.4 files using local HTTP response fixtures on Linux; not Windows execution'};await fs.writeFile('qa/client122/release-update-results.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));

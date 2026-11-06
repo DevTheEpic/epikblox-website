@@ -1,0 +1,45 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import {JSDOM}from'jsdom';import {Vector3,EventDispatcher,Spherical}from'three';import{transform}from'esbuild';
+import{attachRightDrag100}from'../epikblox-blank/public/right-drag100.js';import{patchCamera100}from'../src/camera100.js';import{patchSun99}from'../src/sun99.js';
+import {installScreenEffects93,setScreenTicket93}from'../epikblox-blank/public/screen-effects93.js';
+function harness(){
+ const dom=new JSDOM('<body><canvas></canvas><button>Menu</button></body>',{pretendToBeVisual:true}),win=dom.window,doc=win.document,canvas=doc.querySelector('canvas');Object.defineProperty(canvas,'clientHeight',{value:600});let locked=null,first=false,exits=0,starts=0,ends=0,holds=0,releases=0;
+ Object.defineProperty(doc,'pointerLockElement',{get:()=>locked});doc.exitPointerLock=()=>{exits++;locked=null;};canvas.requestPointerLock=()=>Promise.reject(Error('denied'));canvas.setPointerCapture=()=>{};canvas.hasPointerCapture=()=>false;
+ const controls=Object.assign(new EventDispatcher(),{enabled:true,enableRotate:true,rotateSpeed:1.2,minPolarAngle:0,maxPolarAngle:Math.PI,target:new Vector3(),update(){this.dispatchEvent({type:'change'});}}),camera={position:new Vector3(0,5,10)};controls.addEventListener('start',()=>starts++);controls.addEventListener('end',()=>ends++);
+ const dispose=attachRightDrag100(canvas,camera,controls,{isFirstPerson:()=>first,onHold:()=>holds++,onRelease:()=>releases++});
+ const event=(target,type,values={})=>{const e=new win.MouseEvent(type,{bubbles:true,cancelable:true,clientX:100,clientY:100,button:0,buttons:0,...values});for(const k of ['pointerId','pointerType','movementX','movementY'])Object.defineProperty(e,k,{value:values[k]??({pointerId:1,pointerType:'mouse',movementX:0,movementY:0}[k])});target.dispatchEvent(e);return e;};
+ const down=()=>{event(canvas,'pointerdown',{button:2,buttons:2});event(canvas,'mousedown',{button:2,buttons:2});};const move=(x=120,buttons=2)=>event(win,'mousemove',{clientX:x,buttons,movementX:20});
+ return{dom,doc,win,canvas,controls,camera,event,down,move,dispose,setFirst:v=>first=v,lock:(notify=true)=>{locked=canvas;if(notify)doc.dispatchEvent(new win.Event('pointerlockchange'));},counts:()=>({starts,ends,holds,releases,exits}),angle:()=>new Spherical().setFromVector3(camera.position).theta,close(){dispose();win.close();}};
+}
+test('bounded camera patch changes only drag, redundant maze input reset and sun size; audio and physics remain exact',async()=>{
+ const raw=patchSun99(await fs.readFile(new URL('../qa/gameplay97-live.js',import.meta.url),'utf8')),out=patchCamera100(raw);await transform(out);assert.equal(patchCamera100(out),out);assert.throws(()=>patchCamera100('unknown'),/boundary/);assert.match(out,/g=y\(null,7.2,!1,l\)/);assert.ok(!out.includes('/audio98.js'));
+ const body=raw.slice(raw.indexOf('function k0('),raw.indexOf('function F0(',raw.indexOf('function k0(')));
+ const restored=out.slice(out.indexOf('\n')+1).replace('function k0(canvas,camera,controls,options){return __rightDrag100(canvas,camera,controls,options)}',body).replace('g=y(null,7.2,!1,l)','g=y(null,3.6,!1,l)').replace('setHorrorInput94(value){value=!!value;if(!!T.__epikPocket94===value)return;T.__epikPocket94=value;Y();','setHorrorInput94(value){T.__epikPocket94=!!value;Y();');assert.equal(restored,raw);
+});
+test('repeated real Hell status heartbeats cannot clear normal inputs or release the camera; actual entry and return still do',async()=>{
+ const raw=patchCamera100(patchSun99(await fs.readFile(new URL('../qa/gameplay97-live.js',import.meta.url),'utf8'))),start=raw.indexOf('setHorrorInput94(value){')+'setHorrorInput94(value){'.length,end=raw.indexOf('},scene:m',start);
+ const dom=new JSDOM('<body></body>',{pretendToBeVisual:true}),doc=dom.window.document,T={},M={enabled:true};let resets=0,releases=0;
+ const gate=new Function('T','M','Y','w','Qn','document','return function(value){'+raw.slice(start,end)+'}')(T,M,()=>resets++,{release(){releases++;}},false,doc);
+ const runtime={joined:true,setHorrorInput94:gate};const api=installScreenEffects93(runtime,doc,{interval:60000,fetcher:async()=>Response.json({active:false,canControl:false,players:[]})});
+ try{setScreenTicket93('fixture',doc);for(let i=0;i<12;i++)await api.poll();assert.equal(resets,0);assert.equal(releases,0);assert.equal(M.enabled,true);gate(true);gate(true);assert.equal(resets,1);assert.equal(releases,1);assert.equal(M.enabled,false);await api.poll();assert.equal(resets,2);assert.equal(releases,2);assert.equal(M.enabled,true);for(let i=0;i<12;i++)await api.poll();assert.equal(resets,2);assert.equal(releases,2);}finally{api.dispose();dom.window.close();}
+});
+test('left then right mouse chord rotates and continues after releasing left; ordinary RMB starts only once',()=>{
+ const h=harness();try{h.event(h.canvas,'pointerdown',{button:0,buttons:1});h.event(h.canvas,'mousedown',{button:0,buttons:1});h.event(h.canvas,'pointermove',{button:2,buttons:3});h.event(h.canvas,'mousedown',{button:2,buttons:3});h.move(120,3);const a=h.angle();assert.ok(a<-.2);h.event(h.win,'mouseup',{button:0,buttons:2});h.move(140,2);assert.ok(h.angle()<a);h.event(h.win,'mouseup',{button:2,buttons:0});assert.equal(h.counts().ends,1);h.down();assert.equal(h.counts().starts,2);assert.equal(h.counts().holds,2);}finally{h.close();}
+});
+test('pointer-locked mousemove remains responsive after a pointermove and is never counted twice',()=>{
+ const h=harness();try{h.down();h.lock();const a=h.angle();h.event(h.win,'pointermove',{buttons:2,movementX:10});h.event(h.win,'mousemove',{buttons:2,movementX:10});h.event(h.win,'mousemove',{buttons:2,movementX:10});const expected=2*Math.PI*1.2*20/600;assert.ok(Math.abs(h.angle()-a+expected)<1e-9);assert.equal(h.counts().starts,1);}finally{h.close();}
+});
+test('pointer-lock startup warp cannot cancel the held drag or turn the view; release during startup still cleans up',()=>{
+ const h=harness();try{h.down();h.lock(false);const a=h.angle();h.event(h.win,'mousemove',{buttons:0,clientX:0,clientY:0,movementX:-100,movementY:-100});assert.equal(h.angle(),a);assert.equal(h.counts().ends,0);h.event(h.win,'mousemove',{buttons:2,movementX:10});assert.ok(h.angle()<a);h.doc.dispatchEvent(new h.win.Event('pointerlockchange'));const turned=h.angle();h.event(h.win,'mousemove',{buttons:0,movementX:-10});assert.equal(h.counts().ends,0);assert.equal(h.angle(),turned);h.event(h.win,'mouseup',{button:2,buttons:0});assert.equal(h.counts().ends,1);h.down();h.lock();h.event(h.win,'mouseup',{button:2,buttons:0});assert.equal(h.doc.pointerLockElement,null);assert.equal(h.counts().ends,2);}finally{h.close();}
+});
+test('denied lock and failed capture still allow dragging; capture loss and unrelated touch cancellation do not stop it',()=>{
+ const h=harness();try{h.canvas.setPointerCapture=()=>{throw Error('capture unavailable');};h.down();h.event(h.canvas,'lostpointercapture');h.event(h.win,'pointercancel',{pointerType:'touch',pointerId:9});h.move();assert.ok(h.angle()<-.2);assert.equal(h.counts().ends,0);h.move(140,0);assert.equal(h.counts().ends,1);const a=h.angle();h.move(160,0);assert.equal(h.angle(),a);}finally{h.close();}
+});
+test('blur, hidden tab, Escape, mouse cancel and disabled controls release drag without stuck keys or late reacquisition',()=>{
+ for(const kind of ['blur','hidden','escape','cancel','disabled']){const h=harness();try{h.down();if(kind==='blur')h.win.dispatchEvent(new h.win.Event('blur'));if(kind==='hidden'){Object.defineProperty(h.doc,'hidden',{value:true});h.doc.dispatchEvent(new h.win.Event('visibilitychange'));}if(kind==='escape')h.win.dispatchEvent(new h.win.KeyboardEvent('keydown',{code:'Escape'}));if(kind==='cancel')h.event(h.win,'pointercancel');if(kind==='disabled'){h.controls.enabled=false;h.controls.update();}assert.equal(h.counts().ends,1,kind);h.lock();assert.equal(h.doc.pointerLockElement,null,kind);const a=h.angle();h.move();assert.equal(h.angle(),a,kind);}finally{h.close();}}
+});
+test('first person and shift-lock intent retain free look after RMB release and exit on zooming out',()=>{
+ const h=harness();try{h.setFirst(true);h.lock();h.event(h.win,'mousemove',{buttons:0,movementX:10});assert.ok(h.angle()<0);h.down();h.event(h.win,'mouseup',{button:2,buttons:0});assert.equal(h.doc.pointerLockElement,h.canvas);const a=h.angle();h.event(h.win,'mousemove',{buttons:0,movementX:10});assert.ok(h.angle()<a);h.setFirst(false);h.controls.update();assert.equal(h.doc.pointerLockElement,null);}finally{h.close();}
+});
+test('UI and touch presses are untouched and disposal removes the mouse handlers',()=>{
+ const h=harness();try{let touches=0;h.canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touches++;});h.event(h.canvas,'pointerdown',{pointerType:'touch',pointerId:2});h.event(h.doc.querySelector('button'),'mousedown',{button:2,buttons:2});assert.equal(touches,1);assert.equal(h.counts().starts,0);h.down();h.dispose();const a=h.angle();h.down();h.move();assert.equal(h.counts().starts,1);assert.equal(h.angle(),a);}finally{h.close();}
+});

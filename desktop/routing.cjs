@@ -6,14 +6,19 @@ const SITE='https://epikblox-website.justusguy421.workers.dev';
 const official=new Map([['test','crossroads'],['crossroads','crossroads'],['doomspire','doomspire'],['fencing','fencing'],['midnight-sword-fight','midnight-sword-fight'],['speeding-wall','speeding-wall'],['moon-falling','moon-falling'],['terrian-test','terrian-test'],['teapots-of-doom','teapots-of-doom']]);
 function safeWebURL(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u:null;}catch{return null;}}
 function gameRoute(url){
- const u=safeWebURL(url);if(!u||u.origin!==SITE)return null;
+ const u=safeWebURL(url);if(!u||u.origin!==SITE)return null;u.pathname=u.pathname.replace(/^\/new(?=\/)/,'');
  const community=/^\/play\/community\/([1-9]\d{0,14})(?:\/[^/]+)?\/?$/.exec(u.pathname);
  if(community)return {attribute:'data-community',id:community[1]};
  const match=/^\/play\/([^/]+)\/?$/.exec(u.pathname),id=match&&official.get(match[1]);
  return id?{attribute:'data-game',id}:null;
 }
-function isGameLocation(url){const u=safeWebURL(url);return !!u&&u.origin===SITE&&(u.pathname.startsWith('/play/')||/^\/build(?:\/|$)/.test(u.pathname));}
-function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,startupHTML,startupScript,onMetric=()=>{}}){
+function isGameLocation(url){const u=safeWebURL(url);return !!u&&u.origin===SITE&&/^\/(?:new\/)?(?:play|build)(?:\/|$)/.test(u.pathname);}
+function connectionFailure(request){
+ if(new URL(request.url).pathname.startsWith('/api/'))return Response.json({error:'Could not reach Epikblox. Check your connection and try again.'},{status:503});
+ const retry=new URL(request.url).href.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ return new Response(request.method==='HEAD'?null:'<!doctype html><meta charset="utf-8"><title>Epikblox</title><body style="font:18px Arial;padding:40px"><h1>Connection interrupted</h1><p>Check your connection, then retry this page. Your account and saved games have not been changed.</p><a href="'+retry+'">Retry</a> · <a href="'+SITE+'/new/games/">Games</a></body>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+}
+function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,startupHTML,startupScript,authenticateGame,onMetric=()=>{}}){
  const root=path.resolve(engineRoot),validated=new Map();
  const metric=(name,extra={})=>{try{onMetric({name,...extra});}catch{}};
  async function localFile(key,request){
@@ -55,9 +60,12 @@ function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,
     try{return await remoteFetch(request);}catch{return new Response('The current policy could not load. Reconnect and refresh before agreeing.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});}
    }
    if(/^\/download(?:\/(?:index\.html)?)?$/.test(u.pathname))return new Response(null,{status:302,headers:{Location:SITE+'/home/','Cache-Control':'no-store'}});
+   if(/^\/new\/build(?:\/|$)/.test(u.pathname)){const target=new URL(u);target.pathname=target.pathname.replace(/^\/new/,'');return new Response(null,{status:302,headers:{Location:target.href}});}
    const route=gameRoute(u.href);
-   if(route){const html=gameHTML.replace('data-game="crossroads"',`${route.attribute}="${route.id}"`);return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
+   if(route){try{if(authenticateGame&&!await authenticateGame(request))return new Response(null,{status:302,headers:{Location:SITE+'/new/login/','Cache-Control':'no-store'}});}catch{return connectionFailure(request);}const html=gameHTML.replace('data-game="crossroads"',`${route.attribute}="${route.id}"`);return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
    if(u.pathname.startsWith('/play/'))return new Response('This game address is not supported. Return to Games and select a game.',{status:404});
+   const onlinePage=(!/\.[A-Za-z0-9]+$/.test(u.pathname)||/\.html$/.test(u.pathname))&&!/^\/build(?:\/|$)/.test(u.pathname);
+   if(onlinePage){try{return await remoteFetch(request);}catch{return connectionFailure(request);}}
    // Pages and static resources come from this installed repository snapshot.
    // Account, moderation, creations and multiplayer remain live API requests.
    if(!u.pathname.startsWith('/api/')&&!/^\/download\/.*\.(?:exe|apk|yml|json|bin)$/.test(u.pathname)){
@@ -79,10 +87,7 @@ function createRouter({engineRoot,manifest,gameHTML,remoteFetch,renderCommunity,
     return new Response('This page is not included in this app version. Please update Epikblox.',{status:404});
    }
   }
-  try{return await remoteFetch(request);}catch{
-   if(u.pathname.startsWith('/api/'))return Response.json({error:'Could not reach Epikblox. Check your connection and try again.'},{status:503});
-   return new Response('<!doctype html><title>Epikblox</title><body style="font:18px Arial;background:#fff;padding:40px"><h1>Could not connect to Epikblox</h1><p>Check your internet connection, then try again.</p><a href="'+SITE+'/home/">Retry</a></body>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8'}});
-  }
+  try{return await remoteFetch(request);}catch{return connectionFailure(request);}
  };
 }
 module.exports={SITE,safeWebURL,gameRoute,isGameLocation,createRouter};

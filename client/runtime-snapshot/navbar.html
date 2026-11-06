@@ -1,0 +1,41 @@
+<!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<header id="site-header" class="site-header site-shell-2016" data-no-icons>
+  <div class="navbar-fixed-top rbx-header">
+    <div class="container-fluid site-topbar">
+      <div class="rbx-navbar-header">
+        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/new/" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+      </div>
+      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
+        <a class="nav-menu-title" href="/new/games">Games</a>
+        <a class="nav-menu-title" href="/new/catalog">Catalog</a>
+        <a class="nav-menu-title" href="/new/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
+      </nav>
+      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/new/games" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+      <div class="rbx-navbar-right">
+        <div class="site-auth"><span data-guest><a href="/new/login">Log In</a><a href="/new/signup">Sign Up</a></span><div data-member hidden><form action="/logout" method="post"><button type="submit">Log out</button></form></div></div>
+        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+      </div>
+    </div>
+  </div>
+  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
+    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
+    <div class="rbx-scrollbar">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul>
+          <li><a href="/new/"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
+          <li data-personal-profile hidden><a href="/new/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
+          <li><a href="/new/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
+          <li><a href="/new/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
+          <li><a href="/new/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
+          <li><a href="/new/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
+        </ul>
+        <div class="site-extra-links">
+          <a href="/new/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+          <a href="/new/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>

@@ -1,0 +1,19 @@
+{
+  "release": 130,
+  "published": true,
+  "site": "https://epikblox-website.justusguy421.workers.dev",
+  "workerVersion": "ea73480d-9544-48a5-9227-a368e5ed821b",
+  "workerVersionNumber": 707,
+  "deploymentId": "453e0f61-e4da-466c-b860-6824fcc0236a",
+  "previousWorkerVersion": "3bfd7dec-b1ed-4172-a802-7e6e7672eb76",
+  "mainModule": "worker-routes130.js",
+  "assetCount": 2751,
+  "changedAssetCount": 23,
+  "preservedBackendModules": 16,
+  "bindingsPreserved": 14,
+  "assetRoutingPreserved": true,
+  "accountsMapsAndPaymentsUnchanged": true,
+  "clientVersionUnchanged": "0.3.5",
+  "authenticatedSessionTested": false,
+  "windowsHandsOnValidated": false
+}

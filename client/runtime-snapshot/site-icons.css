@@ -1,0 +1,5 @@
+.with-control-icon::before{content:"";display:inline-block;width:14px;height:14px;margin-right:5px;vertical-align:-2px;background:currentColor;mask-image:var(--control-icon);mask-position:center;mask-repeat:no-repeat;mask-size:contain;pointer-events:none;flex-shrink:0}
+input.with-control-icon{background-image:var(--control-icon);background-size:14px;background-position:8px center;background-repeat:no-repeat;padding-left:28px!important}
+input.with-control-icon::before{display:none}
+.with-control-icon[hidden]{display:none!important}
+html[data-epik-app] [data-browser-only],html[data-epik-app] a[href="/download"],html[data-epik-app] a[href="/download/"]{display:none!important}

@@ -1,0 +1,29 @@
+{
+  "model": "Original Roblox Bloxy Cola mesh (asset 10470609), uniformly scaled to the existing 1.5-stud tool height. Original triangles retained; UVs remapped for the Epik Cola artwork.",
+  "icon": "Transparent orthographic render of epikcola.glb",
+  "classicTool": "https://www.roblox.com/catalog/10472779/Bloxy-Cola",
+  "open": {
+    "assetId": 10721950,
+    "file": "open.ogg",
+    "sha256": "b8b678ecf2ce138bfdc5da16fb250d547bd438727992a8525ac079161535ee7e"
+  },
+  "drink": {
+    "assetId": 10722059,
+    "file": "drink.ogg",
+    "sha256": "278ff395001236c1db26ea3fd3f7ddd59180054994cc4acdaa52c624892b23db"
+  },
+  "pose": "Original BloxyColaScript GripForward, GripPos, GripRight and GripUp values; original three-second duration.",
+  "healing": "Original five-health amount, applied gradually during the three-second sip.",
+  "mesh": {
+    "assetId": 10470609,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=10470609",
+    "file": "bloxy-cola-10470609.mesh",
+    "sha256": "d87fe9a48cc2dca4d09c71dcb5c911fcce784adb13415e1e6da24950228ea958"
+  },
+  "texture": {
+    "file": "epikcola-texture.png",
+    "source": "Unchanged PNG embedded in the user-supplied EpikColaEpikBloxModel.fbx",
+    "sha256": "58dcb421b0cc9770b032d82bc1a950447e4e25b46cd0c41199c4e21e6f100937",
+    "mapping": "Continuous 360-degree label on the can body, with the supplied top and bottom images on the metal ends."
+  }
+}

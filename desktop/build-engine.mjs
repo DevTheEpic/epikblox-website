@@ -1,33 +1,27 @@
-import {cp,mkdir,rm,readdir,readFile,writeFile,stat,copyFile} from 'node:fs/promises';
-import {resolve,join,extname,dirname} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {createHash} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
-import {build} from 'esbuild';
-const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'..'),output=join(here,'engine'),source=join(here,'.engine-source');
-await rm(output,{recursive:true,force:true});await rm(source,{recursive:true,force:true});await mkdir(output,{recursive:true});
-await cp(join(root,'epikblox-blank/public'),source,{recursive:true});
-// Local scripts share one Three runtime through the import map, instead of
-// loading another copy hidden inside the game bundle.
-await cp(join(root,'dist'),output,{recursive:true,filter:p=>!p.includes('/download')&&!/\.(?:exe|apk|yml|blockmap)$/.test(p)&&!p.endsWith('/download/windows.json')});
-// These pages are rendered by the Worker online. Bundle the same templates;
-// their API calls still enforce all real account and editor permissions.
-const {presentationAssets}=await import('../src/site-presentation.js');
-const {renderAdminPage}=await import('../src/admin-page.js');
-const {renderBuildPage}=await import('../src/build-page.js');
-const {appealsPage}=await import('../src/appeals.js');
-const pages={'banned':`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account Banned - EpikBlox</title><link rel="stylesheet" href="/moderation.css">${presentationAssets}</head><body><main><h1>Account Banned</h1><p id="ban-status">Loading account status…</p><dl><dt>Reason</dt><dd id="ban-reason"></dd><dt>Moderator note</dt><dd id="ban-note"></dd></dl><a href="/appeals">Appeal this account or IP ban</a><p><a href="/home">Home</a></p></main><script type="module" src="/desktop-ban.js"></script></body></html>`,'admin':renderAdminPage({username:''}),'build':renderBuildPage(),'appeals':await appealsPage().text()};
-for(const [route,text] of Object.entries(pages)){await mkdir(join(output,route),{recursive:true});await writeFile(join(output,route,'index.html'),text);}
-await writeFile(join(output,'desktop-ban.js'),`fetch('/api/me',{cache:'no-store'}).then(r=>r.json()).then(data=>{if(!data.banned){location.replace('/home');return;}document.getElementById('ban-status').textContent='Your account or network is restricted.';document.getElementById('ban-reason').textContent=data.ban?.reason||'';document.getElementById('ban-note').textContent=data.ban?.note||'No additional note.';}).catch(()=>{document.getElementById('ban-status').textContent='Could not load account status. Reconnect and try again.';});`);
-await build({entryPoints:[join(root,'src/community-game-page.js')],bundle:true,platform:'node',format:'cjs',outfile:join(here,'community-template.cjs')});
-
-await build({entryPoints:[join(source,'game.js')],bundle:true,format:'esm',platform:'browser',target:'chrome140',minify:true,external:['three','three/*'],outfile:join(output,'game.js'),legalComments:'inline',plugins:[{name:'local-versioned-modules',setup(b){b.onResolve({filter:/^\//},args=>args.kind==='entry-point'?null:({path:args.path,external:true}));b.onResolve({filter:/\?v=/},args=>({path:resolve(args.resolveDir,args.path.split('?')[0])}));}}]});
-// Stamp every bundled document before inventory so app-only presentation is ready before paint.
-async function markApp(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const p=join(dir,entry.name);if(entry.isDirectory())await markApp(p);else if(entry.name.endsWith('.html'))await writeFile(p,(await readFile(p,'utf8')).replace(/<html\b/,'<html data-epik-app="desktop"'));}}
-await markApp(output);
-let html=(await readFile(join(root,'dist/play/test/index.html'),'utf8')).replace(/<html\b/,'<html data-epik-app="desktop"');html=html.replace(/<title>[\s\S]*?<\/title>/,'<title>Epikblox</title>');
-await writeFile(join(here,'game.html'),html);await copyFile(join(here,'assets/app-icon.ico'),join(here,'icon.ico'));
-const mime={'.html':'text/html; charset=utf-8','.gif':'image/gif','.xml':'application/xml','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.ttf':'font/ttf','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.glb':'model/gltf-binary'};
-const files={};async function inventory(dir,prefix=''){for(const entry of await readdir(dir,{withFileTypes:true})){const p=join(dir,entry.name),key=prefix+'/'+entry.name;if(entry.isDirectory())await inventory(p,key);else if(key!=='/manifest.json'){const data=await readFile(p);files[key]={type:mime[extname(p)]||'application/octet-stream',size:data.length,sha256:createHash('sha256').update(data).digest('hex')};}}}await inventory(output);
-await writeFile(join(output,'manifest.json'),JSON.stringify({engineVersion:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),files}));
-console.log(JSON.stringify({files:Object.keys(files).length,bytes:Object.values(files).reduce((n,f)=>n+f.size,0),gameBundleBytes:(await stat(join(output,'game.js'))).size}));
+import fs from 'node:fs/promises';import path from 'node:path';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';import{build}from'esbuild';
+import{patchShortcuts129}from'../client/patch-shortcuts129.mjs';
+import{patchWindow120,patchClassicMenu120}from'../client/patch-window120.mjs';
+import{patchClient112,patchBuild112}from'../client/patch-client112.mjs';
+import{patchGameTerrain119,patchBuildTerrain119}from'../client/patch-terrain119.mjs';
+const here=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(here,'..'),snapshot=path.join(root,'client/runtime-snapshot'),output=path.join(here,'engine');
+const original=JSON.parse(await fs.readFile(path.join(snapshot,'manifest.json')));
+for(const [key,entry]of Object.entries(original.files)){const bytes=await fs.readFile(path.join(snapshot,key));if(bytes.length!==entry.size||createHash('sha256').update(bytes).digest('hex')!==entry.sha256)throw Error('Snapshot changed: '+key);}
+await fs.rm(output,{recursive:true,force:true});await fs.cp(snapshot,output,{recursive:true,filter:source=>!path.relative(snapshot,source).split(path.sep).some(part=>part.startsWith('.'))});
+await fs.copyFile(path.join(here,'app-updates.js'),path.join(output,'app-updates.js'));
+await fs.cp(path.join(root,'client/assets/terrain111'),path.join(output,'assets/terrain111'),{recursive:true});
+await fs.cp(path.join(root,'client/assets/terrain119'),path.join(output,'assets/terrain119'),{recursive:true});
+for(const name of ['terrain111.js','terrain-water111.js','terrain119.js','terrain-water119.js','terrain119-shape.js','fullscreen120.js','display-shortcuts129.js'])await fs.copyFile(path.join(root,'client',name),path.join(output,name));
+const game=patchShortcuts129(patchWindow120(patchGameTerrain119(patchClient112(await fs.readFile(path.join(output,'game.js'),'utf8')))));await fs.writeFile(path.join(output,'game.js'),game);
+await fs.writeFile(path.join(output,'build/client.js'),patchShortcuts129(patchWindow120(patchBuildTerrain119(patchBuild112(await fs.readFile(path.join(output,'build/client.js'),'utf8'))),true)));
+await fs.writeFile(path.join(output,'classic-menu.js'),patchClassicMenu120(await fs.readFile(path.join(output,'classic-menu.js'),'utf8')));
+await fs.writeFile(path.join(output,'terrain-view.js'),"export {addEpikTerrain119 as addClassicTerrain} from './terrain119.js';\n");
+await fs.copyFile(path.join(output,'pages/character.js'),path.join(output,'new/client/pages/character.js'));
+await fs.copyFile(path.join(output,'new/client/build/packages.js'),path.join(output,'build/packages.js'));
+const {renderBuildPage}=await import('../src/build-page.js');await fs.mkdir(path.join(output,'build'),{recursive:true});await fs.writeFile(path.join(output,'build/index.html'),renderBuildPage().replace('<html','<html data-epik-app="desktop"'));
+await build({entryPoints:[path.join(root,'src/community-game-page.js')],bundle:true,platform:'node',format:'cjs',outfile:path.join(here,'community-template.cjs')});
+const html=(await fs.readFile(path.join(root,'client/game-shell112.html'))).toString().replace('<html','<html data-epik-app="desktop"').replace('data-game="terrian-test"','data-game="crossroads"');
+if(!html.includes('data-game="crossroads"')||!html.includes('join-game.js'))throw Error('Game shell changed');await fs.writeFile(path.join(here,'game.html'),html);await fs.copyFile(path.join(here,'assets/app-icon.ico'),path.join(here,'icon.ico'));
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.ttf':'font/ttf','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.glb':'model/gltf-binary'};
+const files={};async function inventory(dir,prefix=''){for(const entry of await fs.readdir(dir,{withFileTypes:true})){if(entry.name.startsWith('.'))continue;const p=path.join(dir,entry.name),key=prefix+'/'+entry.name;if(entry.isDirectory())await inventory(p,key);else if(key!=='/manifest.json'){const data=await fs.readFile(p);files[key]={type:mime[path.extname(p)]||'application/octet-stream',size:data.length,sha256:createHash('sha256').update(data).digest('hex')};}}}await inventory(output);
+const manifest={engineVersion:'client120-'+createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0,16),files};await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify(manifest));
+console.log(JSON.stringify({files:Object.keys(files).length,bytes:Object.values(files).reduce((n,f)=>n+f.size,0),physics:'unchanged',clickToMove:false,artwork:'ambientCG CC0 terrain maps and original animated water; no new revival media imports'}));

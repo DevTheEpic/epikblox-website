@@ -29,7 +29,7 @@ test('ordinary clients keep playing and retain their roll when reconnecting',{ti
   });
  }
  async function join(username,playerId){
-  const response=await handleMultiplayerTicket(new Request(origin+'/api/multiplayer-ticket',{method:'POST',headers:{Origin:origin}}),{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>({_id:'fixture-'+playerId,username,playerId,data:{}}));
+  const response=await handleMultiplayerTicket(new Request(origin+'/api/multiplayer-ticket',{method:'POST',headers:{Origin:origin}}),{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>({_id:'fixture-'+playerId,username,playerId,data:{},policyAcceptance:{version:"2026-10-12"}}));
   const {token}=await response.json(),socket=new WebSocket('ws://127.0.0.1:'+port+'/',{headers:{Origin:origin}}),client={socket,messages:[]};clients.push(client);
   socket.on('message',raw=>client.messages.push(JSON.parse(raw)));await once(socket,'open',{signal:AbortSignal.timeout(5000)});socket.send(JSON.stringify({type:'join',version:VERSION,profileVersion:PROFILE_VERSION,token}));client.welcome=await waitFor(client,m=>m.type==='welcome');return client;
  }

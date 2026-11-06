@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {snapshotAvatarMaterial} from './avatar-surfaces.js';
+import {snapshotAvatarMaterial} from './avatar-surfaces.js?v=build-59';
 
 const joints={head:'Neck',torso:'TorsoJoint',rightarm:'RightShoulder',leftarm:'LeftShoulder',rightleg:'RightHip',leftleg:'LeftHip'};
 

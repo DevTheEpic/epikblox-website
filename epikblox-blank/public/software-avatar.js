@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {avatarSurfaceLayout} from './avatar-surfaces.js';
-import {triangleOutline} from './preview-triangle.js';
-import {waterSoftwareFrame} from './classic-water.js';
+import {avatarSurfaceLayout} from './avatar-surfaces.js?v=build-59';
+import {triangleOutline,bodyTriangleFace} from './preview-triangle.js?v=build-59';
+import {waterSoftwareFrame} from './classic-water.js?v=build-59';
 
 const faces=new WeakMap();
 const paddedBodyImages=new WeakSet();
@@ -68,9 +68,9 @@ export function createSoftwareAvatarRenderer(){
      const material=Array.isArray(mesh.material)?mesh.material[geometry.groups.find(g=>k>=g.start&&k<g.start+g.count)?.materialIndex||0]:mesh.material;
      if(!material||material.visible===false||material.opacity===0)continue;
      const cross=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x);
-     if(Math.abs(cross)<.001||material.side!==T.DoubleSide&&cross>=0)continue;
+     if(Math.abs(cross)<.001||material.side!==T.DoubleSide&&(cross*(mesh.matrixWorld.determinant()<0?-1:1)>=0)!==(material.side===T.BackSide))continue;
      let image,uv;
-     if(layout&&normal&&body){const face=surfaceFace(new T.Vector3().fromBufferAttribute(normal,ids[0]));image=bodyTexture(mesh,layout,face,seconds);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),face));}
+     if(layout&&normal&&body){const face=bodyTriangleFace(body,ids);image=bodyTexture(mesh,layout,face,seconds);uv=ids.map(i=>bodyUV(new T.Vector3().fromBufferAttribute(body,i),face));}
      else if(material.map?.image&&geometry.attributes.uv){image=material.map.image;uv=ids.map(i=>{const v=new T.Vector2().fromBufferAttribute(geometry.attributes.uv,i);material.map.transformUv(v);return [v.x,v.y];});}
      triangles.push({p,z:p.reduce((s,v)=>s+v.z,0)/3,image,uv,material});
     }

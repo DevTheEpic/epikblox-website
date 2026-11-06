@@ -1,4 +1,4 @@
-import {materialFor} from '/avatar-materials.js?v=2';
+import {materialFor} from '/avatar-materials.js?v=build-59';
 export const palette = {
   Yellow:'#f5cd30',
   Red:'#c4281c',
@@ -54,12 +54,12 @@ const loadingImage = svg(
 );
 
 const unavailableImage = svg(
-  '<text x="70" y="97" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#555">Avatar unavailable</text>'+
-  '<text x="70" y="112" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#555">Reload to retry</text>'
+  '<text x="70" y="97" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#777">Avatar unavailable</text>'+
+  '<text x="70" y="112" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" fill="#777">Tap to retry</text>'
 );
 
 async function prepare() {
-  const {createAvatarPreview}=await import('./avatar-preview.js');
+  const {createAvatarPreview}=await import('./avatar-preview.js?v=build-59');
   const host=document.createElement('div');
   const preview=await createAvatarPreview(host,{interactive:false,autoRotate:false});
   let queue=Promise.resolve();
@@ -92,25 +92,33 @@ export function createAvatarRenderer() {
 }
 
 export async function paintAvatar(image,colors,username='',selection,equipped=[],face='Smile',catalog=false) {
+  portraitRetries.get(image)?.clear();
   portraitCancels.get(image)?.();
   const revision = (revisions.get(image) || 0)+1;
 
   revisions.set(image,revision);
-  const fallback=username?'/api/avatar-image?user='+encodeURIComponent(username):catalog&&equipped[0]?'/api/avatar-image?item='+encodeURIComponent(equipped[0]):null;
-  image.loading='lazy';image.decoding='async';image.style.visibility='visible';
+  const appearance=encodeURIComponent(JSON.stringify([cleanColors(colors),selection,equipped,face]));
+  const fallback=username?'/api/avatar-image?user='+encodeURIComponent(username)+'&appearance='+appearance+(catalog==='headshot'?'&view=headshot':''):catalog&&equipped[0]?'/api/avatar-image?item='+encodeURIComponent(equipped[0]):null;
+  image.loading=catalog==='headshot'?'eager':'lazy';image.decoding='async';image.style.visibility='visible';
   image.setAttribute('aria-busy','true');image.removeAttribute('title');
   // A failed portrait stays lightweight; list failures must never start WebGL.
   if(fallback){
     return new Promise(resolve=>{
       let attempts=0,timer,done=false;
       const finish=()=>{if(done)return;done=true;clearTimeout(timer);image.onload=image.onerror=null;image.setAttribute('aria-busy','false');portraitCancels.delete(image);resolve();};
-      const fail=()=>{if(revisions.get(image)!==revision){finish();return;}image.src=unavailableImage;image.title='Avatar unavailable. Reload to retry.';finish();};
+      const fail=()=>{if(revisions.get(image)!==revision){finish();return;}image.src=unavailableImage;image.title='Avatar unavailable. Tap to retry.';finish();
+        const role=image.getAttribute('role'),tab=image.getAttribute('tabindex');image.setAttribute('role','button');image.tabIndex=0;
+        const clear=()=>{image.removeEventListener('click',retry);image.removeEventListener('keydown',key);role===null?image.removeAttribute('role'):image.setAttribute('role',role);tab===null?image.removeAttribute('tabindex'):image.setAttribute('tabindex',tab);portraitRetries.delete(image);};
+        const retry=event=>{event.preventDefault();event.stopPropagation();clear();queueAvatarPortrait(image,colors,username,selection,equipped,face,catalog);};
+        const key=event=>{if(event.key==='Enter'||event.key===' ')retry(event);};
+        image.addEventListener('click',retry);image.addEventListener('keydown',key);portraitRetries.set(image,{clear});
+      };
       portraitCancels.set(image,()=>{finish();image.removeAttribute('src');});
       image.onload=finish;
       image.onerror=()=>{
         clearTimeout(timer);
-        if(attempts++===0&&image.isConnected&&inView(image)){
-          timer=setTimeout(()=>{if(revisions.get(image)===revision&&image.isConnected&&inView(image)){image.src=fallback+'&retry=1';timer=setTimeout(fail,portraitTimeout);}else fail();},500);
+        if(attempts++<3&&image.isConnected){
+          timer=setTimeout(()=>{if(revisions.get(image)===revision&&image.isConnected){image.src=fallback+'&retry='+attempts;timer=setTimeout(fail,portraitTimeout);}else finish();},[500,1500,3000][attempts-1]);
         }else fail();
       };
       timer=setTimeout(fail,portraitTimeout);image.src=fallback;
@@ -165,12 +173,12 @@ export async function paintAvatar(image,colors,username='',selection,equipped=[]
 export function paintCatalogAccessory(image,id){return paintAvatar(image,{},'','normal',[id],'Smile',true);}
 
 export function paintCatalogClothing(image,id,kind){return paintAvatar(image,{},'','normal',[id],'Smile',kind);}
-const lazyPreviews=new WeakMap(),portraitCancels=new WeakMap();
+const lazyPreviews=new WeakMap(),portraitCancels=new WeakMap(),portraitRetries=new WeakMap();
 let catalogObserver,activePreviews=0;
 const previewQueue=[];
 function inView(image){const b=image.getBoundingClientRect();return b.bottom>=0&&b.top<=innerHeight+100&&b.right>=0&&b.left<=innerWidth;}
 function pump(){
-  while(activePreviews<4&&previewQueue.length){
+  while(activePreviews<2&&previewQueue.length){
     const image=previewQueue.shift(),paint=lazyPreviews.get(image);if(!paint||!image.isConnected)continue;
     lazyPreviews.delete(image);activePreviews++;
     Promise.resolve().then(paint).catch(()=>{}).finally(()=>{activePreviews--;pump();});
@@ -182,7 +190,7 @@ function queuePreview(image,paint){
   catalogObserver ||= new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){catalogObserver.unobserve(entry.target);previewQueue.push(entry.target);}pump();},{rootMargin:'100px'});
   catalogObserver.observe(image);
 }
-export function cancelAvatarPreview(image){catalogObserver?.unobserve(image);lazyPreviews.delete(image);portraitCancels.get(image)?.();revisions.set(image,(revisions.get(image)||0)+1);image.onload=image.onerror=null;}
+export function cancelAvatarPreview(image){portraitRetries.get(image)?.clear();catalogObserver?.unobserve(image);lazyPreviews.delete(image);portraitCancels.get(image)?.();revisions.set(image,(revisions.get(image)||0)+1);image.onload=image.onerror=null;}
 export function queueCatalogPreview(image,item){queuePreview(image,()=>['shirt','pants','tshirt'].includes(item.kind)?paintCatalogClothing(image,item.id,item.kind):paintCatalogAccessory(image,item.id));}
 export function queueAvatarPortrait(image,...args){queuePreview(image,()=>paintAvatar(image,...args));}
 globalThis.addEventListener?.('pagehide',()=>{catalogObserver?.disconnect();previewQueue.length=0;});

@@ -42,7 +42,17 @@ export function memoryDatabase(seed={}){
           other.usernameKey===row.usernameKey||row.playerId!==undefined&&other.playerId===row.playerId)||name==='publishedGames'&&row.placeId!==undefined&&other.placeId===row.placeId)))throw duplicate();
       };
       const collection={
-        async createIndex(spec,options){indexes.push({name,spec,options});return options?.name||'test';},
+        async createIndex(spec,options={}){
+          const indexName=options.name||Object.entries(spec).map(([key,value])=>key+'_'+value).join('_');
+          const normalized={...options,name:indexName};
+          const withoutName=value=>JSON.stringify(Object.fromEntries(Object.entries(value).filter(([key])=>key!=='name').sort(([a],[b])=>a.localeCompare(b))));
+          const previous=indexes.find(index=>index.name===name&&(index.options.name===indexName||JSON.stringify(index.spec)===JSON.stringify(spec)&&withoutName(index.options)===withoutName(normalized)));
+          if(previous){
+            if(previous.options.name!==indexName||JSON.stringify(previous.spec)!==JSON.stringify(spec)||withoutName(previous.options)!==withoutName(normalized))throw Object.assign(new Error('Index already exists with different name or options: '+previous.options.name),{code:85});
+            return indexName;
+          }
+          indexes.push({name,spec:clone(spec),options:clone(normalized)});return indexName;
+        },
         find(query={},options={}){
           let found=rows(options).filter(row=>matches(row,query));
           const cursor={sort(spec){found.sort((a,b)=>{for(const [key,direction] of Object.entries(spec)){const x=scalar(at(a,key)),y=scalar(at(b,key));if(x!==y)return (x<y?-1:1)*direction;}return 0;});return cursor;},limit(n){found=found.slice(0,n);return cursor;},async toArray(){return found.map(row=>project(row,options.projection));}};
@@ -62,7 +72,8 @@ export function memoryDatabase(seed={}){
           for(const [key,value] of Object.entries(update.$pull||{}))set(row,key,(at(row,key)||[]).filter(item=>scalar(item)!==scalar(value)));
           check(row,rows(options).filter(other=>other!==original));if(!existed)rows(options).push(row);else rows(options)[rows(options).indexOf(original)]=row;return {matchedCount:existed?1:0};
         },
-        async findOneAndUpdate(query,update,options={}){await collection.updateOne(query,update,options);return collection.findOne(query,options);},
+        async updateMany(query,update,options={}){const found=rows(options).filter(row=>matches(row,query));for(const row of found)await collection.updateOne({_id:row._id},update,options);return {matchedCount:found.length,modifiedCount:found.length};},
+        async findOneAndUpdate(query,update,options={}){const before=await collection.findOne(query,options);await collection.updateOne(query,update,options);return collection.findOne(before?{_id:before._id}:query,options);},
         async deleteMany(query={},options={}){const documents=rows(options);let count=0;for(let i=documents.length-1;i>=0;i--)if(matches(documents[i],query)){documents.splice(i,1);count++;}return {deletedCount:count};},
         async deleteOne(query={}){const documents=rows(),index=documents.findIndex(row=>matches(row,query));if(index<0)return {deletedCount:0};documents.splice(index,1);return {deletedCount:1};},
         async countDocuments(query={}){return rows().filter(row=>matches(row,query)).length;},

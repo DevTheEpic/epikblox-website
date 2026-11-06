@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Game Settings</title><link rel="stylesheet" href="/classic-ui-2013.css"><style>body{margin:0;background:#727b87}#classic-hud{position:fixed;inset:0}</style></head><body><div id="classic-hud"></div><script type="module">
+import {createClassicMenu} from '/classic-menu.js';
+import {createClassicSettings} from '/classic-settings.js';
+import {createShadowPreference,mountShadowSetting} from '/global-shadows.js';
+const settings=createClassicSettings();
+const menu=createClassicMenu({root:document.getElementById('classic-hud'),settings});
+mountShadowSetting(document,createShadowPreference());menu.showPage('settings');
+</script></body></html>

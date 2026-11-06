@@ -1,0 +1,98 @@
+{
+  "description": "Historical Roblox page images preserved by SunnyAero3. See legacy/classic-site/README.md for provenance and adaptations.",
+  "assets": [
+    {
+      "file": "BuildersClub-110x110.png",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/SunnyBlox2008/9ec57a772dcbf95f7f07afccf129da7531b6a244/Parents/BuildersClub-110x110.png",
+      "sha256": "f628f948949226e2465fe8a2f2b4d5061292373d8f669b5c0b15615ee91b1941",
+      "bytes": 17770
+    },
+    {
+      "file": "FAQs-110x110.png",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/SunnyBlox2008/9ec57a772dcbf95f7f07afccf129da7531b6a244/Parents/FAQs-110x110.png",
+      "sha256": "ab2a4911e296e51f8efbb777559660a4502c4a3ce6e50970ec1d8b8b1aa94e70",
+      "bytes": 17336
+    },
+    {
+      "file": "KeepingKidsSafe-110x112.png",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/SunnyBlox2008/9ec57a772dcbf95f7f07afccf129da7531b6a244/Parents/KeepingKidsSafe-110x112.png",
+      "sha256": "aaf57104c09f9f078589ee5e0c80c97d4b1c1369167fc72a917a0d7297e3506b",
+      "bytes": 15244
+    },
+    {
+      "file": "RobloxAndLearning-110x110.png",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/SunnyBlox2008/9ec57a772dcbf95f7f07afccf129da7531b6a244/Parents/RobloxAndLearning-110x110.png",
+      "sha256": "b113a01ce9da5cc4da19cedd49027f4277a3a6df5a480bb98a1a99c1abb91bb3",
+      "bytes": 9819
+    },
+    {
+      "file": "RobloxGuide-110x115.png",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/SunnyBlox2008/9ec57a772dcbf95f7f07afccf129da7531b6a244/Parents/RobloxGuide-110x115.png",
+      "sha256": "28238359f35115cf45143c1433bf2680a31565197b67e9a38cad5576b7b68546",
+      "bytes": 14757
+    },
+    {
+      "file": "WhatParentsAreSaying-110x110.png",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/SunnyBlox2008/9ec57a772dcbf95f7f07afccf129da7531b6a244/Parents/WhatParentsAreSaying-110x110.png",
+      "sha256": "a63d2f049530859a55743d15325f55a0e11e8275b4fe45180297901321e833bc",
+      "bytes": 7347
+    },
+    {
+      "file": "NewBlogBanner.png",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/blog.sunnyblox2008/9734c3685c346bf0dcbf825a6785f463d7937828/wp-content/themes/earth-10/images/NewBlogBanner.png",
+      "sha256": "6f1708de24a9115bb37d658d20031cf90d80ec9d3c54c57e28b2793b154d9c03",
+      "bytes": 746
+    },
+    {
+      "file": "body-bg.gif",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/blog.sunnyblox2008/9734c3685c346bf0dcbf825a6785f463d7937828/wp-content/themes/earth-10/images/body-bg.gif",
+      "sha256": "3781a745f34ab8c1bf1ebb9d4f8ddfbb284f54c634a69f823b49295266f2350f",
+      "bytes": 392
+    },
+    {
+      "file": "footer.gif",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/blog.sunnyblox2008/9734c3685c346bf0dcbf825a6785f463d7937828/wp-content/themes/earth-10/images/footer.gif",
+      "sha256": "7b62063a24c3a888737cefa5899b76160192a622e5dafae7217039dfbc6f5a67",
+      "bytes": 51
+    },
+    {
+      "file": "icon.gif",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/blog.sunnyblox2008/9734c3685c346bf0dcbf825a6785f463d7937828/wp-content/themes/earth-10/images/icon.gif",
+      "sha256": "45d4b5e05d5a78b57a7c14edb3476a23f65b0b6a6258ceda52286a7363a465ca",
+      "bytes": 304
+    },
+    {
+      "file": "sidebar-h2.gif",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/blog.sunnyblox2008/9734c3685c346bf0dcbf825a6785f463d7937828/wp-content/themes/earth-10/images/sidebar-h2.gif",
+      "sha256": "13712cee875e66a23a15abe4e5e4ba1a2d3c0f1ff356a1389d52d41213bd73c7",
+      "bytes": 281
+    },
+    {
+      "file": "star.gif",
+      "source": "https://raw.githubusercontent.com/SunnyAero3/blog.sunnyblox2008/9734c3685c346bf0dcbf825a6785f463d7937828/wp-content/themes/earth-10/images/star.gif",
+      "sha256": "c7dcb82dc6995f0fc58a493dc7bf5ae0d417c43c347a27ce9817a1c56d08690c",
+      "bytes": 43
+    },
+    {
+      "file": "rating-happy.gif",
+      "source": "https://raw.githubusercontent.com/Rowbringer/rbxt-site/ae8e4f08b29eeaa66bebecf711818af71ef2c88f/Forum/skins/default/images/emotions/emotion-1.gif",
+      "sha256": "93107256a8d119740682576cc041e281173ee6a585ee46b202f4879c063c3bae",
+      "bytes": 323,
+      "note": "Preserved classic forum emoticon, reused for EpikBlox ratings; not an original Roblox voting implementation."
+    },
+    {
+      "file": "rating-sad.gif",
+      "source": "https://raw.githubusercontent.com/Rowbringer/rbxt-site/ae8e4f08b29eeaa66bebecf711818af71ef2c88f/Forum/skins/default/images/emotions/emotion-6.gif",
+      "sha256": "71a491806f67d01c04e1afc38bfc5973c0986fdd387dbe9e3db333995a599bb3",
+      "bytes": 316,
+      "note": "Preserved classic forum emoticon, reused for EpikBlox ratings; not an original Roblox voting implementation."
+    },
+    {
+      "file": "rating-neutral.gif",
+      "source": "https://raw.githubusercontent.com/Rowbringer/rbxt-site/ae8e4f08b29eeaa66bebecf711818af71ef2c88f/Forum/skins/default/images/emotions/emotion-8.gif",
+      "sha256": "f0d3f839fdb6521baaad5cdd49ca34623a94a91b6bf2145373dd8bd655217d39",
+      "bytes": 425,
+      "note": "Preserved classic forum emoticon, reused for EpikBlox ratings; not an original Roblox voting implementation."
+    }
+  ]
+}

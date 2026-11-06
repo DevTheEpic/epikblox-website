@@ -1,7 +1,8 @@
+import {canUseBase2} from './avatar-rig.js';
 import {CATALOG_ITEMS,catalogItem} from '../epikblox-blank/public/catalog-items.js';
 import {isCreationId,creationIdsOf,CLOTHING_KINDS,CREATION_KINDS,MAX_EQUIPPED_ACCESSORIES} from '../epikblox-blank/public/creations.js';
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
-const EXCLUSIVE=new Set(CLOTHING_KINDS);
+const EXCLUSIVE=new Set([...CLOTHING_KINDS,'package']);
 export async function handleCatalog(request,env,getUser,useDatabase){
   const path=new URL(request.url).pathname;
   const user=await getUser(request,env);
@@ -23,9 +24,9 @@ export async function handleCatalog(request,env,getUser,useDatabase){
     const users=database.collection('users');
     let item=builtIn;
     if(!item){
-      const found=await database.collection('creations').findOne({_id:itemId,kind:{$in:CREATION_KINDS},removed:{$ne:true}},{projection:{kind:1}});
+      const found=await database.collection('creations').findOne({_id:itemId,kind:{$in:CREATION_KINDS},removed:{$ne:true}},{projection:{kind:1,rig:1}});
       if(!found)return reply({error:'Item not found.'},404);
-      item={id:itemId,slot:found.kind,price:0,creation:true};
+      item={id:itemId,slot:found.kind,price:0,creation:true,rig:found.rig};
     }
     if(path==='/api/catalog/buy'){
       const result=await users.updateOne({_id:user._id,'data.ownedItems':{$ne:item.id},...(item.price?{'data.bobux':{$gte:item.price}}:{})},{$addToSet:{'data.ownedItems':item.id},...(item.price?{$inc:{'data.bobux':-item.price}}:{}),$set:{updatedAt:new Date()}});
@@ -35,6 +36,7 @@ export async function handleCatalog(request,env,getUser,useDatabase){
       return reply({saved:true,owned:current.data?.ownedItems||[]});
     }
     if(path==='/api/avatar/equip'){
+      if(input.equipped&&item.rig==='R15'&&!canUseBase2(user))return reply({error:'This experimental package is only available to Bustus.'},403);
       if(typeof input.equipped!=='boolean')return reply({error:'Choose equip or remove.'},400);
       let remove=input.equipped?CATALOG_ITEMS.filter(i=>i.slot===item.slot).map(i=>i.id):[item.id];
       if(item.creation&&input.equipped){

@@ -1,0 +1,124 @@
+/* Flat monochrome integration for the preserved 2016 auth/profile DOM. */
+html body.epik-original-page{margin:0;border:0;padding-top:56px;background:var(--new-canvas);color:var(--new-text);font:16px/1.4 'Source Sans Pro',Arial,sans-serif}
+body.epik-original-page,body.epik-original-page *{font-family:'Source Sans Pro',Arial,sans-serif}
+body.epik-original-page [hidden]{display:none!important}
+body.epik-original-page a,body.epik-original-page a:visited{color:var(--new-text)}
+body.epik-original-page :is(h1,h2,h3,h4,p,label,.text-label,.text-lead){color:var(--new-text)}
+body.epik-original-page a:hover{text-decoration:underline}
+body.epik-original-page .site-main{box-sizing:border-box;width:min(970px,calc(100% - 205px));min-height:450px;margin:28px 15px 30px calc(175px + max(15px,(100% - 1145px)/2));padding:0;background:var(--new-canvas)}
+html.site-sidebar-collapsed body.epik-original-page .site-main{width:min(970px,calc(100% - 30px));margin-left:auto;margin-right:auto}
+body.epik-original-page main *{background-image:none!important;box-shadow:none!important;text-shadow:none!important}
+body.epik-original-page main :is(button,.btn-medium,.btn-primary-md,.btn-control-md){display:inline-block;padding:8px 16px;border:1px solid var(--new-action);border-radius:3px;background:var(--new-action);color:var(--new-action-text);font-size:16px;line-height:1.4;cursor:pointer}
+body.epik-original-page main button:hover{opacity:.85}
+body.epik-original-page main :is(input,select,textarea){box-sizing:border-box;max-width:100%;padding:8px;border:1px solid var(--new-line);border-radius:3px;background:var(--new-surface);color:var(--new-text);font-size:16px}
+body.epik-original-page main input::placeholder{color:var(--new-muted)}
+body.epik-original-page :focus-visible{outline:2px solid var(--new-text);outline-offset:3px}
+body.epik-original-page .site-footer{width:min(970px,calc(100% - 205px));box-sizing:border-box;margin:24px 15px 0 calc(175px + max(15px,(100% - 1145px)/2));padding:24px 12px;border-top:1px solid var(--new-line);background:var(--new-canvas);color:var(--new-muted);text-align:center;font-size:13px}
+body.epik-original-page .site-footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 16px;margin-bottom:12px}
+body.epik-original-page .epik-trailer{display:block;box-sizing:border-box;width:100%;height:auto;aspect-ratio:16/9;margin:24px 0 0;border:1px solid var(--new-line);background:#000}
+body.epik-original-page .status{min-height:20px;color:var(--new-muted)}
+body.epik-original-page #Body{width:auto;min-width:0;margin:0;background:var(--new-canvas)}
+body.epik-original-page #Body>h1{margin:0 0 24px;font-size:32px;font-weight:300}
+body.epik-original-page #loginarea{display:grid;grid-template-columns:1fr 1fr;gap:30px;min-height:0;border-color:var(--new-line);padding-bottom:28px}
+body.epik-original-page #loginarea #leftArea,body.epik-original-page #loginarea #rightArea{box-sizing:border-box;float:none;width:auto;min-height:0;margin:0;padding:20px;background:var(--new-surface);border:1px solid var(--new-line)}
+body.epik-original-page #loginPanel,body.epik-original-page #signUpPanel{width:auto;margin:0;padding:0;background:var(--new-surface)}
+body.epik-original-page #signUpPanel h2{margin:8px 0 20px;font-size:24px;font-weight:300}
+body.epik-original-page #logintable{width:100%;border-spacing:0}
+body.epik-original-page #logintable td{padding:0 0 15px;vertical-align:top;text-align:left}
+body.epik-original-page #logintable td:first-child{padding-right:12px;width:40%}
+body.epik-original-page #logintable label{line-height:1.4;font-size:16px}
+body.epik-original-page #logintable input{width:100%;height:auto}
+body.epik-original-page #forgotPasswordPanel,body.epik-original-page #signInButtonPanel{float:none;margin:12px 0;text-align:left}
+body.epik-original-page #RollerContainer{height:auto!important;min-height:0!important;margin:0;padding:0;background:var(--new-canvas)}
+body.epik-original-page #InnerRollerContainer{height:auto!important;min-height:0;padding:0;margin:0}
+body.epik-original-page #MainCenterContainer{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin:0;position:static;transform:none}
+body.epik-original-page #MainCenterContainer>.col-xs-12{width:auto;padding:0;float:none;min-width:0}
+body.epik-original-page #MainCenterContainer>.clearfix{display:none}
+body.epik-original-page #MainLogo{margin:0;padding:25px 10px;max-width:none}
+body.epik-original-page #MainLogoImage{width:280px;max-width:100%;height:auto;margin:0 auto;filter:brightness(0) invert(1)}
+html[data-epik-theme=white] body.epik-original-page #MainLogoImage{filter:brightness(0)}
+body.epik-original-page #LogoAndSlogan h1{font-size:24px;font-weight:300}
+body.epik-original-page #SignUpFormContainer{max-width:none;margin:0;padding:24px;background:var(--new-surface);border:1px solid var(--new-line)}
+body.epik-original-page .signup-header{font-size:26px;font-weight:300;margin:0 0 22px}
+body.epik-original-page .signup-input-area .form-group{margin:0 0 18px}
+body.epik-original-page .signup-input-area label{display:block;margin-bottom:5px;font-size:16px;font-weight:600}
+body.epik-original-page .signup-input-area input{width:100%;height:auto}
+body.epik-original-page .signup-input-area .legal-text-container{margin:0 0 18px;font-size:13px;color:var(--new-muted)}
+body.epik-original-page #signup-button{width:100%;height:auto;margin:0 0 14px}
+body.epik-original-page .profile-container :is(.section-content,.section,.container-list){background:var(--new-surface);color:var(--new-text);border-color:var(--new-line)}
+body.epik-original-page .profile-container .profile-header-content{padding:20px}
+body.epik-original-page .profile-container .profile-header-top{display:flex;gap:20px}
+body.epik-original-page .profile-container .profile-avatar-image{flex:0 0 100px;width:100px;height:100px}
+body.epik-original-page .profile-container .profile-avatar-image img{width:100%;height:100%;object-fit:contain}
+body.epik-original-page .profile-container .header-caption{width:auto;min-width:0;flex:1}
+body.epik-original-page .profile-container .header-title h2{font-size:28px;font-weight:300;margin:0 0 8px}
+body.epik-original-page .profile-container .details-info{padding:0;margin:10px 0;display:flex;list-style:none}
+body.epik-original-page .profile-container .details-info h3{font-size:20px;margin:0}
+body.epik-original-page .profile-container .details-actions{display:flex;padding:0;margin:10px 0;list-style:none}
+body.epik-original-page .profile-container .rbx-tabs-horizontal{margin-top:24px}
+body.epik-original-page .profile-container #horizontal-tabs{border-color:var(--new-line)}
+body.epik-original-page .profile-container #horizontal-tabs li{background:var(--new-surface);border-color:var(--new-line)}
+body.epik-original-page .profile-container .profile-avatar{padding:20px;overflow:auto}
+body.epik-original-page .profile-container #UserAvatar{max-width:100%;width:300px;height:300px}
+body.epik-original-page .profile-container #UserAvatar img{max-width:100%;width:300px;height:300px;object-fit:contain}
+body.epik-original-page .profile-container .profile-avatar-right{padding-top:30px}
+body.epik-original-page .profile-container .section h3{font-size:24px;font-weight:300;padding:16px 20px;margin:0}
+body.epik-original-page .profile-container .profile-stats-container{display:flex;flex-wrap:wrap;gap:20px;list-style:none;margin:0;padding:20px}
+body.epik-original-page .profile-container .profile-stat{flex:1 0 140px}
+body.epik-original-page .profile-container .profile-stat p{margin:0 0 5px}
+body.epik-original-page .profile-container .profile-badges{display:flex;flex-wrap:wrap;gap:20px;padding:20px;list-style:none}
+body.epik-original-page .profile-container .profile-badge{display:flex;flex-direction:column;align-items:center;max-width:150px;text-align:center;gap:6px}
+body.epik-original-page .profile-container .profile-badge img{width:64px;height:64px;object-fit:contain}
+body.epik-original-page .profile-container #no-badges{padding:20px}
+@media(max-width:991px){html body.epik-original-page{padding-top:112px}body.epik-original-page .site-main,body.epik-original-page .site-footer{width:calc(100% - 24px);margin-left:12px;margin-right:12px}}
+@media(max-width:650px){body.epik-original-page #loginarea,body.epik-original-page #MainCenterContainer{grid-template-columns:minmax(0,1fr);gap:20px}body.epik-original-page #logintable td{display:block;width:100%!important;padding:0 0 6px!important}body.epik-original-page #logintable input{margin-bottom:12px}body.epik-original-page #MainLogo{padding:12px 0}body.epik-original-page #MainLogoImage{width:200px}body.epik-original-page .profile-container .profile-header-top{gap:12px}body.epik-original-page .profile-container .profile-avatar-image{flex-basis:70px;width:70px;height:70px}body.epik-original-page .profile-container .profile-avatar-left,body.epik-original-page .profile-container .profile-avatar-right{width:100%;float:none}}
+body.epik-original-page #MainCenterContainer{width:100%;box-sizing:border-box}
+body.epik-original-page :is(.signup-or-log-in,.signup-container,.rbx-login-partial-legacy){background:transparent;color:inherit}
+body.epik-original-page #signUpPanel .btn-primary{background:var(--new-action);color:var(--new-action-text);border-color:var(--new-action)}
+body.epik-original-page .profile-container .profile-avatar-image img{object-fit:cover;object-position:center top}
+
+/* Remove leftover fixed sizing, floats and colors from the archived auth forms. */
+body.epik-original-page.original-2016-login #loginarea{grid-template-columns:minmax(0,1.25fr) minmax(210px,.75fr);gap:24px;border:0;padding:0}
+body.epik-original-page.original-2016-login #loginarea :is(#leftArea,#rightArea){padding:28px;min-width:0;border-radius:0}
+body.epik-original-page #logintable,body.epik-original-page #logintable tbody{display:block;width:100%}
+body.epik-original-page #logintable tr:not([hidden]){display:block;margin-bottom:18px}
+body.epik-original-page #logintable td,body.epik-original-page #logintable td:first-child{display:block;width:100%;padding:0;margin:0}
+body.epik-original-page #logintable td label{display:block;margin:0 0 7px;font-weight:600}
+body.epik-original-page #logintable input{min-height:44px;border-radius:0;margin:0;line-height:1.4}
+body.epik-original-page #signInButtonPanel button{width:100%;min-height:44px;border-radius:0}
+body.epik-original-page #forgotPasswordPanel{margin:0 0 20px}
+body.epik-original-page #signUpPanel .text{margin:0 0 8px;color:var(--new-muted)}
+body.epik-original-page #signUpPanel h2{line-height:1.35;margin:0 0 24px}
+body.epik-original-page .epik-auth-links{margin:20px 0;color:var(--new-muted)}
+body.epik-original-page #MainCenterContainer{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:start;gap:28px}
+body.epik-original-page #MainCenterContainer::before,body.epik-original-page #MainCenterContainer::after{display:none;content:none}
+body.epik-original-page #MainLogo{padding:40px 10px}
+body.epik-original-page #SignUpFormContainer{padding:28px;border-radius:0}
+body.epik-original-page .signup-header{line-height:1.3;text-align:left}
+body.epik-original-page .signup-input-area input{min-height:44px;border-radius:0}
+body.epik-original-page .signup-input-area :is(.form-control-label,.input-validation):empty{display:none}
+body.epik-original-page .signup-input-area .legal-text-container{line-height:1.6}
+body.epik-original-page .signup-input-area .legal-text-container a{text-decoration:underline}
+body.epik-original-page .status.error:not(:empty){padding:12px;border:1px solid var(--new-error,#b42318);color:var(--new-error,#b42318);background:var(--new-surface)}
+body.epik-original-page main :is(button,.btn-medium,.btn-primary-md,.btn-control-md){border-radius:0}
+body.epik-original-page #signup-button{min-height:44px}
+@media(max-width:700px){body.epik-original-page.original-2016-login #loginarea,body.epik-original-page #MainCenterContainer{grid-template-columns:minmax(0,1fr)}body.epik-original-page #MainLogo{padding:12px 0}body.epik-original-page #SignUpFormContainer,body.epik-original-page.original-2016-login #loginarea :is(#leftArea,#rightArea){padding:20px}}
+body.epik-original-page .profile-container .profile-avatar-image img{object-fit:contain;object-position:center;background:var(--new-surface)}
+html body.epik-original-page #loginarea #loginPanel{float:none;width:100%;max-width:none}
+html body.epik-original-page #loginForm{margin-top:24px}
+html body.epik-original-page #message:empty{display:none}
+html body.epik-original-page :is(#signUpPanel a,#signInButtonPanel button,#signup-button){display:flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;line-height:1.3;padding:10px 18px}
+html body.epik-original-page #LogoAndSlogan h1{background:transparent;color:var(--new-text);text-shadow:none;box-shadow:none;line-height:1.3}
+
+body.epik-original-page .profile-container :is(.rbx-tabs-horizontal,.rbx-tab-content,.tab-pane,.rbx-tab-heading,.rbx-tab-heading .text-lead){background:var(--new-surface)!important;color:var(--new-text)!important;border-color:var(--new-line)!important;box-shadow:none!important}body.epik-original-page .profile-container #horizontal-tabs{display:flex}body.epik-original-page .profile-container #horizontal-tabs .rbx-tab{flex:1;width:auto}body.epik-original-page .profile-container #horizontal-tabs a{display:block;padding:16px;text-align:center}body.epik-original-page .profile-container #horizontal-tabs .active a{border-bottom:3px solid var(--new-text)!important}body.epik-original-page .profile-container .profile-bio{padding:0 20px 20px}body.epik-original-page .profile-container .profile-bio-text{white-space:pre-wrap;overflow-wrap:anywhere}body.epik-original-page .profile-container .profile-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px;padding:20px}body.epik-original-page .profile-container .profile-game{display:flex;flex-direction:column;gap:10px;color:var(--new-text)}body.epik-original-page .profile-container .profile-game img{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover}body.epik-original-page .profile-container .profile-creations>h3,body.epik-original-page .profile-container .profile-creations>p{padding:20px;margin:0}body.epik-original-page .profile-container .tab-pane[hidden]{display:none!important}
+
+body.epik-original-page .profile-container .header-title{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+body.epik-original-page .profile-container .header-title h2{display:block;float:none;overflow-wrap:anywhere}
+body.epik-original-page .profile-container :is(.profile-avatar-left,.profile-avatar-right,.avatar-card-link){background:var(--new-surface)!important;color:var(--new-text)!important}
+body.epik-original-page .profile-container .avatar-card-link{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}
+body.epik-original-page .profile-container .profile-avatar-right{height:auto;min-height:300px;padding:20px}
+body.epik-original-page .profile-container .profile-creations>p:empty{display:none}
+body.epik-original-page .profile-container .profile-bio h3{padding-left:0}
+body.epik-original-page .profile-container .header-caption{display:flex;flex-direction:column;gap:12px}
+body.epik-original-page .profile-container .header-details{position:static!important;display:flex;align-items:center;gap:24px;height:auto;transform:none}
+body.epik-original-page .profile-container .header-userstatus:has(#userStatusText:empty){display:none}

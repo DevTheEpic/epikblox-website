@@ -1,0 +1,26 @@
+{
+  "commit": "e726dbd332409187f2f543418a6d6ff41b977352",
+  "sourceTiles": [
+    0,
+    1,
+    2,
+    7,
+    8,
+    10
+  ],
+  "tileSize": 512,
+  "borderSize": 85,
+  "atlasSize": [
+    2046,
+    1364
+  ],
+  "nativeTiling": {
+    "grassTop": 0.0625,
+    "grassSide": 0.05,
+    "grassBottom": 0.1125,
+    "sand": 0.0625,
+    "rock": 0.1375
+  },
+  "normalConversion": "DXT5nm alpha/green, reconstruct blue as sqrt(max(0,1-x*x-y*y))",
+  "pixelResampling": false
+}

@@ -1,0 +1,3 @@
+const test=require('node:test'),assert=require('node:assert/strict');const{auditAssets,assertAssets}=require('../asset-policy.cjs');
+test('archive assets cannot be approved merely by renaming provenance',()=>{assert.throws(()=>assertAssets({files:{'/assets/2008/sword.glb':{}}},{'/assets/2008/sword.glb':{origin:'user-provided'}}),/blocks packaging/);});
+test('media requires provenance while code is not treated as an asset',()=>{const manifest={files:{'/game.js':{},'/assets/terrain111/grass.png':{},'/unknown.wav':{}}},provenance={'/assets/terrain111/grass.png':{origin:'user-provided'}};assert.deepEqual(auditAssets(manifest,provenance),[{path:'/unknown.wav',reason:'Media origin not reviewed'}]);});

@@ -6,6 +6,8 @@ const {build,Platform,Arch}=require('electron-builder');
 const {NsisTarget}=require('app-builder-lib/out/targets/nsis/NsisTarget.js');
 const {UninstallerReader,nsisTemplatesDir}=require('app-builder-lib/out/targets/nsis/nsisUtil.js');
 const {verifyWindowsIcon}=require('./windows-icon.cjs');
+const archive=require('app-builder-lib/out/targets/archive.js'),originalArchive=archive.archive;
+archive.archive=(format,outFile,dir,options={})=>originalArchive(format,outFile,dir,{...options,excluded:[...(options.excluded||[]),'.Epikblox.exe.*','.electron.exe.*']});
 const original=NsisTarget.prototype.computeScriptAndSignUninstaller;
 if(process.platform==='linux')NsisTarget.prototype.computeScriptAndSignUninstaller=async function(defines,commands,installerPath,sharedHeader,archs){
  if(this.options.script)throw Error('The Linux extractor requires the standard NSIS installer template.');
@@ -24,9 +26,11 @@ if(process.platform==='linux')NsisTarget.prototype.computeScriptAndSignUninstall
 const versionArg=process.argv.slice(2).find(arg=>arg.startsWith('-c.extraMetadata.version='));
 const version=versionArg?.split('=')[1];
 if(version&&!/^\d+\.\d+\.\d+$/.test(version))throw Error('Invalid release version');
-build({targets:Platform.WINDOWS.createTarget(['nsis'],Arch.x64),publish:'never',config:{
+build({...(process.env.EPIKBLOX_PREPACKAGED?{prepackaged:process.env.EPIKBLOX_PREPACKAGED}:{}),targets:Platform.WINDOWS.createTarget(['nsis'],Arch.x64),publish:'never',config:{
  ...(version?{extraMetadata:{version}}:{}),
+ ...(process.env.EPIKBLOX_OUTPUT?{directories:{output:process.env.EPIKBLOX_OUTPUT}}:{}),
  afterSign:async context=>{
+  for(const name of await fs.readdir(context.appOutDir))if(/^\.(?:Epikblox|electron)\.exe\./.test(name))await fs.rm(path.join(context.appOutDir,name),{force:true});
   if(context.electronPlatformName==='win32')console.info('Verified Windows app icon',await verifyWindowsIcon(path.join(context.appOutDir,`${context.packager.appInfo.productFilename}.exe`),path.join(context.packager.projectDir,'icon.ico')));
  }
 }})

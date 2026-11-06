@@ -1,0 +1,14 @@
+{
+  "html_handling": "auto-trailing-slash",
+  "not_found_handling": "none",
+  "base_path": "/",
+  "run_worker_first": [
+    "/*",
+    "!/native-desktop/*",
+    "!/native-preview/*",
+    "!/native/latest.json",
+    "!/download/releases/*",
+    "!/download/windows.json",
+    "!/download/latest.yml"
+  ]
+}

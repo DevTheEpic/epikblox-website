@@ -1,0 +1,22 @@
+/native-desktop/latest.json
+  Cache-Control: no-store
+  X-EpikBlox-Client-Release: 0.3.5
+/native-desktop/updates/latest.json
+  Cache-Control: no-store
+  X-EpikBlox-Client-Release: 0.3.5
+/native-preview/latest.json
+  Cache-Control: no-store
+/native/latest.json
+  Cache-Control: no-store
+/download/latest.yml
+  Cache-Control: no-store
+/download/windows.json
+  Cache-Control: no-store
+/native-desktop/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
+/native-desktop/manifests/*
+  Cache-Control: public, max-age=31536000, immutable
+/native-desktop/files/*
+  Cache-Control: public, max-age=31536000, immutable
+/download/releases/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -1,4 +1,4 @@
-import {cancelAvatarPreview} from './avatars.js';
+import {cancelAvatarPreview} from './avatars.js?v=build-59';
 export function debounce(fn,ms=150){let timer;const run=(...args)=>{clearTimeout(timer);timer=setTimeout(()=>fn(...args),ms);};run.cancel=()=>clearTimeout(timer);return run;}
 export function cardWindow(host,makeCard,{size=24,update=()=>{}}={}){
   const pager=document.createElement('nav');pager.setAttribute('aria-label','Item pages');host.after(pager);

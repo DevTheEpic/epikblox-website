@@ -1,0 +1,173 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Settings – EpikBlox</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/account-features.css?v=3">
+  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<link rel="stylesheet" href="/account-sections.css?v=59"><script src="/new/theme.js?v=2016-2"></script><link rel="stylesheet" href="/new/fonts.css"><script type="module" src="/new/client/discord-play-prompt.js?v=1"></script><link rel="stylesheet" href="/site-controls.css?v=1"><script type="module" src="/new/client/presence.js"></script><link rel="stylesheet" href="/theme-toggle.css?v=1"><link rel="stylesheet" href="/rating-colors.css?v=1"><script src="/new/client/app-context.js?v=halloween-2"></script><script src="/new/client/app-updates.js?v=1" defer></script><link rel="stylesheet" href="/policy.css?v=1"><script type="module" src="/new/client/policy-notice.js?v=1"></script><link rel="stylesheet" href="/site-icons.css?v=1"><script src="/site-icons.js?v=1" defer></script><link rel="stylesheet" href="/responsive.css"><link rel="stylesheet" href="/new/site-2016.css?v=1"><link rel="stylesheet" href="/new/site-2016-nav.css?v=1"><script type="module" src="/new/navigation-context.js"></script><link data-epik-social-assets rel="stylesheet" href="/social.css?v=77"><script type="module" src="/social.js?v=61"></script><script type="module" src="/image-recovery.js?v=61"></script><link rel="stylesheet" href="/community-ui.css?v=62"><script type="module" src="/community-ui.js?v=62"></script></head>
+<body class="account-page epik-site-2016">
+  <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<header id="site-header" class="site-header site-shell-2016" data-no-icons>
+  <div class="navbar-fixed-top rbx-header">
+    <div class="container-fluid site-topbar">
+      <div class="rbx-navbar-header">
+        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/new/" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+      </div>
+      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
+        <a class="nav-menu-title" href="/new/games">Games</a>
+        <a class="nav-menu-title" href="/new/catalog">Catalog</a>
+        <a class="nav-menu-title" href="/new/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
+      </nav>
+      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/new/games" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+      <div class="rbx-navbar-right">
+        <div class="site-auth"><span data-guest><a href="/new/login">Log In</a><a href="/new/signup">Sign Up</a></span><div data-member hidden><form action="/new/logout" method="post"><button type="submit">Log out</button></form></div></div>
+        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+      </div>
+    </div>
+  </div>
+  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
+    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
+    <div class="rbx-scrollbar">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul>
+          <li><a href="/new/"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
+          <li data-personal-profile hidden><a href="/new/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
+          <li><a href="/new/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
+          <li><a href="/new/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
+          <li><a href="/new/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
+          <li><a href="/new/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
+        </ul>
+        <div class="site-extra-links">
+          <a href="/new/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+          <a href="/new/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>
+
+
+
+  <main class="site-main">
+    <header class="account-heading"><h1>My Settings</h1><p>Your account, your preferences.</p>  <link rel="stylesheet" href="/shared-footer.css">
+</header>
+    
+    <p id="status" class="status" role="status">Loading your account...</p>
+
+    <div id="account" class="account-layout settings-layout" hidden=""><nav data-no-icons class="settings-navigation" aria-label="Settings sections"><div class="settings-tabs" role="tablist" aria-label="Settings" aria-orientation="vertical"><button type="button" id="settings-tab-account" role="tab" aria-controls="settings-account" aria-selected="true" tabindex="0" data-settings-tab="account">Account Info</button><button type="button" id="settings-tab-security" role="tab" aria-controls="settings-security" aria-selected="false" tabindex="-1" data-settings-tab="security">Security</button><button type="button" id="settings-tab-connections" role="tab" aria-controls="settings-connections" aria-selected="false" tabindex="-1" data-settings-tab="connections">Connections</button><button type="button" id="settings-tab-appearance" role="tab" aria-controls="settings-appearance" aria-selected="false" tabindex="-1" data-settings-tab="appearance">Appearance</button><button type="button" id="settings-tab-profile" role="tab" aria-controls="settings-profile" aria-selected="false" tabindex="-1" data-settings-tab="profile">Profile</button></div></nav><div class="settings-content"><section id="settings-account" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-account" data-settings-panel="account"><h2>Account Info</h2><section aria-label="Profile details" class="settings-card settings-account-data">
+          <dl class="account-data">
+            <dt>Character name</dt>
+            <dd data-username="">Player</dd>
+            <dt>Joined</dt>
+            <dd id="joined"></dd>
+            <dt>Membership</dt>
+            <dd id="membership"></dd>
+          </dl>
+
+          </section><details id="email-settings" class="account-settings settings-card">
+          <summary>Email address <span id="email-summary">Manage your email</span></summary>
+          <p>Verify your email to use it with your password when logging in. Your email stays private.</p>
+          <form id="email-form" class="auth-form">
+            <label for="email-address">Email address</label>
+            <input id="email-address" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required="">
+            <label for="email-password">Current password</label>
+            <input id="email-password" name="password" type="password" autocomplete="current-password" maxlength="128" required="">
+            <div id="email-factor-field" hidden=""><label for="email-factor">Authenticator or recovery code</label>
+            <input id="email-factor" type="text" autocomplete="one-time-code" maxlength="32"></div>
+            <button id="email-send" type="submit">Send verification code</button>
+          </form>
+          <form id="email-verify-form" class="auth-form" hidden="">
+            <p id="email-sent-to"></p>
+            <label for="email-code">8-digit verification code</label>
+            <input id="email-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" minlength="8" maxlength="8" required="">
+            <button id="email-verify" type="submit">Verify email</button>
+          </form>
+          <p id="email-message" class="status" role="status" aria-live="polite"></p>
+
+          </details><div id="account-bio-slot"></div></section><section id="settings-security" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-security" data-settings-panel="security" hidden=""><h2>Security</h2><div class="settings-card settings-action-row"><div><h3>Password</h3><p>Use a strong password that you do not use elsewhere.</p></div><a class="settings-action" href="/new/forgot">Reset password</a></div><details id="security-settings" class="account-settings settings-card">
+          <summary>Two-factor authentication <span id="security-state">Checking…</span></summary>
+          <form id="security-form" class="auth-form">
+            <label for="security-password">Current password</label>
+            <input id="security-password" type="password" autocomplete="current-password" maxlength="128" required="">
+            <div id="security-setup" hidden="">
+              <p>In your authenticator app, add an account with this setup key and choose time-based codes.</p>
+              <label for="security-secret">Setup key</label><input id="security-secret" readonly="" autocomplete="off" spellcheck="false">
+              <p><a id="security-app">Open in an authenticator app</a></p>
+            </div>
+            <div id="security-code-field" hidden="">
+              <label for="security-code">Authenticator or recovery code</label>
+              <input id="security-code" type="text" autocomplete="one-time-code" maxlength="32">
+            </div>
+            <button id="security-action" type="submit" disabled="">Set up authenticator</button>
+          </form>
+          <div id="recovery-panel" hidden="">
+            <p><strong>Save these recovery codes now.</strong> Each works once. Store them somewhere private so you can log in if you lose your authenticator.</p>
+            <textarea id="recovery-codes" readonly="" rows="8" aria-label="Recovery codes"></textarea>
+            <button id="download-recovery" type="button">Download recovery codes</button>
+            <button id="hide-recovery" type="button">I saved my codes</button>
+          </div>
+          <p id="security-message" class="status" role="status" aria-live="polite"></p>
+          </details><form class="account-signout" action="/new/logout" method="post">
+            <button type="submit">Log Out</button>
+          </form></section><section id="settings-connections" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-connections" data-settings-panel="connections" hidden=""><h2>Connections</h2><details id="discord-settings" class="account-settings settings-card" open="">
+            <summary>Discord <span data-discord-summary="">Checking…</span></summary>
+            <p class="discord-access-note" data-discord-status="" role="status">Checking your connection…</p>
+            <p>Link your Discord account to play EpikBlox games.</p>
+            <p>Only your Discord identity is requested. EpikBlox cannot read your Discord messages or join servers.</p>
+            <p data-discord-disconnect-note="" hidden="">You can disconnect and then connect a different Discord account. Existing bans remain. Identity associations are kept for ban enforcement; see the <a href="/new/privacy">Privacy Policy</a>.</p>
+            <p data-discord-browser="" hidden=""><a id="discord-browser" href="/api/account/discord/browser">Connect Discord in your browser</a>. Log into the same EpikBlox account there, connect Discord, then return here.</p>
+            <form class="auth-form" hidden="">
+              <label>Current EpikBlox password <input name="password" type="password" autocomplete="current-password" maxlength="128" required=""></label>
+              <label hidden="">Authenticator or recovery code <input name="code" type="text" autocomplete="one-time-code" maxlength="32"></label>
+              <button type="submit">Connect Discord</button>
+            </form>
+            <p data-discord-message="" class="status" role="status" aria-live="polite"></p>
+          </details></section><section id="settings-appearance" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-appearance" data-settings-panel="appearance" hidden=""><h2>Appearance</h2><section class="settings-card settings-action-row"><div><h3>Color theme</h3><p>Choose how EpikBlox looks on this device.</p></div><label class="settings-theme-label" for="settings-theme"><span class="settings-visually-hidden">Color theme</span><select id="settings-theme"><option value="white">Light</option><option value="black">Dark</option></select></label></section></section><section id="settings-profile" class="settings-section" role="tabpanel" aria-labelledby="settings-tab-profile" data-settings-panel="profile" hidden=""><h2>Profile</h2><p class="settings-description">Your character and activity as other players see them. <a id="settings-profile-link" href="/new/users">View profile</a></p><div class="settings-profile-overview"><section class="panel account-character">
+        <h2 class="panel-title">Character</h2>
+
+        <div class="avatar-frame">
+          <img id="avatar" width="145" height="210" alt="Your character">
+        </div>
+
+        <div class="panel-body">
+          <a href="/new/character">Edit avatar</a>
+        </div>
+        <h3 class="equipped-heading">Currently Wearing</h3><ul id="account-equipped" class="account-equipped" aria-label="Equipped items"><li>Loading equipped items…</li></ul>
+      </section><section aria-labelledby="account-stats-title" class="settings-card settings-stats"><h3 id="account-stats-title">Gameplay Stats</h3>
+          <dl class="account-data">
+            <dt>Total KOs</dt><dd id="profile-kos">Loading…</dd>
+            <dt>Total Wipeouts</dt><dd id="profile-wipeouts">Loading…</dd>
+            <dt>Plays</dt><dd id="profile-plays">Loading…</dd>
+            <dt>Friends</dt><dd id="profile-friends">Loading…</dd>
+            <dt>Profile Score</dt><dd id="profile-score">Loading…</dd>
+          </dl>
+
+          </section></div><section id="badges-panel" class="panel" hidden="">
+      <h2 class="panel-title">EpikBlox Badges</h2>
+      <div id="account-badges" class="account-badges panel-body"></div>
+    </section></section></div></div>
+    
+  </main>
+
+  <footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/new/about">About EpikBlox</a>
+      <a href="/new/parents">Parents</a>
+      <a href="/new/BrickNews">BrickNews</a>
+      <a href="/new/terms">Terms of Service</a>
+      <a href="/new/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer>
+
+  
+  <script src="/new/shared-header.js?v=build-59" defer=""></script>
+  <script type="module" src="/new/client/site.js?v=build-59"></script>
+  <script type="module" src="/new/client/pages/account.js?v=59"></script>
+
+
+</body></html>

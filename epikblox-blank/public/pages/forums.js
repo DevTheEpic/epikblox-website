@@ -1,4 +1,4 @@
-import {paintAvatar} from '/avatars.js';
+import {paintAvatar} from '/avatars.js?v=build-53';
 import {$,element,playerLink,icon,api,time} from '/pages/community.js';
 
 const definitions=[['general','General Discussion'],['creations','Creations & Building'],['help','Help & Support'],['suggestions','Suggestions']];

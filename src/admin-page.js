@@ -1,17 +1,18 @@
 import {presentationAssets} from './site-presentation.js';
+import {recoveryAdminPanel109,recoveryAssets109} from './discord-recovery-presentation109.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function renderAdminPage(user) {
+export function renderAdminPage(user,{manageSignups=false}={}) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Administration - EpikBlox</title><link rel="icon" href="/Epic.ico">
-<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/admin.css?v=4">
-<script src="/shared-header.js?v=3" defer></script>${presentationAssets}</head>
+${manageSignups?'<link rel="stylesheet" href="/admin-signups108.css?v=108">':''}<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/admin.css?v=4">
+<script src="/shared-header.js?v=3" defer></script>${presentationAssets}${manageSignups?recoveryAssets109:''}</head>
 <body class="admin-page"><a class="skip-link" href="#admin-main">Skip to administration</a>
 <div id="shared-header"><a href="/home">EpikBlox Home</a></div>
 <main id="admin-main" class="site-main admin-main" data-panel="accounts-section">
   <header class="admin-heading"><div><p class="admin-eyebrow">EPIKBLOX · ADMINISTRATION</p><h1>Admin</h1><p>Choose a section, then select a player or item.</p></div><div class="admin-session"><p id="identity">Signed in as ${escape(user.username)}</p><button id="refresh-dashboard" type="button" disabled>Refresh</button><small id="updated">Loading dashboard…</small></div></header>
-  <nav class="admin-nav" aria-label="Administration sections"><a href="#overview">Overview</a><a href="#accounts-section">Accounts</a><a href="#reports-section" id="reports-link" hidden>Player reports</a><a href="#appeals-section" id="appeals-link" hidden>Appeals</a><a href="#bans-section" id="bans-link" hidden>Active bans</a><a href="#staff-section" id="staff-link" hidden>Administrators</a><a href="#history-section" id="history-link" hidden>History</a><a href="#faces-section" id="faces-link" hidden>Faces</a><a href="#creations-section" id="creations-link" hidden>Creations</a><a href="#cleanup-section" id="cleanup-link" hidden>Bot cleanup</a></nav>
+  <nav class="admin-nav" aria-label="Administration sections"><a href="#overview">Overview</a>${manageSignups?'<a href="#signup-controls108">Signups</a><a href="#discord-recovery-admin109">Discord recovery</a>':''}<a href="#accounts-section">Accounts</a><a href="#reports-section" id="reports-link" hidden>Player reports</a><a href="#appeals-section" id="appeals-link" hidden>Appeals</a><a href="#bans-section" id="bans-link" hidden>Active bans</a><a href="#staff-section" id="staff-link" hidden>Administrators</a><a href="#history-section" id="history-link" hidden>History</a><a href="#faces-section" id="faces-link" hidden>Faces</a><a href="#creations-section" id="creations-link" hidden>Creations</a><a href="#cleanup-section" id="cleanup-link" hidden>Bot cleanup</a></nav>
   <p id="status" class="admin-notice" role="status" aria-live="polite">Loading your admin permissions…</p>
   <section id="overview" aria-label="Community overview" class="admin-overview">
     <article class="admin-stat stat-blue"><p>Registered accounts</p><strong id="metric-users">—</strong><small>All EpikBlox accounts</small></article>
@@ -19,6 +20,8 @@ export function renderAdminPage(user) {
     <article class="admin-stat stat-green"><p>Playing now</p><strong id="metric-online">—</strong><small id="live-state">Connecting to live games…</small></article>
     <article class="admin-stat stat-gold"><p>Actions today</p><strong id="metric-actions">—</strong><small id="actions-caption">Moderation activity · UTC</small></article>
   </section>
+  ${manageSignups?'<section id="signup-controls108" class="admin-panel"><div class="admin-panel-title title-red"><h2>Signups</h2></div><div class="admin-panel-body"><p id="signup-state108" role="status" aria-live="polite">Checking signup status…</p><p class="admin-help">Disable new account creation during a raid. Existing accounts can still log in.</p><button id="signup-toggle108" type="button" class="btn-red" disabled>Loading…</button> <button id="signup-refresh108" type="button">Refresh status</button><p id="signup-feedback108" role="status" aria-live="polite"></p></div></section>':''}
+  ${manageSignups?recoveryAdminPanel109:''}
   <div class="admin-columns">
     <section id="accounts-section" class="admin-panel"><div class="admin-panel-title"><h2>Find a player</h2><span>Player tools</span></div><div class="admin-panel-body">
       <form id="search"><label for="query">Exact username or player number</label><div class="admin-search"><input id="query" maxlength="20" required autocomplete="off" placeholder="Username or player #" disabled><button class="btn-blue" disabled>Find account</button></div></form>
@@ -70,5 +73,5 @@ export function renderAdminPage(user) {
   </div></section>
 <section id="cleanup-section" class="admin-panel" hidden><div class="admin-panel-title"><h2>Bot account cleanup</h2></div><div class="admin-panel-body"><button id="scan-bots" type="button">Scan for bots</button><p id="cleanup-status" role="status"></p><ul id="cleanup-list"></ul><button id="delete-bots" type="button" class="btn-red" hidden>Delete bots</button></div></section>
 </main><footer class="site-footer"><p>EpikBlox Administration · Keep moderation fair and explain your decisions.</p><a href="/home">Back to EpikBlox</a></footer>
-<script type="module" src="/admin.js?v=6"></script></body></html>`;
+<script type="module" src="/admin.js?v=6"></script>${manageSignups?'<script type="module" src="/admin-signups108.js?v=108"></script>':''}</body></html>`;
 }

@@ -19,7 +19,7 @@ export function communityStatus(user, env) {
 export function communityRestriction(user, env) {
   if (!user) return null;
   if (!acceptedPolicy(user)) return {code:'POLICY_AGREEMENT_REQUIRED', error:'Please review and agree to the updated Terms of Service before continuing.', accountUrl:'/account', termsUrl:'/terms', privacyUrl:'/privacy'};
-  if (discordRequired(env) && !user.discord?.id) return {code:'DISCORD_REQUIRED', error:'Games and forum posting are suspended until you connect Discord in My Account. This helps enforce bans and keep EpikBlox a safe community.', accountUrl:'/account#discord-settings'};
+  if (discordRequired(env) && !user.discord?.id) return {code:'DISCORD_REQUIRED', error:'Link your Discord account in Settings to play games.', accountUrl:'/account#discord-settings'};
   return null;
 }
 export const restrictionResponse = restriction => Response.json(restriction, {status:403, headers:{'Cache-Control':'no-store'}});

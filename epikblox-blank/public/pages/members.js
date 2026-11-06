@@ -1,5 +1,5 @@
-import {dateText} from '/site.js';
-import {queueAvatarPortrait,cancelAvatarPreview} from '/avatars.js';
+import {dateText} from '/site.js?v=build-59';
+import {queueAvatarPortrait,cancelAvatarPreview} from '/avatars.js?v=build-59';
 import {$,element,playerLink,api} from '/pages/community.js';
 let cursor='',revision=0,controller,busy=false;
 const params=new URLSearchParams(location.search);
@@ -13,7 +13,7 @@ function card(member){
   details.append(element('p','member-number','Player #'+member.playerId),name,
     element('p','muted','Joined '+dateText(member.joinedAt)));
   if(member.isAlphaUser)details.append(element('span','member-badge','Alpha Player'));
-  article.append(portrait,details);queueAvatarPortrait(avatar,member.bodyColors,member.username,member.material,member.equippedItems,member.face);
+  article.append(portrait,details);queueAvatarPortrait(avatar,member.bodyColors,member.username,member.material,member.equippedItems,member.face,'headshot');
   return article;
 }
 async function load(reset=false){

@@ -1,0 +1,225 @@
+@import url('/game-fonts-2017.css?v=86');
+/* 2017 CoreScripts proportions and colors: 36px topbar, 60px backpack slots,
+   Source Sans, blue equipment outline, and the five-page settings hub. */
+html[data-epik-game-ui="2017"] #classic-hud{font-family:'Epik Source Sans 2017',Arial,sans-serif!important}
+html[data-epik-game-ui="2017"] #classic-menu-dock{position:fixed;inset:0 0 auto!important;width:100%;height:var(--core-topbar-height,36px);background:rgba(31,31,31,.5);pointer-events:auto;z-index:12}
+html[data-epik-game-ui="2017"] #classic-menu-button,html[data-epik-game-ui="2017"] .epik-topbar-button,html[data-epik-game-ui="2017"] #inventory-toggle{position:absolute;top:0;bottom:auto!important;left:0;width:50px;height:36px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#fff;filter:none;cursor:pointer;pointer-events:auto}
+html[data-epik-game-ui="2017"] #classic-menu-button:hover,html[data-epik-game-ui="2017"] .epik-topbar-button:hover,html[data-epik-game-ui="2017"] #inventory-toggle:hover{background:#ffffff20;filter:none}
+html[data-epik-game-ui="2017"] #epik-chat-topbar{left:50px}html[data-epik-game-ui="2017"] #inventory-toggle{left:100px}html[data-epik-game-ui="2017"] #epik-players-topbar{display:none}
+html[data-epik-game-ui="2017"] #inventory-toggle>img{display:block;width:22px;height:28px;margin:auto}
+.epik-topbar-button svg,#inventory-toggle svg{display:block;width:24px;height:24px}
+.epik-topbar-name{position:absolute;right:0;top:0;width:170px;height:36px;padding:0 7px 14px;text-align:left;background:transparent;border:0;cursor:pointer;max-width:170px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;font:700 14px/18px 'Epik Source Sans 2017',Arial,sans-serif}
+html[data-epik-game-ui="2017"] #classic-health{position:fixed;inset:29px 7px auto auto!important;transform:none;width:156px;height:3px;z-index:13}
+html[data-epik-game-ui="2017"] #health-track{background:#e4ecf6;border:0;border-radius:0;overflow:hidden}
+html[data-epik-game-ui="2017"] #health-interior{inset:0;width:100%;height:100%}
+html[data-epik-game-ui="2017"] #health-fill{left:0;right:auto;background:#1bfc6b;transition:width .15s}
+html[data-epik-game-ui="2017"] #health-fill[data-low=true]{background:#ff1c00}
+html[data-epik-game-ui="2017"] #health-label{display:none}
+html[data-epik-game-ui="2017"] #classic-hud #player-list{top:40px;right:4px;width:250px;font:16px 'Epik Source Sans 2017',Arial,sans-serif;text-shadow:none}
+html[data-epik-game-ui="2017"] #player-list[data-ui-hidden=true]{display:none}
+html[data-epik-game-ui="2017"] #player-list .pl-header{display:none}
+html[data-epik-game-ui="2017"] .pl-own-name{font:600 18px 'Epik Source Sans 2017',Arial,sans-serif;text-shadow:none}
+html[data-epik-game-ui="2017"] .pl-own-score{display:none}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-columns{height:24px;background:#1f1f1fb3;font-size:14px;display:grid!important}
+html[data-epik-game-ui="2017"] #player-list .pl-row{height:24px;background:#1f1f1f80;border-bottom:1px solid #ffffff10}
+html[data-epik-game-ui="2017"] #player-list .pl-row:nth-child(even){background:#1f1f1f99}
+html[data-epik-game-ui="2017"] #player-list .pl-row:hover{background:#ffffff30}
+html[data-epik-game-ui="2017"] #player-list .pl-team{height:18px;background:#1f1f1fcc}
+html[data-epik-game-ui="2017"] #player-list .pl-bottom{height:12px;background:#1f1f1f80}
+html[data-epik-game-ui="2017"] #player-list .pl-arrow{display:none}
+html[data-epik-game-ui="2017"] #player-list .pl-bottom::after{content:'⌄';display:block;font-size:16px;line-height:10px;text-align:center}
+html[data-epik-game-ui="2017"] #classic-hud #player-list[data-maximized=true]{top:12vh;width:min(600px,calc(100vw - 24px))}
+html[data-epik-game-ui="2017"] .pl-popup{font:16px 'Epik Source Sans 2017',Arial,sans-serif;text-shadow:none;background:#252525ed;border:1px solid #ffffff35;border-radius:3px}
+html[data-epik-game-ui="2017"] .pl-popup-title,html[data-epik-game-ui="2017"] .pl-popup button,html[data-epik-game-ui="2017"] .pl-popup a,html[data-epik-game-ui="2017"] .pl-popup p{background:none;min-height:34px;padding:8px 12px}
+html[data-epik-game-ui="2017"] .pl-popup button:hover,html[data-epik-game-ui="2017"] .pl-popup a:hover{background:#ffffff20}
+html[data-epik-game-ui="2017"] #classic-inventory{bottom:max(8px,env(safe-area-inset-bottom))!important;--pack-height:min(340px,calc(100dvh - 190px))}
+html[data-epik-game-ui="2017"] #classic-tool-area::before,html[data-epik-game-ui="2017"] #classic-tool-area::after{display:none}
+html[data-epik-game-ui="2017"] #classic-tools{min-height:70px;gap:var(--core-slot-gap,5px)}
+html[data-epik-game-ui="2017"] #classic-tools button,html[data-epik-game-ui="2017"] #classic-backpack button{box-sizing:border-box;width:var(--core-slot-size,60px);height:var(--core-slot-size,60px);flex-basis:var(--core-slot-size,60px);background:rgba(31,31,31,.5);border:2px solid transparent;border-radius:5px;font:16px 'Epik Source Sans 2017',Arial,sans-serif}
+html[data-epik-game-ui="2017"] #classic-tools button[aria-pressed=true],html[data-epik-game-ui="2017"] #classic-backpack button[aria-pressed=true]{border:6px solid #5a8ee9}
+html[data-epik-game-ui="2017"] #classic-tools button img,html[data-epik-game-ui="2017"] #classic-backpack button img{width:48px;height:48px}
+html[data-epik-game-ui="2017"] #classic-backpack{background:rgba(31,31,31,.5);border-radius:5px 5px 0 0}
+html[data-epik-game-ui="2017"] #backpack-search-row{height:46px;padding:8px}
+html[data-epik-game-ui="2017"] #backpack-search{height:30px;background:#5e5e5ed9;border:0;border-radius:3px;font:16px 'Epik Source Sans 2017',Arial,sans-serif}
+html[data-epik-game-ui="2017"] #backpack-grid{height:calc(100% - 46px)}
+html[data-epik-game-ui="2017"] #epik-chat{top:36px!important;left:0;width:30vw;min-width:280px;font:700 18px/1.35 'Epik Source Sans 2017',Arial,sans-serif;text-shadow:0 1px 1px #000;color:#fff}
+html[data-epik-chat-hidden=true] #epik-chat{display:none}
+.epik-chat-channel{height:28px;box-sizing:border-box;padding:2px 12px;background:#1f1f1f80;border-bottom:2px solid #ffffff88;font-size:16px;pointer-events:auto}
+html[data-epik-game-ui="2017"] #epik-chat-history{height:25vh;background:#0006}
+html[data-epik-game-ui="2017"] #epik-chat-history::before{display:none}
+html[data-epik-game-ui="2017"] #epik-chat-log{inset:0;padding:5px 10px;line-height:23px}
+html[data-epik-game-ui="2017"] #epik-chat-log>div:first-child{margin-top:0}
+html[data-epik-game-ui="2017"] #epik-chat-compose{position:relative;inset:auto;width:100%;height:42px;min-height:42px;margin:0;padding:7px;background:#0006;border:0;gap:3px}
+html[data-epik-game-ui="2017"] #epik-chat-input{box-sizing:border-box;height:30px;font:700 18px 'Epik Source Sans 2017',Arial,sans-serif;background:#ffffff66;border:0;border-radius:2px;color:#222;text-shadow:none;padding:4px 8px}
+html[data-epik-game-ui="2017"] #epik-chat-input::placeholder{font:16px 'Epik Source Sans 2017',Arial,sans-serif;color:#626262}
+html[data-epik-game-ui="2017"] #epik-chat-submit{height:30px;min-height:30px;width:40px;background:#5558;border:0;border-radius:2px;font:16px 'Epik Source Sans 2017',Arial,sans-serif}
+html[data-epik-game-ui="2017"] #epik-chat-minimize{top:4px;right:7px;font-size:20px;z-index:2}
+html[data-epik-game-ui="2017"] #epik-chat-status{position:relative;inset:auto;max-width:none;font:14px 'Epik Source Sans 2017',Arial,sans-serif;background:#1f1f1fbd}
+html[data-epik-game-ui="2017"] #epik-chat-toggle{position:absolute;top:0;left:auto;right:28px;width:28px;height:28px;background:none;padding:4px;color:#fff}
+html[data-epik-game-ui="2017"] #epik-chat-toggle svg{width:20px;height:20px}
+html[data-epik-game-ui="2017"] .epik-safe-column{background:#292929ee;border:1px solid #ffffff35;border-radius:3px}
+html[data-epik-game-ui="2017"] #epik-safe-menu button{color:#fff;font:16px 'Epik Source Sans 2017',Arial,sans-serif;min-height:30px}
+html[data-epik-game-ui="2017"] #epik-safe-menu button:hover{background:#ffffff30}
+html[data-epik-game-ui="2017"] #classic-menu-overlay{padding:10vh 12px 20px;align-items:flex-start;background:rgba(41,41,41,.8);font:20px 'Epik Source Sans 2017',Arial,sans-serif;text-shadow:none}
+html[data-epik-game-ui="2017"] #classic-menu-dialog{width:800px;max-width:100%;max-height:86vh;background:transparent;border:0;border-radius:0;padding:0;box-shadow:none;overflow:auto}
+html[data-epik-game-ui="2017"] #classic-menu-dialog h2{font:400 24px 'Epik Source Sans 2017',Arial,sans-serif;text-align:left;margin:20px 16px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog button{min-height:42px;border:1px solid #ffffff66;border-image:none!important;border-radius:3px;background:#ffffff0a;color:#fff;font:20px 'Epik Source Sans 2017',Arial,sans-serif;text-shadow:none;padding:6px 14px;cursor:pointer}
+html[data-epik-game-ui="2017"] #classic-menu-dialog button:hover{background:#ffffff22;border-color:#fff}
+html[data-epik-game-ui="2017"] #classic-menu-dialog button[hidden]{display:none!important}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:#0002;border-bottom:1px solid #ffffff4d}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-tabs button{display:flex;align-items:center;justify-content:center;gap:10px;height:60px;border:0;border-radius:0;font-size:24px;font-weight:700;background:none;opacity:.5}
+.epik-menu-tabs svg{width:26px;height:26px;flex:none}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-tabs button[aria-current=page]{border-bottom:4px solid #fff;background:#ffffff15;opacity:1}
+.epik-menu-content{padding:0 16px 20px;min-height:260px;max-height:calc(86vh - 205px);overflow:auto;scrollbar-width:thin}
+.epik-menu-player{display:flex;justify-content:space-between;align-items:center;gap:18px;height:62px;box-sizing:border-box;margin-bottom:18px;padding:0 14px;border-bottom:0;background:#ffffff26;font-size:20px}
+.epik-menu-player>span{flex:1}.epik-menu-player>img{object-fit:contain;flex:none}.epik-menu-player>button{width:46px;height:46px;padding:8px!important}.epik-menu-player>button img{width:28px;height:28px}
+.epik-menu-footer{display:flex;justify-content:center;gap:18px;padding:20px 16px;border-top:1px solid #ffffff55}
+.epik-menu-footer button{display:flex;align-items:center;justify-content:center;gap:16px;flex:1;max-width:330px}
+.epik-menu-footer kbd{font:20px 'Epik Source Sans 2017',Arial,sans-serif;border:1px solid #ffffff66;border-radius:3px;padding:2px 9px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog label{font-size:20px;margin:14px 0 8px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog select,html[data-epik-game-ui="2017"] #classic-menu-dialog textarea{background:#4d4f53;color:#fff;border:1px solid #ffffff66;border-radius:3px;min-height:36px;font:18px 'Epik Source Sans 2017',Arial,sans-serif;padding:4px 8px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog output{font:16px 'Epik Source Sans 2017',Arial,sans-serif}
+html[data-epik-game-ui="2017"] #classic-menu-dialog input[type=range]{accent-color:#fff}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .classic-popup-avatar{background:none}
+html[data-epik-game-ui="2017"] #classic-menu-dialog[data-page=console]{background:#242424ed;border:1px solid #ffffff55;padding:16px;width:760px}
+html[data-epik-game-ui="2017"] .classic-notification{border:1px solid #ffffff44;border-radius:3px;background:#1f1f1fe6;font:16px 'Epik Source Sans 2017',Arial,sans-serif;text-shadow:none;padding:14px}
+html[data-epik-game-ui="2017"] #classic-recording{top:42px;right:8px;width:95px;height:32px;background:#292929dc;border:1px solid #ffffff55;border-radius:3px;color:#fff}
+html[data-epik-game-ui="2017"] #classic-recording img{display:none}
+html[data-epik-game-ui="2017"] #classic-recording::after{content:'● REC';color:#ff5d5d;font:18px 'Epik Source Sans 2017',Arial,sans-serif}
+html[data-epik-game-ui="2017"] #classic-camera-controls{display:none!important}
+html[data-epik-game-ui="2017"] #classic-camera-controls button{background:#1f1f1f80;border-radius:3px;width:30px;height:30px;padding:4px}
+/* 2017 shift lock is controlled by Shift and the Settings switch, not a 2013 dock. */
+html[data-epik-game-ui="2017"] #classic-mouse-lock{display:none!important}
+@media(max-width:700px){html[data-epik-game-ui="2017"] #epik-chat{width:min(340px,calc(100vw - 20px));font-size:16px}html[data-epik-game-ui="2017"] #epik-chat-history{height:140px}html[data-epik-game-ui="2017"] #classic-hud #player-list{top:40px;width:170px;font-size:14px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-tabs button{height:52px;font-size:14px;gap:5px;padding:5px;flex-direction:column}.epik-menu-tabs svg{height:20px;width:20px}.epik-topbar-name{display:none}.epik-menu-content{min-height:180px;max-height:calc(86vh - 195px)}.epik-menu-footer{gap:8px;padding:12px 0}.epik-menu-footer button{font-size:17px!important;gap:8px;padding:6px!important}.epik-menu-footer kbd{display:none}}
+@media(max-width:700px) and (pointer:coarse){html[data-epik-game-ui="2017"] #player-list{display:none}html[data-epik-game-ui="2017"] #player-list[data-ui-hidden=false]{display:block;z-index:3}html[data-epik-game-ui="2017"] #classic-inventory{bottom:16px!important;max-width:calc(100vw - 180px)}}
+@media(max-height:500px){html[data-epik-game-ui="2017"] #classic-menu-overlay{padding-top:40px}html[data-epik-game-ui="2017"] #classic-menu-dialog{max-height:calc(100dvh - 52px)}.epik-menu-content{min-height:80px;max-height:calc(100dvh - 245px)}html[data-epik-game-ui="2017"] #classic-menu-dialog h2{margin:10px 16px}.epik-menu-footer{padding:10px}}
+@media(prefers-reduced-motion:reduce){html[data-epik-game-ui="2017"] #health-fill{transition:none}}
+
+/* Translated Instance geometry from Topbar, SettingsPageFactory and Utility.lua. */
+html[data-epik-game-ui="2017"] .epik-core-icon{display:block;object-fit:contain;pointer-events:none}
+html[data-epik-game-ui="2017"] #classic-menu-button>img{width:32px;height:25px;margin:auto}
+html[data-epik-game-ui="2017"] #epik-chat-topbar>img{width:28px;height:27px;margin:auto}
+html[data-epik-game-ui="2017"] .epik-menu-tabs .epik-core-icon{width:36px;height:36px;flex:none}
+html[data-epik-game-ui="2017"] #classic-health[data-full=true]{visibility:visible}
+html[data-epik-game-ui="2017"] #health-fill{background-image:none!important}
+html[data-epik-game-ui="2017"] #classic-hud #player-list[data-minimized=true] .pl-columns{display:none!important}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-name{color:#fff!important}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer img{width:38px;height:38px;object-fit:contain}
+html[data-epik-game-ui="2017"] .epik-menu-tabs+[id=classic-menu-title]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html[data-epik-game-ui="2017"] .epik-menu-content{padding-top:18px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-content h3{font-size:28px;font-weight:600;margin:14px 0}
+html[data-epik-game-ui="2017"] #classic-menu-dialog button:not(.epik-menu-tabs button){border:8px solid transparent!important;border-image:url('/assets/ui-2017/Settings/MenuBarAssets/MenuButton.png') 8 8 8 8 fill stretch!important;background:none}
+html[data-epik-game-ui="2017"] #classic-menu-dialog button:hover:not(.epik-menu-tabs button){border-image-source:url('/assets/ui-2017/Settings/MenuBarAssets/MenuButtonSelected.png')!important}
+html[data-epik-game-ui="2017"] .epik-setting-row{display:flex;align-items:center;min-height:60px;gap:25px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-setting-row>label{width:42%;margin:0;font-size:24px}
+.epik-setting-control{flex:1;min-width:0}
+html[data-epik-game-ui="2017"] #classic-menu-dialog select{appearance:none;background:transparent url('/assets/ui-2017/Settings/Slider/Right.png') right 8px center/12px 18px no-repeat;padding-right:28px;border:0;text-align:center;font-size:24px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog select option{background:#363636;color:white}
+html[data-epik-game-ui="2017"] #classic-menu-dialog input[type=range]{appearance:none;height:18px;background:linear-gradient(to right,#fff var(--slider-value,50%),#777 var(--slider-value,50%));border:0;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+html[data-epik-game-ui="2017"] #classic-menu-dialog input[type=range]::-webkit-slider-thumb{appearance:none;width:10px;height:24px;background:white;border:1px solid #444}
+.epik-help-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 20px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-help-groups h3{font-size:20px;margin-top:0}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-help-groups dl{font-size:16px;grid-template-columns:1fr 1fr;gap:0}
+.epik-help-groups dt,.epik-help-groups dd{padding:8px 4px;background:#0005;margin:0 0 2px!important;overflow-wrap:anywhere}
+html[data-epik-game-ui="2017"] #epik-chat-toggle{top:auto;bottom:44px;right:8px}
+html[data-epik-game-ui="2017"] #epik-chat-toggle img{width:20px;height:20px}
+html[data-epik-game-ui="2017"] #epik-chat-minimize{display:none}
+html[data-epik-game-ui="2017"] #epik-chat-submit{display:none}
+html[data-epik-game-ui="2017"] #epik-chat[data-background-faded=true]:not(:hover):not(:focus-within) #epik-chat-history{background:transparent}
+html[data-epik-game-ui="2017"] #epik-chat-history{transition:background .8s}
+html[data-epik-game-ui="2017"] #epik-chat-log{transition:opacity .8s}
+html[data-epik-game-ui="2017"] #epik-chat[data-text-faded=true]:not(:hover):not(:focus-within) #epik-chat-log{opacity:0}
+.epik-chat-counter{position:absolute;top:1px;right:1px;width:18px;height:18px;background:url('/assets/ui-2017/Chat/MessageCounter.png') center/contain no-repeat;color:#fff;text-align:center;font:700 13px/18px 'Epik Source Sans 2017',Arial,sans-serif}
+.epik-chat-counter[hidden]{display:none}
+html[data-epik-game-ui="2017"] #classic-menu-dialog[data-page=leave],html[data-epik-game-ui="2017"] #classic-menu-dialog[data-page=custom]{max-width:650px;background:#292929d9;padding:30px}
+@media(max-width:700px){html[data-epik-game-ui="2017"] .epik-menu-tabs .epik-core-icon{width:24px;height:24px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-tabs button{font-size:16px}.epik-help-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 10px}html[data-epik-game-ui="2017"] .epik-topbar-name{display:block;width:120px}html[data-epik-game-ui="2017"] #classic-health{width:106px}html[data-epik-game-ui="2017"] #epik-chat{width:50vw;min-width:200px;font-size:14px}html[data-epik-game-ui="2017"] #epik-chat:focus-within{width:min(440px,calc(100vw - 10px))}html[data-epik-game-ui="2017"] #epik-chat-input{font-size:16px}html[data-epik-game-ui="2017"] #epik-chat-history{height:30vh}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-setting-row>label,html[data-epik-game-ui="2017"] #classic-menu-dialog select{font-size:18px}}
+
+html[data-epik-game-ui="2017"] #epik-chat #epik-chat-toggle{position:absolute;top:auto;left:auto;bottom:44px;right:8px;width:28px;height:28px;background:none}
+.epik-step-slider{position:relative;height:34px;min-width:120px;display:flex;align-items:center}
+.epik-slider-steps{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;width:100%;height:24px;pointer-events:none}
+.epik-slider-steps>span{display:block;background-color:#4e5460;background-position:center;background-size:100% 100%;opacity:.64}
+.epik-slider-steps>span[data-selected=true]{background-color:#00a2ff}
+.epik-slider-steps>span:first-child,.epik-slider-steps>span:last-child{background-color:transparent}
+.epik-step-slider[data-disabled=true]{opacity:.5}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-step-slider input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:.001;margin:0;clip-path:none;z-index:1;cursor:pointer}
+.epik-step-slider:focus-within{outline:2px solid white;outline-offset:2px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality{grid-template-columns:42% 20px 1fr 45px;gap:10px 15px;align-items:center;margin:8px 0}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>label:first-child{grid-column:1;grid-row:1/3}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>.epik-step-slider{grid-column:2/4}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-global-shadows{grid-template-columns:42% 1fr!important;min-height:60px;gap:25px!important}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-global-shadows label{font-size:24px;margin:0}
+@media(max-width:700px){html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-global-shadows label{font-size:18px}}
+
+/* Keep hit boxes, icons and labels inside the same 2017 button geometry. */
+html[data-epik-game-ui="2017"] #classic-menu-dialog,html[data-epik-game-ui="2017"] #classic-menu-dialog *{box-sizing:border-box}
+html[data-epik-game-ui="2017"] #classic-menu-overlay{padding:clamp(44px,7vh,72px) 12px 12px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog{display:flex;flex-direction:column;max-height:calc(100dvh - 84px);overflow:hidden}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-tabs{flex:none}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-content{min-height:120px;max-height:none;overflow:auto;flex:1;padding:18px 16px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-tabs button{padding:4px 8px;line-height:1.1}
+html[data-epik-game-ui="2017"] #classic-menu-dialog button:disabled{opacity:.55;cursor:default}
+html[data-epik-game-ui="2017"] #classic-menu-dialog button:focus-visible,html[data-epik-game-ui="2017"] #classic-menu-dialog a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.epik-menu-player{min-height:64px;height:auto;gap:12px;margin-bottom:12px}
+.epik-player-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;text-decoration:none}
+.epik-player-name:hover{text-decoration:underline}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-player>button{flex:none;display:flex;align-items:center;justify-content:center;width:46px;height:46px;min-height:46px;padding:0!important}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-player>button.epik-friend-button{width:150px;font-size:18px;padding:0 4px!important;line-height:1.05}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-player>button img{display:block;width:26px;height:26px;object-fit:contain}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 16px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer button{min-width:0;max-width:none;height:56px;min-height:56px;padding:0 6px;gap:9px;font-size:19px;line-height:1.1}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer img{width:30px;height:30px;flex:none}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer kbd{font-size:18px;min-width:30px;text-align:center;padding:1px 5px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog label{line-height:1.2}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-setting-row{display:grid;grid-template-columns:42% minmax(0,1fr);gap:18px;padding:6px 0}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-setting-row>label{width:auto;font-size:20px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-setting-control select{width:100%;font-size:20px;min-height:44px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality{grid-template-columns:42% 24px minmax(0,1fr) 44px;gap:8px 12px;min-height:72px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>label:first-child{margin:0;font-size:20px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>input[type=checkbox]{width:20px;height:20px;margin:0;grid-column:2;grid-row:1;accent-color:#00a2ff}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>label[for=classic-graphics-auto]{grid-column:3/5;grid-row:1;margin:0;font-size:18px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>.epik-step-slider{grid-column:2/4;grid-row:2}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>output{grid-column:4;grid-row:2;text-align:center}
+html[data-epik-game-ui="2017"] #classic-menu-dialog form>label,html[data-epik-game-ui="2017"] #classic-menu-dialog form>select,html[data-epik-game-ui="2017"] #classic-menu-dialog form>textarea{display:block;width:100%}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-buttons{display:flex;gap:12px;justify-content:center;margin-top:20px}
+html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-buttons button{flex:1;max-width:260px;min-height:48px}
+@media(max-width:700px){html[data-epik-game-ui="2017"] #classic-menu-dialog{max-height:calc(100dvh - 62px)}html[data-epik-game-ui="2017"] #classic-menu-overlay{padding:44px 6px 8px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-content{padding:12px 6px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer{padding:10px 4px;gap:5px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer button{height:54px;font-size:15px!important;padding:0 2px!important;gap:3px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer img,html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-footer kbd{display:none}.epik-menu-player{padding:5px 7px;gap:8px;flex-wrap:wrap}.epik-menu-player>img{width:40px;height:40px}.epik-player-name{font-size:18px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-player>button.epik-friend-button{width:115px;font-size:15px}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-menu-player>button:not(.epik-friend-button){width:40px;height:44px}.epik-setting-row,.menu-quality{column-gap:10px!important}html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-setting-row>label,html[data-epik-game-ui="2017"] #classic-menu-dialog .epik-setting-control select,html[data-epik-game-ui="2017"] #classic-menu-dialog .menu-quality>label:first-child{font-size:17px}}
+
+/* All game text uses the standard UI font, including dynamically added panels.
+   Keep the diagnostic log monospace for readable columns. */
+html body,html body *,html body *::before,html body *::after{font-family:'Epik Source Sans 2017',Arial,sans-serif!important}
+html body #classic-console-log,html body #classic-console-log *{font-family:Consolas,'Liberation Mono',monospace!important}
+
+/* Release 86: readable, compact leaderboard with original Source Sans. */
+html[data-epik-game-ui="2017"] #classic-hud #player-list{width:286px;max-width:calc(100vw - 16px);border:1px solid #ffffff24;border-radius:3px;overflow:visible;color:#fff;pointer-events:auto;background:transparent}
+html[data-epik-game-ui="2017"] #player-list .epik-playerlist-title{display:flex;align-items:center;gap:7px;height:32px;padding:0 8px;background:#202225e8;font:600 16px 'Epik Source Sans 2017',Arial,sans-serif;border-radius:2px 2px 0 0}
+.epik-player-count{color:#c4c8cf;font-weight:400;font-size:14px}
+html[data-epik-game-ui="2017"] #player-list .epik-playerlist-title button{margin-left:auto;border:0;background:transparent;color:#ddd;font:24px/28px Arial;width:28px;height:28px;padding:0}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-columns,html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-row{grid-template-columns:minmax(0,1fr) 42px 42px;gap:0;padding:0 8px;width:100%;box-sizing:border-box}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-columns{height:25px;align-items:center;background:#25272be8;color:#c7cbd3;text-align:center}
+html[data-epik-game-ui="2017"] #player-list .pl-columns>span:first-child{text-align:left;padding-left:4px}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-row{display:grid;height:38px;align-items:center;background:#202225c7;border:0;border-bottom:1px solid #ffffff0d;border-radius:0;color:#fff;font:16px 'Epik Source Sans 2017',Arial,sans-serif;text-align:center}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-row:nth-child(even){background:#292b2fd4}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-row[data-self=true]{background:#ffffff26}
+html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-row:hover{background:#ffffff38}
+html[data-epik-game-ui="2017"] #player-list .pl-player{display:flex;align-items:center;gap:6px;min-width:0;text-align:left;overflow:hidden}
+html[data-epik-game-ui="2017"] #player-list .pl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;line-height:30px}
+html[data-epik-game-ui="2017"] #player-list .pl-player .epik-list-avatar{width:28px;height:28px;object-fit:cover;flex:0 0 28px;border-radius:50%;background:#ffffff18;margin:0;vertical-align:middle}
+html[data-epik-game-ui="2017"] #player-list .pl-row[data-chat-muted=true] .pl-name::after{content:' · muted';color:#aeb4bf;font-size:12px}
+html[data-epik-game-ui="2017"] #player-list .pl-role{display:none}
+html[data-epik-game-ui="2017"] #player-list .pl-scroll{max-height:min(420px,52vh);overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff66 transparent}
+html[data-epik-game-ui="2017"] #player-list .pl-bottom{height:20px;background:#202225e8;touch-action:none;border-radius:0 0 2px 2px}
+html[data-epik-game-ui="2017"] #player-list .pl-bottom::after{line-height:18px}
+html[data-epik-game-ui="2017"] #player-list[data-minimized=true] .pl-bottom::after{content:'⌃'}
+html[data-epik-game-ui="2017"] .pl-popup{width:196px;box-sizing:border-box;max-height:calc(100vh - 56px);overflow:auto;background:#25272bf5;border:1px solid #ffffff38;border-radius:4px;padding:4px;color:#fff}
+html[data-epik-game-ui="2017"] .pl-popup .pl-popup-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #ffffff24;margin-bottom:4px;font-weight:600}
+html[data-epik-game-ui="2017"] .pl-popup button,html[data-epik-game-ui="2017"] .pl-popup a{display:block;width:100%;box-sizing:border-box;border:0;border-radius:2px;color:#fff;text-align:left;text-decoration:none;font:16px 'Epik Source Sans 2017',Arial,sans-serif;min-height:36px}
+html[data-epik-game-ui="2017"] .pl-popup .epik-destructive-action{color:#ff8d8d}
+html[data-epik-game-ui="2017"] #classic-hud button:focus-visible,html[data-epik-game-ui="2017"] .pl-popup a:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+@media(max-width:700px){html[data-epik-game-ui="2017"] #classic-hud #player-list{width:240px}html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-columns,html[data-epik-game-ui="2017"] #classic-hud #player-list .pl-row{grid-template-columns:minmax(0,1fr) 34px 34px}}
+@media(pointer:fine){html[data-epik-game-ui="2017"],html[data-epik-game-ui="2017"] body{cursor:url('/assets/cursors-86/arrow.svg') 5 4,default}html[data-epik-game-ui="2017"] button:not(:disabled),html[data-epik-game-ui="2017"] a[href],html[data-epik-game-ui="2017"] [role=button]{cursor:url('/assets/cursors-86/hand.svg') 13 4,pointer!important}html[data-epik-game-ui="2017"] button:disabled{cursor:url('/assets/cursors-86/arrow.svg') 5 4,default!important}html[data-epik-game-ui="2017"] input[type=text],html[data-epik-game-ui="2017"] textarea{cursor:text}}
+/* Keep site-wide button skins and automatic icons out of the game HUD. */
+html[data-epik-game-ui="2017"] #classic-hud .epik-topbar-name{background:transparent!important;color:#fff!important;border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;font:700 14px/18px 'Epik Source Sans 2017',Arial,sans-serif!important}
+html[data-epik-game-ui="2017"] #classic-hud .with-control-icon::before,html[data-epik-game-ui="2017"] #epik-chat .with-control-icon::before{display:none!important;content:none!important}
+html[data-epik-game-ui="2017"] #player-list .epik-playerlist-title button{min-width:28px;min-height:28px;background:transparent!important;box-shadow:none!important;border:0!important;border-image:none!important;color:#fff!important;line-height:28px;text-shadow:none!important}
+
+@media(pointer:coarse){html[data-epik-game-ui="2017"] #player-list .epik-playerlist-title button{min-width:44px;min-height:44px}html[data-epik-game-ui="2017"] .pl-popup button,html[data-epik-game-ui="2017"] .pl-popup a{min-height:44px}}

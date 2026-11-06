@@ -1,0 +1,18 @@
+Terrian Test terrain sources
+
+Original classic Roblox terrain textures: grassTop.png, grassSide.png, sandTop.png, graniteTop.png.
+Preserved by Ethan Lafrenais / Francessco121 in roblox-classic-terrain-tools.
+Source: https://github.com/Francessco121/roblox-classic-terrain-tools/tree/2776240a10b5cef6798fcdbcaa885c8827635b82/Importer/Textures/Split
+Documentation: https://github.com/Francessco121/roblox-classic-terrain-tools/blob/2776240a10b5cef6798fcdbcaa885c8827635b82/Importer/README.md
+The archive identifies these as the original Studio diffuse textures, split into tiles. Files are included unchanged.
+Original artwork belongs to Roblox; the archive's MIT license applies to its software.
+
+grassTop.png Git blob SHA-1: c5d8f4a5da518465d47aa25b709b092c7d17b6d2
+grassSide.png Git blob SHA-1: 7c1875e1c94612f284c895e7017fe689b0bf2f39
+sandTop.png Git blob SHA-1: c521d1a1304e58607bf766fe44c9d6a16df361a4
+graniteTop.png Git blob SHA-1: 1a9eecc8efc3ecadf1eeda99c0d79a3266b7470b
+
+The hill layout, terrain mesh, water ripples, and swimming behavior were created for EpikBlox. This is a new map, not an original Roblox place or the original Roblox terrain engine. Water is recreated in code; it does not use an original Roblox water texture.
+
+Game thumbnail policy: use verified original thumbnails for the archived version when available. Otherwise render the exact map geometry without text. Original thumbnails could not be verified for the six imported versions; their current thumbnails are map renders, not original thumbnails. Terrian Test's thumbnail is rendered from this new map.
+Place archive checked: https://github.com/MisoNotSoupx/Old-Roblox-Place-Archive/tree/b817aef0eaf77d3382acacdc8f22537e54c76822

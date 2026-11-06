@@ -1,0 +1,236 @@
+[
+  {
+    "path": "App/humanoid/Balancing.cpp",
+    "blob": "6221796485d52b02cb009d2e164ae7b7f023e20e",
+    "sha256": "7901788eddc29e962c0a1a8241bfb97544bc14108aaff7131a533266b9acab86",
+    "bytes": 3266
+  },
+  {
+    "path": "App/humanoid/FallingDown.cpp",
+    "blob": "5093c7e447b1d9512dda3824eb05e5fc0a7b94df",
+    "sha256": "5c9226f06d5273e93c8161f5fe0d54c602473a846fc7fa063fa21ab2908413b5",
+    "bytes": 1465
+  },
+  {
+    "path": "App/humanoid/Flying.cpp",
+    "blob": "374eafd628f40b709be49b8175a0879ca27a6ebc",
+    "sha256": "18000a2d88c1b9794939abaad576883ae2642b0ed7bcd9d85544e73844bc0e7f",
+    "bytes": 575
+  },
+  {
+    "path": "App/humanoid/Freefall.cpp",
+    "blob": "66c72f8bf617b8fc7d6cf082c404b1ab100ac492",
+    "sha256": "185f64a76911a6710f9ef9d28a8567a1a3f0a39251e30bc245370bfea150ee43",
+    "bytes": 5470
+  },
+  {
+    "path": "App/humanoid/GettingUp.cpp",
+    "blob": "d932f75cc1a8a40edea630aba82e308a3a10cb33",
+    "sha256": "76b1b7a101b81a3cbe3ea3e54c0d5fea6e933f10882737b9312736028b7f9391",
+    "bytes": 561
+  },
+  {
+    "path": "App/humanoid/Humanoid.cpp",
+    "blob": "9263b81562791f3c4efc82b4eec5d5cd10b4231f",
+    "sha256": "b427149a8477cc8fe92e855d019516e26f2351e35ca74884a1af12f6577c3e68",
+    "bytes": 117555
+  },
+  {
+    "path": "App/humanoid/HumanoidState.cpp",
+    "blob": "3101d40bbc5539115593ddec29d90d3ebb1c643b",
+    "sha256": "699f44e1451962744fe159de9acc583de622f662cfd39438d14048705818dd46",
+    "bytes": 59424
+  },
+  {
+    "path": "App/humanoid/Jumping.cpp",
+    "blob": "a09b9a8589f1aea652ccc48a81484b3b07f37cdb",
+    "sha256": "d2ff09e45ad13e4294733d0449618a43c47d2e94bd0b7c20053d9f2fafd0a391",
+    "bytes": 5488
+  },
+  {
+    "path": "App/humanoid/MovingNoPhysicsBase.cpp",
+    "blob": "f62c54c44f7314e2875a3ed0fdc6c078ef157131",
+    "sha256": "3e5e49e1988d0afa77db4cdbfa61b3f3f6c6dc348149164415066bef678f8ef7",
+    "bytes": 8113
+  },
+  {
+    "path": "App/humanoid/Ragdoll.cpp",
+    "blob": "345f0c8a23b48a772330a562e53650ccbb210fcf",
+    "sha256": "98209d8dfc4ede57b30e8e9714dbe988e3a891594b542d81e76ac52758cba480",
+    "bytes": 837
+  },
+  {
+    "path": "App/humanoid/Running.cpp",
+    "blob": "f1cafb5d5e2611a785c18283a231f06eef43ac07",
+    "sha256": "cb04f05bafd836a836b2341130efc2cb30c237e2333e890c02c42a7f70142b2a",
+    "bytes": 1898
+  },
+  {
+    "path": "App/humanoid/RunningBase.cpp",
+    "blob": "287aeb4f90f98ebe9eac635878ab7131fe6c33fd",
+    "sha256": "5a7c5edf09a3c8d7ccc9bc4f82ae0cddf736ccc0bb340677e78d35a27f64e7a8",
+    "bytes": 13046
+  },
+  {
+    "path": "App/humanoid/RunningNoPhysics.cpp",
+    "blob": "79d331c3007943ac7a2bc00a158a7fd7c49ae552",
+    "sha256": "92cade04a788002f760ed1db97f3614a459f1fb8f7be53fa179eb1a8eb28345c",
+    "bytes": 710
+  },
+  {
+    "path": "App/humanoid/Seated.cpp",
+    "blob": "e3e5367399218625c8c7a9cef27254a7bbe3ebcc",
+    "sha256": "9c8801a7e8296fbb9db90196cff80731880f41eec491443555ae10a48244e6e6",
+    "bytes": 1027
+  },
+  {
+    "path": "App/humanoid/StatusInstance.cpp",
+    "blob": "2e130029827a15093ce919372df955ca08b33516",
+    "sha256": "feeaf163875c466433e0f87b25475999839e9bb4e2b8c82eefb4da6eddc5f95b",
+    "bytes": 298
+  },
+  {
+    "path": "App/humanoid/StrafingNoPhysics.cpp",
+    "blob": "df2fd43222576ca7b81046a78ae0a7fb3d5340ea",
+    "sha256": "190ee2f570b2e45764d02d9e7327ea3902c257b361cb0acc76165efe03cc730b",
+    "bytes": 451
+  },
+  {
+    "path": "App/humanoid/Swimming.cpp",
+    "blob": "950c585fe1bb6b39b4bdccc1b363cda7d0f4d0a8",
+    "sha256": "c874a0f05c0979f1df3becc7b3c22fd79349e28a79b0ac52f2e1d86b09c5fb54",
+    "bytes": 5324
+  },
+  {
+    "path": "App/include/humanoid/Balancing.h",
+    "blob": "dce3f732e7ffa97ec274dd0aae96c77df333fd73",
+    "sha256": "e49b3b9bd652519a2b889cdd23f64d748304888c4b4b97eacafd9c3fbd608583",
+    "bytes": 978
+  },
+  {
+    "path": "App/include/humanoid/FallingDown.h",
+    "blob": "b8110ea2a0c2513359f5ea47b1b60b92502da9a2",
+    "sha256": "1095e8d86d6e6045ac8100531e6193ad55b98fbefc980fd9ac409e34d1564e96",
+    "bytes": 1338
+  },
+  {
+    "path": "App/include/humanoid/Flying.h",
+    "blob": "766e7a8a84ceb7a43437b3586b2685d0f114b673",
+    "sha256": "c7924529e3b465dfd8bab854b12e22ac04592b57748bded299a5df4a13de4d0b",
+    "bytes": 755
+  },
+  {
+    "path": "App/include/humanoid/Freefall.h",
+    "blob": "a0662f6f2f6abd44c8b07be4a34809589d1dff2f",
+    "sha256": "e0ab82832b3712b94a48f64182e92306b52173ef43138fb0932bda004aa3b05f",
+    "bytes": 1357
+  },
+  {
+    "path": "App/include/humanoid/GettingUp.h",
+    "blob": "628c432bc49029218aac78a2af28799fa3106836",
+    "sha256": "2f79d1463a5e7c64e0d92d5270a6a0580bc292d1835457eb2c0af51a55eccc21",
+    "bytes": 670
+  },
+  {
+    "path": "App/include/humanoid/Humanoid.h",
+    "blob": "82eeb753af20e30a9174b06d048042967856873f",
+    "sha256": "c44b43380a2707e76757a3c66b1807cdf5e25f8203a41ed02e95590593b8a138",
+    "bytes": 23133
+  },
+  {
+    "path": "App/include/humanoid/HumanoidState.h",
+    "blob": "e37ff8e8bd52a83a24d31df50eef85f9a3ef783e",
+    "sha256": "5d2cc39a5142a5464e62dc293a953a14e9113346101052322ea267704fd9cc38",
+    "bytes": 11119
+  },
+  {
+    "path": "App/include/humanoid/Jumping.h",
+    "blob": "ab3eef7109fedcd0fe7f5ac1498c25b0d9e70431",
+    "sha256": "bf2cc3055df1831e58427a52b89aa742db7205d6c79523f22fe66f8bab8dcdf5",
+    "bytes": 1056
+  },
+  {
+    "path": "App/include/humanoid/MovingNoPhysicsBase.h",
+    "blob": "e806d2d82fd8612dea757d71136d48a9873413cd",
+    "sha256": "afa48a83b70274e9141d143e6d6cf83fd1bdfd727d1df0d596646bed2a3fcc44",
+    "bytes": 1298
+  },
+  {
+    "path": "App/include/humanoid/Ragdoll.h",
+    "blob": "51f04a4ce8590b66a09cafc022eafdf1835cdc57",
+    "sha256": "b7afb4a5b145dffcf858967419f0fdf294bdeeb22b3d4d36cf0d9b54815b6fa7",
+    "bytes": 772
+  },
+  {
+    "path": "App/include/humanoid/Running.h",
+    "blob": "193e090bbd6807c26bf1afb1584247f5359689af",
+    "sha256": "12746479d02b45ec40e7a1e259c209239c94d29c46eba1cf96cfeb7a84f4570c",
+    "bytes": 1574
+  },
+  {
+    "path": "App/include/humanoid/RunningBase.h",
+    "blob": "5c500007844ebfff7a66eb870cd3b60483f902e1",
+    "sha256": "4db533ac7546113efcf3c36b863112c17ee525d95ba0321b8019191f690c5a77",
+    "bytes": 1477
+  },
+  {
+    "path": "App/include/humanoid/RunningNoPhysics.h",
+    "blob": "2ce032057b11d5d74719a4d7ccb88f22dc7062ea",
+    "sha256": "50ca5f884602f671e5f999548d72550249c1916310b1bc22b5b8f7ddbd87e94a",
+    "bytes": 499
+  },
+  {
+    "path": "App/include/humanoid/Seated.h",
+    "blob": "814e1d01a56f535c88e936145184144e848a6496",
+    "sha256": "ec6e8202f6f7e7da0458705d2bc3bcaf71eb3822dedf37e6a05148452108b9a4",
+    "bytes": 1204
+  },
+  {
+    "path": "App/include/humanoid/StatusInstance.h",
+    "blob": "8bf313e22a51784edeb807dd910ddf4f7f3cb30f",
+    "sha256": "d042f72c73dfbe1a30053327bbde898566f3a552c239e52f72a50d7570b4cf30",
+    "bytes": 690
+  },
+  {
+    "path": "App/include/humanoid/StrafingNoPhysics.h",
+    "blob": "8542f9eb559cdb713f1488149b801fd2940a8ada",
+    "sha256": "b6b7ee730a7f29694fdaa3a3f16a2a4984aaaa496a2a2a7806eab55e3d88c0b0",
+    "bytes": 504
+  },
+  {
+    "path": "App/include/humanoid/Swimming.h",
+    "blob": "c57be7f8a106ac5ed1f0cd1840879216d1f0bea5",
+    "sha256": "a53d803b862e52b8270984dc5de7982d5e7589c1dde29a3c019c5f5be08a4321",
+    "bytes": 1090
+  },
+  {
+    "path": "App/v8datamodel/Seat.cpp",
+    "blob": "86994f0ebd58dab82bc561dbb0777f3eca402b86",
+    "sha256": "4b0ce259c5a9f6a87ad86493f19fa39f281ae68d28a4ebba80aa0e579b4d301a",
+    "bytes": 2288
+  },
+  {
+    "path": "App/v8datamodel/Tool.cpp",
+    "blob": "565ff2520a698dab39855ce99b7e237bf2882eae",
+    "sha256": "5dc005af8556a9db77c51570de53a6801976d94d1e78aea1da02a08ddeee58df",
+    "bytes": 31968
+  },
+  {
+    "path": "App/v8world/Assembly.cpp",
+    "blob": "2657635d5dbd352e7ad712109e9ff7c1235f2784",
+    "sha256": "a2cbf043998bf4c36fc0fb3294a9bdeca24564eebf1273aba0bb7cc773a684da",
+    "bytes": 10818
+  },
+  {
+    "path": "App/v8world/Motor6DJoint.cpp",
+    "blob": "68fcc612cce819299c2382f6e8641860a414714a",
+    "sha256": "84a622595e9526c7ced60c0ee686d97aa98ddcf9ac3f6178f7866555b93e2904",
+    "bytes": 4926
+  },
+  {
+    "path": "content/fonts/humanoidSoundNewLocal.rbxmx",
+    "blob": "8100552c9d3a5dbcd15b659b851da4e87733c6a8",
+    "sha256": "60ad3612f491e174af1f8e912ceb5ec223cfb7fc7da039e70718fa1b9fb32ed7",
+    "bytes": 8519
+  }
+]

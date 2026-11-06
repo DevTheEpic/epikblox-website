@@ -14,7 +14,7 @@ export function createGameStats({origin,secret,fetchStats=fetch,uuid=randomUUID,
   if(queue.length>=8192){log('Game stats queue is full.');return;}
   queue.push({id:uuid(),...event});
  }
- function eventFor(player){const gameId=statsGameId(player.room.id);return gameId?{userId:player.id,gameId}:null;}
+ function eventFor(player){const gameId=statsGameId(player.room.gameId||player.room.id);return gameId?{userId:player.id,gameId}:null;}
  const service={
   recordPlay(player){const event=eventFor(player);if(!event||counted.has(player))return;counted.add(player);append({kind:'play',...event});},
   recordDeath(player,killer){const event=eventFor(player);if(event)append({kind:'death',...event,killerId:killer&&killer!==player?killer.id:null});},
@@ -24,7 +24,7 @@ export function createGameStats({origin,secret,fetchStats=fetch,uuid=randomUUID,
    const batch=queue.slice(0,32),body=JSON.stringify({events:batch});
    running=(async()=>{
     try{
-     const response=await fetchStats(new URL('/api/internal/game-stats',origin),{method:'POST',body,headers:await signModerationRequest(secret,body,'game-stats'),redirect:'error',signal:AbortSignal.timeout(12000)});
+     const response=await fetchStats(new URL('/api/internal/game-stats',origin),{method:'POST',body,headers:await signModerationRequest(secret,body,'game-stats'),redirect:'manual',signal:AbortSignal.timeout(12000)});
      if(!response.ok||(await response.json()).ok!==true)throw Error();
      queue.splice(0,batch.length);retries=0;return true;
     }catch{retries++;if(retries===1||retries%30===0)log('Game stats will retry saving.');return false;}

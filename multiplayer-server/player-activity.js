@@ -2,7 +2,7 @@ export function createPlayerActivity({gameIds,players,isOpen,now=Date.now}) {
   const subscribers=new Set();let previous='';
   function snapshot(){
     const counts=new Map(gameIds.map(id=>[id,0]));
-    for(const player of players.values())if(isOpen(player.socket))counts.set(player.room.id,(counts.get(player.room.id)||0)+1);
+    for(const player of players.values())if(isOpen(player.socket))counts.set(player.room.gameId||player.room.id,(counts.get(player.room.gameId||player.room.id)||0)+1);
     return {games:[...counts].map(([id,players])=>({id,players})),updatedAt:now()};
   }
   function send(response,data){

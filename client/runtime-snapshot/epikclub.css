@@ -1,0 +1,20 @@
+/* Preserved Builders Club selectors, adapted from the archived page mirrors.
+   See legacy/classic-site/epikclub-sources.md. */
+#BuildersClubContainer{background-color:#fff;border:solid 1px #000;font-family:Verdana,Sans-Serif;margin:0 auto;padding:0}
+#JoinBuildersClubNow{border-bottom:solid 1px #000}
+#JoinBuildersClubNow img{display:block;width:100%;height:auto}
+#MembershipOptions{margin:20px auto 0;width:762px;max-width:100%;display:flex;justify-content:center}
+#MembershipOptions #OneMonth,#MembershipOptions #SixMonths,#MembershipOptions #TwelveMonths{box-sizing:content-box;margin:0;padding:0 20px;width:214px;min-width:0}
+#MembershipOptions .Label{text-align:center;margin-top:6px;color:#0645ad}
+.BuildersClubButton img{display:block;max-width:100%;height:auto;margin:auto}
+#WhyJoin{margin:30px 10px 20px 90px;padding:0;width:375px;max-width:calc(100% - 40px)}
+#WhyJoin h2{font-size:15pt;font-weight:normal;letter-spacing:.2em;margin:0 0 15px;padding:0}
+#MembershipBenefits{list-style:none;margin:0;padding:0}
+#MembershipBenefits li{background-position:0 0;background-repeat:no-repeat;font-family:Verdana,Sans-Serif;font-size:11pt;margin:0 0 10px 10px;min-height:32px;padding:0 0 0 40px}
+#Benefit_MultiplePlaces{background-image:url('/assets/epikclub/MultiplePlacesBullet.png')}
+#Benefit_RobuxAllowance{background-image:url('/assets/epikclub/AllowanceBullet.png')}
+#Benefit_SellContent{background-image:url('/assets/epikclub/SellBullet.png')}
+#Benefit_SuppressAds{background-image:url('/assets/epikclub/AdSuppressionBullet.png')}
+#Benefit_ExclusiveHat{background-image:url('/assets/epikclub/HardHatBullet.png')}
+#epikclub-unavailable{margin:0 0 12px;padding:9px;border:1px solid #000;background:#eee;text-align:center;font:bold 20px Verdana,sans-serif}
+@media(max-width:600px){#MembershipOptions{flex-wrap:wrap;gap:18px}#MembershipOptions #OneMonth,#MembershipOptions #SixMonths,#MembershipOptions #TwelveMonths{width:214px;padding:0 10px}#WhyJoin{margin:25px 20px}}

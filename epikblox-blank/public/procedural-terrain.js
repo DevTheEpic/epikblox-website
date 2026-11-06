@@ -1,5 +1,6 @@
 // A compact saved seed expands into the same land in Build, Play and Render.
 // Workers only validate/store this descriptor; they never generate the grid.
+import {generateTerrainNative} from './native-core.js';
 export const TERRAIN_SIZE=3000,TERRAIN_CELL=4;
 export const TERRAIN_MATERIALS=['grass','sand','rock'];
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -18,6 +19,16 @@ function noise(seed,x,z){
  return a*(1-fz)+b*fz;
 }
 export function generateTerrain(value){
+ const spec=cleanTerrainSpec(value);if(!spec)return null;
+ const native=generateTerrainNative(spec.seed);
+ if(native){
+  const columns=TERRAIN_SIZE/TERRAIN_CELL,rows=columns;
+  return {version:2,origin:[-TERRAIN_SIZE/2,-TERRAIN_SIZE/2],cell:TERRAIN_CELL,columns,rows,heights:native.heights,materials:Array.from(native.materialCodes,code=>TERRAIN_MATERIALS[code]),waterLevel:-8,bottom:-64,heightfield:true,seed:spec.seed};
+ }
+ return generateTerrainJS(spec);
+}
+// Kept as the deterministic fallback and an independent parity-test reference.
+export function generateTerrainJS(value){
  const spec=cleanTerrainSpec(value);if(!spec)return null;
  const {size,seed}=spec,cell=TERRAIN_CELL,columns=size/cell,rows=columns,n=columns+1,heights=new Float32Array(n*n),materials=new Array(columns*rows),waterLevel=-8;
  // The same rounded hills, lake banks and four-stud wedges as Terrain Test.

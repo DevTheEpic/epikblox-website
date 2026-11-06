@@ -1,0 +1,137 @@
+{
+  "assets/avatar.glb": {
+    "size": 267304,
+    "sha256": "91be56761b942cfe02abecf5b3e41b2a3941b1545430f281f2328198f991f460",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/day-sky.png": {
+    "size": 1322199,
+    "sha256": "934415d5330608e08a0ecced9964fb64f2c94d5c8ae34b0c203598e6d8a33782",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/fonts/Bold.ttf": {
+    "size": 291584,
+    "sha256": "9e8dfa0777451319a5c239649b0579479d0b973880a9001369ad387971132a5a",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/fonts/Regular.ttf": {
+    "size": 149508,
+    "sha256": "663ef53f7e08c49a2f8630e3e15544dda9e77af60aad69817f744fafe0520b33",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/fonts/Semibold.ttf": {
+    "size": 149352,
+    "sha256": "8f4e720e95f4b948c1b0fbdd1c03e022879fbc542df00404bace80d22482e080",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/grass.png": {
+    "size": 528020,
+    "sha256": "c81dee65de012175ff38022f89e3a3739c40ce11273fef065fd11bdd0a475497",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/icon.ico": {
+    "size": 147199,
+    "sha256": "af8759e5e3bccad171c7859f5e2dc950bb9574b9bb0c48675f8ac66930772ef0",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/jump.wav": {
+    "size": 1726,
+    "sha256": "e0373404bc849a6f24e9b7e8779e27187654b4fcf2604eef1a133b450131602e",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/land.wav": {
+    "size": 1886,
+    "sha256": "4bf569dcda52219eebc169f292cc9155daf90435d7b963b566741783fbea9a71",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/crossroads.json": {
+    "size": 401002,
+    "sha256": "3a449ed31808d7793e89a098cc1f187f518d45f5e3182ba8b02e402c768d9d2b",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/doomspire.json": {
+    "size": 284981,
+    "sha256": "12c457b2dfccef954d5c72160ec1d7be6cf85460f5839446e285c8be925858de",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/fencing.json": {
+    "size": 24855,
+    "sha256": "0c7d40b9346957b7b7a4d86a6aec1ffcb4ba767e6d1e3cc5d0dd3e772e2b5f2b",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/midnight-sword-fight.json": {
+    "size": 42544,
+    "sha256": "29ee8a263f43983a226a920dfcb4a15b02f56d60d24dcf31beb3e3fb0ad6ce14",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/moon-falling.json": {
+    "size": 171128,
+    "sha256": "52b2744f6e3f2fccd8e3e128732f696b3ebefb6f94b3a111d2edd5e27dcc2a9f",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/private-lab.json": {
+    "size": 5579,
+    "sha256": "74c5c176e96144b4807a81eea5e796e9bf7666aefc68c14fee7919ea8534bbdd",
+    "origin": "New private development map"
+  },
+  "assets/maps/speeding-wall.json": {
+    "size": 38555,
+    "sha256": "67653fd7619ae20bc3df0f1abd362ec2d69f5bdebb97563bacaebcca607059cc",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/teapots-of-doom.json": {
+    "size": 8831,
+    "sha256": "e73de3bd4dc9c1820b08427636fc0ca08043a618c0b7e83e45ec9cfdeab4a715",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/maps/terrian-test.json": {
+    "size": 38728,
+    "sha256": "0b06573a52ed877f41bad0cf306526f5e2e8f219a927974ac0b395abe78cd0b6",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/night-sky.png": {
+    "size": 70850,
+    "sha256": "bbab3512f68573d7968d2c589ddaf0e101c56bbc8072e3be09bc3825ce2bde69",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/rock.png": {
+    "size": 471449,
+    "sha256": "248a4a1f70b03792dddbfe9cc86a4ffe84dbf37e32da3c23b77e31fe1d2bd20d",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/rocketlauncher.glb": {
+    "size": 90836,
+    "sha256": "070e0c5b1f0a679bb67ff4a85989467d919d4269eec421e04553d31604895308",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/sand.png": {
+    "size": 64866,
+    "sha256": "0168c44e9601f034b372413d2d0bdebb502677cf73e28881ad804c5cc2e14f3d",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/slingshot.glb": {
+    "size": 160148,
+    "sha256": "0a9b8d6376066b10a8170b03958d5492cbdf2fafc4b664866f6dd06563becc4e",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/surfaces.png": {
+    "size": 109718,
+    "sha256": "d514c1fefe3954f9d6f2092eea7f6e321547e496eabb6760def4bf344d9edad6",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/sword.glb": {
+    "size": 19780,
+    "sha256": "3273093837437fb228d89163f11b40cca2d147eda2770381f72d4d3013eaf96e",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/walk.mp3": {
+    "size": 16512,
+    "sha256": "26534bd6658f17284f3dc6f110caabb66aab5e4c8424d1ac13748066056ef6da",
+    "origin": "Existing EpikBlox project"
+  },
+  "assets/water.png": {
+    "size": 228606,
+    "sha256": "595e781731fc9fd0003a471cae231ff1fba1a0438953d26d95b7e688ed88feb2",
+    "origin": "Existing EpikBlox project"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "sourceLibraryId": "libfile_4f375bf390c8819198facc6653aa6e26",
+  "edit": "Built-in image editing: center identical angular E marks within the supplied studs, preserving the style.",
+  "runtimeStud": "One centered edited cell repeated identically; no per-stud position variation.",
+  "runtimeInlet": "First inlet cell from the original uploaded image, resampled for the existing 64px cell density.",
+  "normals": "Release102 restores the original raised-stud and recessed-inlet normals from before.png; diffuse artwork and other bands remain unchanged.",
+  "sha256": {
+    "supplied.png": "b9a60a381bbdec6b887d1e604952fddacc40da4149fddff4157d462569affe91",
+    "centered-edit.png": "7aceca09fd30ab90aea7fe7a469747fe62f5074c544911c880f4931d22d56061"
+  }
+}

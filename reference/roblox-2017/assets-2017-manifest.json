@@ -1,0 +1,195 @@
+{
+  "build": "0.303.1.144437 (2017-08-16)",
+  "assets": {
+    "textures/ui/Menu/Hamburger.png": {
+      "sha256": "6f732d499bdf3a03a5dbf12cf3440ac2078350f0f08b6bc95ba21f4e905df65b",
+      "bytes": 182,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Menu/Hamburger.png"
+    },
+    "textures/ui/Menu/HamburgerDown.png": {
+      "sha256": "cdcaf1991de7bd1915922b6c284891f1bbd6315c419258b4303058aeef71c9bc",
+      "bytes": 215,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Menu/HamburgerDown.png"
+    },
+    "textures/ui/Chat/Chat.png": {
+      "sha256": "d9b60340b08e159692dbd6934f8cd015aa6723efb7e18f3ee24f54c528a98815",
+      "bytes": 531,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Chat/Chat.png"
+    },
+    "textures/ui/Chat/ChatDown.png": {
+      "sha256": "d9f11e7d798eb38d87ab950b8e1290a7d9fe3f9b165ada14dd2279a69ef8373e",
+      "bytes": 577,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Chat/ChatDown.png"
+    },
+    "textures/ui/Chat/ToggleChat.png": {
+      "sha256": "90c6505b3aa4726eebbc8bf4f89ce2fa9316445b3fa0a193d142ea4887bb864a",
+      "bytes": 690,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Chat/ToggleChat.png"
+    },
+    "textures/ui/Chat/ToggleChatDown.png": {
+      "sha256": "732533c0c4d6cef5b99f888b4918059a0b645c3d7440678aacdf2668785ebe7d",
+      "bytes": 876,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Chat/ToggleChatDown.png"
+    },
+    "textures/ui/Chat/MessageCounter.png": {
+      "sha256": "60a3ecba22b2ded0af47b6e2a3eb3b5b28aa6add7b7c630577785bfa0aa2066d",
+      "bytes": 427,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Chat/MessageCounter.png"
+    },
+    "textures/ui/Backpack/Backpack.png": {
+      "sha256": "75788db89aebffb0083d6f91bc1f84c3e6ce770ae7ef4afc9cec8e25a1fdf10a",
+      "bytes": 597,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Backpack/Backpack.png"
+    },
+    "textures/ui/Backpack/Backpack_Down.png": {
+      "sha256": "d6ed3e22f55da2f9fd056181ed2da9f30303ac3b4f7dba6df6c269d5d088cb63",
+      "bytes": 708,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Backpack/Backpack_Down.png"
+    },
+    "textures/ui/Backpack/ScrollUpArrow.png": {
+      "sha256": "6173e557d30f9bcd2a8eabce5d7464bacd9dff89af126fb532db83b02cd8f304",
+      "bytes": 399,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Backpack/ScrollUpArrow.png"
+    },
+    "textures/ui/Settings/MenuBarIcons/PlayersTabIcon.png": {
+      "sha256": "4d9b1f6b8fe805712c34abe7f986e660d1dc0d99c5c95eda8bafd64de4c1b601",
+      "bytes": 698,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/MenuBarIcons/PlayersTabIcon.png"
+    },
+    "textures/ui/Settings/MenuBarIcons/GameSettingsTab.png": {
+      "sha256": "99f3c577e287eb8786d7772745c8eff8d191c3ff94d679288c1be925f72fdc35",
+      "bytes": 1942,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/MenuBarIcons/GameSettingsTab.png"
+    },
+    "textures/ui/Settings/MenuBarIcons/ReportAbuseTab.png": {
+      "sha256": "bb65a5c833024ed73308eb8dc8adaa5a76102a310be4d69a23cfa62708212508",
+      "bytes": 816,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/MenuBarIcons/ReportAbuseTab.png"
+    },
+    "textures/ui/Settings/MenuBarIcons/HelpTab.png": {
+      "sha256": "3366cdb1247d6ea9d36ac4c9b70f23251fa426e4a6a6496862ce6c660054d842",
+      "bytes": 1895,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/MenuBarIcons/HelpTab.png"
+    },
+    "textures/ui/Settings/MenuBarIcons/RecordTab.png": {
+      "sha256": "14822b9d76f6d0c0a2bbaf152a19d07d70475e5803f528a22d989625f0a94123",
+      "bytes": 2578,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/MenuBarIcons/RecordTab%402x.png"
+    },
+    "textures/ui/Settings/MenuBarAssets/MenuButton.png": {
+      "sha256": "f4368dd436bafa101f1ca49541dfc3c80a0df3d216c1a2e529aac7bc4d3734fe",
+      "bytes": 550,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/MenuBarAssets/MenuButton.png"
+    },
+    "textures/ui/Settings/MenuBarAssets/MenuButtonSelected.png": {
+      "sha256": "2b6fe024a3467be72953d7daa51c6cb735deb2e7f0c667e3302262400558aaa6",
+      "bytes": 563,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/MenuBarAssets/MenuButtonSelected.png"
+    },
+    "textures/ui/Settings/Players/ReportFlagIcon.png": {
+      "sha256": "eb30daf184c1a504d9d96370521520478d8e5d9131155f2821760213826c45d6",
+      "bytes": 155,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Players/ReportFlagIcon.png"
+    },
+    "textures/ui/Settings/Players/AddFriendIcon.png": {
+      "sha256": "d9bc68466777e75039d2b9d93cbaa0e7e8dbf4596ae2373c4d74bd7417bf5bab",
+      "bytes": 346,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Players/AddFriendIcon.png"
+    },
+    "textures/ui/Settings/Help/LeaveIcon.png": {
+      "sha256": "9de903cd01ef37a222bd716a85cda7ce2058dbbc7c713f2f63f766c73fd7c77d",
+      "bytes": 234,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Help/LeaveIcon.png"
+    },
+    "textures/ui/Settings/Help/ResetIcon.png": {
+      "sha256": "ce5ebd8a799b4adfd160c7535a4af972882897e4ad18c513d7c1d281856a442e",
+      "bytes": 354,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Help/ResetIcon.png"
+    },
+    "textures/ui/Settings/Help/EscapeIcon.png": {
+      "sha256": "482e78287491feef7dfc6b480401281f6627e4d39b239fdddcf5e89802bb156c",
+      "bytes": 612,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Help/EscapeIcon.png"
+    },
+    "textures/ui/Settings/Slider/BarLeft.png": {
+      "sha256": "127069d969ce04d944a7a3a8fe1d130b735310a387c8708f9c055ee96d157200",
+      "bytes": 149,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/BarLeft.png"
+    },
+    "textures/ui/Settings/Slider/SelectedBarLeft.png": {
+      "sha256": "8f9c39bbbd764b6db48b3e1e4e29a194ff50352db78e007f249733bfdc3fbee0",
+      "bytes": 141,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/SelectedBarLeft.png"
+    },
+    "textures/ui/Settings/Slider/BarRight.png": {
+      "sha256": "6be04eb9ec77e60d16aba0703211fa877386a526dc07205ec1af7553654d580d",
+      "bytes": 150,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/BarRight.png"
+    },
+    "textures/ui/Settings/Slider/SelectedBarRight.png": {
+      "sha256": "2fbf0c7ed123301573b29dd52db86ea7139bf1cd716abffd2bc9b68603a47743",
+      "bytes": 139,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/SelectedBarRight.png"
+    },
+    "textures/ui/Settings/Slider/Left.png": {
+      "sha256": "f7421a0e281ecd76f8aad25833641bc23365fb108b720e1acfb65103297adde0",
+      "bytes": 268,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/Left.png"
+    },
+    "textures/ui/Settings/Slider/Right.png": {
+      "sha256": "5c1994b6b9522e3fc148a0044a2174c5243dc1be19733cfd2afc46f5d74dbe0a",
+      "bytes": 258,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/Right.png"
+    },
+    "textures/ui/Settings/Slider/Less.png": {
+      "sha256": "2d8ea0170ebc4e4ead76ea459054aae29d92617db36d8df2fe065772dfdb8704",
+      "bytes": 1265,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/Less.png"
+    },
+    "textures/ui/Settings/Slider/More.png": {
+      "sha256": "8c569e8d0c5a1cba86854d63e5592e6c311d6bded970d53279b4cd58ea60f369",
+      "bytes": 1665,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/Slider/More.png"
+    },
+    "textures/ui/Settings/DropDown/DropDown.png": {
+      "sha256": "9bddaf0d91db8321c07c6e0ba8826c8ae7370dcd2b607f39b031ea641a7a555b",
+      "bytes": 259,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/Settings/DropDown/DropDown.png"
+    },
+    "textures/ui/TouchControlsSheet.png": {
+      "sha256": "38e04cd108ac9bf428417e0172dfb0a01b4bda60966d5638badbeab5ea209378",
+      "bytes": 80793,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/TouchControlsSheet.png"
+    },
+    "textures/ui/icon_friends_16.png": {
+      "sha256": "58a34d25980761a4878c7d011e38e589d95aa4038587e48e8ecc53a7e0f55d51",
+      "bytes": 1137,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/icon_friends_16.png"
+    },
+    "textures/ui/icon_friendrequestsent_16.png": {
+      "sha256": "45079adb8890a66dbbf664e60faca2d3d52f8d71758f5c86e1e426ca52b7bcfd",
+      "bytes": 1011,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/icon_friendrequestsent_16.png"
+    },
+    "textures/ui/icon_friendrequestrecieved-16.png": {
+      "sha256": "5f68a937271975434962822cf35585b08f70b5c596e3b4d60f59e90017a3a0f3",
+      "bytes": 1082,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/icon_friendrequestrecieved-16.png"
+    },
+    "textures/ui/PlayerList/BlockedIcon.png": {
+      "sha256": "ebafb465b45169e931076a536d171835aa39bf790ffdedeece987b61b247b4b3",
+      "bytes": 255,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/PlayerList/BlockedIcon.png"
+    },
+    "textures/ui/dialog_white.png": {
+      "sha256": "d399636fb65026aeaed6e48f85010f25d317ca94c2a4ca8b2344eee74bf50fe5",
+      "bytes": 135,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/dialog_white.png"
+    },
+    "textures/ui/dialog_tail.png": {
+      "sha256": "d4ec1fb5ecf4a64472a16e741d9370a95475bc400c9af1ac75439c181686d982",
+      "bytes": 149,
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/textures/ui/dialog_tail.png"
+    }
+  }
+}

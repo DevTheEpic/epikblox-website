@@ -1,0 +1,17 @@
+/* A dark moon opens dark mode; a white sun opens light mode. */
+html body :is(#new-theme-toggle,#site-theme-toggle,[data-epik-theme-toggle]){
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+ padding:0!important;font-size:0!important;line-height:0!important;vertical-align:middle;
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ cursor:pointer;
+}
+html body :is(#new-theme-toggle,#site-theme-toggle,[data-epik-theme-toggle])::before{
+ content:"";display:block;width:24px;height:24px;background:center/24px 24px no-repeat;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23111' d='M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z'/%3E%3C/svg%3E");
+}
+html[data-epik-theme=black] body :is(#new-theme-toggle,#site-theme-toggle,[data-epik-theme-toggle])::before{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/svg%3E");
+}
+html body :is(#new-theme-toggle,#site-theme-toggle,[data-epik-theme-toggle]):hover{background:var(--new-hover,#eee)!important}
+html body :is(#new-theme-toggle,#site-theme-toggle,[data-epik-theme-toggle]):focus-visible{outline:2px solid var(--new-text,#111);outline-offset:1px}

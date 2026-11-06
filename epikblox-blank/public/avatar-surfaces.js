@@ -2,7 +2,7 @@ import {assetImage,bounded} from './asset-loading.js';
 import {cleanClothingImage} from './clothing-template.js';
 import * as T from 'three';
 import {surfaceColorGLSL} from './surface-shader.js?v=7';
-import {SURFACE_ATLAS_URL,createSurfaceTexture} from './surface-atlas.js?v=7';
+import {SURFACE_ATLAS_URL,createSurfaceTexture} from './surface-atlas.js?v=89';
 import {isFaceId,faceImageUrl} from './faces.js';
 import {isCreationId,creationImageUrl} from './creations.js';
 
@@ -52,6 +52,7 @@ export function prepareAvatarGeometry(part) {
   }
   geometry.setAttribute('epikBodyPosition',new T.BufferAttribute(points,3));
   geometry.setAttribute('epikBodyNormal',new T.BufferAttribute(directions,3));
+  if(!geometry.attributes._epikclothinguv)geometry.setAttribute('_epikclothinguv',new T.BufferAttribute(new Float32Array(points.length),3));
   return {geometry,size};
 }
 
@@ -79,11 +80,14 @@ function decorate(material,layout) {
     layout.shader=shader;
     shader.vertexShader = `attribute vec3 epikBodyPosition;
 attribute vec3 epikBodyNormal;
+attribute vec3 _epikclothinguv;
 varying vec3 vEpikBodyPosition;
 varying vec3 vEpikBodyNormal;
+varying vec3 vEpikClothingUV;
 `+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vEpikBodyPosition = epikBodyPosition;
-vEpikBodyNormal = epikBodyNormal;`);
+vEpikBodyNormal = epikBodyNormal;
+vEpikClothingUV = _epikclothinguv;`);
     shader.fragmentShader = surfaceColorGLSL+`uniform sampler2D epikStud;
 uniform sampler2D epikInlet;
 uniform sampler2D epikFace;
@@ -100,7 +104,13 @@ uniform float epikBottomOn;
 uniform vec4 epikRects[6];
 varying vec3 vEpikBodyPosition;
 varying vec3 vEpikBodyNormal;
+varying vec3 vEpikClothingUV;
+vec3 epikFaceNormal() {
+  vec3 n=cross(dFdx(vEpikBodyPosition),dFdy(vEpikBodyPosition));
+  return normalize(dot(n,vEpikBodyNormal)<0.0?-n:n);
+}
 vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
+  if(vEpikClothingUV.z > 0.5) return texture2D(tex,vEpikClothingUV.xy);
   vec3 a = abs(n);
   int face = 0;
   vec2 uv = vec2(p.x + 0.5, p.y + 0.5);
@@ -117,27 +127,11 @@ vec4 epikCloth(sampler2D tex, vec3 p, vec3 n) {
   vec4 r = epikRects[face];
   uv = clamp(uv, 0.0, 1.0);
   // Sample pixel centers inside each face, keeping the atlas gutters out.
-  return texture2D(tex, vec2((r.x + 0.5 + uv.x * (r.z - 1.0)) / 585.0, 1.0 - (r.y + 0.5 + (1.0 - uv.y) * (r.w - 1.0)) / 559.0));
+  return texture2D(tex, vec2((r.x + 1.5 + uv.x * (r.z - 3.0)) / 585.0, 1.0 - (r.y + 1.5 + (1.0 - uv.y) * (r.w - 3.0)) / 559.0));
 }
-`+shader.fragmentShader.replace(normalAnchor,`${normalAnchor}
-if (abs(vEpikBodyNormal.y) > .5 && abs(vEpikBodyPosition.y) > .35) {
- vec3 p=vEpikBodyPosition; vec3 n=normalize(vEpikBodyNormal); bool head=epikBodyKind==1.0;
- bool surface=!head||(n.y<0.0&&abs(p.x)<.275&&abs(p.z)<.275);
- if(surface)specularStrength=0.0;
-}
-`).replace('#include <color_fragment>',`#include <color_fragment>
+`+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 vec3 ep = vEpikBodyPosition;
-vec3 en = normalize(vEpikBodyNormal);
-if (abs(en.y) > 0.5 && abs(ep.y) > 0.35) {
-  vec2 suv = vec2(ep.x + 0.5, ep.z * -sign(en.y) + 0.5);
-  bool isHead = epikBodyKind == 1.0;
-  bool drawSurface = !isHead || (en.y < 0.0 && abs(ep.x) < 0.275 && abs(ep.z) < 0.275);
-  if (isHead) suv = (suv - 0.5) / 0.55 + 0.5;
-  if (epikBodyKind == 2.0) suv.x *= 2.0;
-  if (drawSurface) {
-    diffuseColor.rgb=en.y > 0.0 ? epikSurfaceColor(diffuseColor.rgb,epikStud,suv) : epikSurfaceColor(diffuseColor.rgb,epikInlet,suv);
-  }
-}
+vec3 en = epikFaceNormal();
 if (epikBottomOn > 0.5 && (epikBodyKind == 2.0 || epikBodyKind == 4.0)) {
   vec4 pants = epikCloth(epikBottom, ep, en);
   diffuseColor.rgb = mix(diffuseColor.rgb, pants.rgb, pants.a);
@@ -156,7 +150,7 @@ if (en.z > 0.5 && ep.z > 0.25) {
   diffuseColor.rgb = mix(diffuseColor.rgb,ink.rgb,ink.a);
 }`);
   };
-  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-12';
+  material.customProgramCacheKey = () => key+'|epik-avatar-integrated-89';
   material.needsUpdate = true;
   return material;
 }
@@ -172,7 +166,7 @@ export function withAvatarDetails(part,material) {
 }
 
 // Detached body pieces keep their own appearance, including the vertex-bound
-// face, studs and clothing. Respawning or recoloring the wearer cannot change it.
+// face and clothing. Respawning or recoloring the wearer cannot change it.
 export function snapshotAvatarMaterial(part) {
   const source=part.material,copy=source.clone(),base=materialSources.get(source);
   copy.onBeforeCompile=base?.compile||source.onBeforeCompile;
@@ -274,3 +268,9 @@ export function setAvatarClothingTextures(parts,{tshirt=null,shirt=null,pants=nu
 }
 
 export const avatarSurfaceLayout=part=>layouts.get(part);
+
+// Package geometry already stores normalized rest-pose coordinates. Reuse the
+// appearance layout while replacing its dimensions; never sample an animated pose.
+export function refreshAvatarPackageSurfaces(parts){
+ for(const part of Object.values(parts)){const layout=layouts.get(part);if(!layout)continue;part.geometry.computeBoundingBox();layout.size=part.geometry.boundingBox.getSize(new T.Vector3()).multiply(part.getWorldScale(new T.Vector3()));const source=materialSources.get(part.material);if(source){part.material.onBeforeCompile=source.compile;part.material.onBeforeRender=source.render;part.material.customProgramCacheKey=()=>source.key;}decorate(part.material,layout);}
+}

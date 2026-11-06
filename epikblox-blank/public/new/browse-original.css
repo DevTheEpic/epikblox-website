@@ -1,0 +1,148 @@
+/* Integration and flat themes for actual archived 2016 browse markup.
+   Archived layout selectors/card structures remain in the imported HTML/CSS. */
+html:has(body.epik-original-browse){background:var(--new-canvas)}
+body.epik-original-browse{margin:0;padding:40px 0 0!important;border:0;background:var(--new-canvas);color:var(--new-text);font:16px/1.4 'Source Sans Pro',Arial,sans-serif}
+body.epik-original-browse,body.epik-original-browse *{box-sizing:border-box;font-family:'Source Sans Pro',Arial,sans-serif}
+body.epik-original-browse [hidden]{display:none!important}
+body.epik-original-browse :is(a,a:visited,h1,h2,h3,h4,label){color:var(--new-text)}
+body.epik-original-browse :is(button,.btn-control,.btn-control-xs,.input-dropdown-btn){background:var(--new-surface);background-image:none;color:var(--new-text);border:1px solid var(--new-line);box-shadow:none;text-shadow:none}
+body.epik-original-browse :is(button,.btn-control,.input-dropdown-btn):hover{background:var(--new-hover);color:var(--new-text);border-color:var(--new-text)}
+body.epik-original-browse :is(input,select){background:var(--new-surface);background-image:none;color:var(--new-text);border:1px solid var(--new-line);border-radius:3px;padding:7px 9px;font-size:16px;max-width:100%;box-shadow:none}
+body.epik-original-browse :is(input,select)::placeholder{color:var(--new-muted)}
+body.epik-original-browse :is(button,input,select,a):focus-visible{outline:2px solid var(--new-text);outline-offset:3px}
+body.epik-original-browse :is(h1,h2,h3){font-weight:300}
+body.epik-original-browse h1{font-size:32px}
+body.epik-original-browse h2{font-size:24px}
+body.epik-original-browse :is(.site-main,.site-footer){width:min(970px,calc(100% - 205px));max-width:970px;margin:28px 15px 30px calc(175px + max(15px,(100% - 1145px)/2));padding:0;background:var(--new-canvas);color:var(--new-text)}
+html.site-sidebar-collapsed body.epik-original-browse :is(.site-main,.site-footer){width:min(970px,calc(100% - 30px));margin-left:auto;margin-right:auto}
+body.epik-original-browse .site-footer{border-top:1px solid var(--new-line);padding:20px 0;font-size:13px;text-align:center}
+body.epik-original-browse .site-footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+body.epik-original-browse .policy-notice{background:var(--new-surface);color:var(--new-text);border:1px solid var(--new-line)}
+body.epik-original-browse .policy-notice :is(p,a,h2,label){color:var(--new-text)}
+/* Original 2016 Catalog layout and item views, with current inventory data. */
+body.epik-original-browse #catalog{width:100%;margin:0;padding:0;background:var(--new-canvas)}
+body.epik-original-browse #catalog>.header{height:auto!important;min-height:65px;display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:20px}
+body.epik-original-browse #catalog>.header>div{float:none!important}
+body.epik-original-browse .CatalogSearchBar{display:flex;align-items:center;gap:8px;float:none!important;width:auto;margin:0;padding:0}
+body.epik-original-browse .CatalogSearchBar>div{height:auto!important;float:none!important;padding:0!important;border:0!important;margin:0!important}
+body.epik-original-browse .CatalogSearchBar #query{float:none;width:220px;height:auto;margin:0}
+body.epik-original-browse .CatalogSearchBar select{height:auto;width:140px}
+body.epik-original-browse #submitSearchButton{height:auto;margin:0;padding:7px 13px;line-height:normal}
+body.epik-original-browse #catalog>.left-nav-menu{float:left;width:160px;margin:0;padding:0 16px 0 0;border:0;border-right:1px solid var(--new-line);background:var(--new-canvas)}
+body.epik-original-browse #catalog>.right-content{float:none;width:auto;min-width:0;margin-left:184px;padding:0;border:0;background:var(--new-canvas)}
+body.epik-original-browse #dropdown{padding:0;margin:0;width:100%;background:none}
+body.epik-original-browse #dropdownUl{padding:0;margin:0;width:100%;list-style:none;background:none}
+body.epik-original-browse #dropdownUl>li{display:block;margin:0;padding:0;border:0;background:none}
+body.epik-original-browse #dropdownUl>li>a{display:block;width:100%;height:auto;line-height:1.4;padding:9px 10px;border:0;background:none;color:var(--new-text);text-decoration:none;font-size:16px}
+body.epik-original-browse #dropdownUl>li>a:hover{background:var(--new-hover)}
+body.epik-original-browse #dropdownUl>li>a[aria-current=page]{background:var(--new-action);color:var(--new-action-text);font-weight:600}
+body.epik-original-browse .catalog-view-controls{display:flex;gap:12px;justify-content:flex-end;border-bottom:1px solid var(--new-line);padding:0 0 18px;margin-bottom:18px}
+body.epik-original-browse .catalog-view-controls label{font-size:13px;font-weight:600}
+body.epik-original-browse .catalog-view-controls select{display:block;margin-top:4px}
+body.epik-original-browse #catalog-status,body.epik-original-browse #catalog-count{color:var(--new-muted)}
+body.epik-original-browse #catalog-items{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 14px;clear:both}
+body.epik-original-browse #catalog-items .CatalogItemOuter{float:none;display:block;width:auto;height:auto;margin:0;padding:0;overflow:visible;border:0;background:none}
+body.epik-original-browse .SmallCatalogItemView{width:100%;height:auto;margin:0;padding:0;border:0;background:var(--new-surface);color:var(--new-text)}
+body.epik-original-browse .CatalogItemInner{width:100%;height:auto;min-height:0;margin:0;padding:0;background:none;color:var(--new-text)}
+body.epik-original-browse .roblox-item-image{width:100%;height:auto;margin:0;padding:0;background:var(--new-surface)}
+body.epik-original-browse .item-image-wrapper{width:100%;height:auto;background:none}
+body.epik-original-browse .item-image-wrapper .original-image{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;max-width:100%}
+body.epik-original-browse .CatalogItemName{height:auto;min-height:40px;margin:7px 0 4px;padding:0;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+body.epik-original-browse .CatalogItemName .name{font-size:14px;font-weight:600;white-space:normal;color:var(--new-text)}
+body.epik-original-browse .robux-price{height:auto;margin:0 0 5px;padding:0;color:var(--new-text);background:none}
+body.epik-original-browse .robux-price .robux{background:none;color:var(--new-text);padding:0;font-size:14px}
+body.epik-original-browse .CatalogHoverContent{display:block;position:static;width:auto;height:auto;min-width:0;padding:0;margin:0;box-shadow:none;background:none;border:0;color:var(--new-muted)}
+body.epik-original-browse .CatalogHoverContent>div{padding:0;font-size:12px}
+body.epik-original-browse .CatalogHoverContent .CatalogItemInfoLabel{color:var(--new-muted)}
+body.epik-original-browse .catalog-buy{display:block;width:100%;height:auto;min-height:34px;margin-top:8px;padding:6px 10px;line-height:1.3}
+body.epik-original-browse .catalog-buy:disabled{opacity:.6;cursor:default}
+/* Actual 2016 Games filter/list containers and genuine game-card markup. */
+body.epik-original-browse #ResponsiveWrapper{width:100%;max-width:none;margin:0;padding:0;background:var(--new-canvas)}
+body.epik-original-browse #GamesPageLeftColumn{float:none;width:100%;padding:0;margin:0;background:var(--new-canvas)}
+body.epik-original-browse #FiltersAndSort{display:flex;gap:12px;align-items:center;float:none;width:100%;padding:0;margin:0 0 14px;background:var(--new-canvas)}
+body.epik-original-browse #FiltersAndSort>.input-group-btn{width:auto;min-width:170px;display:block;position:relative;float:none;padding:0;margin:0}
+body.epik-original-browse #FiltersAndSort .input-dropdown-btn{display:flex;justify-content:space-between;align-items:center;min-height:36px;width:100%;padding:7px 12px;border-radius:3px}
+body.epik-original-browse .dropdown-menu{background:var(--new-surface);color:var(--new-text);border:1px solid var(--new-line);box-shadow:none}
+body.epik-original-browse .dropdown-menu a{color:var(--new-text)}
+body.epik-original-browse .dropdown-menu a:hover{background:var(--new-hover);color:var(--new-text)}
+body.epik-original-browse #FiltersAndSort .dropdown-menu{display:none;position:absolute;top:100%;left:0;min-width:100%;z-index:100;margin:3px 0 0;padding:5px 0;list-style:none}
+body.epik-original-browse #FiltersAndSort .open>.dropdown-menu{display:block}
+body.epik-original-browse #FiltersAndSort .dropdown-menu a{display:block;padding:7px 12px;white-space:nowrap}
+body.epik-original-browse .games-page-search{display:flex;gap:8px;width:100%;margin:0 0 24px;padding:0}
+body.epik-original-browse .games-page-search #query{flex:1;min-width:0;width:auto;padding:8px 10px}
+body.epik-original-browse .games-page-search button{padding:8px 13px}
+body.epik-original-browse #GamesListsContainer,body.epik-original-browse .games-list-container{width:100%;height:auto;margin:0;padding:0;background:var(--new-canvas)}
+body.epik-original-browse .games-list-header{display:flex;align-items:baseline;justify-content:space-between;width:100%;height:auto;margin:0 0 14px;padding:0;color:var(--new-text);background:var(--new-canvas)}
+body.epik-original-browse .games-list-header h3{font-size:28px;margin:0}
+body.epik-original-browse #game-count{color:var(--new-muted);font-size:14px}
+body.epik-original-browse .games-list{width:100%;height:auto;overflow:visible}
+body.epik-original-browse #game-list{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 16px;width:100%;height:auto;margin:0;padding:0;list-style:none;overflow:visible}
+body.epik-original-browse #game-list>.game-card{float:none;width:100%;max-width:none;height:auto;min-height:0;margin:0;padding:0}
+body.epik-original-browse #game-list .game-card-container{height:auto;border:1px solid var(--new-line);background:var(--new-surface);color:var(--new-text)}
+body.epik-original-browse #game-list .game-card-link{display:block;width:100%;height:auto}
+body.epik-original-browse #game-list .game-card-thumb-container{width:100%;height:auto;aspect-ratio:1;margin:0;padding:0}
+body.epik-original-browse #game-list .game-card-thumb{width:100%;height:100%;object-fit:cover}
+body.epik-original-browse #game-list .game-card-name{color:var(--new-text);font-size:16px;font-weight:600}
+body.epik-original-browse #game-list .game-card-name-secondary{color:var(--new-muted);font-size:13px}
+body.epik-original-browse .game-card-vote .vote-bar{height:16px}
+body.epik-original-browse .game-card-vote .vote-percentage{max-width:100%;background:var(--new-text)}
+body.epik-original-browse .game-card-vote .vote-background{background:var(--new-line)}
+body.epik-original-browse .game-card-vote .vote-counts{color:var(--new-muted)}
+body.epik-original-browse .game-card-footer{display:block;width:auto;min-height:26px;margin:0;padding:5px 7px;font-size:12px;color:var(--new-muted);background:var(--new-surface)}
+body.epik-original-browse #game-pages{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+body.epik-original-browse #game-pages a{padding:7px 11px;border:1px solid var(--new-line);background:var(--new-surface);color:var(--new-text)}
+body.epik-original-browse #game-pages a[aria-current=page]{background:var(--new-action);color:var(--new-action-text)}
+@media(max-width:991px){body.epik-original-browse{padding-top:80px!important}body.epik-original-browse :is(.site-main,.site-footer){width:calc(100% - 30px);margin:24px auto}body.epik-original-browse #catalog-items{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){body.epik-original-browse #catalog>.header{display:block}body.epik-original-browse .CatalogSearchBar{flex-wrap:wrap;gap:8px}body.epik-original-browse .CatalogSearchBar #query{width:100%}body.epik-original-browse .CatalogSearchBar>div{flex:1}body.epik-original-browse .CatalogSearchBar select{width:100%}body.epik-original-browse #catalog>.left-nav-menu{float:none;width:100%;border:0;border-bottom:1px solid var(--new-line);padding:0 0 12px;margin-bottom:16px}body.epik-original-browse #dropdownUl{display:flex;flex-wrap:wrap;gap:5px}body.epik-original-browse #dropdownUl>li{width:auto}body.epik-original-browse #dropdownUl>li>a{width:auto;font-size:14px;padding:8px}body.epik-original-browse #catalog>.right-content{margin-left:0}body.epik-original-browse #catalog-items{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}body.epik-original-browse #game-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}body.epik-original-browse #FiltersAndSort>.input-group-btn{min-width:0;flex:1}body.epik-original-browse .catalog-view-controls{justify-content:stretch}body.epik-original-browse .catalog-view-controls label{flex:1}body.epik-original-browse .catalog-view-controls select{width:100%}}
+/* Replace the archived mouse-only expanding item hover with a stable touchable
+   item view; all original item wrapper/name/image DOM remains in use. */
+body.epik-original-browse #catalog .CatalogItemInner,
+body.epik-original-browse #catalog .SmallCatalogItemView:hover .CatalogItemInner{position:static;left:auto;top:auto;z-index:auto;width:100%;height:auto;margin:0;padding:0;border:0;outline:0;background:var(--new-surface)}
+body.epik-original-browse #catalog .CatalogItemInner .roblox-item-image,
+body.epik-original-browse #catalog .CatalogItemInner:hover .roblox-item-image{position:static;left:auto;top:auto;width:100%;height:auto;margin:0;padding:0;background:var(--new-surface)}
+body.epik-original-browse #catalog .CatalogItemInner .item-image-wrapper{width:100%;height:auto;position:relative;overflow:hidden}
+body.epik-original-browse #catalog .CatalogItemInner :is(.CatalogItemInfoLabel,.HoverInfo){display:inline;color:var(--new-muted);font-size:12px;margin:0;padding:0}
+body.epik-original-browse #catalog .CatalogItemInner .CatalogItemInfoLabel{margin-right:3px}
+body.epik-original-browse #catalog .CatalogItemInner .CatalogItemName{width:100%;max-height:none;overflow:visible}
+/* Catalog's original ID selectors override generic form/menu theme rules. */
+body.epik-original-browse #catalog #categoriesForKeyword{height:auto;min-height:36px;padding:7px 9px;background:var(--new-surface);background-image:none;color:var(--new-text);border:1px solid var(--new-line);box-shadow:none}
+body.epik-original-browse #catalog #categoriesForKeyword option{background:var(--new-surface);color:var(--new-text)}
+body.epik-original-browse #catalog #dropdownUl,
+body.epik-original-browse #catalog #dropdownUl>li{background:var(--new-canvas);background-image:none;color:var(--new-text);border-color:var(--new-line)}
+body.epik-original-browse #catalog #dropdownUl>li>a,
+body.epik-original-browse #catalog #dropdownUl>li>a:visited{height:auto;line-height:1.4;background:var(--new-canvas);background-image:none;color:var(--new-text);border:0}
+body.epik-original-browse #catalog #dropdownUl>li>a:hover,
+body.epik-original-browse #catalog #dropdownUl>li>a:focus-visible{background:var(--new-hover);background-image:none;color:var(--new-text)}
+body.epik-original-browse #catalog #dropdownUl>li>a[aria-current=page],
+body.epik-original-browse #catalog #dropdownUl>li>a[aria-current=page]:hover{background:var(--new-action);background-image:none;color:var(--new-action-text);font-weight:600}
+/* Archived clearfix pseudo-elements must not occupy item-grid cells. */
+body.epik-original-browse #game-list::before,
+body.epik-original-browse #game-list::after,
+body.epik-original-browse #catalog-items::before,
+body.epik-original-browse #catalog-items::after{display:none;content:none}
+/* Use consistent control sizes and card rows without changing archived DOM. */
+html body.epik-original-browse #catalog h1{font-size:32px;font-weight:300;line-height:1.25;margin:0}
+html body.epik-original-browse #catalog .catalog-category-title{font-size:17px;font-weight:600;line-height:1.3;margin:0 0 12px}
+html body.epik-original-browse #catalog .CatalogSearchBar :is(input,select,button){min-height:40px;font-size:15px;box-sizing:border-box;border-radius:0}
+html body.epik-original-browse #catalog #dropdownUl{border:0;box-shadow:none}
+html body.epik-original-browse #catalog #dropdownUl>li>a{padding:10px 8px;min-height:42px}
+html body.epik-original-browse #catalog :is(#catalog-count,#catalog-status,#empty){font-size:14px;line-height:1.5;margin:10px 0}
+html body.epik-original-browse #catalog #catalog-status:empty{display:none}
+html body.epik-original-browse #catalog #catalog-heading{margin:0 0 8px;font-weight:300}
+html body.epik-original-browse #catalog .catalog-view-controls{padding-bottom:14px;margin-bottom:20px}
+html body.epik-original-browse #catalog .catalog-view-controls select{min-height:40px;font-size:15px}
+html body.epik-original-browse #catalog #catalog-items{margin-top:20px;align-items:stretch}
+html body.epik-original-browse #catalog #catalog-items .CatalogItemOuter{display:flex;min-width:0}
+html body.epik-original-browse #catalog #catalog-items .SmallCatalogItemView{display:flex;min-width:0;width:100%}
+html body.epik-original-browse #catalog #catalog-items .CatalogItemInner{display:flex;flex-direction:column;min-width:0;width:100%;padding:8px;border:1px solid var(--new-line)}
+html body.epik-original-browse #catalog .item-image-wrapper{aspect-ratio:1}
+html body.epik-original-browse #catalog .CatalogItemName{min-height:38px;font-size:15px;line-height:1.3;margin:10px 0 5px}
+html body.epik-original-browse #catalog .CatalogItemName .name{font-size:15px;line-height:1.3}
+html body.epik-original-browse #catalog .CatalogHoverContent{margin-bottom:12px;min-height:16px}
+html body.epik-original-browse #catalog .catalog-buy{margin-top:auto;min-height:40px;font-size:15px}
+html body.epik-original-browse #catalog #catalog-status button{padding:5px 12px;font-size:14px}
+@media(max-width:650px){html body.epik-original-browse #catalog>.header{margin-bottom:20px}html body.epik-original-browse #catalog h1{margin:0 0 18px}html body.epik-original-browse #catalog .catalog-category-title{font-size:16px;margin-bottom:8px}html body.epik-original-browse #catalog #dropdownUl>li>a{padding:8px;min-height:38px}}
+html body.epik-original-browse #catalog #CatalogLink{font-weight:300}
+html body.epik-original-browse #catalog #catalog-heading{position:static;float:none;display:block;width:auto;height:auto;visibility:visible;color:var(--new-text)}
+html body.epik-original-browse #catalog #dropdownUl{border:0!important;background:transparent!important;height:auto;overflow:visible}
+html body.epik-original-browse #catalog .original-image{border:0!important}

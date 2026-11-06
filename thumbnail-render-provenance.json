@@ -1,0 +1,157 @@
+{
+  "source": "Actual EpikBlox map geometry, verified against the deployed asset manifest",
+  "maps": [
+    {
+      "game": "crossroads",
+      "map": "/map.json",
+      "publishedMapHash": "23f659aede16978c3639b82907392628",
+      "mapSha256": "3a449ed31808d7793e89a098cc1f187f518d45f5e3182ba8b02e402c768d9d2b",
+      "camera": {
+        "eye": [
+          50,
+          34,
+          16
+        ],
+        "target": [
+          -55,
+          20,
+          110
+        ]
+      },
+      "thumbnailSha256": "9bf2a8de854cfea3678d3e3e06da27e3c75b0264ba2d2a5a3ab826bd5d6c0644"
+    },
+    {
+      "game": "doomspire",
+      "map": "/maps/doomspire.json",
+      "publishedMapHash": "5ec70bbe90d8631d120a17ef0da57726",
+      "mapSha256": "12c457b2dfccef954d5c72160ec1d7be6cf85460f5839446e285c8be925858de",
+      "camera": {
+        "eye": [
+          130,
+          80,
+          110
+        ],
+        "target": [
+          0,
+          108,
+          -75
+        ]
+      },
+      "thumbnailSha256": "2d23d254c3007faf06119a994cf4d1f8a7bdb609d2f2e10ea2d2be736d4d79eb"
+    },
+    {
+      "game": "moon-falling",
+      "map": "/maps/moon-falling.json",
+      "publishedMapHash": "d53f3d38757dc2ef57c4db69b821d708",
+      "mapSha256": "52b2744f6e3f2fccd8e3e128732f696b3ebefb6f94b3a111d2edd5e27dcc2a9f",
+      "camera": {
+        "eye": [
+          220,
+          145,
+          240
+        ],
+        "target": [
+          0,
+          215,
+          0
+        ]
+      },
+      "thumbnailSha256": "a87d26b44fc754b71a6808c676f849d02202cf939b6e80d5b9af252f6ad0301c"
+    },
+    {
+      "game": "fencing",
+      "map": "/maps/fencing.json",
+      "publishedMapHash": "130a53b15ccb37b2a9040dabf3deb25c",
+      "mapSha256": "0c7d40b9346957b7b7a4d86a6aec1ffcb4ba767e6d1e3cc5d0dd3e772e2b5f2b",
+      "camera": {
+        "eye": [
+          -65,
+          18,
+          165
+        ],
+        "target": [
+          -19,
+          7,
+          110
+        ]
+      },
+      "thumbnailSha256": "7267f32ed00bc448be8f13062f736cad9f68bd35b4e3907583de24eba4e5e244"
+    },
+    {
+      "game": "midnight-sword-fight",
+      "map": "/maps/midnight-sword-fight.json",
+      "publishedMapHash": "1988972004de0f84c8a554699f2190e2",
+      "mapSha256": "29ee8a263f43983a226a920dfcb4a15b02f56d60d24dcf31beb3e3fb0ad6ce14",
+      "camera": {
+        "eye": [
+          -55,
+          22,
+          190
+        ],
+        "target": [
+          50,
+          25,
+          360
+        ]
+      },
+      "thumbnailSha256": "d1f426dcdfe7c1a6a62c988dbb1f38cc74fa54ac39f7b9eade1ecb6f0d078803"
+    },
+    {
+      "game": "speeding-wall",
+      "map": "/maps/speeding-wall.json",
+      "publishedMapHash": "8b3fd368ef25a418b2b1855c5a85875b",
+      "mapSha256": "67653fd7619ae20bc3df0f1abd362ec2d69f5bdebb97563bacaebcca607059cc",
+      "camera": {
+        "eye": [
+          -150,
+          16,
+          75
+        ],
+        "target": [
+          160,
+          24,
+          65
+        ]
+      },
+      "thumbnailSha256": "1b10a2672938215b10c7d27eb5a9db4cf92c6df3e83ef21c0a85456427409a76"
+    },
+    {
+      "game": "teapots-of-doom",
+      "map": "/maps/teapots-of-doom.json",
+      "publishedMapHash": "e8b486a846c2459cd668ee9005f4cabd",
+      "mapSha256": "e73de3bd4dc9c1820b08427636fc0ca08043a618c0b7e83e45ec9cfdeab4a715",
+      "camera": {
+        "eye": [
+          147,
+          17,
+          62
+        ],
+        "target": [
+          10,
+          9,
+          0
+        ]
+      },
+      "thumbnailSha256": "bbffd2f811eda2367a34f56d4185225e2c6caa266e25a960400689e04faa4a6f"
+    },
+    {
+      "game": "terrian-test",
+      "map": "/maps/terrian-test.json",
+      "publishedMapHash": "b48bc7e214e01ebd437faf87748f1098",
+      "mapSha256": "74f319adfc893642105c0651e414aefaf5be5842e2ec85b77070e481b9773515",
+      "camera": {
+        "eye": [
+          -53,
+          33,
+          73
+        ],
+        "target": [
+          12,
+          8,
+          0
+        ]
+      },
+      "thumbnailSha256": "67aae8b2571af3c5a0dac1d5e4a684de290985b5bbdff244e874b82a218b2308"
+    }
+  ]
+}

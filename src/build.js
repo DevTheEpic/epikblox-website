@@ -40,7 +40,7 @@ export async function handleBuild(request,env,getUser,database) {
       let server='';try{const value=new URL(env.MULTIPLAYER_URL);if(value.protocol==='wss:'&&!value.username&&!value.password)server=value.origin;}catch{}
       return new Response(method==='HEAD'?null:renderBuildPage(),{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: "+server+"; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"}});
     }
-    if(!/^\/build\/(?:hub\.js|client\.js|dashboard\.js|build\.css|assets\/[\w.-]+)$/.test(path))return denied();
+    if(!/^\/build\/(?:hub\.js|client\.js|dashboard\.js|loading\.js|packages\.js|build\.css|assets\/[\w.-]+)$/.test(path))return denied();
     const response=await env.ASSETS.fetch(new Request(new URL(path,url),request));
     const h=new Headers(response.headers);for(const [key,value] of Object.entries(headers))h.set(key,value);
     return new Response(method==='HEAD'?null:response.body,{status:response.status,headers:h});

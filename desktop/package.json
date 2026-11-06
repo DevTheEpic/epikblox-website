@@ -1,8 +1,8 @@
 {
   "name": "epikblox-desktop",
   "productName": "Epikblox",
-  "version": "1.1.0",
-  "description": "Epikblox with bundled website pages, game engine and automatic updates",
+  "version": "1.290.11418",
+  "description": "EpikBlox Client with locally installed gameplay and direct backend updates",
   "author": "Epikblox",
   "private": true,
   "main": "main.cjs",
@@ -28,6 +28,7 @@
       "preload.cjs",
       "routing.cjs",
       "network.cjs",
+      "redirect-fetch.cjs",
       "package.json",
       "game.html",
       "engine/**/*",
@@ -36,7 +37,8 @@
       "community-template.cjs",
       "app-controls.cjs",
       "profiling.cjs",
-      "startup.cjs"
+      "startup.cjs",
+      "deep-links.cjs"
     ],
     "asar": true,
     "compression": "normal",
@@ -68,6 +70,14 @@
         "provider": "generic",
         "url": "https://epikblox-website.justusguy421.workers.dev/download/",
         "useMultipleRangeRequest": false
+      }
+    ],
+    "protocols": [
+      {
+        "name": "EpikBlox Client",
+        "schemes": [
+          "epikblox"
+        ]
       }
     ]
   },

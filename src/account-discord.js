@@ -9,7 +9,9 @@ const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Contro
 const redirect=result=>new Response(null,{status:303,headers:{Location:'/account?discord='+result+'#discord-settings','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 const sessionToken=request=>request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-epikblox_session=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1];
 const validToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
-const requestDiscord=(url,options)=>fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(10000)});
+// Workers does not implement redirect:'error'. Manual mode keeps secrets on
+// the exact Discord endpoint; the caller rejects non-2xx responses.
+const requestDiscord=(url,options)=>fetch(url,{...options,redirect:'manual',signal:AbortSignal.timeout(10000)});
 async function indexes(db){
   await ensureDatabaseSetup(db,'discord-indexes-v1',()=>Promise.all([
     db.collection('discordLinkStates').createIndex({expiresAt:1},{expireAfterSeconds:0,name:'expire_discord_link_states'}),
@@ -37,16 +39,26 @@ async function callback(request,env,getUser,useDatabase){
   if(url.searchParams.has('error'))return redirect('cancelled');
   const code=url.searchParams.get('code');
   if(!discordConfigured(env)||!code||code.length>2048)return redirect('unavailable');
-  let accessToken;
+  let accessToken,stage='token_exchange',httpStatus=null,providerError=null;
   try{
-    const response=await requestDiscord('https://discord.com/api/oauth2/token',{method:'POST',body:new URLSearchParams({client_id:env.DISCORD_CLIENT_ID,client_secret:env.DISCORD_CLIENT_SECRET,grant_type:'authorization_code',code,redirect_uri:DISCORD_CALLBACK})});
-    if(!response.ok)throw Error();
+    const response=await requestDiscord('https://discord.com/api/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.DISCORD_CLIENT_ID,client_secret:env.DISCORD_CLIENT_SECRET,grant_type:'authorization_code',code,redirect_uri:DISCORD_CALLBACK})});
+    httpStatus=response.status;
+    if(!response.ok){
+      const failure=await response.json().catch(()=>null);
+      if(['invalid_request','invalid_client','invalid_grant','unauthorized_client','unsupported_grant_type','invalid_scope'].includes(failure?.error))providerError=failure.error;
+      throw Error();
+    }
+    stage='token_response';
     const tokens=await response.json();accessToken=tokens.access_token;
     if(typeof accessToken!=='string'||!tokens.scope?.split(' ').includes('identify'))throw Error();
+    stage='identity_request';httpStatus=null;
     const identityResponse=await requestDiscord('https://discord.com/api/v10/users/@me',{headers:{Authorization:'Bearer '+accessToken}});
+    httpStatus=identityResponse.status;
     if(!identityResponse.ok)throw Error();
+    stage='identity_response';
     const identity=await identityResponse.json();
     if(!/^\d{17,22}$/.test(identity.id)||typeof identity.username!=='string'||identity.bot)throw Error();
+    stage='account_transaction';httpStatus=null;
     const result=await useDatabase(env,async db=>{
       await indexes(db);const session=db.client.startSession();let result='expired';
       try{await session.withTransaction(async()=>{
@@ -67,7 +79,11 @@ async function callback(request,env,getUser,useDatabase){
       return result;
     });
     return redirect(result);
-  }catch(error){return redirect(error?.code===11000?'in_use':'unavailable');}
+  }catch(error){
+    // Never log provider bodies, URLs, credentials, codes, state or identity data.
+    console.error('discord_link_failed',{stage,httpStatus,providerError,databaseCode:Number.isInteger(error?.code)?error.code:null,timeout:error?.name==='TimeoutError'});
+    return redirect(error?.code===11000?'in_use':'unavailable');
+  }
   finally{
     // No OAuth access or refresh tokens are saved. Revoke the temporary grant.
     if(accessToken)try{await requestDiscord('https://discord.com/api/oauth2/token/revoke',{method:'POST',body:new URLSearchParams({client_id:env.DISCORD_CLIENT_ID,client_secret:env.DISCORD_CLIENT_SECRET,token:accessToken,token_type_hint:'access_token'})});}catch{}

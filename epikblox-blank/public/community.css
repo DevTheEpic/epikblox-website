@@ -108,3 +108,5 @@
   .member-card h2 { font-size:16px; }
   .recent-topics li { flex-direction:column; gap:4px; }
 }
+
+.profile-bio-text{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 20px 20px}.profile-tabs{display:flex;gap:0;list-style:none;padding:0}.profile-tabs a{display:block;padding:12px 24px;color:inherit}.profile-tabs .active{border-bottom:3px solid currentColor}.profile-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px;padding:20px}.profile-game{display:flex;flex-direction:column;gap:10px;color:inherit;overflow-wrap:anywhere}.profile-game img{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover}.profile-creations>h3,.profile-creations>p{padding:0 20px}.tab-pane[hidden]{display:none!important}

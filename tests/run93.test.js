@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import * as T from 'three';import {loadAvatarGLB} from '../src/avatar-svg.js';
+test('R15 run alternates mirrored foot contacts without floor penetration or the previous high skipping step',async()=>{
+ const g=await loadAvatarGLB(await fs.readFile(new URL('../dist/assets/avatar/r15/Avatar-R15.glb',import.meta.url))),mixer=new T.AnimationMixer(g.scene),clip=g.animations.find(c=>c.name==='Run');mixer.clipAction(clip).play();const heights=[];
+ for(let n=0;n<48;n++){mixer.setTime(n/48*clip.duration);g.scene.updateMatrixWorld(true);const foot={};g.scene.traverse(m=>{if(!m.isSkinnedMesh)return;m.skeleton.update();for(let i=0;i<m.geometry.attributes.position.count;i++){const name=m.skeleton.bones[m.geometry.attributes.skinIndex.getX(i)]?.name;if(!name?.endsWith('FootFrame'))continue;const v=m.getVertexPosition(i,new T.Vector3()).applyMatrix4(m.matrixWorld);foot[name]=Math.min(foot[name]??Infinity,v.y);}});heights.push(foot);}
+ for(let n=0;n<48;n++){const a=heights[n],b=heights[(n+24)%48];assert.ok(Math.abs(a.LeftFootFrame-b.RightFootFrame)<.001);assert.ok(a.LeftFootFrame>-.01&&a.RightFootFrame>-.01);assert.ok(Math.max(a.LeftFootFrame,a.RightFootFrame)<.7);assert.ok(Math.min(a.LeftFootFrame,a.RightFootFrame)<.11);}
+});

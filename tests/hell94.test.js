@@ -1,0 +1,31 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import fs from 'node:fs/promises';import {transform} from 'esbuild';
+import {makeMaze94,cellOpen94,canStand94,move94,path94,fleshFrame94,CELL94} from '../epikblox-blank/public/hell-maze94-core.js';
+import {patchHellClient94} from '../src/hell-client94.js';
+import {ScreenEffectStore93,issueScreenSession93,handleScreenEffects93} from '../src/screen-effects93.js';
+import {installScreenEffects93,setScreenTicket93} from '../epikblox-blank/public/screen-effects93.js?v=93';
+const tick=()=>new Promise(r=>setImmediate(r));
+test('closed maze has reachable corridors, solid outer walls and no movement tunnelling',()=>{
+ for(let seed=1;seed<=20;seed++){const m=makeMaze94(seed);for(let i=0;i<m.size;i++){assert.equal(cellOpen94(m,i,0),false);assert.equal(cellOpen94(m,i,m.size-1),false);assert.equal(cellOpen94(m,0,i),false);assert.equal(cellOpen94(m,m.size-1,i),false);}for(const cell of m.open){if(cell[0]===1&&cell[1]===1)continue;const path=path94(m,[1,1],cell);assert.ok(path.length);let previous=[1,1];for(const next of path){assert.equal(Math.abs(next[0]-previous[0])+Math.abs(next[1]-previous[1]),1);assert.ok(cellOpen94(m,...next));previous=next;}}
+ const p={...m.start};move94(m,p,-100,-100);assert.ok(p.x>=CELL94+.28&&p.z>=CELL94+.28);assert.ok(canStand94(m,p.x,p.z));
+ }
+});
+test('living wall frames animate without transparent holes or full-screen luminance flips',()=>{const a=fleshFrame94(new Uint8ClampedArray(64*64*4),64,64,0),b=fleshFrame94(new Uint8ClampedArray(a.length),64,64,.4);let changed=0;for(let i=0;i<a.length;i+=4){assert.equal(a[i+3],255);assert.ok(a[i]>=a[i+1]*2);if(a[i]!==b[i])changed++;assert.ok(Math.abs(a[i]-b[i])<100);}assert.ok(changed>2500);});
+test('native pocket-world gate zeros normal-game movement and attacks, keeps reset and release paths',async()=>{const raw=await fs.readFile(new URL('../qa/native86/game85.js',import.meta.url),'utf8'),s=patchHellClient94(raw);await transform(s);assert.equal(patchHellClient94(s),s);assert.match(s,/setHorrorInput94\(value\)/);assert.match(s,/T\.__epikPocket94\|\|Qn\|\|\$t\|\|ce.dead/);assert.match(s,/function gn\(O\)\{if\(T\.__epikPocket94/);assert.match(s,/N.sample\(ee\),T.__epikPocket94&&Y\(\)/);assert.throws(()=>patchHellClient94('export{}'),/signature/);});
+test('recipient cannot dismiss the maze; older clients must rejoin',async()=>{
+ const env={MULTIPLAYER_SECRET:'fixture-secret94-'.repeat(4)},store=new ScreenEffectStore93(),now=Date.now(),users=[{_id:'a',playerId:4,username:'Bustus'},{_id:'b',playerId:8,username:'B'},{_id:'c',playerId:9,username:'C'}];const sessions=await Promise.all(users.map(u=>issueScreenSession93({sub:u._id,playerId:u.playerId,name:u.username,gameId:'crossroads'},env.MULTIPLAYER_SECRET)));
+ const send=(i,action,extra={},at=now)=>handleScreenEffects93(new Request('https://epik.test/api/game-screen93',{method:'POST',headers:{Origin:'https://epik.test','Content-Type':'application/json'},body:JSON.stringify({session:sessions[i],action,clientRevision:98,...extra})}),env,async()=>users[i],{store,now:at});
+ await send(0,'heartbeat');await send(1,'heartbeat');await send(2,'heartbeat',{clientRevision:93});assert.equal((await send(0,'set',{targetId:9,enabled:true})).status,409);await send(2,'heartbeat');await send(0,'set',{targetId:8,enabled:true});await send(0,'set',{targetId:9,enabled:true},now+900);assert.equal((await send(1,'dismiss',{targetId:9},now+1000)).status,403);assert.equal((await(await send(2,'heartbeat',{},now+1000)).json()).active,true);assert.equal(store.effects.size,2);
+});
+test('late maze import/creation cannot recapture a player after return or disconnect',async()=>{
+ const dom=new JSDOM('<body></body>',{url:'https://epik.test',pretendToBeVisual:true}),doc=dom.window.document;dom.window.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){}});
+ let until=Date.now()+180000,resolveModule,resolveWorld,created=0,freed=0;const runtime={joined:true,hud:{menu:{}}};
+ const api=installScreenEffects93(runtime,doc,{interval:60000,loadMaze:()=>new Promise(r=>resolveModule=r),fetcher:async(_u,options)=>{if(JSON.parse(options.body).action==='dismiss')until=0;return Response.json({canControl:false,players:[],serverTime:Date.now(),active:!!until,effectId:until?String(until):null});}});
+ setScreenTicket93('fixture',doc);await api.poll();assert.ok(doc.querySelector('#epik-screen-noise93'));until=0;await api.poll();resolveModule({createHellMaze94:async()=>{created++;return{dispose(){freed++;}}}});await tick();assert.equal(created,0);assert.equal(doc.querySelector('canvas'),null);
+ until=Date.now()+181000;await api.poll();resolveModule({createHellMaze94:()=>{created++;return new Promise(r=>resolveWorld=r);}});await tick();runtime.joined=false;await api.poll();resolveWorld({dispose(){freed++;}});await tick();assert.equal(created,1);assert.equal(freed,1);assert.equal(api.encounter,null);api.dispose();dom.window.close();
+});
+test('maze startup failure releases resources and restores native input/rendering',async()=>{
+ const T=await import('three'),{createHellMaze94}=await import('../epikblox-blank/public/hell-maze94.js');const dom=new JSDOM('<body></body>',{pretendToBeVisual:true}),doc=dom.window.document;dom.window.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(){}});
+ let released=0,lost=0;const native=()=>{},gates=[],runtime={renderer:{render:native},listener:{context:{createGain(){throw Error('Audio unavailable');}}},hud:{menu:{}},setHorrorInput94(v){gates.push(v);}};
+ class Renderer{constructor(){this.domElement=doc.createElement('canvas');}setPixelRatio(){}setSize(){}dispose(){released++;}forceContextLoss(){lost++;}}
+ await assert.rejects(()=>createHellMaze94(runtime,doc,{engine:{...T,WebGLRenderer:Renderer}}),/Audio unavailable/);assert.equal(runtime.renderer.render,native);assert.deepEqual(gates,[true,false]);assert.equal(released,1);assert.equal(lost,1);assert.equal(doc.querySelectorAll('#hell-world94,#hell-controls94,#hell-scan94').length,0);assert.equal(doc.documentElement.classList.contains('epik-hell94'),false);dom.window.close();
+});

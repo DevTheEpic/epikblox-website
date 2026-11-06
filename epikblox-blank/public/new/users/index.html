@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Player Profile – EpikBlox</title><link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/community.css?v=badges-1">
+  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+  <link rel="stylesheet" href="/shared-footer.css">
+<script src="/new/theme.js?v=2016-2"></script><link rel="stylesheet" href="/new/fonts.css"><script type="module" src="/new/client/discord-play-prompt.js?v=1"></script><link rel="stylesheet" href="/site-controls.css?v=1"><script type="module" src="/new/client/presence.js"></script><link rel="stylesheet" href="/theme-toggle.css?v=1"><link rel="stylesheet" href="/rating-colors.css?v=1"><script src="/new/client/app-context.js?v=halloween-2"></script><script src="/new/client/app-updates.js?v=1" defer></script><link rel="stylesheet" href="/policy.css?v=1"><script type="module" src="/new/client/policy-notice.js?v=1"></script><link rel="stylesheet" href="/site-icons.css?v=1"><script src="/site-icons.js?v=1" defer></script><link rel="stylesheet" href="/responsive.css"><link rel="stylesheet" href="/new/site-2016.css?v=1"><link rel="stylesheet" href="/new/site-2016-nav.css?v=1"><script type="module" src="/new/navigation-context.js"></script><link data-epik-social-assets rel="stylesheet" href="/social.css?v=77"><script type="module" src="/social.js?v=61"></script><script type="module" src="/image-recovery.js?v=61"></script><link rel="stylesheet" href="/community-ui.css?v=62"><script type="module" src="/community-ui.js?v=62"></script></head>
+<body class="epik-site-2016">
+  <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<header id="site-header" class="site-header site-shell-2016" data-no-icons>
+  <div class="navbar-fixed-top rbx-header">
+    <div class="container-fluid site-topbar">
+      <div class="rbx-navbar-header">
+        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/new/" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+      </div>
+      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
+        <a class="nav-menu-title" href="/new/games">Games</a>
+        <a class="nav-menu-title" href="/new/catalog">Catalog</a>
+        <a class="nav-menu-title" href="/new/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
+      </nav>
+      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/new/games" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+      <div class="rbx-navbar-right">
+        <div class="site-auth"><span data-guest><a href="/new/login">Log In</a><a href="/new/signup">Sign Up</a></span><div data-member hidden><form action="/new/logout" method="post"><button type="submit">Log out</button></form></div></div>
+        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+      </div>
+    </div>
+  </div>
+  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
+    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
+    <div class="rbx-scrollbar">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul>
+          <li><a href="/new/"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
+          <li data-personal-profile hidden><a href="/new/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
+          <li><a href="/new/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
+          <li><a href="/new/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
+          <li><a href="/new/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
+          <li><a href="/new/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
+        </ul>
+        <div class="site-extra-links">
+          <a href="/new/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+          <a href="/new/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>
+
+
+  <main class="site-main community-page">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/new/members">Members</a><span>›</span><span>Player Profile</span></nav>
+    <p id="profile-status" class="status" role="status">Loading player profile…</p>
+    <div id="profile" hidden>
+      <div class="community-heading"><h1 id="player-name"></h1><span id="player-number" class="member-badge"></span><button id="add-friend" class="button" type="button">Add Friend!</button></div>
+      <div class="profile-layout">
+        <section class="community-panel profile-character" aria-labelledby="character-heading"><h2 class="community-bar" id="character-heading">Character</h2><img id="profile-avatar" width="210" height="300" alt="Player character"></section>
+        <section class="community-panel" aria-labelledby="info-heading"><h2 class="community-bar" id="info-heading">Player Information</h2><div class="profile-details">
+          <dl><dt>Joined EpikBlox</dt><dd id="joined"></dd><dt>Membership</dt><dd id="membership"></dd></dl>
+          <h3>Gameplay Stats</h3><dl>
+            <dt>Total KOs</dt><dd id="profile-kos">Loading…</dd>
+            <dt>Total Wipeouts</dt><dd id="profile-wipeouts">Loading…</dd>
+            <dt>Plays</dt><dd id="profile-plays">Loading…</dd>
+            <dt>Friends</dt><dd id="profile-friends">Loading…</dd>
+            <dt>Profile Score</dt><dd id="profile-score">Loading…</dd>
+          </dl>
+          
+          
+        </div></section>
+      </div>
+      <section class="community-panel profile-badges-panel" aria-labelledby="badges-heading"><h2 id="badges-heading" class="community-bar">Badges</h2><ul id="profile-badges" class="profile-badges"></ul><p id="no-badges" class="empty-state" hidden>This player has not earned any badges yet.</p></section>
+      
+    </div>
+  </main>
+  <script src="/new/shared-header.js?v=build-59" defer></script><script type="module" src="/new/client/site.js?v=build-59"></script><script type="module" src="/new/client/pages/profile.js?v=4"></script>
+  <footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/new/about">About EpikBlox</a>
+      <a href="/new/parents">Parents</a>
+      <a href="/new/BrickNews">BrickNews</a>
+      <a href="/new/terms">Terms of Service</a>
+      <a href="/new/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer>
+</body>
+</html>

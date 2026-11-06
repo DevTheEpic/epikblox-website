@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import tree from './safechat.json' with {type:'json'};
 
-const tree = JSON.parse(readFileSync(new URL('./safechat.json',import.meta.url),'utf8'));
+
 const phrases = new Set();
 function index(nodes) {
   for (const node of nodes) {

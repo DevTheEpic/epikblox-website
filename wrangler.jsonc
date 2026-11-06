@@ -1,45 +1,44 @@
 {
   "name": "epikblox-website",
-  "main": "./src/worker.js",
+  "main": "./src/worker-routes130.js",
   "compatibility_date": "2026-09-04",
   "keep_vars": true,
-  "version_metadata": {"binding": "CF_VERSION_METADATA"},
-  "durable_objects": {
-    "bindings": [{"name": "API_BACKEND", "class_name": "EpikApi"}]
+  "preview_urls": false,
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA"
   },
-  "migrations": [{"tag": "epik-api-v1", "new_sqlite_classes": ["EpikApi"]}],
-  "triggers": {"crons": ["*/5 * * * *"]},
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "API_BACKEND",
+        "class_name": "EpikApi"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "epik-api-v1",
+      "new_sqlite_classes": [
+        "EpikApi"
+      ]
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
   "vars": {
     "MULTIPLAYER_URL": "wss://epikblox-website.onrender.com"
   },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/download/Epikblox*",
-      "/api/*",
-      "/login",
-      "/signup",
-      "/logout",
-      "/build",
-      "/build/*",
-      "/create",
-      "/create/*",
-      "/admin",
-      "/admin/*",
-      "/banned",
-      "/banned/*",
-      "/users/*",
-      "/play/*",
-      "/games/*",
-      "/403",
-      "/403/*",
-      "/404",
-      "/404/*"
-    ],
+    "run_worker_first": true,
     "not_found_handling": "none"
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "minify": true
 }

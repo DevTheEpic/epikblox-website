@@ -10,7 +10,7 @@ export function createModerationGate({origin,secret,fetchStatus=fetch,players,on
       try{
         const response=await fetchStatus(new URL('/api/internal/moderation',origin),{
           method:'POST',headers:await signModerationRequest(secret,body,'status'),body,
-          redirect:'error',signal:AbortSignal.timeout(12000)
+          redirect:'manual',signal:AbortSignal.timeout(12000)
         });
         if(!response.ok){const error=new Error('HTTP '+response.status);error.retryable=response.status===429||response.status>=500;throw error;}
         const data=await response.json();

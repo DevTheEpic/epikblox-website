@@ -1,0 +1,3 @@
+import http from'node:http';import fs from'node:fs/promises';import path from'node:path';
+const root=process.cwd(),mime={'.html':'text/html','.js':'text/javascript','.png':'image/png'};
+http.createServer(async(q,r)=>{try{let p=new URL(q.url,'http://local').pathname;if(p==='/')p='/qa/client111/terrain.html';if(p.startsWith('/assets/terrain111/'))p='/client'+p;const file=path.resolve(root,'.'+decodeURIComponent(p));if(!file.startsWith(root+'/'))throw Error();r.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');r.end(await fs.readFile(file));}catch{r.writeHead(404);r.end('Not found');}}).listen(43111,'0.0.0.0',()=>console.log('Visual fixture http://127.0.0.1:43111/'));

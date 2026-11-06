@@ -1,0 +1,15 @@
+/* EpikBlox loading presentation inspired by the 2016 client. Engine events own progress. */
+#classic-loading,#classic-loading[data-world=true]{background:#292929!important;align-items:center!important;color:#fff!important;font-family:Arial,sans-serif!important}
+#classic-loading #classic-loading-panel{width:min(640px,100%)!important;box-sizing:border-box;background:transparent!important;padding:32px 24px!important;margin:0!important;text-shadow:none!important}
+.loading-place-icon{display:flex;align-items:center;justify-content:center;width:112px;height:112px;margin:0 auto 22px;border:2px solid #777;background:#393939;transform:rotate(-8deg);font:700 66px/1 Arial,sans-serif;color:#fff}
+#classic-loading .loading-place-title{font:400 clamp(24px,4vw,36px)/1.2 Arial,sans-serif;margin:0 0 10px;color:#fff}
+#classic-loading .loading-place-byline{font:14px/1.5 Arial,sans-serif;color:#aaa;margin:0 0 32px}
+#classic-loading #classic-loading-message{font:16px/1.5 Arial,sans-serif!important;margin:0 0 12px!important;color:#ddd}
+#classic-loading #classic-loading-count{font:12px/1.5 Arial,sans-serif!important;color:#999}
+.loading-progress-track{width:180px;height:3px;overflow:hidden;margin:22px auto;background:#505050}
+.loading-progress-track::after{content:"";display:block;width:45%;height:100%;background:#eee;animation:epik-loading-slide 1.5s ease-in-out infinite}
+@keyframes epik-loading-slide{from{transform:translateX(-110%)}to{transform:translateX(330%)}}
+#classic-loading[aria-busy=false] .loading-progress-track{display:none}
+#classic-loading #classic-loading-exit,#classic-loading #classic-loading-actions a,#classic-loading #classic-loading-actions button{border:1px solid #aaa!important;background:transparent!important;color:#fff!important;border-radius:3px;padding:8px 16px!important;font:14px Arial,sans-serif!important}
+#classic-loading #classic-loading-help{font:14px/1.5 Arial,sans-serif!important;color:#ddd}
+@media(prefers-reduced-motion:reduce){.loading-progress-track::after{animation:none;width:100%;opacity:.6}.loading-place-icon{transform:none}}

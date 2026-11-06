@@ -1,0 +1,8 @@
+/* Monochrome color/asset overrides for the preserved 2016 Robux page layout. */
+body.epik-new-home.new-bonus-page .grid .cell-content{background:var(--new-surface);color:var(--new-text);border:1px solid var(--new-line);box-shadow:none}
+body.epik-new-home.new-bonus-page :is(.robux-title h1,.robux-title h2,.robux-header-desc,.robux-footer,.text-description){color:var(--new-text)}
+body.epik-new-home.new-bonus-page .robux-footer{color:var(--new-muted)}
+body.epik-new-home.new-bonus-page .icon-robux{background-image:url('/new/images/epik-currency.svg');background-position:center;background-repeat:no-repeat;background-size:contain!important;filter:brightness(0) invert(1)}
+html[data-epik-theme=white] body.epik-new-home.new-bonus-page .icon-robux{filter:brightness(0)}
+body.epik-new-home.new-bonus-page .robux-buy:disabled{cursor:default;opacity:.6;background:var(--new-action);color:var(--new-action-text);border-color:var(--new-action);box-shadow:none}
+body.epik-new-home.new-bonus-page .robux-title h2{margin-left:6px}

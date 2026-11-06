@@ -1,0 +1,79 @@
+{
+  "release": 96,
+  "source": "User-uploaded image(20261028-040835).png",
+  "sourceLibraryId": "libfile_c0b941b2f7ec8191a8d038eedb995d45",
+  "sourceSHA256": "009f4ebb601d4d87586054c36dd3275ca56e08682121040661665ed4f50de8af",
+  "originalSize": [
+    2048,
+    1536
+  ],
+  "faceSize": 512,
+  "placements": [
+    [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        1
+      ]
+    ],
+    [
+      [
+        2,
+        1
+      ],
+      [
+        3,
+        1
+      ]
+    ],
+    [
+      [
+        3,
+        1
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    [
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        0
+      ]
+    ],
+    [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        2
+      ]
+    ]
+  ],
+  "artwork": "All six faces preserved pixel-for-pixel; only atlas cell locations changed.",
+  "thumbnailSize": [
+    1024,
+    768
+  ],
+  "nightSky": "unchanged"
+}

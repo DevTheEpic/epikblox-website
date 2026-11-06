@@ -1,0 +1,18 @@
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#a7c9e5;font:14px/1.45 Arial,sans-serif}
+body>canvas{position:fixed;inset:0;display:block;touch-action:none}
+#lab97{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:40;width:min(350px,calc(100vw - 24px));color:#f7f3fc;background:#2e183deb;border:1px solid #8c6da3;box-shadow:0 4px 16px #0004;border-radius:6px}
+#lab97 summary{cursor:pointer;padding:10px;font-weight:bold;min-height:24px}
+#lab97 .lab-body{padding:0 12px 12px;max-height:calc(100dvh - 100px);overflow:auto;overscroll-behavior:contain}
+#lab97 p{margin:8px 0;font-size:12px;color:#ddd5e5}
+#lab97 nav{display:flex;gap:6px;margin:12px 0}
+#lab97 a,#lab97 button{background:#5e3278;color:white;text-decoration:none;border:1px solid #a181b4;border-radius:4px;min-height:40px;box-sizing:border-box;padding:9px 10px;font:inherit;cursor:pointer}
+#lab97 a[aria-current=page]{background:#f5bc67;color:#23112e;border-color:#f5bc67}
+#lab97 label{display:block;margin:8px 0;font-size:12px}
+#lab97 select,#lab97 input{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:38px;background:#fff;color:#251331;border:1px solid #b5a0c4;border-radius:3px;padding:7px;font:14px Arial,sans-serif}
+#lab97 button:disabled{opacity:.5;cursor:wait}
+#lab97 :focus-visible{outline:3px solid #f5bc67;outline-offset:2px}
+#lab97 output{display:block;margin-top:8px;font-size:12px}
+#metrics97{font-variant-numeric:tabular-nums;color:#d9c9e8}
+/* These controls require a live room. Keep the development page honest. */
+#classic-inventory,#classic-health,#player-list,#admin-panel,#place-hint{display:none!important}
+@media(max-width:600px),(max-height:500px){#lab97{width:min(330px,calc(100vw - 24px));top:6px;right:6px}#lab97 .lab-body{max-height:calc(100dvh - 150px)}}

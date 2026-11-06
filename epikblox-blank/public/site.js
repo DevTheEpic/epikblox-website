@@ -24,7 +24,7 @@ export async function requireUser() {
       status.hidden=false;
       const login=document.createElement('a');login.href='/login';login.textContent='Log in';
       const signup=document.createElement('a');signup.href='/signup';signup.textContent='create an account';
-      status.replaceChildren('Welcome to EpikBlox! ',login,' or ',signup,' to use your account. You can browse Games, Forums, and Members without signing in.');
+      status.replaceChildren('Welcome to EpikBlox! ',login,' or ',signup,' to use your account. You can browse Games and Catalog without signing in.');
     }
     return null;
   }

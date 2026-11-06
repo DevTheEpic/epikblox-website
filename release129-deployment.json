@@ -1,0 +1,18 @@
+{
+  "release": 129,
+  "clientVersion": "0.3.5",
+  "published": true,
+  "site": "https://epikblox-website.justusguy421.workers.dev",
+  "workerVersion": "3bfd7dec-b1ed-4172-a802-7e6e7672eb76",
+  "workerVersionNumber": 705,
+  "deploymentId": "1868443d-f2bf-4e60-819d-206eeb67533f",
+  "previousWorkerVersion": "a90e19c7-a554-44c4-bced-c68078fa5130",
+  "installerSha256": "c7d934dd235f8f6fbb05e526487445dfddc46c87ff557496b597d450d482bd6c",
+  "installerBytes": 116900518,
+  "downloadURL": "/download/Epikblox-c7d934dd235f8f6fbb05e526487445dfddc46c87ff557496b597d450d482bd6c.exe",
+  "assetCount": 2749,
+  "preservedBackendModules": 15,
+  "bindingsPreservedExceptInstallerHash": true,
+  "accountsMapsAndPaymentsUnchanged": true,
+  "windowsHandsOnValidated": false
+}

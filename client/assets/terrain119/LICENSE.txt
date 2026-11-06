@@ -1,0 +1,3 @@
+The grass, rock and sand texture maps in this folder are ambientCG assets released under CC0 1.0.
+https://docs.ambientcg.com/license/
+See provenance.json for asset pages and checksums.

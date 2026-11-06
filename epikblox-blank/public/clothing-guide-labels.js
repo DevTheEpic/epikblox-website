@@ -1,5 +1,6 @@
 // Only repair the known template's letter shapes, after confirming their contrast.
 // The garment outside those letters is never redrawn or erased.
+import {hasTemplateBackgroundNative} from './native-core.js';
 const faces=[[231,74,128,128],[427,74,128,128],[165,74,64,128],[361,74,64,128],[231,8,128,64],[231,204,128,64],
  [217,355,64,128],[85,355,64,128],[151,355,64,128],[19,355,64,128],[217,289,64,64],[217,485,64,64],
  [308,355,64,128],[440,355,64,128],[506,355,64,128],[374,355,64,128],[308,289,64,64],[308,485,64,64]];
@@ -42,6 +43,9 @@ export function repairGuideLabels(pixels,reference){
  return repaired;
 }
 export function hasTemplateBackground(pixels,reference){
+ return hasTemplateBackgroundNative(pixels,reference)??hasTemplateBackgroundJS(pixels,reference);
+}
+export function hasTemplateBackgroundJS(pixels,reference){
  for(const {x,y,w,h,background} of layout(reference)){
   let matches=0;
   for(let yy=y+3;yy<y+h-3;yy+=3)for(let xx=x+3;xx<x+w-3;xx+=3){const i=(yy*585+xx)*4;if(pixels[i+3]>0&&[0,1,2].every(c=>Math.abs(pixels[i+c]-reference[background+c])<=3))matches++;}

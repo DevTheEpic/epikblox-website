@@ -1,0 +1,29 @@
+{
+  "revision": 68,
+  "originalCommit": "cad3a477e39b93ecafdd610b1d8b89d239ab18e2",
+  "originalDate": "2017-08-07",
+  "assetBuild": "0.303.1.144437, 2017-08-16",
+  "implementation": "JavaScript/CSS translation with Epikblox DOM, input, rendering and server adapters; original Lua is retained but is not executed in a Roblox VM.",
+  "ported": [
+    "Topbar dimensions, icons, active icon states",
+    "HealthbarColorTransferFunction (Shepard interpolation)",
+    "SettingsHub, five page tabs, Players rows, Help groups, Record actions",
+    "Settings Utility stepped sliders and original image borders",
+    "Backpack slot dimensions, equipment outline and original icon",
+    "ChatSettings appearance, fade timers and unread messages",
+    "BubbleChat font, line metrics, nine-slice art and per-player lifetime",
+    "TouchControlsSheet original sprite rectangles"
+  ],
+  "compatibility": [
+    "Existing engine menu, equipment, volume, graphics, fullscreen and capture callbacks are retained",
+    "Existing moderation, filtering and chat transports are retained",
+    "Roblox-only services unavailable in Epikblox are not advertised as functioning",
+    "Existing player-list controls, notifications, console and purchase dialogs keep their service behavior with the new skin",
+    "RecordTab uses the unaltered 2x PNG from the same archived build, rendered at the source icon size"
+  ],
+  "verification": [
+    "60 tests pass",
+    "Desktop and 390px browser fixtures checked",
+    "Full 3D multiplayer unavailable in this browser (WebGL unavailable)"
+  ]
+}

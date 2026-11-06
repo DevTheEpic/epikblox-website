@@ -1,0 +1,121 @@
+/* Shared site palette and friend chat. Ratings and the green Play control keep
+   their semantic colors. These overrides are loaded after the existing theme. */
+:root{--social-bg:#f1f4f8;--social-panel:#fff;--social-soft:#edf2f7;--social-line:#cbd4df;--social-text:#202830;--social-muted:#657181;--social-blue:#0074bd;--social-bar:#0074bd;--social-bar-text:#fff;--social-own:#dceeff;--social-other:#f0f2f5;--social-green:#00a863}
+:root[data-epik-theme="white"]{--new-canvas:#f1f4f8!important;--new-surface:#fff!important;--new-line:#cbd4df!important;--new-hover:#e7f0f8!important;--new-action:#0074bd!important;--new-action-text:#fff!important;--new-text:#202830!important;--new-muted:#657181!important}
+:root[data-epik-theme="black"]{--social-bg:#111214;--social-panel:#222427;--social-soft:#2c2e32;--social-line:#42454b;--social-text:#f1f2f4;--social-muted:#b1b4bb;--social-blue:#e1e4e8;--social-bar:#1b1c1f;--social-bar-text:#f1f2f4;--social-own:#3a3d43;--social-other:#2c2e32;--new-canvas:#111214!important;--new-surface:#222427!important;--new-line:#42454b!important;--new-hover:#303237!important;--new-action:#d9dce2!important;--new-action-text:#161719!important;--new-text:#f1f2f4!important;--new-muted:#b1b4bb!important}
+html[data-epik-theme] body:is(.epik-new-home,.epik-site-2016,.new-people-page){background:var(--social-bg)!important;color:var(--social-text)!important}
+html[data-epik-theme] #site-header .navbar-fixed-top,html[data-epik-theme] #site-header .site-topbar{background:var(--social-bar)!important;border-color:var(--social-line)!important;color:var(--social-bar-text)!important}
+html[data-epik-theme] #site-header :is(.nav-menu-title,.site-menu-toggle,#site-theme-toggle,#nav-logout){color:var(--social-bar-text)!important;background-color:transparent!important}
+html[data-epik-theme="white"] #site-header .site-primary-links a{color:#fff!important}
+html[data-epik-theme="white"] body #site-header .icon-nav-robux{filter:brightness(0) invert(1)!important}
+html[data-epik-theme="white"] body :is(#new-theme-toggle,#site-theme-toggle,[data-epik-theme-toggle])::before{filter:brightness(0) invert(1)}
+html[data-epik-theme] #site-header .site-menu-toggle .icon-nav-menu{filter:brightness(0) invert(1)!important}
+html[data-epik-theme] #site-header form button[type="submit"]{color:var(--social-bar-text)!important;background:transparent!important}
+html[data-epik-theme] #site-navigation{background:var(--social-panel)!important;border-color:var(--social-line)!important;color:var(--social-text)!important}
+html[data-epik-theme] #site-navigation :is(a,.text-lead){color:var(--social-text)!important}
+html[data-epik-theme] #site-navigation a:hover,html[data-epik-theme] #site-navigation a[aria-current="page"]{background:var(--social-soft)!important}
+html[data-epik-theme="white"] #site-header img.site-logo,html[data-epik-theme="white"] body #MainLogoImage{filter:url(#epik-logo-yellow)!important;box-shadow:none!important;text-shadow:none!important}
+.social-logo-filter{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+html[data-epik-theme] .epik-new-home :is(.home-friends,.section-content,.friend-list){background-color:transparent!important}
+html[data-epik-theme="white"] :is(.settings-section,.account-panel,.friend-card,.game-card-container,.catalog-item-container){border-color:var(--social-line)}
+html[data-epik-theme="white"] :is(.settings-tabs [aria-selected="true"],.settings-tabs .active){color:#0068a9!important;border-left-color:#0074bd!important}
+
+/* Friends and request cards use the same palette, including their action row. */
+html[data-epik-theme] .new-people-page .friends-content{color:var(--social-text)!important}
+html[data-epik-theme] .new-people-page :is(#horizontal-tabs,.rbx-tab,.rbx-tab-heading,.avatar-card-container,.avatar-card-content,.avatar-card-caption){background:var(--social-panel)!important;border-color:var(--social-line)!important;color:var(--social-text)!important}
+html[data-epik-theme] .new-people-page :is(.rbx-tab-heading .text-lead,.avatar-name,.friends-content h3){color:var(--social-text)!important}
+html[data-epik-theme] .new-people-page :is(.avatar-card-label,.friends-content .text-description){color:var(--social-muted)!important}
+html[data-epik-theme] .new-people-page .rbx-tab.active{border-bottom-color:var(--social-blue)!important}
+html[data-epik-theme] .new-people-page .rbx-tab.active .rbx-tab-heading{box-shadow:inset 0 -4px 0 var(--social-blue)!important}
+html[data-epik-theme] .new-people-page .rbx-tab-heading:hover{background:var(--social-soft)!important}
+html[data-epik-theme] .new-people-page .avatar-card-btns{display:flex!important;flex-wrap:wrap;gap:8px;padding:12px!important;background:var(--social-soft)!important;border-color:var(--social-line)!important;box-sizing:border-box}
+html[data-epik-theme] .new-people-page .avatar-card-btns :is(button,a){display:inline-flex!important;align-items:center;justify-content:center;flex:1 1 118px;width:auto!important;min-width:0!important;max-width:100%;height:auto!important;min-height:36px;box-sizing:border-box;padding:8px 12px!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere;line-height:20px!important;font-size:14px!important;background:var(--social-panel)!important;color:var(--social-text)!important;border:1px solid var(--social-line)!important;border-radius:3px;box-shadow:none!important;text-decoration:none}
+html[data-epik-theme] .new-people-page .avatar-card-btns :is(button,a):hover{background:var(--social-soft)!important;border-color:var(--social-muted)!important}
+html[data-epik-theme] .new-people-page .avatar-card-btns :is(button,a):focus-visible{outline:2px solid var(--social-blue);outline-offset:2px}
+html[data-epik-theme] .new-people-page .avatar-card-fullbody{background:transparent!important;border:0!important;border-radius:50%;overflow:visible!important}
+html[data-epik-theme] .new-people-page .avatar-card-link{display:block;border-radius:50%;overflow:hidden}
+html[data-epik-theme] .new-people-page .avatar-card-image{border-radius:50%!important;border-color:var(--social-line)!important}
+
+/* Badges sit centered over the lower-right circumference of each headshot. */
+.headshot-wrap{overflow:visible!important;position:relative}
+.headshot-wrap>img{border-radius:50%}
+.headshot-wrap>.friend-presence{width:24px!important;height:24px!important;right:14.6%!important;bottom:14.6%!important;transform:translate(50%,50%)!important;z-index:3;border-width:3px!important;border-color:var(--social-panel)!important}
+.headshot-wrap>.friend-presence[data-state="playing"]{background-size:24px 24px!important}
+.social-home-friends{display:flex!important;gap:22px!important;align-items:flex-start!important;overflow:visible!important;list-style:none;margin:0!important;padding:12px 8px 22px!important;min-height:146px;flex-wrap:wrap}
+.social-home-friend{width:100px!important;flex:0 0 100px!important;text-align:center;margin:0!important;padding:0!important;list-style:none}
+.social-friend-name{display:block;max-width:100px;margin-top:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;line-height:20px;color:var(--social-text)!important;text-decoration:none}
+.social-avatar{position:relative;display:block;width:100px;height:100px;min-width:0;padding:0!important;margin:0!important;background:transparent!important;border:0!important;border-radius:50%;color:var(--social-text)!important;box-shadow:none!important;cursor:pointer;overflow:visible!important}
+.social-avatar-picture{display:flex;width:100%;height:100%;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--social-line);border-radius:50%;background:var(--social-soft);box-sizing:border-box}
+.social-avatar-picture img{display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:50%!important;background:transparent!important;margin:0!important;max-width:none!important}
+.social-avatar-picture img[hidden]{display:none!important}.social-avatar-unavailable{font-size:28px;font-weight:700}
+.social-presence{display:block;position:absolute;width:24px;height:24px;right:14.6%;bottom:14.6%;transform:translate(50%,50%);background:var(--social-green);border:3px solid var(--social-panel);border-radius:50%;z-index:2;box-sizing:border-box;pointer-events:none}
+.social-presence[hidden]{display:none!important}
+.social-presence[data-state="playing"]{background:transparent;border:0;border-radius:0;width:26px;height:26px}
+.social-presence svg{display:block;width:100%;height:100%;fill:var(--social-green);stroke:var(--social-panel);stroke-width:1.2;paint-order:stroke fill}
+.social-avatar-small{width:38px!important;height:38px!important;flex:0 0 38px}
+.social-avatar-small .social-presence{width:14px;height:14px;border-width:2px}
+.social-avatar-small .social-presence[data-state="playing"]{width:16px;height:16px;border:0}
+.social-friend-menu{position:fixed;z-index:100100;width:190px;background:var(--social-panel);border:1px solid var(--social-line);border-radius:3px;padding:4px 0;box-sizing:border-box;color:var(--social-text);font:14px/1.4 Arial,Helvetica,sans-serif}
+.social-friend-menu :is(a,button){display:block;width:100%;box-sizing:border-box;text-align:left;padding:10px 16px!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;color:var(--social-text)!important;text-decoration:none;font:inherit;cursor:pointer}
+.social-friend-menu :is(a,button):hover,.social-friend-menu :is(a,button):focus-visible{background:var(--social-soft)!important;outline:2px solid var(--social-blue);outline-offset:-2px}
+.social-friend-menu button:disabled{opacity:.45;cursor:default;outline:0}
+
+/* Persistent, compact desktop conversations with an expandable friends tray. */
+.social-dock,.social-dock *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+.social-dock{position:fixed;z-index:10000;right:20px;bottom:0;display:flex;align-items:flex-end;gap:12px;color:var(--social-text);font-size:13px;line-height:1.4;pointer-events:none}
+.social-dock[hidden]{display:none!important}.social-dock :is(button,input,textarea){font:inherit;text-transform:none;letter-spacing:normal;box-shadow:none}
+.social-dock :is(button,a,input,textarea):focus-visible,.social-avatar:focus-visible{outline:2px solid var(--social-blue);outline-offset:2px}
+.social-windows{display:flex;align-items:flex-end;gap:12px;pointer-events:none}
+.social-tray{width:260px;background:var(--social-panel);border:1px solid var(--social-line);border-bottom:0;border-radius:4px 4px 0 0;overflow:hidden;pointer-events:auto}
+.social-tray-toggle{width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;padding:8px 12px!important;margin:0!important;border:0!important;border-radius:0!important;background:var(--social-bar)!important;color:var(--social-bar-text)!important;font-weight:700!important;text-align:left;cursor:pointer}
+.social-tray-body{height:370px;max-height:calc(75dvh - 38px);padding:10px 0 0;display:flex;flex-direction:column}
+.social-tray-body[hidden]{display:none!important}
+.social-search{display:block;width:calc(100% - 20px)!important;margin:0 10px 8px!important;padding:8px!important;height:34px!important;border:1px solid var(--social-line)!important;border-radius:2px!important;background:var(--social-panel)!important;color:var(--social-text)!important}
+.social-search::placeholder{color:var(--social-muted)}
+.social-contacts{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.social-contact{display:flex;align-items:center;gap:10px;min-height:57px;padding:8px 10px;border-bottom:1px solid var(--social-line);background:var(--social-panel)}
+.social-contact:hover{background:var(--social-soft)}
+.social-contact-open{flex:1;min-width:0;border:0!important;padding:0!important;margin:0!important;background:transparent!important;color:var(--social-text)!important;text-align:left;cursor:pointer;border-radius:0!important}
+.social-contact-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.social-contact-state{display:block;font-size:11px;color:var(--social-muted)}
+.social-unread .social-contact-name{font-weight:700}.social-contact-status{padding:5px 10px;margin:0!important;font-size:11px;color:var(--social-muted)}
+.social-show-more,.social-load-older{border:0!important;background:var(--social-soft)!important;color:var(--social-blue)!important;border-radius:0!important;font-size:11px!important;padding:6px 10px!important;margin:0!important;cursor:pointer;width:100%}
+.social-show-more[hidden],.social-load-older[hidden]{display:none!important}
+.social-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:20px;background:#e32636!important;color:#fff!important;font-size:11px!important;line-height:18px;font-weight:700;font-family:Arial,Helvetica,sans-serif;flex:0 0 auto}
+.social-unread-badge[hidden]{display:none!important}
+.social-chat-window{width:300px;max-width:calc(100vw - 16px);background:var(--social-panel);border:1px solid var(--social-line);border-bottom:0;border-radius:4px 4px 0 0;overflow:hidden;pointer-events:auto}
+.social-chat-header{display:flex;align-items:center;min-height:38px;background:var(--social-bar);color:var(--social-bar-text);padding:0!important;margin:0!important;position:static!important}
+.social-chat-title{display:flex;align-items:center;gap:7px;flex:1;min-width:0;padding:9px 10px!important;border:0!important;margin:0!important;background:transparent!important;color:var(--social-bar-text)!important;font-weight:700!important;text-align:left;cursor:pointer;border-radius:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.social-chat-title .social-presence{position:static;transform:none;width:12px;height:12px;flex:0 0 12px;border:1px solid var(--social-bar)}
+.social-chat-title .social-presence[data-state="playing"]{width:17px;height:17px;flex:0 0 17px;border:0}
+.social-chat-close{width:34px;padding:4px 8px!important;margin:0!important;border:0!important;background:transparent!important;color:var(--social-bar-text)!important;font-size:23px!important;cursor:pointer;border-radius:0!important}
+.social-chat-body{display:flex;flex-direction:column;height:354px;max-height:calc(80dvh - 38px);background:var(--social-panel)}
+.social-chat-body[hidden]{display:none!important}
+.social-chat-tools{display:flex;justify-content:space-between;padding:5px 9px;border-bottom:1px solid var(--social-line);font-size:10px}
+.social-chat-tools :is(a,button){color:var(--social-muted)!important;background:transparent!important;border:0!important;margin:0!important;padding:0!important;border-radius:0!important;text-decoration:none;font-size:10px!important;cursor:pointer}
+.social-message-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px;overflow-anchor:none}
+.social-chat-empty{margin:0!important;padding:20px 12px 0;text-align:center;color:var(--social-muted);font-size:12px}.social-chat-empty[hidden]{display:none!important}
+.social-message{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 10px;clear:both}
+.social-message-mine{align-items:flex-end}
+.social-message-text{max-width:92%;padding:7px 10px;margin:0!important;border-radius:7px;background:var(--social-other);color:var(--social-text);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px!important;line-height:1.45}
+.social-message-mine .social-message-text{background:var(--social-own)}
+.social-message-time{font-size:9px;color:var(--social-muted);padding:2px 3px 0}
+.social-chat-status{font-size:11px!important;color:var(--social-muted);padding:0 8px;margin:0!important;max-height:58px;overflow:auto;line-height:1.3}
+.social-chat-status:not(:empty){padding:5px 8px}
+.social-chat-form{display:flex;align-items:center;gap:6px;border-top:1px solid var(--social-line);padding:8px;margin:0!important;background:var(--social-panel)}
+.social-chat-form textarea{flex:1;min-width:0;width:auto!important;resize:none;min-height:35px;max-height:70px;border:1px solid var(--social-line)!important;border-radius:3px!important;background:var(--social-panel)!important;color:var(--social-text)!important;padding:7px!important;margin:0!important;line-height:19px}
+.social-chat-form textarea::placeholder{color:var(--social-muted)}
+.social-chat-send{border:0!important;border-radius:3px!important;padding:8px 9px!important;background:var(--social-bar)!important;color:var(--social-bar-text)!important;margin:0!important;font-size:12px!important;font-weight:600;cursor:pointer}
+.social-chat-send:disabled{opacity:.5;cursor:default}
+@media(max-width:1270px){.social-chat-window{width:270px}.social-tray{width:230px}.social-dock,.social-windows{gap:8px}.social-dock{right:8px}.social-windows>.social-chat-window:nth-last-child(n+3){display:none}}
+@media(max-width:940px){.social-windows>.social-chat-window:nth-last-child(n+2){display:none}}
+@media(max-width:759px){.social-dock{right:8px;left:8px;gap:8px;justify-content:flex-end;max-width:100vw}.social-tray{width:205px}.social-windows:not(:empty)+.social-tray{width:64px}.social-windows:not(:empty)+.social-tray .social-tray-toggle{padding:8px 6px!important;font-size:12px}.social-windows:not(:empty)+.social-tray .social-tray-body{position:absolute;bottom:39px;right:0;width:min(260px,calc(100vw - 16px));border:1px solid var(--social-line);background:var(--social-panel)}.social-windows{min-width:0;flex:1;max-width:340px}.social-chat-window{width:100%;min-width:0}.social-chat-title{font-size:12px!important}.social-home-friends{gap:16px!important}.social-home-friend{width:82px!important;flex-basis:82px!important}.social-home-friend .social-avatar{width:82px;height:82px}.social-friend-name{max-width:82px;font-size:12px}.social-chat-body{height:330px}}
+@media(prefers-reduced-motion:reduce){.social-dock *{scroll-behavior:auto!important}}
+
+/* Eight equal columns: inherited float/clear rules cannot drop a friend. */
+html body #social-home-friends{display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(4px,1.5vw,20px)!important;width:100%;box-sizing:border-box;align-items:start!important;min-height:0}
+html body #social-home-friends>.social-home-friend{width:auto!important;min-width:0;float:none!important;clear:none!important;display:block!important;grid-column:auto!important}
+html body #social-home-friends .social-avatar{width:min(100%,100px)!important;height:auto!important;aspect-ratio:1}
+html body #social-home-friends .social-friend-name{display:block;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(10px,1.2vw,14px)}
+#social-home-friends>.social-empty{grid-column:1/-1}
+@media(max-width:540px){#social-home-friends .social-presence{width:16px!important;height:16px!important;border-width:2px!important}#social-home-friends .social-presence svg{width:14px;height:14px}}

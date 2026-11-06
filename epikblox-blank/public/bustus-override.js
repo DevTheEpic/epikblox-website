@@ -1,8 +1,8 @@
 import {assetBytes} from './asset-loading.js';
 import * as T from 'three';
-import {withAvatarDetails} from './avatar-surfaces.js';
-import {materialChoices,materialFor} from './avatar-materials.js';
-import {loadWaterNormals,waterUniforms,animateWaterMaterial} from './classic-water.js';
+import {withAvatarDetails} from './avatar-surfaces.js?v=build-59';
+import {materialChoices,materialFor} from './avatar-materials.js?v=build-59';
+import {loadWaterNormals,waterUniforms,animateWaterMaterial} from './classic-water.js?v=build-59';
 
 export const BUSTUS_DIAMOND = true;
 

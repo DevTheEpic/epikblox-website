@@ -4,12 +4,12 @@ export async function setupDiscordSettings(){
   const isApp=Boolean(document.documentElement.dataset.epikApp);let linked=false,required=false;
   const notices={connected:'Discord connected successfully.',cancelled:'Discord connection cancelled. Your previous settings have not changed.',expired:'This connection expired or was opened in a different browser. Start again here.',in_use:'This Discord identity is already associated with another EpikBlox account. Contact @dev_epic on Discord for help.',unavailable:'Discord could not complete the connection. Please try again later.',banned:'Linking cannot remove an active ban. You can appeal at /appeals.',policy:'Agree to the updated Terms first.',browser:'Connect here, then return to the app. If this opened inside the app, open the EpikBlox Account page in your web browser.'};
   message.textContent=notices[new URLSearchParams(location.search).get('discord')]||'';
-  if(location.hash==='#discord-settings'||new URLSearchParams(location.search).has('discord'))root.open=true;
+  if(location.hash==='#discord-settings'||new URLSearchParams(location.search).has('discord')||new URLSearchParams(location.search).get('restricted')==='DISCORD_REQUIRED')root.open=true;
   async function refresh(){
     const response=await fetch('/api/account/discord',{cache:'no-store',signal:AbortSignal.timeout(15000)}),data=await response.json();if(!response.ok)throw Error(data.error||'Could not load Discord settings.');
     linked=Boolean(data.discord);required=data.discordRequired;
     root.querySelector('[data-discord-summary]').textContent=linked?'Connected':'Not connected';
-    status.textContent=linked?'Connected as '+data.discord.username+'.':required?'Games and forum posting are suspended until Discord is connected.':data.discordAvailable?'Connect Discord before the requirement is enabled.':'Discord linking is waiting for site setup. Enforcement is not active yet.';
+    status.textContent=linked?'Connected as '+data.discord.username+'.':required?'Games are suspended until Discord is connected.':data.discordAvailable?'Link Discord to your EpikBlox account.':'Discord linking is temporarily unavailable.';
     if(required&&!linked&&!data.discordAvailable)status.textContent+=' Linking is temporarily unavailable; please try later or contact support.';
     factor.closest('label').hidden=!data.twoFactorEnabled;
     button.textContent=linked?'Disconnect Discord':'Connect Discord';
@@ -19,7 +19,7 @@ export async function setupDiscordSettings(){
   }
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(!form.reportValidity())return;
-    if(linked&&!confirm('Disconnect Discord? '+(required?'Games and forum posting will be suspended until you reconnect. ':'')+'Existing bans and the identity association used for ban enforcement remain.'))return;
+    if(linked&&!confirm('Disconnect Discord? '+(required?'Games will be suspended until you reconnect. ':'')+'Existing bans and the identity association used for ban enforcement remain.'))return;
     button.disabled=true;message.textContent='';
     try{
       const response=await fetch('/api/account/discord/'+(linked?'unlink':'start'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:password.value,code:factor.value}),signal:AbortSignal.timeout(20000)});password.value='';factor.value='';

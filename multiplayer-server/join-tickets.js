@@ -1,11 +1,12 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
+import {validServerId} from './room-admission.js';
 import {materialFor} from './avatar-materials.js';
 import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
 import {cleanFace} from '../epikblox-blank/public/faces.js';
 import {creationIdsOf} from '../epikblox-blank/public/creations.js';
 export function createTicketVerifier({secret,usedTickets,hasGame}){
 const parts=['head','torso','leftarm','rightarm','leftleg','rightleg'];
-function verify(token,requirePortable=false,consume=true) {
+function verify(token,requirePortable=false,consume=true,allowConsumed=false) {
   if(typeof token!=='string'||token.length>2400) {
     throw new Error();
   }
@@ -31,6 +32,7 @@ function verify(token,requirePortable=false,consume=true) {
   const now=Math.floor(Date.now()/1000);
 
   if(data.aud!=='epikblox-test'||
+     (data.serverId!==undefined&&!validServerId(data.serverId))||
      (requirePortable&&data.portable!==true)||
      !Number.isFinite(data.exp)||
      data.exp<=now||
@@ -44,7 +46,7 @@ function verify(token,requirePortable=false,consume=true) {
      !data.name||
      data.name.length>40||
      typeof data.jti!=='string'||
-     usedTickets.has(data.jti)||
+     (!allowConsumed&&usedTickets.has(data.jti))||
      (/^community:/.test(data.gameId||'')&&!['desktop','android'].includes(data.appClient))||
      !hasGame(data.gameId||'crossroads')) {
     throw new Error();
@@ -67,6 +69,7 @@ function verify(token,requirePortable=false,consume=true) {
     playerId:Number.isSafeInteger(data.playerId)?data.playerId:0,
     authVersion:Number.isSafeInteger(data.authVersion)?data.authVersion:0,
     gameId:data.gameId||'crossroads',
+    serverId:data.serverId,
     name:data.name,
     material:materialFor(data.name,data.material),
     equippedItems:[...CATALOG_ITEMS.filter(item=>Array.isArray(data.equippedItems)&&data.equippedItems.includes(item.id)).map(item=>item.id),...creationIdsOf(data.equippedItems)],

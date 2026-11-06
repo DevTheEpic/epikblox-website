@@ -38,7 +38,7 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
     const response=await handleMultiplayerTicket(
       new Request(origin+'/api/multiplayer-ticket?game='+game,{method:'POST',headers:{Origin:origin}}),
       {MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},
-      async()=>({_id:id,username:id,data:{}})
+      async()=>({_id:id,username:id,data:{},policyAcceptance:{version:"2026-10-12"}})
     );
     assert.equal(response.status,200);
     const {token}=await response.json();

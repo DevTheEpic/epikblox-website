@@ -46,6 +46,7 @@ import {addMap} from './map.js?v=22';
 import {bindGameLifecycle} from './game-lifecycle.js';
 import {addClassicTerrain} from './terrain-view.js?v=2';
 import {expandTerrainMap} from './procedural-terrain.js';
+import {loadCppCore} from './native-core.js';
 import {cubeFromCross,createDayNightSky} from './day-night-sky.js?v=2';
 import {createSwimmingMotion} from './swimming-motion.js';
 import {createAvatarSurfaces,prepareAvatarFace,applyAvatarFace,prepareAvatarClothing,setAvatarClothingTextures} from './avatar-surfaces.js';
@@ -59,6 +60,8 @@ import {createAmbience} from './ambience.js?v=1';
 import {attachArrowCamera} from './arrow-camera.js?v=2';
 
 export async function startGame(options={}) {
+  // Compile optional CPU helpers beside account/map requests. Only procedural
+  // terrain needs to wait for them; account UI and remote cosmetics do not.
   const loading=options.loading||window.epikLoading;
   const editor=options.editor===true;
   const multiplayer=!editor||options.multiplayer===true;
@@ -88,8 +91,12 @@ export async function startGame(options={}) {
     return;
   }
 
+  const cppReady=loadCppCore({timeoutMs:2000});
   const physicsReady=import('/vendor/rapier/rapier.mjs').then(async({default:R})=>{await R.init();return R;});
-  const mapReady=Promise.resolve(options.map||loadJSON(game.map)).then(expandTerrainMap);
+  const mapReady=Promise.resolve(options.map||loadJSON(game.map)).then(async map=>{
+    if(map.terrainSpec)await cppReady;
+    return expandTerrainMap(map);
+  });
   const surfacesReady=createAvatarSurfaces();
   for(const task of [physicsReady,mapReady,surfacesReady])task.catch(()=>{});
 

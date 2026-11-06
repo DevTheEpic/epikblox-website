@@ -1,0 +1,112 @@
+/* The shared header, navigation structure and sprite positions are taken from
+   the preserved 2016 Home page. Rules are scoped to avoid resetting page/game UI. */
+#site-header.site-shell-2016{display:contents;width:auto;max-width:none;margin:0;padding:0;border:0;font-family:'Source Sans Pro',Arial,sans-serif;font-size:16px;line-height:1.5;color:var(--new-text)}
+#site-header [hidden]{display:none!important}
+#site-header :is(a,a:visited,button){color:var(--new-text);text-decoration:none;font-family:inherit}
+#site-header :is(a,button):focus-visible{outline:2px solid var(--new-text);outline-offset:2px}
+#site-header .rbx-header{position:fixed;z-index:1030;inset:0 0 auto;height:56px;background:var(--new-surface);border:0;border-bottom:1px solid var(--new-line);font-size:16px}
+#site-header .container-fluid{height:100%;padding:0 12px;display:flex;align-items:center;gap:12px;max-width:none;width:100%;margin:0}
+#site-header .rbx-navbar-header{display:flex;align-items:center;flex:0 0 166px;max-width:none;margin:0;float:none;width:auto}
+#site-header .rbx-nav-collapse{display:block;position:static;float:none;flex:0 0 34px;width:34px;height:36px;padding:4px 5px 4px 0;margin:0 12px 0 0;background:none;border:0;border-radius:0;cursor:pointer}
+#site-header .navbar-header{float:none;width:118px;height:56px}
+#site-header .site-logo-link{position:static;display:block;height:56px;width:118px;max-width:none;margin:0;padding:13px 0}
+#site-header .site-logo{position:static;display:block;width:118px;height:30px;max-width:none;object-fit:contain;filter:brightness(0) invert(1)}
+html[data-epik-theme=white] #site-header .site-logo{filter:brightness(0)}
+#site-header .site-primary-links{display:flex;align-items:center;justify-content:flex-start;gap:0;height:56px;flex:0 0 auto;padding:0;margin:0;background:none;border:0;overflow:visible}
+#site-header .nav-menu-title{display:block;height:56px;line-height:56px;font-size:16px;font-weight:400;padding:0 12px;border:0;margin:0;white-space:nowrap}
+#site-header :is(.nav-menu-title,.site-nav a):hover{background:var(--new-hover);text-decoration:none}
+#site-header [aria-current=page]{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+#site-header .rbx-navbar-search{flex:1;min-width:90px;max-width:320px;margin:0;padding:0}
+#site-header .input-group{display:flex;width:100%;height:28px;position:relative}
+#site-header .input-field{width:100%;min-width:0;height:28px;padding:4px 30px 4px 8px;font:14px 'Source Sans Pro',Arial,sans-serif;background:var(--new-canvas);color:var(--new-text);border:1px solid var(--new-line);border-radius:3px;box-shadow:none}
+#site-header .input-field::placeholder{color:var(--new-muted);opacity:1}
+#site-header .input-addon-btn{position:absolute;right:1px;top:0;display:block;height:28px;width:28px;min-width:0;padding:0;border:0;background:none;cursor:pointer}
+#site-header .rbx-navbar-right{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-left:auto;flex:0 0 auto;position:static;width:auto;min-width:0}
+#site-header .site-auth{position:static;margin:0;padding:0;align-self:auto;font:14px 'Source Sans Pro',Arial,sans-serif;color:var(--new-text);overflow:visible}
+#site-header .site-auth>[data-guest]{display:flex;align-items:center;gap:12px;padding:0;background:none}
+#site-header .site-auth>[data-member]{padding:0;background:none}
+#site-header .site-auth a{display:inline-block;padding:0;white-space:nowrap;min-height:0}
+#site-header .site-auth form{display:block;padding:0;margin:0}
+#site-header .site-auth button{display:block;padding:0;border:0;background:none;text-decoration:none;cursor:pointer;font:inherit;white-space:nowrap;min-height:0}
+#site-header .site-auth a:hover,#site-header .site-auth button:hover{text-decoration:underline}
+#site-header #site-theme-toggle{font:600 13px 'Source Sans Pro',Arial,sans-serif;line-height:18px;white-space:nowrap;min-height:30px;min-width:0;padding:5px 9px;background:var(--new-action);color:var(--new-action-text);border:1px solid var(--new-action);border-radius:3px;box-shadow:none;cursor:pointer}
+#site-header .rbx-left-col{position:fixed;z-index:1020;top:56px;left:0;bottom:0;width:175px;height:calc(100dvh - 56px);margin:0;padding:0;background:var(--new-surface);border:0;border-right:1px solid var(--new-line);box-shadow:none;overflow:hidden;font-size:16px;transform:none;transition:none}
+#site-header .site-drawer-heading{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:10px;color:var(--new-text);border-bottom:1px solid var(--new-line)}
+#site-header .site-drawer-heading strong{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#site-header #site-menu-close{display:none;background:none;border:0;padding:3px;font-size:14px;cursor:pointer}
+#site-header .rbx-scrollbar{width:175px;height:calc(100% - 50px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#site-header .site-nav{display:block;overflow:visible;width:100%;margin:0;padding:0;background:none;border:0;white-space:normal}
+#site-header .site-nav ul{display:block;padding:5px 10px 0;margin:0;list-style:none}
+#site-header .site-nav li{display:block;margin:0;padding:0;list-style:none}
+#site-header .site-nav a{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:36px;font-size:16px;font-weight:400;line-height:28px;white-space:nowrap;margin:0;padding:3px 0;color:var(--new-text);border:0;overflow:hidden;text-overflow:ellipsis}
+#site-header .site-nav a[aria-current=page]{font-weight:600;text-decoration:underline}
+#site-header .site-extra-links{display:block;margin:7px 10px 0;padding:6px 0 14px;border-top:1px solid var(--new-line);background:none;position:static;box-shadow:none}
+#site-header .site-extra-links>a{display:flex}
+#site-header .site-menu-backdrop{position:fixed;z-index:1015;inset:112px 0 0;margin:0;padding:0;width:100%;height:calc(100dvh - 112px);border:0;border-radius:0;background:rgb(0 0 0 / .5);cursor:pointer}
+#site-header.navigation-collapsed .rbx-left-col{display:none}
+/* Original 28px navigation sprite coordinates, without the legacy site reset. */
+#site-header [class^=icon-nav-]{background-image:url('/new/images/Shared/navigation_02012016.svg');background-repeat:no-repeat;background-size:auto auto;width:28px;height:28px;display:inline-block;vertical-align:middle;flex-shrink:0;filter:brightness(0) invert(1)}
+html[data-epik-theme=white] #site-header [class^=icon-nav-]{filter:grayscale(1) brightness(0)}
+#site-header .icon-nav-menu{background-position:0 0}
+#site-header .icon-nav-robux{background-image:url('/new/images/epik-currency.svg');background-position:0 0;background-size:28px 28px}
+#site-header .icon-nav-settings{background-position:0 -84px}
+#site-header .icon-nav-search{background-position:0 -112px}
+#site-header .icon-nav-home{background-position:0 -140px}
+#site-header .icon-nav-profile{background-position:0 -168px}
+#site-header .icon-nav-friends{background-position:0 -224px}
+#site-header .icon-nav-charactercustomizer{background-position:0 -252px}
+#site-header .icon-nav-inventory{background-position:0 -280px}
+#site-header .icon-nav-trade{background-position:0 -308px}
+#site-header .icon-nav-group{background-position:0 -336px}
+#site-header .icon-nav-forum{background-position:0 -364px}
+#site-header .icon-nav-blog{background-position:0 -392px}
+#site-header .icon-nav-shop{background-position:0 -448px}
+@media(max-width:1150px){#site-header .nav-menu-title{padding-inline:9px}#site-header .container-fluid{gap:8px}#site-header .rbx-navbar-search{max-width:200px}}
+@media(max-width:991px){
+ #site-header .rbx-header{height:112px}
+ #site-header .container-fluid{height:112px;display:grid;grid-template-columns:166px minmax(90px,1fr) auto;grid-template-rows:56px 56px;column-gap:12px}
+ #site-header .rbx-navbar-header{grid-row:1;grid-column:1}
+ #site-header .site-primary-links{grid-row:2;grid-column:1/-1;justify-content:center;width:100%}
+ #site-header .rbx-navbar-search{grid-row:1;grid-column:2;max-width:none;width:100%}
+ #site-header .rbx-navbar-right{grid-row:1;grid-column:3}
+ #site-header .rbx-left-col{top:112px;height:calc(100dvh - 112px);width:175px;display:none;z-index:1025}
+ #site-header.navigation-open .rbx-left-col{display:block}
+ #site-header #site-menu-close{display:block}
+}
+@media(max-width:600px){
+ #site-header .container-fluid{padding-inline:8px;grid-template-columns:155px minmax(0,1fr);gap:0}
+ #site-header .rbx-navbar-header{flex-basis:155px;width:155px}
+ #site-header .site-logo-link,#site-header .navbar-header,#site-header .site-logo{width:108px}
+ #site-header .rbx-navbar-search{display:none}
+ #site-header .rbx-navbar-right{grid-column:2;gap:8px}
+ #site-header .site-auth{font-size:12px}
+ #site-header .site-auth>[data-guest]{gap:8px}
+ #site-header #site-theme-toggle{font-size:12px;padding-inline:6px}
+ #site-header .site-primary-links .nav-menu-title{padding-inline:18px}
+}
+@media(pointer:coarse){#site-header .site-nav a{min-height:44px}#site-header .site-auth a,#site-header .site-auth button{min-height:56px;display:flex;align-items:center}}
+
+/* Base page styles import EpikFont with !important; keep the preserved shell font. */
+#site-header.site-shell-2016,#site-header.site-shell-2016 *{font-family:'Source Sans Pro',Arial,sans-serif!important}
+
+/* Archived clearfix rules must not occupy grid/flex cells in the shared bar. */
+#site-header .container-fluid::before,#site-header .container-fluid::after,#site-header .rbx-navbar::before,#site-header .rbx-navbar::after,#site-header .rbx-navbar-right::before,#site-header .rbx-navbar-right::after{display:none;content:none}
+#site-header .nav-menu-title{display:flex;align-items:center;justify-content:center;gap:4px;line-height:1}
+#site-header .rbx-navbar-header,#site-header .navbar-header,#site-header .rbx-navbar-right,#site-header .site-primary-links{align-self:center;float:none}
+#site-header .rbx-navbar-header{padding:0}
+
+@media(max-width:360px){#site-header .container-fluid{grid-template-columns:139px minmax(0,1fr)}#site-header .rbx-navbar-header{width:139px;flex-basis:139px}#site-header .site-logo-link,#site-header .navbar-header,#site-header .site-logo{width:94px}#site-header .site-auth{font-size:11px}#site-header .site-auth>[data-guest]{gap:6px}#site-header #site-theme-toggle{font-size:11px;padding-inline:5px}#site-header .site-primary-links .nav-menu-title{padding-inline:12px}}
+
+/* The same shell is used by Home, archived pages and modern page adapters. */
+html body #site-header.site-shell-2016 *,html body #site-header.site-shell-2016 *::before,html body #site-header.site-shell-2016 *::after{box-sizing:border-box}
+html body #site-header.site-shell-2016 .rbx-left-col{width:175px!important;min-width:175px;max-width:175px}
+html body #site-header.site-shell-2016 .rbx-scrollbar{width:100%;max-width:100%;padding:0;margin:0}
+html body #site-header.site-shell-2016 .site-drawer-heading{height:50px;min-height:50px;padding:10px;border-bottom:1px solid var(--new-line);background:var(--new-surface)}
+html body #site-header.site-shell-2016 .site-drawer-heading strong{font-size:16px;line-height:28px;margin:0}
+html body #site-header.site-shell-2016 .site-nav ul{padding:6px 10px 0;margin:0;list-style:none}
+html body #site-header.site-shell-2016 .site-nav li{width:100%;height:auto;padding:0;margin:0;float:none}
+html body #site-header.site-shell-2016 .site-nav a{display:flex;align-items:center;gap:8px;float:none;min-height:44px;height:44px;width:100%;padding:8px 0;margin:0;border:0;background:transparent;color:var(--new-text);font-size:16px;line-height:28px;text-shadow:none}
+html body #site-header.site-shell-2016 .site-nav a:hover,html body #site-header.site-shell-2016 .site-nav a[aria-current=page]{background:var(--new-hover)}
+html body #site-header.site-shell-2016 .site-nav a>span:not([class^=icon-]){display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html body #site-header.site-shell-2016 .site-extra-links{margin:6px 10px 0;padding:6px 0 12px;border-top:1px solid var(--new-line)}
+html body #site-header.site-shell-2016 .input-addon-btn{background:transparent;border:0;border-radius:0}

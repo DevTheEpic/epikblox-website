@@ -1,0 +1,20 @@
+/* Rating meaning stays visible on touchscreens and in either website theme. */
+html body .game-card-vote .vote-percentage{background:#02b757!important;max-width:100%}
+html body .game-card-vote .vote-background{background:#d86868!important;opacity:1!important}
+html body .game-card-vote[aria-label="Rating unavailable"] .vote-background,
+html body .game-card-vote[data-rating-state="empty"] .vote-background{background:#a6a6a6!important}
+html body .game-card-vote :is(.vote-thumbs-up,.vote-thumbs-down){filter:none!important;visibility:visible!important;opacity:1!important}
+html body .game-card-vote .icon-thumbs-up{background-position:-16px 0!important}
+html body .game-card-vote .icon-thumbs-down{background-position:-16px -16px!important}
+html body .game-card-vote .vote-up-count{color:#07823c!important}
+html body .game-card-vote .vote-down-count{color:#bd4141!important;opacity:1}
+html[data-epik-theme=black] body .game-card-vote .vote-up-count{color:#29d777!important}
+html[data-epik-theme=black] body .game-card-vote .vote-down-count{color:#ff8585!important}
+html body .vote-actions #like{color:#087438!important;border-color:#07823c!important;background:#ecfff3!important}
+html body .vote-actions #dislike{color:#a82e2e!important;border-color:#bd4141!important;background:#fff0f0!important}
+html body .vote-actions #like[aria-pressed=true]{color:#fff!important;background:#087438!important}
+html body .vote-actions #dislike[aria-pressed=true]{color:#fff!important;background:#a82e2e!important}
+@media(max-width:543px){
+ html body .game-card-vote .icon-thumbs-up{background-position:-12px 0!important}
+ html body .game-card-vote .icon-thumbs-down{background-position:-12px -12px!important}
+}

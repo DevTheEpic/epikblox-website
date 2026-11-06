@@ -1,3 +1,6 @@
+import {ensureExperimentalPackages} from './experimental-packages87.js';
+import {canUploadPackages} from './package-access.js';
+import {inspectPackageFile} from '../epikblox-blank/public/package-file.js';
 import {activeBan} from './moderation.js';
 import {canCreate} from '../epikblox-blank/public/creators.js';
 import {CREATION_KINDS, CLOTHING_KINDS, ATTACH_MODES} from '../epikblox-blank/public/creations.js';
@@ -9,13 +12,14 @@ import {faceSlug, faceImageType, encodeFace, RESERVED_FACES, FACE_MAX_BYTES, MAX
 
 const IMAGE = {max: 512 * 1024, types: ['image/png']};
 const KINDS = {
+  package: {max: 2*1024*1024, types: ['model/gltf-binary','application/octet-stream'], label: 'Character Packages'},
   accessory: {max: 2 * 1024 * 1024, types: ['model/gltf-binary', 'application/octet-stream'], label: 'Accessories'},
   tshirt: {...IMAGE, label: 'T-Shirts'},
   shirt: {...IMAGE, label: 'Shirts'},
   pants: {...IMAGE, label: 'Pants'}
 };
 const FACE = {max: FACE_MAX_BYTES, types: ['image/png', 'image/webp']};
-const KIND_ERROR = 'Choose Accessories, T-Shirts, Shirts, Pants or Faces.';
+const KIND_ERROR = 'Choose Accessories, T-Shirts, Shirts, Pants, Character Packages or Faces.';
 const TEMPLATE_KINDS = new Set(['shirt', 'pants']);
 const TEMPLATE_WIDTH = 585;
 const TEMPLATE_HEIGHT = 559;
@@ -92,6 +96,7 @@ export function audioResponse(request, bytes, cache = 'public, max-age=60') {
 
 export function checkFile(kind, bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (kind === 'package') {try{inspectPackageFile(bytes);return null;}catch(error){return error.message;}}
   if (kind === 'accessory') {
     try{inspectAccessoryFile(bytes);return null;}catch(error){return error.message;}
   }
@@ -106,7 +111,8 @@ export function checkFile(kind, bytes) {
 export async function handleCreate(request, env, getUser, useDatabase) {
   const url = new URL(request.url), path = url.pathname.replace(/\/+/g, '/'), method = request.method;
   const user = await getUser(request, env);
-  if (!user || activeBan(user) || !canCreate(user.username)) return denied();
+  const packageRequest=path==='/api/create/items'&&url.searchParams.get('kind')==='package';
+  if (!user || activeBan(user) || (packageRequest?!canUploadPackages(user):!canCreate(user.username))) return denied();
 
   if (path.startsWith('/create')) {
     if (!['GET', 'HEAD'].includes(method)) return reply({error: 'Method not allowed.'}, 405);
@@ -233,7 +239,7 @@ export async function handleCreate(request, env, getUser, useDatabase) {
     let fit;
     if(kind==='accessory'){try{fit=cleanAccessoryFit(url.searchParams.has('fit')?JSON.parse(url.searchParams.get('fit')):undefined);}catch{}if(!fit)return reply({error:'Invalid accessory fit.'},400);}
     const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-    if (!spec.types.includes(type)) return reply({error: kind === 'accessory' ? 'Upload a .glb model file.' : 'Upload a PNG image.'}, 415);
+    if (!spec.types.includes(type)) return reply({error: ['accessory','package'].includes(kind) ? 'Upload a .glb model file.' : 'Upload a PNG image.'}, 415);
     if (Number(request.headers.get('Content-Length') || 0) > spec.max) return reply({error: `The file must be ${spec.max / 1024 / 1024 >= 1 ? spec.max / 1024 / 1024 + ' MB' : spec.max / 1024 + ' KB'} or smaller.`}, 413);
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (!bytes.length || bytes.length > spec.max) return reply({error: 'The file is empty or too large.'}, 413);
@@ -243,9 +249,10 @@ export async function handleCreate(request, env, getUser, useDatabase) {
       const items = db.collection('creations');
       if (await items.countDocuments({ownerId: user._id}) >= MAX_ITEMS) return reply({error: `You can keep up to ${MAX_ITEMS} creations. Delete one first.`}, 409);
       const id = crypto.randomUUID(), createdAt = new Date();
-      const record = {_id: id, ownerId: user._id, ownerName: user.username, kind, name, type: kind === 'accessory' ? 'model/gltf-binary' : 'image/png', size: bytes.length, data: encode(bytes), createdAt};
+      const record = {_id: id, ownerId: user._id, ownerName: user.username, kind, name, type: ['accessory','package'].includes(kind) ? 'model/gltf-binary' : 'image/png', size: bytes.length, data: encode(bytes), createdAt};
       if (kind === 'accessory') {record.attach=attach;record.fit=fit;}
       await items.insertOne(record);
+      if(kind==='package')await db.collection('users').updateOne({_id:user._id},{$addToSet:{'data.ownedItems':id}});
       return reply({saved: true, item: {...publicItem(record), totalSales: 0, lastWeekSales: 0}}, 201);
     });
   }
@@ -277,12 +284,13 @@ export async function handleCreate(request, env, getUser, useDatabase) {
 }
 
 export async function handleCreations(request, env, useDatabase) {
+  await useDatabase(env,db=>ensureExperimentalPackages(db,env));
   const url = new URL(request.url), path = url.pathname;
   if (!['GET', 'HEAD'].includes(request.method)) return reply({error: 'Use GET.'}, 405);
   const single = /^\/api\/catalog\/creations\/([a-f0-9-]{36})(?:\/(image|model))?$/.exec(path);
   if (single) {
     const [, id, part] = single;
-    const query = part === 'image' ? {_id: id, kind: {$in: CLOTHING_KINDS}, removed: {$ne: true}} : part === 'model' ? {_id: id, kind: 'accessory', removed: {$ne: true}} : {_id: id, removed: {$ne: true}};
+    const query = part === 'image' ? {_id: id, kind: {$in: CLOTHING_KINDS}, removed: {$ne: true}} : part === 'model' ? {_id: id, kind: {$in:['accessory','package']}, removed: {$ne: true}} : {_id: id, removed: {$ne: true}};
     return useDatabase(env, async db => {
       const item = await db.collection('creations').findOne(query, {projection: part ? {data: 1, type: 1} : {data: 0}});
       if (!item) return reply({error: 'Not found.'}, 404);

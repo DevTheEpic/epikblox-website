@@ -1,7 +1,7 @@
 import {cardWindow,debounce} from '/card-window.js';
-import {queueCatalogPreview} from '/avatars.js';
+import {queueCatalogPreview} from '/avatars.js?v=build-59';
 import {catalogItem} from '/catalog-items.js';
-const $=id=>document.getElementById(id),categories={all:['All items',null],'8':['Accessories','accessory'],'2':['T-Shirts','tshirt'],'11':['Shirts','shirt'],'12':['Pants','pants']};
+const $=id=>document.getElementById(id),categories={all:['All items',null],'8':['Accessories','accessory'],'2':['T-Shirts','tshirt'],'11':['Shirts','shirt'],'12':['Pants','pants'],'17':['Character Packages','package']};
 const params=new URLSearchParams(location.search);let category=Object.hasOwn(categories,params.get('c'))?params.get('c'):'8',catalog={items:[],owned:[],loggedIn:false},creations=[];
 $('query').value=params.get('q')||'';if(['newest','oldest','name'].includes(params.get('sort')))$('catalog-sort').value=params.get('sort');
 try{const responses=await Promise.all([fetch('/api/catalog'),fetch('/api/catalog/creations')]);if(!responses.every(r=>r.ok))throw Error('The catalog could not load. Reload to try again.');catalog=await responses[0].json();creations=(await responses[1].json()).items||[];}catch(error){$('catalog-status').textContent=error.message;}
@@ -12,7 +12,7 @@ function card(item){
  if(item.creator?.name){if(item.creator.id){const link=document.createElement('a');link.href='/users/'+item.creator.id;link.textContent=item.creator.name;byline.append('By ',link);}else byline.textContent='By '+item.creator.name;}
  const price=document.createElement('p');price.textContent=(item.price||0)===0?'Free':'Price: '+item.price;
  const button=document.createElement('button');button.type='button';button.textContent=owned.has(item.id)?'Owned':'Buy';button.disabled=owned.has(item.id);button.setAttribute('aria-label',button.textContent+' '+item.name);
- button.onclick=async()=>{if(!catalog.loggedIn){location.href='/login';return;}button.disabled=true;$('catalog-status').textContent='Buying '+item.name+'…';try{const response=await fetch('/api/catalog/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:item.id})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not buy this item.');owned.add(item.id);const tab={accessory:'accessories',shirt:'shirts',tshirt:'tshirts',pants:'pants'}[item.kind],link=document.createElement('a');link.href='/character#'+tab;link.textContent='Equip it';$('catalog-status').replaceChildren(item.name+' added to your wardrobe. ',link);render();}catch(error){button.disabled=false;$('catalog-status').textContent=error.message;}};
+ button.onclick=async()=>{if(!catalog.loggedIn){location.href='/login';return;}button.disabled=true;$('catalog-status').textContent='Buying '+item.name+'…';try{const response=await fetch('/api/catalog/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:item.id})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not buy this item.');owned.add(item.id);const tab={accessory:'accessories',shirt:'shirts',tshirt:'tshirts',pants:'pants',package:'packages'}[item.kind],link=document.createElement('a');link.href='/character#'+tab;link.textContent='Equip it';$('catalog-status').replaceChildren(item.name+' added to your wardrobe. ',link);render();}catch(error){button.disabled=false;$('catalog-status').textContent=error.message;}};
  article.append(image,title,byline,price,button);queueCatalogPreview(image,item);return article;
 }
 const windowed=cardWindow($('catalog'),card,{update:(article,item)=>{const button=article.querySelector('button');button.textContent=owned.has(item.id)?'Owned':'Buy';button.disabled=owned.has(item.id);}});

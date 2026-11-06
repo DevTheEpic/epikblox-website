@@ -1,0 +1,13 @@
+#navbar-universal-search{position:relative;overflow:visible}
+.epik-search-results{position:absolute;top:calc(100% + 9px);left:0;width:360px;max-width:calc(100vw - 28px);max-height:min(600px,75vh);overflow:auto;z-index:10010;border:1px solid #454545;border-radius:7px;background:#141414;color:#f4f4f4;box-shadow:0 12px 32px #0006;padding:6px;scrollbar-width:none}
+.epik-search-results[hidden]{display:none}.epik-search-results::-webkit-scrollbar{display:none}
+.epik-search-results h3{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a6a6a6;margin:10px 10px 5px}
+.epik-search-result{display:flex!important;align-items:center;gap:11px;padding:8px 10px!important;border-radius:4px;color:inherit!important;text-decoration:none!important;min-height:40px;line-height:1.25!important;white-space:normal;overflow-wrap:anywhere}
+.epik-search-result:hover,.epik-search-result:focus-visible,.epik-search-result.active{background:#ffffff18;outline:1px solid #999}
+.epik-search-result img{object-fit:contain;border-radius:4px;background:#292929;flex:none}.epik-search-result img.unavailable{visibility:hidden}
+.epik-search-note{font-size:14px;color:#aaa;margin:9px 10px 13px}
+html[data-epik-theme=white] .epik-search-results,html[data-theme=light] .epik-search-results{background:#fff;color:#181818;border-color:#ccc}
+html[data-epik-theme=white] .epik-search-result:hover,html[data-theme=light] .epik-search-result:hover{background:#eee}
+@media(max-width:650px){.epik-search-results{position:fixed;top:60px;left:14px;right:14px;width:auto}}
+/* Authentication lives in Settings. Hide before shared navigation finishes loading. */
+#site-header .site-auth a[href$="/login"],#site-header .site-auth [data-member]{display:none!important}

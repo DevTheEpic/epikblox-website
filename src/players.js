@@ -1,21 +1,26 @@
+import {bodyTypeFor} from './avatar-rig.js';
+import {filteredForumText} from './forum-filter.js';
 import {botNamePattern} from './username-policy.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
-import {filteredForumText} from './forum-filter.js';
 import {readPlayerStats} from './player-stats.js';
 import {accountBadges} from './account-badges.js';
+import {ensureRegistrationPolicy,admitRegistration} from './registration-policy.js';
 
 const SEQUENCE='player-ids-v1';
 const transactionOptions={readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000};
 export const publicProjection={username:1,usernameKey:1,playerId:1,createdAt:1,
-  'data.joinedAt':1,'data.bodyColors':1,'data.avatarMaterial':1,'data.isAlphaUser':1,'data.equippedItems':1,'data.face':1};
+  'data.ownedItems':1,'data.bio':1,'data.joinedAt':1,'data.bodyColors':1,'data.avatarMaterial':1,'data.isAlphaUser':1,'data.isBetaUser':1,'data.equippedItems':1,'data.face':1};
 
 export function publicPlayer(user) {
   const parts=['head','torso','leftarm','rightarm','leftleg','rightleg'];
   return {
     playerId:user.playerId,
+    bodyType:bodyTypeFor(user),
     username:user.username,
+    bio:filteredForumText(String(user.data?.bio||'').slice(0,500)),
     joinedAt:user.data?.joinedAt??user.createdAt??null,
     isAlphaUser:user.data?.isAlphaUser===true,
+    isBetaUser:user.data?.isBetaUser===true,
     material:materialFor(user.username,user.data?.avatarMaterial),
     equippedItems:user.data?.equippedItems||[],
     face:user.data?.face||'Smile',
@@ -60,10 +65,12 @@ export async function ensurePlayerIds(database) {
 }
 
 export async function createPlayer(database,document) {
+  await ensureRegistrationPolicy(database);
   await ensurePlayerIds(database);
   const session=database.client.startSession();
   try {
     return await session.withTransaction(async()=>{
+      await admitRegistration(database,session);
       const counter=await database.collection('counters').findOneAndUpdate(
         {_id:SEQUENCE},{$inc:{value:1}},{session,returnDocument:'after'});
       if(!Number.isSafeInteger(counter.value)||counter.value<1)throw new Error('Invalid player number.');
@@ -99,15 +106,8 @@ export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
     if(match) {
       const user=await users.findOne({...publicMemberFilter(),playerId:Number(match[1])},{projection:{...publicProjection,emailVerifiedAt:1}});
       if(!user)return reply({error:'Player not found.'},404);
-      const [topics,replies,recent,gameplayStats]=await Promise.all([
-        database.collection('forum_topics').countDocuments({authorId:user._id}),
-        database.collection('forum_posts').countDocuments({authorId:user._id}),
-        database.collection('forum_topics').find({authorId:user._id},{projection:{title:1,createdAt:1,section:1}})
-          .sort({_id:-1}).limit(5).toArray(),
-        readPlayerStats(database,user)
-      ]);
-      return reply({player:{...publicPlayer(user),badges:accountBadges(user)},stats:{topics,replies},gameplayStats,
-        recentTopics:recent.map(t=>({id:String(t._id),title:filteredForumText(t.title),createdAt:t.createdAt,section:t.section||'general'}))});
+      const gameplayStats=await readPlayerStats(database,user);
+      return reply({player:{...publicPlayer(user),badges:accountBadges(user)},stats:{topics:0,replies:0},gameplayStats,recentTopics:[]});
     }
     const filter={...publicMemberFilter(),...(search?{usernameKey:{$regex:'^'+search.toLowerCase()}}:{})};
     const pageFilter={...filter};

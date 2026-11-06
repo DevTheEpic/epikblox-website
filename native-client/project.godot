@@ -1,0 +1,28 @@
+config_version=5
+[application]
+config/icon="res://assets/app-icon.png"
+config/windows_native_icon="res://assets/icon.ico"
+boot_splash/show_image=false
+boot_splash/minimum_display_time=0
+boot_splash/bg_color=Color(0.03,0.03,0.03,1)
+config/name="EpikBlox"
+run/main_scene="res://main.tscn"
+run/max_fps=60
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/version="0.2.1"
+config/description="EpikBlox native client"
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/size/window_width_override=1280
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+[physics]
+common/physics_ticks_per_second=60
+3d/default_gravity=196.2
+[debug]
+gdscript/warnings/inference_on_variant=0

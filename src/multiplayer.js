@@ -1,3 +1,5 @@
+import {issueScreenSession93} from './screen-effects93.js';
+import {bodyTypeFor} from './avatar-rig.js';
 import {activeBan,bannedResponse} from './moderation.js';
 import {communityRestriction,restrictionResponse} from './community-policy.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
@@ -20,6 +22,10 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
   if (request.headers.get('Origin') !== new URL(request.url).origin) {
     return reply({error: 'Invalid origin.'}, 403);
   }
+
+  // Apply this inside the shared handler too: the legacy portable relay must
+  // not bypass the website's app-only join policy.
+  if (!communityAppClient(request, env)) return communityAppRequired();
 
   if (
     !env.MULTIPLAYER_SECRET ||
@@ -52,6 +58,10 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
   if(restriction)return restrictionResponse(restriction);
 
   const gameId=new URL(request.url).searchParams.get('game')||'crossroads';
+  const joinUrl=new URL(request.url);
+  let serverId=joinUrl.searchParams.get('serverId')||undefined;
+  if(!serverId){try{const page=new URL(request.headers.get('Referer'));if(page.origin===joinUrl.origin&&/^\/(?:new\/)?play\//.test(page.pathname))serverId=page.searchParams.get('serverId')||undefined;}catch{}}
+  if(serverId&&!/^[a-f0-9-]{36}$/.test(serverId))return reply({error:'Invalid game server.'},400);
   let appClient;
   const build=/^build:([a-f0-9-]{36})$/.exec(gameId);
   if(build){
@@ -94,6 +104,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
     playerId: Number.isSafeInteger(user.playerId)?user.playerId:0,
     authVersion: user.moderation?.authVersion||0,
     name: user.username,
+    bodyType:bodyTypeFor(user),
     material: materialFor(user.username,user.data?.avatarMaterial),
     equippedItems: [
       ...CATALOG_ITEMS.filter(item=>user.data?.ownedItems?.includes(item.id)&&user.data?.equippedItems?.includes(item.id)).map(item=>item.id),
@@ -102,6 +113,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
     face: cleanFace(user.data?.face),
     colors,
     gameId,
+    ...(serverId?{serverId}:{}),
     aud: 'epikblox-test',
     iat: now,
     exp: now + 60,
@@ -134,6 +146,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
 
   return reply({
     token: body + '.' + encode(new Uint8Array(signature)),
+    screenSession: await issueScreenSession93(payload,env.MULTIPLAYER_SECRET),
     server: server.href
   });
 }

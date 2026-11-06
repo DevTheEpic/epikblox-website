@@ -1,0 +1,20 @@
+html body #site-header .rbx-navbar-search,
+html body.epik-new-home #header .rbx-navbar-search{max-width:none;flex:1 1 0;min-width:0}
+html body #navbar-universal-search .epik-search-results{width:100%;min-width:min(300px,calc(100vw - 28px));box-sizing:border-box}
+html body :is(#site-header,#header) .site-bobux124{position:relative;flex:0 0 auto;margin:0;padding:0;font:600 14px/1.4 'Source Sans Pro',Arial,sans-serif}
+html body :is(#site-header,#header) .site-bobux124-toggle{display:flex;align-items:center;justify-content:center;gap:5px;min-width:60px;min-height:44px;height:44px;padding:0 6px;margin:0;border:0;border-radius:4px;background:transparent;color:var(--new-text,#222);font:inherit;cursor:pointer;white-space:nowrap;box-shadow:none}
+html body :is(#site-header,#header) .site-bobux124-toggle:hover,
+html body :is(#site-header,#header) .site-bobux124-toggle[aria-expanded=true]{background:var(--new-hover,#eee)}
+html body :is(#site-header,#header) .site-bobux124-toggle img{display:block;width:24px;height:24px;flex:none;filter:none}
+html[data-epik-theme=black] body :is(#site-header,#header) .site-bobux124-toggle img{filter:brightness(0) invert(1)}
+html body :is(#site-header,#header) .site-bobux124-amount{font-variant-numeric:tabular-nums}
+html body :is(#site-header,#header) .site-bobux124-panel{position:absolute;top:calc(100% + 7px);right:0;z-index:10020;width:220px;max-width:calc(100vw - 24px);padding:6px;margin:0;border:1px solid var(--new-line,#ccc);border-radius:5px;background:var(--new-surface,#fff);color:var(--new-text,#222);box-shadow:0 6px 20px #0003;text-align:left;white-space:normal}
+html body :is(#site-header,#header) .site-bobux124-panel[hidden]{display:none!important}
+html body :is(#site-header,#header) .site-bobux124-exact{margin:0;padding:9px 10px 11px;border-bottom:1px solid var(--new-line,#ccc);font-size:13px;font-weight:400;line-height:1.5;overflow-wrap:anywhere;color:var(--new-muted,#666)}
+html body :is(#site-header,#header) .site-bobux124-panel nav{display:block;margin:5px 0 0;padding:0;width:auto;border:0;background:none}
+html body :is(#site-header,#header) .site-bobux124-panel a{display:flex;align-items:center;min-height:44px;padding:10px;margin:0;border:0;border-radius:3px;font:600 14px/1.4 'Source Sans Pro',Arial,sans-serif;color:var(--new-text,#222);text-decoration:none;background:none}
+html body :is(#site-header,#header) .site-bobux124-panel a:hover{background:var(--new-hover,#eee)}
+html body :is(#site-header,#header) .site-bobux124 :is(button,a):focus-visible{outline:2px solid var(--new-text,#222);outline-offset:1px}
+@media(max-width:650px){html body #navbar-universal-search .epik-search-results{width:auto}}
+@media(max-width:600px){html body #site-header .rbx-navbar-right{gap:4px}html body :is(#site-header,#header) .site-bobux124-toggle{padding-inline:4px;gap:4px;font-size:13px}}
+@media(max-width:360px){html body #site-header .container-fluid{grid-template-columns:128px minmax(0,1fr)}html body #site-header .rbx-navbar-header{width:128px;flex-basis:128px}html body #site-header :is(.site-logo-link,.navbar-header,.site-logo){width:82px}}

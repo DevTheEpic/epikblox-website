@@ -1,7 +1,7 @@
 import {ACCESSORY_ATTACHMENTS} from './accessory-fit.js';
 const ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export const CREATION_ID_PATTERN = ID.source;
-export const CREATION_KINDS = Object.freeze(['accessory', 'tshirt', 'shirt', 'pants']);
+export const CREATION_KINDS = Object.freeze(['accessory', 'tshirt', 'shirt', 'pants', 'package']);
 export const CLOTHING_KINDS = Object.freeze(['tshirt', 'shirt', 'pants']);
 export const ATTACH_MODES = ACCESSORY_ATTACHMENTS;
 export const MAX_EQUIPPED_ACCESSORIES = 8;

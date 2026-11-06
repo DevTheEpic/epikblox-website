@@ -1,0 +1,30 @@
+body.new-bonus-page #RobuxContainer{margin:0;padding:0 6px}
+body.new-bonus-page .bobux-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:24px;min-height:280px;margin:0 0 28px}
+body.new-bonus-page .bobux-hero h1{color:var(--new-text);font-size:42px;line-height:1.1;margin:0 0 14px;font-weight:700}
+body.new-bonus-page .bobux-hero p{color:var(--new-muted);font-size:18px;line-height:1.5;margin:0;max-width:330px}
+body.new-bonus-page .bobux-hero img{display:block;width:100%;max-width:440px;height:auto;justify-self:end;margin:-45px 0;pointer-events:none}
+body.new-bonus-page .bobux-packages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;list-style:none;padding:0;margin:0}
+body.new-bonus-page .bobux-package{position:relative;min-width:0;padding:40px 24px 24px;background:var(--new-surface);border:1px solid var(--new-line);border-radius:6px;text-align:center;color:var(--new-text)}
+body.new-bonus-page .bobux-package h2{font-size:34px;line-height:1.1;font-weight:700;margin:0;color:var(--new-text);font-variant-numeric:tabular-nums}
+body.new-bonus-page .bobux-package h2 span{display:block;margin-top:7px;font-size:16px;line-height:1.3;font-weight:400;color:var(--new-muted)}
+body.new-bonus-page .bobux-package-price{font-size:24px;line-height:1.3;font-weight:600;margin:24px 0 20px;color:var(--new-text);font-variant-numeric:tabular-nums}
+body.new-bonus-page .bobux-package button:disabled{display:block;width:100%;min-height:42px;padding:10px 8px;margin:0;border:1px solid var(--new-line);border-radius:4px;background:var(--new-hover);color:var(--new-muted);font:600 15px 'Source Sans Pro',Arial,sans-serif;opacity:1;cursor:not-allowed;box-shadow:none}
+body.new-bonus-page .bobux-best-value{position:absolute;top:12px;right:-6px;background:#c82333;color:#fff;padding:6px 16px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+body.new-bonus-page .bobux-best-value::after{content:"";position:absolute;right:0;bottom:-6px;border-top:6px solid #821623;border-right:6px solid transparent}
+body.new-bonus-page .bobux-availability{margin:22px 0 0;color:var(--new-muted);font-size:14px;line-height:1.5;text-align:center}
+@media(max-width:700px){body.new-bonus-page .bobux-hero{min-height:210px;gap:12px;margin-bottom:22px}body.new-bonus-page .bobux-hero h1{font-size:34px}body.new-bonus-page .bobux-hero p{font-size:16px}body.new-bonus-page .bobux-hero img{margin:-20px 0}body.new-bonus-page .bobux-packages{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}body.new-bonus-page .bobux-package{padding:40px 16px 20px}}
+@media(max-width:420px){body.new-bonus-page .bobux-hero{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);min-height:180px}body.new-bonus-page .bobux-hero h1{font-size:30px}body.new-bonus-page .bobux-hero p{font-size:14px}body.new-bonus-page .bobux-package h2{font-size:30px}body.new-bonus-page .bobux-package-price{font-size:22px}body.new-bonus-page .bobux-package{padding-inline:10px}}
+@media(max-width:359px){body.new-bonus-page .bobux-packages{grid-template-columns:minmax(0,1fr)}}
+
+body.new-bonus-page .bobux-support{margin:0 0 26px;padding:22px 24px;border:1px solid var(--new-line);border-radius:6px;background:var(--new-surface);color:var(--new-text)}
+body.new-bonus-page .bobux-support h2{margin:0 0 10px;font-size:24px;line-height:1.25;color:var(--new-text)}
+body.new-bonus-page .bobux-support p{margin:0;max-width:760px;font-size:16px;line-height:1.6;color:var(--new-muted)}
+body.new-bonus-page .bobux-package{display:flex;flex-direction:column;align-items:stretch}
+body.new-bonus-page .bobux-package-price{margin-bottom:10px}
+body.new-bonus-page .bobux-package-price span{font-size:13px;font-weight:600;color:var(--new-muted)}
+body.new-bonus-page .bobux-currency-note{margin:0 0 20px;font-size:13px;line-height:1.45;color:var(--new-muted)}
+body.new-bonus-page .bobux-package button:disabled{margin-top:auto}
+body.new-bonus-page .bobux-terms-link{margin:12px 0 0;text-align:center;font-size:14px;line-height:1.5}
+body.new-bonus-page .bobux-terms-link a{color:var(--new-text);text-decoration:underline;text-underline-offset:3px}
+body.new-bonus-page .bobux-terms-link a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+@media(max-width:420px){body.new-bonus-page .bobux-support{padding:18px}body.new-bonus-page .bobux-support h2{font-size:21px}}

@@ -1,4 +1,4 @@
-import {avatarSurfaceLayout} from './avatar-surfaces.js';
+import {avatarSurfaceLayout} from './avatar-surfaces.js?v=build-59';
 export async function warmAvatar(renderer,model,parts,scene,camera){
   if(renderer.isSoftwareRenderer)return;
   const textures=new Set();

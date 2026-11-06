@@ -1,76 +1,102 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>EpikBlox – Member Login</title>
-  <link rel="icon" href="/Epic.ico">
-  <link rel="stylesheet" href="/site.css">
-</head>
-<body>
-  <div id="shared-header"></div>
-
-  <main class="site-main">
-    <div class="auth-layout">
-      <section class="panel">
-        <h1 class="panel-title">Member Login</h1>
-
-        <div class="panel-body">
-          <p id="message" class="status error" role="alert"></p>
-
-          <form class="auth-form" action="/login" method="post">
-            <label for="characterName">Character name or Email</label>
-            <input id="characterName" name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required>
-
-            <label for="password">Password</label>
-            <input id="password" type="password" name="password" autocomplete="current-password" maxlength="128" required>
-            <div id="login-factor" hidden>
-            <label for="twoFactorCode">Authenticator or recovery code</label>
-            <input id="twoFactorCode" name="twoFactorCode" type="text" autocomplete="one-time-code" maxlength="32">
-            </div>
-
-            <button class="yellow" type="submit">Login</button>
-          </form>
-          <p><a href="/appeals">Appeal an account or IP ban</a></p>
-
-          <p style="margin-top:15px">
-            <a href="/signup">Create an account</a><br>
-            <a href="/forgot">Forgot your password?</a>
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2>Welcome to EpikBlox!</h2>
-        <p>Customize your character, explore classic brick worlds, and meet other players.</p>
-        <iframe
-                src="https://www.youtube-nocookie.com/embed/tw6d3yalkCg?fs=0&amp;playsinline=1&amp;rel=0"
-                title="EpikBlox Trailer"
-                width="480" height="270"
-                style="display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid #000"
-                loading="lazy"
-                referrerpolicy="strict-origin-when-cross-origin"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; web-share; fullscreen 'none'"
-               ></iframe>
-        <div class="actions">
-          <a href="/about">About EpikBlox</a>
-          <a href="/parents">Information for parents</a>
-        </div>
-      </section>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Member Login – EpikBlox</title><link rel="icon" href="/Epic.ico"><script src="/new/theme.js?v=2016-2"></script><link rel="stylesheet" href="/new/fonts.css"><link rel="stylesheet" href="/new/assets2016/auth/login-original.css"><link rel="stylesheet" href="/new/theme.css"><link rel="stylesheet" href="/new/auth-adapter.css"><link rel="stylesheet" href="/new/site-2016-nav.css">  <link rel="stylesheet" href="/shared-footer.css">
+<script type="module" src="/new/client/discord-play-prompt.js?v=1"></script><link rel="stylesheet" href="/site-controls.css?v=1"><script type="module" src="/new/client/presence.js"></script><link rel="stylesheet" href="/theme-toggle.css?v=1"><link rel="stylesheet" href="/rating-colors.css?v=1"><script src="/new/client/app-context.js?v=halloween-2"></script><script src="/new/client/app-updates.js?v=1" defer></script><link rel="stylesheet" href="/policy.css?v=1"><script type="module" src="/new/client/policy-notice.js?v=1"></script><script type="module" src="/new/navigation-context.js"></script><link data-epik-social-assets rel="stylesheet" href="/social.css?v=77"><script type="module" src="/social.js?v=61"></script><script type="module" src="/image-recovery.js?v=61"></script><link rel="stylesheet" href="/community-ui.css?v=62"><script type="module" src="/community-ui.js?v=62"></script></head><body class="epik-original-page original-2016-login" data-epik-original-page="login"><!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<header id="site-header" class="site-header site-shell-2016" data-no-icons>
+  <div class="navbar-fixed-top rbx-header">
+    <div class="container-fluid site-topbar">
+      <div class="rbx-navbar-header">
+        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/new/" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+      </div>
+      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
+        <a class="nav-menu-title" href="/new/games">Games</a>
+        <a class="nav-menu-title" href="/new/catalog">Catalog</a>
+        <a class="nav-menu-title" href="/new/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
+      </nav>
+      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/new/games" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+      <div class="rbx-navbar-right">
+        <div class="site-auth"><span data-guest><a href="/new/login">Log In</a><a href="/new/signup">Sign Up</a></span><div data-member hidden><form action="/new/logout" method="post"><button type="submit">Log out</button></form></div></div>
+        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+      </div>
     </div>
-  </main>
+  </div>
+  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
+    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
+    <div class="rbx-scrollbar">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul>
+          <li><a href="/new/"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
+          <li data-personal-profile hidden><a href="/new/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
+          <li><a href="/new/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
+          <li><a href="/new/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
+          <li><a href="/new/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
+          <li><a href="/new/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
+        </ul>
+        <div class="site-extra-links">
+          <a href="/new/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+          <a href="/new/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>
 
-  <footer class="site-footer">
+
+<main class="site-main"><div id="Body" class="body-width">
+                                
+<h1>Log in to EpikBlox</h1>
+
+<p id="message" class="status error" role="alert"></p><div>
+
+
+<form action="/new/login" method="post" id="loginForm">
+
+            <div id="loginarea" class="divider-bottom">
+                <div id="leftArea">
+                    <div id="loginPanel">
+                        <table id="logintable">
+                            <tr id="username">
+                                <td><label class="form-label" for="Username">Character name or Email</label></td>
+                                <td><input class="text-box text-box-medium" id="Username" name="identifier" type="text" value="" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required="required"></td>
+                            </tr>
+                            <tr id="password">
+                                <td><label class="form-label" for="Password">Password:</label></td>
+                                <td><input class="text-box text-box-medium" id="Password" name="password" type="password" autocomplete="current-password" maxlength="128" required="required"></td>
+                            </tr>
+                        <tr id="login-factor" hidden><td><label for="twoFactorCode">Authenticator or recovery code</label></td><td><input id="twoFactorCode" name="twoFactorCode" class="text-box text-box-medium" type="text" autocomplete="one-time-code" maxlength="32"></td></tr></table>
+                        <div>
+                        </div>
+                        <div>
+                            <div id="forgotPasswordPanel">
+                                <a class="text-link" href="/new/forgot">Forgot your password?</a>
+                            </div>
+                            <div id="signInButtonPanel"><button class="btn-medium btn-neutral" type="submit">Sign In</button></div>
+                            <div class="clearFloats">
+                            </div>
+                        </div>
+                        </div>
+                </div>
+                <div id="rightArea" class="divider-left">
+                    <div id="signUpPanel" class="FrontPageLoginBox">
+                        <p class="text">Not a member?</p>
+                        <h2>Sign Up to Build &amp; Make Friends</h2>
+<a class="btn-medium btn-primary" href="/new/signup">Sign Up</a>                    </div>
+                </div>
+            </div>
+            </form>
+
+<p class="epik-auth-links"><a href="/new/appeals">Appeal an account or IP ban</a></p></div>
+<div style="clear:both"></div>
+                            </div>
+                        </main><footer class="site-footer" id="site-footer">
     <nav aria-label="Footer">
-      <a href="/about">About EpikBlox</a>
-      <a href="/parents">Parents</a>
-      <a href="/news">News</a>
+      <a href="/new/about">About EpikBlox</a>
+      <a href="/new/parents">Parents</a>
+      <a href="/new/BrickNews">BrickNews</a>
+      <a href="/new/terms">Terms of Service</a>
+      <a href="/new/privacy">Privacy Policy</a>
     </nav>
-    &copy; EpikBlox Corporation <span data-year></span>
-  </footer>
-
-  <script src="/shared-header.js" defer></script>
-  <script type="module" src="/site.js"></script>
-  <script type="module" src="/pages/auth.js?v=3"></script>
-</body>
-</html>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer><script src="/new/shared-header.js?v=build-59" defer></script><script type="module" src="/new/client/site.js?v=build-59"></script><script type="module" src="/new/client/pages/auth.js"></script></body></html>

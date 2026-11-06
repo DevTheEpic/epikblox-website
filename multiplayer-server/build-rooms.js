@@ -11,7 +11,7 @@ export function createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom,
   let refreshing=false;
   async function lookup(games){
     const body=JSON.stringify({games});
-    const response=await fetchStatus(new URL('/api/build/internal/status',origin),{method:'POST',headers:await signModerationRequest(secret,body,'build-status'),body,redirect:'error',signal:AbortSignal.timeout(12000)});
+    const response=await fetchStatus(new URL('/api/build/internal/status',origin),{method:'POST',headers:await signModerationRequest(secret,body,'build-status'),body,redirect:'manual',signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw Error('Build server unavailable');
     const result=await response.json();if(!Array.isArray(result.games))throw Error('Invalid Build room data');return result.games;
   }

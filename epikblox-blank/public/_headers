@@ -12,3 +12,12 @@
   Cache-Control: no-cache
 /policy-notice.js
   Cache-Control: no-cache
+
+/safechat.js
+  Cache-Control: no-cache
+/chat-bubbles.js
+  Cache-Control: no-cache
+/classic-ui-2013.css
+  Cache-Control: no-cache
+/classic-chat.css
+  Cache-Control: no-cache

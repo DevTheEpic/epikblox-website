@@ -1,0 +1,182 @@
+/* Color overrides on the preserved 2016 CSS; its layout rules remain local. */
+:root[data-epik-theme=black]{--new-canvas:#000;--new-surface:#101010;--new-text:#f5f5f5;--new-muted:#b0b0b0;--new-line:#3b3b3b;--new-hover:#262626;--new-action:#fff;--new-action-text:#000;color-scheme:dark}
+:root,:root[data-epik-theme=white]{--new-canvas:#fff;--new-surface:#fff;--new-text:#111;--new-muted:#606060;--new-line:#d3d3d3;--new-hover:#eee;--new-action:#111;--new-action-text:#fff;color-scheme:light}
+html{background:var(--new-canvas)}
+body.epik-new-home{background:var(--new-canvas);color:var(--new-text);font-family:'Source Sans Pro',Arial,sans-serif}
+body.epik-new-home [hidden]{display:none!important}
+body.epik-new-home a,body.epik-new-home a:visited,body.epik-new-home :is(h1,h2,h3,h4,.text-name,.text-lead,.text-label,.text-footer-nav){color:var(--new-text)}
+body.epik-new-home a:hover{text-decoration:underline}
+body.epik-new-home :is(.container-main,.content,.wrap,.container-footer,.site-footer){background:var(--new-canvas);color:var(--new-text)}
+body.epik-new-home :is(.rbx-header,.rbx-left-col,.section-content,.game-card-container,.dropdown-menu,.rbx-popover-content){background:var(--new-surface);color:var(--new-text);box-shadow:none}
+body.epik-new-home :is(.section-content,.game-card-container){border:1px solid var(--new-line)}
+body.epik-new-home :is(.rbx-header,.rbx-left-col){border-color:var(--new-line)}
+body.epik-new-home .rbx-header{border-bottom:1px solid var(--new-line)}
+body.epik-new-home .rbx-left-col{border-right:1px solid var(--new-line)}
+body.epik-new-home.new-nav-open .rbx-left-col{display:block;left:0;width:175px;z-index:1035}
+body.epik-new-home :is(.text-date-hint,.text-footer,.game-card-footer,.game-card-name-secondary,.container-empty,#new-account-status){color:var(--new-muted)}
+body.epik-new-home .container-empty{background:var(--new-surface);border:1px solid var(--new-line);clear:both}
+body.epik-new-home :is(input,select,textarea,.input-field){background:var(--new-surface);color:var(--new-text);border-color:var(--new-line)}
+body.epik-new-home :is(input,textarea)::placeholder{color:var(--new-muted)}
+body.epik-new-home :is(.btn-primary-md,.btn-secondary-xs,.btn-secondary-md,.btn-control-xs,.btn-more,#new-theme-toggle){background:var(--new-action);background-image:none;color:var(--new-action-text);border:1px solid var(--new-action);text-shadow:none;box-shadow:none}
+body.epik-new-home :is(.btn-primary-md,.btn-secondary-xs,.btn-secondary-md,.btn-control-xs,#new-theme-toggle):hover{opacity:.85}
+body.epik-new-home .rbx-header .nav-menu-title,body.epik-new-home .rbx-header .nav-menu-title:visited{color:var(--new-text)}
+body.epik-new-home :is(.nav-menu-title,.rbx-scrollbar a):hover{background:var(--new-hover);color:var(--new-text)}
+body.epik-new-home .rbx-divider{background:var(--new-line)}
+body.epik-new-home :is(.vote-background,.vote-mask .segment){background:var(--new-line);border-color:var(--new-surface)}
+body.epik-new-home .vote-percentage{background:var(--new-text);max-width:100%}
+body.epik-new-home :is(.vote-thumbs-up,.vote-thumbs-down){filter:grayscale(1)}
+body.epik-new-home .game-card-container:hover{box-shadow:0 1px 6px var(--new-line)}
+body.epik-new-home .rbx-header .rbx-navbar-header{max-width:none;width:166px;margin-inline:0 12px}
+body.epik-new-home .rbx-header .navbar-header{width:118px}
+body.epik-new-home .new-brand{width:118px;height:30px;object-fit:contain;filter:brightness(0) invert(1)}
+html[data-epik-theme=white] body.epik-new-home .new-brand{filter:brightness(0)}
+body.epik-new-home .rbx-header .rbx-nav-collapse{border:0;background:none;color:inherit;margin-right:10px}
+body.epik-new-home .rbx-navbar-right{width:auto;min-width:218px;float:right;padding:0}
+body.epik-new-home .rbx-navbar-icon-group{display:flex;align-items:center;float:right;gap:12px;margin:0}
+body.epik-new-home .rbx-navbar-icon-group li{margin:0;width:auto;float:none}
+body.epik-new-home .rbx-navbar-icon-group a{display:inline-block;color:var(--new-text);font-size:14px}
+body.epik-new-home .rbx-navbar-icon-group .new-logout{font:inherit;background:none;color:var(--new-text);border:0;padding:0;cursor:pointer}
+body.epik-new-home #new-theme-toggle{font:600 13px 'Source Sans Pro',Arial,sans-serif;border-radius:3px;padding:5px 9px;white-space:nowrap;min-height:30px;cursor:pointer}
+body.epik-new-home .rbx-navbar-right .new-member{margin:0}
+body.epik-new-home #navbar-universal-search{margin-bottom:0}
+body.epik-new-home :focus-visible{outline:2px solid var(--new-text);outline-offset:3px}
+html[data-epik-theme=black] body.epik-new-home .rbx-left-col [class^=icon-]{filter:grayscale(1) invert(1)}
+html[data-epik-theme=white] body.epik-new-home .rbx-header [class^=icon-]{filter:grayscale(1) brightness(0)}
+body.epik-new-home #new-account-status{font-size:16px}
+body.epik-new-home .friend-list{display:flex;overflow-x:auto;gap:10px;padding-bottom:6px}
+body.epik-new-home .friend-list .friend{flex:0 0 100px}
+body.epik-new-home .friend-list .container-empty{flex:1;margin:0}
+body.epik-new-home .game-card-thumb{object-fit:cover}
+body.epik-new-home .game-card-vote[aria-label="Rating unavailable"] .vote-percentage{width:0}
+body.epik-new-home .game-card-vote .vote-counts{color:var(--new-muted)}
+body.epik-new-home .new-community-note{display:block;font-size:11px;color:var(--new-muted);padding:0 7px 6px}
+body.epik-new-home .site-footer{width:auto;max-width:970px;margin:20px auto;padding:20px 12px;border-top:1px solid var(--new-line);clear:both;font-size:12px;text-align:center}
+body.epik-new-home .site-footer nav{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+body.epik-new-home .site-footer a{color:var(--new-text)}
+body.epik-new-home .policy-notice{background:var(--new-surface);color:var(--new-text);border-color:var(--new-line)}
+body.epik-new-home .policy-notice :is(h2,p,a,label){color:var(--new-text)}
+body.epik-new-home .policy-notice button{background:var(--new-action);color:var(--new-action-text);border-color:var(--new-action)}
+body.epik-new-home .policy-error{color:var(--new-text);font-weight:700}
+body.epik-new-home .app-update-status{background:var(--new-surface);color:var(--new-text)}
+@media(min-width:992px){
+ body.epik-new-home .rbx-header>.container-fluid{display:flex;align-items:center;gap:12px}
+ body.epik-new-home .rbx-navbar-header{flex-shrink:0}
+ body.epik-new-home .rbx-navbar.hidden-xs{width:auto;float:none;padding:0;flex-shrink:0}
+ body.epik-new-home .rbx-navbar-search{width:auto;flex:1;min-width:100px;float:none;margin:0}
+ body.epik-new-home .rbx-navbar-right{margin-left:auto;flex-shrink:0}
+}
+@media(max-width:991px){
+ body.epik-new-home .rbx-header .rbx-navbar-header{width:164px}
+ body.epik-new-home .rbx-navbar-search{width:calc(100% - 420px);min-width:90px}
+ body.epik-new-home .rbx-navbar-right{position:absolute;right:12px;top:5px}
+ body.epik-new-home .rbx-navbar.hidden-md{clear:both}
+ body.epik-new-home .rbx-left-col{display:none;z-index:1035}
+ body.epik-new-home.new-nav-open .rbx-left-col{display:block;left:0}
+ body.epik-new-home .container-main{margin-left:0!important;width:100%}
+}
+@media(max-width:600px){
+ body.epik-new-home .rbx-navbar-search{display:none}
+ body.epik-new-home .rbx-navbar-right{min-width:0;right:8px}
+ body.epik-new-home .rbx-navbar-icon-group{gap:8px}
+ body.epik-new-home .rbx-navbar-icon-group a{font-size:12px}
+ body.epik-new-home .rbx-header .rbx-navbar-header{margin-right:0;width:155px}
+ body.epik-new-home .navbar-brand .new-brand{width:108px}
+ body.epik-new-home #new-theme-toggle{padding-inline:6px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){body.epik-new-home *,body.epik-new-home *::before,body.epik-new-home *::after{transition:none!important;animation:none!important}}
+
+/* The archived currency mark uses the same outlined coin and dollar glyph,
+   with EpikBlox's B in place of R. */
+body.epik-new-home .icon-nav-robux{background-image:url('/new/images/epik-currency.svg');background-position:0 0;background-size:28px 28px}
+html[data-epik-theme=black] body.epik-new-home .rbx-header .icon-nav-robux{filter:brightness(0) invert(1)}
+
+/* Taller header rows and real square portraits on Home. */
+body.epik-new-home .rbx-header{height:56px}
+body.epik-new-home .rbx-header>.container-fluid{min-height:56px}
+body.epik-new-home .rbx-header .rbx-navbar-header,body.epik-new-home .rbx-header .navbar-header{height:56px}
+body.epik-new-home .rbx-header .navbar-brand{height:56px;padding-block:13px}
+body.epik-new-home .rbx-header .rbx-nav-collapse{margin-top:10px}
+body.epik-new-home .rbx-header .nav-menu-title{height:56px;line-height:56px;padding-block:0}
+body.epik-new-home .rbx-navbar-icon-group{min-height:56px}
+body.epik-new-home .rbx-left-col{top:56px;height:calc(100dvh - 56px)}
+body.epik-new-home .container-main{margin-top:56px}
+body.epik-new-home .friend-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;overflow:visible}
+body.epik-new-home .friend-list .friend{width:auto;min-width:0;margin:0}
+body.epik-new-home .friend-list .container-empty{grid-column:1/-1}
+body.epik-new-home .friend-list .avatar,body.epik-new-home .friend-list .friend-avatar{display:block;width:100%;height:auto;aspect-ratio:1;overflow:hidden}
+body.epik-new-home .friend-list img,body.epik-new-home #home-avatar-thumb{display:block;width:100%;height:100%;object-fit:contain}
+body.epik-new-home .friend-list .friend-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:991px){
+ body.epik-new-home .rbx-header{height:112px}
+ body.epik-new-home .rbx-navbar-right{top:0}
+ body.epik-new-home .rbx-left-col{top:112px;height:calc(100dvh - 112px)}
+ body.epik-new-home .container-main{margin-top:112px}
+}
+@media(max-width:650px){body.epik-new-home .friend-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Float-clearing pseudo-elements become unintended cells in a modern grid. */
+body.epik-new-home .friend-list::before,body.epik-new-home .friend-list::after{content:none;display:none}
+body.epik-new-home .friend-list{max-height:none;height:auto;align-items:start;padding:0;margin:0;list-style:none}
+body.epik-new-home .friend-list .friend{float:none;height:auto;position:static;padding:0}
+body.epik-new-home .friend-list .avatar-container{width:100%;height:auto;margin:0;position:static}
+body.epik-new-home .friend-list .friend-link{height:auto;width:100%;aspect-ratio:auto;overflow:visible;border-radius:0;margin:0}
+body.epik-new-home .friend-list .friend-avatar{aspect-ratio:1;position:relative;border-radius:0}
+body.epik-new-home .friend-list .friend-name{display:block;line-height:20px;min-height:20px;margin:4px 0 0}
+body.epik-new-home .home-friends .section-content{padding:12px}
+body.epik-new-home .home-header{display:flex;align-items:center;gap:24px}
+body.epik-new-home .home-header::before,body.epik-new-home .home-header::after{content:none;display:none}
+body.epik-new-home .home-header>.avatar{display:block;float:none;flex:0 0 150px;width:150px;height:150px;margin:0}
+body.epik-new-home .home-header-content{float:none;min-width:0;flex:1;width:auto}
+body.epik-new-home .home-header-content h1{margin:0 0 10px;float:none;max-width:none}
+
+/* Keep every item in its header row regardless of legacy Bootstrap floats. */
+body.epik-new-home #header>.container-fluid{display:grid;grid-template-columns:166px auto minmax(90px,1fr) auto;grid-template-rows:56px;align-items:center;gap:12px;height:56px;padding:0 12px}
+body.epik-new-home #header>.container-fluid::before,body.epik-new-home #header>.container-fluid::after,body.epik-new-home #header .nav::before,body.epik-new-home #header .nav::after,body.epik-new-home #header .rbx-navbar-right::before,body.epik-new-home #header .rbx-navbar-right::after{content:none;display:none}
+body.epik-new-home #header .rbx-navbar-header{display:flex;align-items:center;grid-column:1;grid-row:1;width:166px;margin:0;float:none}
+body.epik-new-home #header .navbar-header{float:none}
+body.epik-new-home #header .rbx-nav-collapse{margin:0 10px 0 0;flex:0 0 28px}
+body.epik-new-home #header .rbx-navbar{height:56px;margin:0;padding:0;float:none;width:auto;clear:none;align-items:center;justify-content:center}
+body.epik-new-home #header .rbx-navbar.hidden-xs{display:flex!important;grid-column:2;grid-row:1}
+body.epik-new-home #header .rbx-navbar.hidden-md{display:none!important}
+body.epik-new-home #header .rbx-navbar>li{float:none;width:auto;flex:0 0 auto;margin:0}
+body.epik-new-home #header .nav-menu-title{display:flex;align-items:center;justify-content:center;gap:4px;height:56px;line-height:1;padding:0 12px;white-space:nowrap}
+body.epik-new-home #header .rbx-navbar-search{grid-column:3;grid-row:1;display:block;float:none;position:static;width:100%;max-width:320px;min-width:0;margin:0;padding:0}
+body.epik-new-home #header .rbx-navbar-right{grid-column:4;grid-row:1;position:static;float:none;width:auto;min-width:0;margin:0;padding:0;justify-self:end}
+body.epik-new-home #header .rbx-navbar-icon-group{display:flex;align-items:center;float:none;width:auto;height:56px;min-height:0;margin:0;padding:0;gap:12px}
+body.epik-new-home #header .rbx-navbar-icon-group>li{display:flex;align-items:center;float:none;width:auto;height:56px;margin:0;padding:0}
+body.epik-new-home #header .rbx-navbar-icon-group form{margin:0}
+@media(max-width:991px){
+ body.epik-new-home #header>.container-fluid{grid-template-columns:166px minmax(90px,1fr) auto;grid-template-rows:56px 56px;height:112px}
+ body.epik-new-home #header .rbx-navbar.hidden-xs{display:none!important}
+ body.epik-new-home #header .rbx-navbar.hidden-md{display:flex!important;grid-column:1/-1;grid-row:2;width:100%}
+ body.epik-new-home #header .rbx-navbar-search{grid-column:2}
+ body.epik-new-home #header .rbx-navbar-right{grid-column:3}
+}
+@media(max-width:600px){
+ body.epik-new-home #header>.container-fluid{grid-template-columns:150px minmax(0,1fr);column-gap:8px;padding-inline:8px}
+ body.epik-new-home #header .rbx-navbar-header{width:150px}
+ body.epik-new-home #header .rbx-navbar-search{display:none}
+ body.epik-new-home #header .rbx-navbar-right{grid-column:2}
+ body.epik-new-home #header .rbx-navbar-icon-group{gap:8px}
+ body.epik-new-home .home-header{gap:12px}
+ body.epik-new-home .home-header>.avatar{width:90px;height:90px;flex-basis:90px}
+ body.epik-new-home .home-header-content h1{font-size:22px}
+ body.epik-new-home .home-header-content #new-account-status{font-size:14px}
+}
+
+/* Archived friend cards include white backgrounds outside the portrait itself. */
+body.epik-new-home .home-friends :is(.section-content,.friend-list,.avatar-container,.friend-link,.friend-avatar){background:var(--new-surface);background-image:none;border-color:var(--new-line);box-shadow:none}
+body.epik-new-home .home-friends .friend-link{border:1px solid var(--new-line)}
+body.epik-new-home .home-friends :is(.friend,.friend-name){background:transparent;color:var(--new-text)}
+
+body.epik-new-home .home-header .avatar{background:var(--new-surface);border-color:var(--new-line);box-shadow:none}
+
+/* Home now uses the exact shared sidebar and its collapse state. */
+body.epik-new-home>.wrap>.container-main{box-sizing:border-box;margin:56px 0 0 175px!important;width:calc(100% - 175px);padding:24px 16px 0;min-width:0}
+body.epik-new-home .container-main>.content{width:100%;max-width:970px;margin:0 auto;padding:0}
+body.epik-new-home #HomeContainer{margin:0;min-width:0}
+body.epik-new-home #HomeContainer>.col-xs-12{padding-left:0;padding-right:0}
+body.epik-new-home .site-footer{margin-left:175px;max-width:none}
+html.site-sidebar-collapsed body.epik-new-home>.wrap>.container-main{margin-left:0!important;width:100%}
+html.site-sidebar-collapsed body.epik-new-home .site-footer{margin-left:0}
+@media(max-width:991px){body.epik-new-home>.wrap>.container-main{margin:112px 0 0!important;width:100%;padding:18px 12px 0}body.epik-new-home .site-footer{margin-left:0}}

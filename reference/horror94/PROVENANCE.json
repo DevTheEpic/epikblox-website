@@ -1,0 +1,22 @@
+{
+  "design": "Original empty procedural maze with black/red static walls matching the initial screen effect, black fog, slow drift and louder uploaded wind. No added GUI or creature.",
+  "referenceVideo": "https://www.youtube.com/watch?v=H_Xe8r0jYQA",
+  "referenceTitle": "The Hunt For The Whistle",
+  "referenceLimitation": "Video page identified, but stream did not load; user explicitly accepted continuing without playback. Design follows the user description, not copied video assets.",
+  "backgroundAudio": {
+    "source": "User-uploaded Horror Hollow Wind Sound Effects.mp3",
+    "libraryFileId": "libfile_a055746bf0e081919a996426b322f34c",
+    "sha256": "5d0f5a800a1626e0fa93f2e88fd1865c9d29823e5b22b4da4cfa0874ffc1579f",
+    "bytes": 336909,
+    "durationSeconds": 35.239184,
+    "productionPath": "/assets/horror94/hollow-wind.mp3",
+    "processing": "Original uploaded bytes preserved. Decoded client-side, looped at gain0.38 through the existing game-volume node.",
+    "priorProcessing94": "Original bytes preserved. Decoded client-side, looped at gain0.14 through the existing game-volume node."
+  },
+  "release95": {
+    "design": "Creature and added maze GUI removed. Walls reuse paintScreenNoise93 exactly: black with #be1018 and #eb2831 random pixels; nearest texture filtering, 600 ms changes, slow texture drift and black fog. Taller walls and subtle camera roll; reduced motion holds all three steady. No new image or video assets.",
+    "audio": "Same uploaded MP3 bytes. Mix gain raised from0.14 to0.38 (2.714x amplitude), footstep envelope0.26 to0.34. Existing game volume remains authoritative.",
+    "touch": "Canvas gestures: left-side drag moves, right-side drag looks. No added buttons or labels."
+  },
+  "release94Design": "Original procedural maze, animated tissue material, wandering silhouette and quiet procedural footsteps authored for Epikblox."
+}

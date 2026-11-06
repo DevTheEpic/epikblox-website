@@ -1,11 +1,13 @@
+import {addRevivalTerrain106} from "./terrain106.js?v=106";
 import * as T from 'three';
 import {iterateTerrainFaces,waterDepthAt} from './terrain-shape.js';
-import {loadClassicMaterial} from './bustus-override.js';
-import {materialChoices} from './avatar-materials.js';
+import {loadClassicMaterial} from './bustus-override.js?v=build-59';
+import {materialChoices} from './avatar-materials.js?v=build-59';
 import {createTerrainWater} from './terrain-water.js';
 
 export async function addClassicTerrain(scene,terrain,options={}){
  if(!terrain)return null;
+ if(terrain.renderProfile==="revival2016")return addRevivalTerrain106(scene,terrain,options,{createWater:createTerrainWater,depthAt:waterDepthAt});
  const root=new T.Group();root.name='Classic terrain';root.userData.worldShadowReceiver=true;
  const materials={},geometries=[],textures=[],surfaces=[];
  const kinds=[...new Set([...terrain.materials,'side'])];

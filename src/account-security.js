@@ -4,6 +4,7 @@ import {ensureDatabaseSetup} from './database-setup.js';
 import {consumeLoginAttempt} from './login-throttle.js';
 import {newAuthenticatorSecret,encryptSecret,decryptSecret,matchingCounter,consumeSecondFactor,tokenHash,randomToken,securitySecret} from './totp.js';
 import {accountBadges} from './account-badges.js';
+import {discordResetUserFilter109} from './discord-recovery109.js';
 
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...headers}});
 const limited=seconds=>reply({error:'Please wait before trying again.',retryAfter:seconds},429,{'Retry-After':String(seconds)});
@@ -107,7 +108,8 @@ export async function handlePasswordReset(request,env,useDatabase,createPassword
       const password=await createPasswordRecord(input.password),session=db.client.startSession();let saved=false;
       try{await session.withTransaction(async()=>{
         saved=false;const current=await db.collection('passwordResets').findOne({_id:hash,sent:true,expiresAt:{$gt:new Date()}},{session});if(!current)return;
-        const result=await db.collection('users').updateOne({_id:current.userId,emailKey:current.emailKey,emailVerifiedAt:{$gt:new Date(0)}},{$set:{password,updatedAt:new Date()},$inc:{credentialVersion:1}},{session});if(!result.matchedCount)return;
+        const recipient=current.method==='discord'?discordResetUserFilter109(current):{_id:current.userId,emailKey:current.emailKey,emailVerifiedAt:{$gt:new Date(0)}};
+        const result=await db.collection('users').updateOne(recipient,{$set:{password,updatedAt:new Date()},$inc:{credentialVersion:1}},{session});if(!result.matchedCount)return;
         await db.collection('sessions').deleteMany({userId:current.userId},{session});
         await db.collection('passwordResets').deleteMany({userId:current.userId},{session});
         await db.collection('emailVerifications').deleteMany({_id:current.userId},{session});

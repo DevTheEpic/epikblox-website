@@ -1,0 +1,10 @@
+{
+  "obby": {
+    "source": "https://github.com/kay8o/OldRBLXTemplates/blob/main/Obby.rbxl",
+    "sha256": "97e20ab8c41382af92dc3769427adf7b21a6c1fadb6bbcae20c549bea2d6fb1c",
+    "status": "Source downloaded and inspected, not published. 120 Parts, one SpawnLocation and 26 native Lua scripts for checkpoints and hazards. Requires runtime port."
+  },
+  "naturalDisasterSurvival": {
+    "status": "Not imported or published. No usable complete source acquired. Candidate repository returned HTTP 451 Unavailable For Legal Reasons. No placeholder card added."
+  }
+}

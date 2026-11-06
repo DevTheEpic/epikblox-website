@@ -1,0 +1,2 @@
+import {build}from'esbuild';import fs from'node:fs/promises';import path from'node:path';
+await build({entryPoints:['qa/client111/terrain-entry.js'],outfile:'qa/client111/terrain-bundle.js',bundle:true,format:'esm',external:['three','three/*'],plugins:[{name:'app-roots',setup(b){b.onResolve({filter:/^\//},a=>({path:path.resolve('epikblox-blank/public',a.path.slice(1).split('?')[0])}));b.onResolve({filter:/\?v=/},a=>({path:path.resolve(a.resolveDir,a.path.split('?')[0])}));}}]});

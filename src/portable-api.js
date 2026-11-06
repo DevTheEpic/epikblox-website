@@ -15,11 +15,16 @@ function allowed(path,method) {
   if(path==='/api/account/discord')return method==='GET';
   if(path==='/api/catalog')return method==='GET';
   if(path==='/api/catalog/buy')return method==='POST';
+  if(path==='/api/game-screen93')return method==='POST';
   if(path==='/api/player-reports')return method==='POST';
   if(path==='/api/friends')return ['GET','POST'].includes(method);
+  if(path==='/api/social'||path==='/api/chat')return method==='GET';
+  if(['/api/chat/send','/api/chat/read','/api/chat/block'].includes(path))return method==='POST';
   if(path==='/api/account/email')return method==='GET';
   if(path==='/api/account/security')return method==='GET';
   if(['/api/account/security/setup','/api/account/security/enable','/api/account/security/disable','/api/password-reset/request','/api/password-reset/complete'].includes(path))return method==='POST';
+  if(path==='/api/password-reset/discord/status')return method==='GET';
+  if(['/api/password-reset/discord/lookup','/api/password-reset/discord/request'].includes(path))return method==='POST';
   if(['/api/account/email/send','/api/account/email/verify'].includes(path))return method==='POST';
   if(path==='/api/appeals')return ['GET','POST'].includes(method);
   if(['/login','/signup','/logout','/api/avatar','/api/multiplayer-ticket'].includes(path))return method==='POST';

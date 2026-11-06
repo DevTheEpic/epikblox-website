@@ -1,0 +1,41 @@
+{
+  "source": "https://archive.roblonium.com/Client/Windows/RCCService/unlisted/2016/0.256.0.17523/platformcontent/pc/textures/sky/",
+  "files": [
+    {
+      "file": "sky512_bk.tex",
+      "bytes": 699192,
+      "sha256": "edd44a109e556b25fad6e60c2f92f6600253586c05187533127d265fe681e83d",
+      "magic": "b'DDS '"
+    },
+    {
+      "file": "sky512_dn.tex",
+      "bytes": 699192,
+      "sha256": "dba6b3098508fda34f9aec7d25315b1a87d1b18978d887407bfcce7f4081f99b",
+      "magic": "b'DDS '"
+    },
+    {
+      "file": "sky512_ft.tex",
+      "bytes": 699192,
+      "sha256": "00369b957b2e8906a74d1fee88348f26bc5c42612bf2b864567388ff532b166b",
+      "magic": "b'DDS '"
+    },
+    {
+      "file": "sky512_lf.tex",
+      "bytes": 699192,
+      "sha256": "ea3c853ed18c01d81afdfdbe6748de4ac8a8a33acfbd84d74b5a70692435cee2",
+      "magic": "b'DDS '"
+    },
+    {
+      "file": "sky512_rt.tex",
+      "bytes": 699192,
+      "sha256": "2e6f946d4cf1db3f24f26b817522fd0d4ddc3dd5b2111d41e14570706b89c0f4",
+      "magic": "b'DDS '"
+    },
+    {
+      "file": "sky512_up.tex",
+      "bytes": 699192,
+      "sha256": "2fd30758509771f73c760aeb0418e03fb6ca33a3497292b1e50054fd7743edea",
+      "magic": "b'DDS '"
+    }
+  ]
+}

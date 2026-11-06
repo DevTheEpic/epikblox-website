@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>EpikBlox – Terrian Test</title>
+  <link rel="icon" href="/Epic.ico">
+
+  <link rel="stylesheet" href="/classic-loading.css?v=1">
+  <script src="/classic-loading.js?v=1" defer></script>
+  <style>
+    body {
+      margin:0;
+      overflow:hidden;
+      background:#a7c9e5;
+      font-family:Arial,sans-serif;
+    }
+
+    canvas {
+      display:block;
+      width:100vw;
+      height:100dvh;
+      touch-action:none;
+    }
+
+    #leave {
+      position:fixed;
+      top:max(12px,env(safe-area-inset-top));
+      right:max(12px,env(safe-area-inset-right));
+      padding:12px 20px;
+      background:white;
+      color:black;
+      border:2px solid black;
+      text-decoration:none;
+      z-index:5;
+    }
+
+    #mobile-controls {
+      --size:160px!important;
+      --left:32px!important;
+      --right:30px!important;
+      --bottom:32px!important;
+    }
+
+    #mobile-controls #mobile-jump {
+      width:var(--size);
+      height:var(--size);
+    }
+
+    @media(max-width:500px),(max-height:500px) {
+      #mobile-controls {
+        --size:120px!important;
+        --left:18px!important;
+        --right:18px!important;
+        --bottom:18px!important;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports":{
+        "three":"/vendor/three/build/three.module.js",
+        "three/addons/":"/vendor/three/addons/"
+      }
+    }
+  </script>
+<script type="module" src="/discord-play-prompt.js?v=1"></script><link rel="stylesheet" href="/site-controls.css?v=1"><script type="module" src="/presence.js"></script><link rel="stylesheet" href="/theme-toggle.css?v=1"><link rel="stylesheet" href="/rating-colors.css?v=1"><script src="/app-context.js?v=halloween-2"></script><script src="/app-updates.js?v=1" defer></script><link rel="stylesheet" href="/policy.css?v=1"><script type="module" src="/policy-notice.js?v=1"></script><link rel="stylesheet" href="/site-2011.css?v=1"><link rel="stylesheet" href="/classic-theme.css?v=1"><link rel="stylesheet" href="/site-icons.css?v=1"><script src="/site-icons.js?v=1" defer></script><link rel="preload" href="/font.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/epikfont.css"><link rel="stylesheet" href="/responsive.css"><link data-epik-social-assets rel="stylesheet" href="/game-loading-2017.css?v=76"><script type="module" src="/game-loading-2017.js?v=76"></script><link rel="stylesheet" href="/game-ui-2017.css?v=86"><script type="module" src="/game-ui-2017.js?v=93"></script></head>
+<body data-game="terrian-test">
+  <section id="classic-loading" aria-label="Joining game" aria-busy="true">
+    <a id="classic-loading-exit" href="/games/">Cancel</a>
+    <div id="classic-loading-panel">
+      <h1 id="classic-loading-message" role="status" aria-live="polite">Connecting to the game...</h1>
+      <p id="classic-loading-count">Bricks: 0   Connectors: 0</p>
+      <p id="classic-loading-help" hidden></p>
+      <div id="classic-loading-actions" hidden><button id="classic-loading-retry" type="button">Retry</button> <a href="/games/">Back to Games</a></div>
+    </div>
+  </section>
+  <a id="leave" href="/games">Leave</a>
+  <script type="module" src="/join-game.js?v=build-59"></script>
+</body>
+</html>
+
+
+
+

@@ -1,0 +1,77 @@
+/* A compact settings rail and one focused section at a time. */
+html body.account-page .account-heading{margin:6px 0 28px}
+html body.account-page .account-heading h1{font-size:30px;font-weight:600;line-height:1.3}
+html body.account-page .account-heading p{font-size:15px;line-height:1.5}
+html body.account-page #account.settings-layout{grid-template-columns:180px minmax(0,1fr);gap:30px;align-items:start}
+html body.account-page #account .settings-navigation{min-width:0}
+html body.account-page #account .settings-tabs{display:flex;flex-direction:column;gap:2px;border:1px solid var(--new-line,#ccc);background:var(--new-surface,#fff);padding:6px 0}
+html body.account-page #account .settings-tabs button{font-family:inherit;font-size:16px;line-height:1.4;font-weight:600;text-align:left;min-height:48px;padding:12px 17px;border:0;border-left:3px solid transparent;border-radius:0;background:transparent;color:var(--new-muted,#606060);box-shadow:none;cursor:pointer}
+html body.account-page #account .settings-tabs button:hover{background:var(--new-hover,#eee);color:var(--new-text,#111)}
+html body.account-page #account .settings-tabs button[aria-selected=true]{border-left-color:var(--new-text,#111);background:var(--new-hover,#eee);color:var(--new-text,#111)}
+html body.account-page #account .settings-tabs button:focus-visible{outline:2px solid var(--new-text,#111);outline-offset:-4px}
+html body.account-page #account .settings-content{min-width:0}
+html body.account-page #account .settings-section[hidden]{display:none!important}
+html body.account-page #account .settings-section>h2{font-size:25px;font-weight:600;line-height:1.3;background:none;color:var(--new-text,#111);border:0;padding:0;margin:0 0 18px}
+html body.account-page #account .settings-card,html body.account-page #account .settings-section .account-bio{box-sizing:border-box;background:var(--new-surface,#fff);color:var(--new-text,#111);border:1px solid var(--new-line,#ccc);padding:20px;margin:0 0 18px;border-radius:0;box-shadow:none}
+html body.account-page #account .settings-card h3{font-size:18px;font-weight:600;line-height:1.4;margin:0 0 5px;padding:0;border:0;background:none;color:inherit}
+html body.account-page #account .settings-card p{font-size:14px;line-height:1.6;margin:4px 0 12px;color:var(--new-muted,#606060)}
+html body.account-page #account .settings-description{font-size:15px;line-height:1.5;margin:0 0 18px;color:var(--new-muted,#606060)}
+html body.account-page #account .settings-description a{text-decoration:underline;white-space:nowrap}
+html body.account-page #account .settings-account-data{padding-top:4px;padding-bottom:4px}
+html body.account-page #account .settings-account-data .account-data{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:0;font-size:16px}
+html body.account-page #account .settings-account-data dt,html body.account-page #account .settings-account-data dd{padding:17px 0;border-bottom:1px solid var(--new-line,#ccc);line-height:1.5}
+html body.account-page #account .settings-account-data dt:last-of-type,html body.account-page #account .settings-account-data dd:last-of-type{border-bottom:0}
+html body.account-page #account .settings-account-data dd{padding-left:20px;text-align:right}
+html body.account-page #account .settings-section .account-settings{padding:0 20px}
+html body.account-page #account .settings-section .account-settings summary{padding:17px 0;font-size:18px;font-weight:600;line-height:1.5}
+html body.account-page #account .settings-section .account-settings summary span{font-size:14px;font-weight:400;margin:4px 0 0}
+html body.account-page #account .settings-section .account-settings[open]{padding-bottom:20px}
+html body.account-page #account .settings-section .account-settings .auth-form{max-width:520px;gap:9px;margin-top:18px}
+html body.account-page #account .settings-section :is(input,select,textarea){font:inherit;box-sizing:border-box;min-width:0;border:1px solid var(--new-line,#ccc);border-radius:3px;background:var(--new-canvas,#fff);color:var(--new-text,#111);box-shadow:none;max-width:100%}
+html body.account-page #account .settings-section :is(input,select){min-height:42px;padding:9px 12px}
+html body.account-page #account .settings-section .auth-form label{font-size:14px;font-weight:600}
+html body.account-page #account .settings-section :is(button,.settings-action){font-family:inherit;font-size:15px;font-weight:600;line-height:1.4;min-height:40px;padding:9px 16px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--new-text,#111);border-radius:4px;background:var(--new-surface,#fff);color:var(--new-text,#111);box-shadow:none;text-shadow:none;cursor:pointer;text-decoration:none}
+html body.account-page #account .settings-section :is(button,.settings-action):hover{background:var(--new-hover,#eee)}
+html body.account-page #account .settings-section button:disabled{opacity:.6;cursor:default}
+html body.account-page #account .settings-action-row{display:flex;align-items:center;justify-content:space-between;gap:24px}
+html body.account-page #account .settings-action-row p{margin-bottom:0}
+html body.account-page #account .settings-action-row .settings-action{flex-shrink:0}
+html body.account-page #account .settings-theme-label{margin:0}
+html body.account-page #account #settings-theme{min-width:135px}
+html body.account-page #account .settings-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html body.account-page #account .settings-section .ui-preference{gap:24px}
+html body.account-page #account .settings-section .ui-preference h2{font-size:18px;font-weight:600;margin:0 0 5px;padding:0;border:0;background:none}
+html body.account-page #account .settings-section .ui-preference p{margin:0}
+html body.account-page #account .settings-section .account-bio{padding:0}
+html body.account-page #account .settings-section .account-bio .panel-title{font-size:18px;font-weight:600;border:0;background:none;color:inherit;padding:20px 20px 0}
+html body.account-page #account .settings-section .account-bio .panel-body{padding:14px 20px 20px}
+html body.account-page #account .settings-section .account-bio label{font-size:14px;font-weight:600}
+html body.account-page #account .settings-section .account-bio textarea{min-height:120px;line-height:1.5;margin-top:8px}
+html body.account-page #account .settings-section .account-bio .muted{font-size:13px;margin:8px 0 16px;color:var(--new-muted,#606060)}
+html body.account-page #account .settings-section [role=status]:empty{display:none}
+html body.account-page #account .settings-section .account-signout{border:0;margin:8px 0 0;padding:0;text-align:right}
+html body.account-page #account .settings-profile-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+html body.account-page #account .settings-profile-overview .panel-title{font-size:18px;font-weight:600;padding:16px 20px;background:none;color:inherit}
+html body.account-page #account .settings-profile-overview .settings-stats{margin:0}
+html body.account-page #account .settings-stats h3{margin-bottom:18px}
+html body.account-page #account .settings-profile-overview .account-data{font-size:14px;gap:14px 12px}
+html body.account-page #account .settings-profile-overview .account-data dd{text-align:right}
+html body.account-page #account .settings-profile-overview .equipped-heading{font-size:16px;font-weight:600;margin:0;padding:16px 20px 0;border-top:1px solid var(--new-line,#ccc)}
+html body.account-page #account .settings-profile-overview .account-equipped{padding:16px 20px;margin:0;list-style:none}
+html body.account-page #account .settings-section #badges-panel{margin-top:18px}
+html body.account-page #account .settings-section #badges-panel .panel-title{font-size:18px;font-weight:600;background:none;color:inherit}
+html body.account-page #account #recovery-panel{border-color:var(--new-line,#ccc);background:var(--new-hover,#eee);color:var(--new-text,#111)}
+@media(max-width:760px){
+ html body.account-page #account.settings-layout{grid-template-columns:minmax(0,1fr);gap:24px}
+ html body.account-page #account .settings-tabs{flex-direction:row;overflow-x:auto;padding:0;border-width:0 0 1px;gap:0;scrollbar-width:thin}
+ html body.account-page #account .settings-tabs button{white-space:nowrap;flex-shrink:0;border-left:0;border-bottom:3px solid transparent;padding:12px 15px}
+ html body.account-page #account .settings-tabs button[aria-selected=true]{border-left:0;border-bottom-color:var(--new-text,#111)}
+ html body.account-page #account .settings-section>h2{font-size:23px}
+}
+@media(max-width:520px){
+ html body.account-page #account .settings-action-row,html body.account-page #account .settings-section .ui-preference{align-items:flex-start;flex-direction:column;gap:14px}
+ html body.account-page #account .settings-profile-overview{grid-template-columns:minmax(0,1fr)}
+ html body.account-page #account .settings-card{padding:16px}
+ html body.account-page #account .settings-section .account-settings{padding-left:16px;padding-right:16px}
+ html body.account-page #account .settings-account-data dd{padding-left:12px}
+}

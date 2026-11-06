@@ -1,0 +1,58 @@
+/* Halloween colors over the 2011 layout. White content keeps text readable. */
+html:has(.site-main){background:#1d082e}
+html body:has(.site-main),html body.appeals-page{background:linear-gradient(#ed6c08 0,#ffad45 220px,#40155e 650px,#1d082e 1000px);background-attachment:fixed}
+html body .site-topbar{background:url('/assets/halloween/bats.svg') center/100% 100% no-repeat,radial-gradient(ellipse at 50% 25%,#ffe5a6bb,transparent 65%)}
+html body .site-nav{background:linear-gradient(#ffd287,#ff981f 50%,#e86606);border-color:#793618}
+html body .site-nav a,html body .site-more>summary{color:#34122d;text-shadow:0 1px #ffdda480}
+html body .site-nav a:hover,html body .site-more>summary:hover,html body .site-more[open]>summary,html body .site-nav a[aria-current=page]{background:#572373;color:#fff;text-shadow:none}
+html body .site-auth{background:linear-gradient(#ffe5ad,#ffaf47);border-color:#ffdb94}
+html body .site-auth a,html body .site-auth button,html body .site-auth a:hover,html body .site-auth button:hover{color:#40154e}
+html body .site-main{background:repeating-linear-gradient(45deg,#683589 0 18px,#51226f 18px 36px);color:#281c30}
+html body .site-main a{color:#8b3900}
+html body .site-main h1,html body .site-main h2,html body .site-main h3{color:#321842}
+html body .site-main :is(.panel-title,.community-bar,.admin-panel-title,.news-entry h2,.places-label),html body .home-news h2{background:linear-gradient(#744492,#3e1857);color:#fff}
+html body .site-main :is(.panel-title,.community-bar,.admin-panel-title,.places-label) a{color:#ffe0aa}
+html body .site-main :is(button,.button,.classic-play),html body .site-menu-toggle,html body .site-drawer-heading button,.app-update-status button{background:#ee8b28 url('/assets/halloween/button-orange.png') center/100% 100% no-repeat;border:0;border-radius:0;box-shadow:none;color:#2b1435;font-weight:bold;text-shadow:0 1px #ffe1a577;padding:9px 15px}
+html body .site-main :is(button,.button,.classic-play):hover,html body .site-menu-toggle:hover,.app-update-status button:hover{filter:brightness(1.1);color:#27102e}
+html body .site-main :is(button,.button):active,.app-update-status button:active{filter:brightness(.92)}
+html body .site-main :is(button,.button):disabled{background-image:url('/assets/halloween/button-muted.png');color:#46374c;opacity:.75}
+html body .site-main :is(.yellow,.btn-blue,button[type=submit]){background:#ec8a2d url('/assets/halloween/button-orange.png') center/100% 100% no-repeat;color:#291232;border:0}
+html body .site-main .avatar-tabs button[aria-selected=true],html body .site-main .admin-nav a[aria-current]{background:#5a2678 url('/assets/halloween/button-purple.png') center/100% 100% no-repeat;color:#fff;border:0}
+html body .home-play-block .home-play{border:0;background:transparent url('/assets/halloween/play.png') center/100% 100% no-repeat;color:#32123d;text-shadow:1px 2px #ffd696;box-shadow:none}
+html body .site-main .community-table th{background:linear-gradient(#825095,#46225a);color:#fff}
+html body .site-main .catalog-categories a[aria-current=page]{background:#ffebd3;color:#602600}
+html body .site-main .avatar-tabs{border-color:#9d73af}
+html body .site-main :is(a,button,input,select,textarea):focus-visible{outline:3px solid #76249d;outline-offset:3px}
+html body .site-main .classic-results-header,html body .site-main .SearchBar{border-color:#b697c5}
+html body .home-featured h2{border-color:#b18abd}
+html body .site-extra-links{background:#fffaf0;border-color:#9c70ad}
+html body .site-extra-links a{color:#4b205c;text-shadow:none}
+html body .site-extra-links a:hover,html body .site-extra-links a[aria-current=page]{background:#f4dcff;color:#3e1453}
+html body .site-footer{background:#3c194f;color:#ead6f1}
+html body .site-footer a{color:#ffcf8b}
+html body .site-main .download-button,html body .site-main .download-button:disabled{padding:0;background:none;border:0;box-shadow:none}
+html body .site-main .download-button img{display:block}
+html[data-epik-app],html[data-epik-app] *{scrollbar-width:none!important}
+html[data-epik-app]::-webkit-scrollbar,html[data-epik-app] *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+.app-update-status{max-width:1000px;margin:0 auto;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#2c103e;color:#fff;font-size:12px}
+.app-update-status button{flex-shrink:0;min-height:36px;cursor:pointer}
+@media(max-width:1100px),(pointer:coarse){
+ html body .site-topbar{background:linear-gradient(#ffb450,#e5700b)}
+ html body .site-auth a,html body .site-auth button{color:#2d1537}
+ html body .site-drawer-heading{background:linear-gradient(#724293,#43215a);color:#fff}
+ html body .site-navigation{background:#fff8ef}
+ html body .site-nav{background:none}
+ html body .site-nav a,html body .site-extra-links a{color:#40214e;text-shadow:none;border-color:#e4c8b2}
+ html body .site-nav a:hover,html body .site-nav a[aria-current=page]{background:#572373;color:#fff}
+ html body .home-play-block .home-play{background:#ee8b28 url('/assets/halloween/button-orange.png') center/100% 100% no-repeat;border:0;box-shadow:none;border-radius:0;color:#2b1435}
+ .app-update-status{flex-wrap:wrap}
+}
+
+html body .site-main :is(button,.button,.classic-play,.yellow,.btn-blue,button[type=submit]):hover{background:#ee8b28 url('/assets/halloween/button-orange.png') center/100% 100% no-repeat;color:#2b1435}
+html body .site-main .download-button:hover{background:none}
+
+html body .site-auth:has([data-member]:not([hidden])){background:none;border:0}
+/* Supplied community banner; keep the existing logo centered above the artwork. */
+html body .site-topbar{background:url('/assets/branding/community-banner.png') center top/100% auto no-repeat;grid-template-rows:165px 36px;min-height:201px}
+html body .site-logo-link,html body.home-page .site-logo-link{justify-self:center}
+@media(max-width:760px){html body .site-topbar{background-position:center;background-size:cover;min-height:76px;grid-template-rows:auto}html body .site-logo-link,html body.home-page .site-logo-link{margin-inline:auto}}

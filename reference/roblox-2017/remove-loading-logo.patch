@@ -1,0 +1,25 @@
+--- original/CoreScriptsRoot/LoadingScript.lua
++++ patched/LoadingScript.lua
+@@ -64,11 +64,11 @@
+ 	if newLoadingScreenWhiteTheme then
+ 		COLORS.BACKGROUND_COLOR = COLORS.WHITE
+ 		COLORS.TEXT_COLOR = COLORS.BLACK
+-		spinnerImageId = "rbxasset://textures/loading/robloxTiltRed.png"
++		spinnerImageId = ""
+ 	else
+ 		COLORS.BACKGROUND_COLOR = Color3.new(45 / 255, 45 / 255, 45 / 255)
+ 		COLORS.TEXT_COLOR = COLORS.WHITE
+-		spinnerImageId = "rbxasset://textures/loading/robloxTilt.png"
++		spinnerImageId = ""
+ 	end
+ end
+ 
+@@ -612,7 +612,7 @@
+ 					Size = UDim2.new(0, 30, 0, 30),
+ 					Position = UDim2.new(0, 38, 0, 80),
+ 					ImageTransparency = 0,
+-					Image = 'rbxasset://textures/ui/Shell/Icons/RobloxIcon24.png',
++					Image = '',
+ 					ZIndex = 2,
+ 					Visible = true,
+ 					Parent = infoFrame,

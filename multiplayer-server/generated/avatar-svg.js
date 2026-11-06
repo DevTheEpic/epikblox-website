@@ -152,6 +152,7 @@ function fitBuiltinAccessory(model, parts, source, item) {
 }
 
 // epikblox-blank/public/clothing-guide-labels.js
+import { hasTemplateBackgroundNative } from "../../epikblox-blank/public/native-core.js";
 var faces = [
   [231, 74, 128, 128],
   [427, 74, 128, 128],
@@ -233,6 +234,9 @@ function repairGuideLabels(pixels, reference) {
   return repaired;
 }
 function hasTemplateBackground(pixels, reference) {
+  return hasTemplateBackgroundNative(pixels, reference) ?? hasTemplateBackgroundJS(pixels, reference);
+}
+function hasTemplateBackgroundJS(pixels, reference) {
   for (const { x, y, w, h, background } of layout(reference)) {
     let matches = 0;
     for (let yy = y + 3; yy < y + h - 3; yy += 3) for (let xx = x + 3; xx < x + w - 3; xx += 3) {
@@ -245,12 +249,16 @@ function hasTemplateBackground(pixels, reference) {
 }
 
 // epikblox-blank/public/clothing-template.js
+import { loadCppCore, clearTemplatePixelsNative } from "../../epikblox-blank/public/native-core.js";
 var CLOTHING_TEMPLATES = ["/assets/clothing/shirt-template.png", "/assets/clothing/classic-shirt-template.png"];
 function cleanTemplateClothing(pixels, reference) {
   if (hasTemplateBackground(pixels, reference)) return clearTemplatePixels(pixels, reference);
   return repairGuideLabels(pixels, reference);
 }
 function clearTemplatePixels(pixels, reference) {
+  return clearTemplatePixelsNative(pixels, reference) ?? clearTemplatePixelsJS(pixels, reference);
+}
+function clearTemplatePixelsJS(pixels, reference) {
   if (pixels.length !== reference.length) return 0;
   let matches = 0, removed = 0;
   const same = (i) => reference[i + 3] > 0 && pixels[i + 3] > 0 && Math.abs(pixels[i] - reference[i]) <= 3 && Math.abs(pixels[i + 1] - reference[i + 1]) <= 3 && Math.abs(pixels[i + 2] - reference[i + 2]) <= 3;
@@ -299,6 +307,7 @@ function prepareAvatarGeometry(part) {
 }
 
 // src/clothing-png.js
+import { loadCppCore as loadCppCore2, unfilterPNGRows } from "../../epikblox-blank/public/native-core.js";
 var signature = [137, 80, 78, 71, 13, 10, 26, 10];
 var join = (arrays) => {
   const out = new Uint8Array(arrays.reduce((s, a) => s + a.length, 0));
@@ -341,21 +350,9 @@ async function decodePNG(bytes) {
     p += n2 + 12;
   }
   const stride = Math.ceil(w * channels * depth / 8), bpp = Math.max(1, Math.ceil(channels * depth / 8));
-  const raw = await streamBytes(join(chunks), new DecompressionStream("deflate"), (stride + 1) * h);
+  const [raw] = await Promise.all([streamBytes(join(chunks), new DecompressionStream("deflate"), (stride + 1) * h), loadCppCore2()]);
   if (raw.length !== (stride + 1) * h) throw Error("Invalid PNG rows");
-  const scan = new Uint8Array(stride * h), pixels = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < stride; x++) {
-    const filter = raw[y * (stride + 1)], a = x >= bpp ? scan[y * stride + x - bpp] : 0, b = y ? scan[(y - 1) * stride + x] : 0, c = y && x >= bpp ? scan[(y - 1) * stride + x - bpp] : 0;
-    let prediction = 0;
-    if (filter === 1) prediction = a;
-    else if (filter === 2) prediction = b;
-    else if (filter === 3) prediction = Math.floor((a + b) / 2);
-    else if (filter === 4) {
-      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-      prediction = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-    } else if (filter !== 0) throw Error("Invalid PNG filter");
-    scan[y * stride + x] = raw[y * (stride + 1) + x + 1] + prediction & 255;
-  }
+  const scan = unfilterPNGRows(raw, stride, h, bpp) ?? unfilterPNGRowsJS(raw, stride, h, bpp), pixels = new Uint8ClampedArray(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const dest = (y * w + x) * 4, src = y * stride + x * channels;
     let r, g, b, a = 255;
@@ -376,6 +373,22 @@ async function decodePNG(bytes) {
     pixels.set([r, g, b, a], dest);
   }
   return { width: w, height: h, pixels };
+}
+function unfilterPNGRowsJS(raw, stride, h, bpp) {
+  const scan = new Uint8Array(stride * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < stride; x++) {
+    const filter = raw[y * (stride + 1)], a = x >= bpp ? scan[y * stride + x - bpp] : 0, b = y ? scan[(y - 1) * stride + x] : 0, c = y && x >= bpp ? scan[(y - 1) * stride + x - bpp] : 0;
+    let prediction = 0;
+    if (filter === 1) prediction = a;
+    else if (filter === 2) prediction = b;
+    else if (filter === 3) prediction = Math.floor((a + b) / 2);
+    else if (filter === 4) {
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      prediction = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    } else if (filter !== 0) throw Error("Invalid PNG filter");
+    scan[y * stride + x] = raw[y * (stride + 1) + x + 1] + prediction & 255;
+  }
+  return scan;
 }
 var table = Array.from({ length: 256 }, (_, i) => {
   for (let j = 0; j < 8; j++) i = i & 1 ? 3988292384 ^ i >>> 1 : i >>> 1;

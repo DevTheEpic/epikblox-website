@@ -1,0 +1,17 @@
+{
+  "SourceSansPro-Regular": {
+    "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/fonts/SourceSansPro-Regular.ttf",
+    "sha256": "663ef53f7e08c49a2f8630e3e15544dda9e77af60aad69817f744fafe0520b33",
+    "webfontSHA256": "adf44eed44aa4d45bad1bbd728478af53c0e459101435ac2526b842eaa3312b0"
+  },
+  "SourceSansPro-Bold": {
+    "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/fonts/SourceSansPro-Bold.ttf",
+    "sha256": "9e8dfa0777451319a5c239649b0579479d0b973880a9001369ad387971132a5a",
+    "webfontSHA256": "20fd7ce1ebfcbbf388606138c66df847c99f6d22d3966ec37703a75271a82645"
+  },
+  "SourceSansPro-Semibold": {
+    "url": "https://archive.roblonium.com/Client/Windows/RobloxStudio/main%20%28roblox.com%29/2017/8.2017/August%2016%20%280.303.1.144437%29/version-0e0f1b65440542cf/content/fonts/SourceSansPro-Semibold.ttf",
+    "sha256": "8f4e720e95f4b948c1b0fbdd1c03e022879fbc542df00404bace80d22482e080",
+    "webfontSHA256": "c71def46edc89ef3af0c0f743e86a8efc12d63984ce575dd80a898f42669a3f4"
+  }
+}

@@ -2,7 +2,7 @@ import {permissionsFor} from './moderation.js';
 import {audioResponse, decode} from './create.js';
 
 const reply = (body, status = 200) => Response.json(body, {status, headers: {'Cache-Control': 'no-store'}});
-const KINDS = ['song', 'accessory', 'tshirt', 'shirt', 'pants'];
+const KINDS = ['song', 'accessory', 'tshirt', 'shirt', 'pants', 'package'];
 const FILE_KINDS = ['song', 'tshirt', 'shirt', 'pants'];
 const ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const LIMIT = 100;
@@ -54,7 +54,7 @@ export async function handleAdminCreations(request, env, getSignedInUser, useDat
     return useDatabase(env, async db => {
       const wanted = kind ? [kind] : KINDS;
       const found = [];
-      for (const group of [['song'], ['accessory', 'tshirt', 'shirt', 'pants']]) {
+      for (const group of [['song'], ['accessory', 'tshirt', 'shirt', 'pants', 'package']]) {
         const kinds = group.filter(k => wanted.includes(k));
         if (!kinds.length) continue;
         const isSong = group[0] === 'song';

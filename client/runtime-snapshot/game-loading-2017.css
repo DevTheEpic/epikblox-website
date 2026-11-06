@@ -1,0 +1,19 @@
+/* 2017 source layout: 45/45/45 background, centered place image and title,
+   Loading state is owned by the engine. Roblox logo removed at user request. */
+#classic-loading,#classic-loading[data-world=true]{background:#2d2d2d!important;align-items:center!important;color:#fff!important;font-family:'Source Sans Pro',Arial,sans-serif!important}
+#classic-loading #classic-loading-panel{width:min(640px,100%)!important;box-sizing:border-box;background:transparent!important;padding:32px 24px!important;margin:0!important;text-shadow:none!important}
+.loading-place-image{display:block;width:min(400px,100%);aspect-ratio:16/9;height:auto;object-fit:cover;margin:0 auto 22px;border:0}
+.loading-place-image[hidden]{display:none}
+#classic-loading .loading-place-title{font:300 clamp(28px,4vw,44px)/1.15 'Source Sans Pro',Arial,sans-serif!important;margin:0 0 10px;color:#fff}
+#classic-loading .loading-place-byline{font:18px/1.4 'Source Sans Pro',Arial,sans-serif!important;color:#ddd;margin:0 0 30px}
+#classic-loading #classic-loading-message{font:16px/1.5 'Source Sans Pro',Arial,sans-serif!important;margin:0 0 8px!important;color:#ddd}
+#classic-loading #classic-loading-count{font:12px/1.5 Arial,sans-serif!important;color:#aaa}
+#classic-loading #classic-loading-exit,#classic-loading #classic-loading-actions a,#classic-loading #classic-loading-actions button{border:1px solid #aaa!important;background:transparent!important;color:#fff!important;border-radius:3px;padding:8px 16px!important;font:14px Arial,sans-serif!important}
+#classic-loading #classic-loading-help{font:14px/1.5 Arial,sans-serif!important;color:#ddd}
+@media(max-width:540px){.loading-place-image{max-width:300px}.loading-place-byline{margin-bottom:20px}}
+/* Covers an older cached script until its next revalidation. */
+#classic-loading .loading-spinner{display:none!important}
+#classic-loading #classic-loading-exit{position:fixed!important;top:max(12px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important;display:flex!important;align-items:center;justify-content:center;width:56px!important;height:56px!important;box-sizing:border-box;padding:0!important;margin:0!important;border:0!important;border-radius:4px!important;font:300 48px/1 Arial,sans-serif!important;text-decoration:none;z-index:10;cursor:pointer}
+#classic-loading #classic-loading-exit:hover{background:#454545!important}
+#classic-loading #classic-loading-exit:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#classic-loading #classic-loading-exit::before,#classic-loading #classic-loading-exit::after{content:none!important;display:none!important}

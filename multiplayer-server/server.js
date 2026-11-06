@@ -5,6 +5,8 @@ import {createBuildRoomSync,replaceBuildPhysics} from './build-rooms.js';
 import {createTicketVerifier} from './join-tickets.js';
 import {createHTTPTransport} from './http-transport.js';
 import {createConnectionAdmission} from './connection-admission.js';
+import {createRoomAdmission,MAX_ROOM_PLAYERS} from './room-admission.js';
+import {randomUUID} from 'node:crypto';
 import {createSocketSender} from './world-delivery.js';
 import {createTrafficLimit} from './traffic-limit.js';
 import {createPlayerActivity} from './player-activity.js';
@@ -55,8 +57,9 @@ for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspi
 }
 
 function createRoom(id,map){
+  const sourceMap=structuredClone(map);
   map=expandTerrainMap(map);
-  const room={id,map,players:new Map()};
+  const room={id,gameId:map.gameId||id,serverId:randomUUID(),sourceMap,map,players:new Map()};
   room.physics=new Physics(R,map);
   room.broadcast=(message,except)=>{
     const text=JSON.stringify(message);
@@ -89,6 +92,7 @@ async function getRoom(id,identity){
 const verify=createTicketVerifier({secret,usedTickets,hasGame:id=>rooms.has(id)||/^build:[a-f0-9-]{36}$/.test(id)||/^community:[1-9][0-9]{0,14}:[1-9][0-9]{0,14}$/.test(id)});
 
 const send=createSocketSender();
+const roomAdmission=createRoomAdmission({rooms,players,createRoom,send});
 const removeBuildPlayer=player=>{
  frameSync.detach(player,player.socket);players.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);player.room.broadcast({type:'leave',id:player.id});player.socket.close(4004,'Editing access removed');
 };
@@ -135,12 +139,18 @@ const adminCommand=createAdminCommands({
 });
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
-const httpTransport=createHTTPTransport({origin,verifyJoin:data=>verify(data.token,false,false),connect:socket=>wss.emit('connection',socket,false),capacity:identity=>admission.capacity(identity?.id)});
+const httpTransport=createHTTPTransport({origin,verifyJoin:(data,repeat)=>verify(data.token,false,false,repeat),connect:socket=>wss.emit('connection',socket,false),capacity:identity=>admission.capacity(identity?.id)});
 const avatarImages=createAvatarImages({origin});
 const server=http.createServer(async(request,response)=>{
   if(request.url?.startsWith('/avatar-image?'))return avatarImages(request,response);
   if(request.url==='/api/game-transport')return httpTransport.handle(request,response);
   if(request.url==='/activity'&&request.method==='GET'){activity.subscribe(response);return;}
+  if(request.url?.startsWith('/servers?')&&request.method==='GET'){
+    const gameId=new URL(request.url,origin).searchParams.get('game');
+    const valid=/^[a-z][a-z0-9-]{0,40}$/.test(gameId||'')||/^community:[1-9][0-9]{0,14}:[1-9][0-9]{0,14}$/.test(gameId||'');
+    response.writeHead(valid?200:400,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+    response.end(JSON.stringify(valid?{servers:roomAdmission.snapshot(gameId),maxPlayers:MAX_ROOM_PLAYERS,updatedAt:Date.now()}:{error:'Invalid game.'}));return;
+  }
   if(request.url==='/internal/moderation'&&request.method==='POST') {
     try {
       let body='';for await(const chunk of request){body+=chunk.toString();if(body.length>8192)throw new Error();}
@@ -181,8 +191,11 @@ const server=http.createServer(async(request,response)=>{
           accounts:'cloudflare',
           website:origin,
           map:'Crossroads',
-          games:[...rooms.values()].map(room=>({id:room.id,name:room.map.name,players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).length,tools:room.map.tools||[1,2,3,4]})),
-          release:'build-v45',
+          games:activity.snapshot().games,
+          servers:[...new Set([...rooms.values()].filter(r=>!r.build).map(r=>r.gameId))].flatMap(id=>roomAdmission.snapshot(id)),
+          roomCapacity:MAX_ROOM_PLAYERS,
+          serverBrowser:1,
+          release:'beta-rooms-v65',
           revision:process.env.RENDER_GIT_COMMIT||null,
           profileStats:gameStats.diagnostics(),
           connections:{closures:connectionClosures,moderation:moderation.diagnostics}
@@ -265,10 +278,22 @@ wss.on('connection',(socket,requirePortable)=>{
           if(socket.readyState!==WebSocket.OPEN)return;
           if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
 
-          try{room=await getRoom(identity.gameId,identity);}catch(error){socket.close(error.message==='Editing access removed'?4004:1013,error.message==='Editing access removed'?'Editing access removed':'Game unavailable or updated. Refresh and retry.');return;}
+          try{
+            const template=await getRoom(identity.gameId,identity);
+            if(socket.readyState!==WebSocket.OPEN)return;
+            clearTimeout(timeout);
+            room=await roomAdmission.claim({identity,socket,template,serverId:identity.serverId});
+            if(socket.readyState!==WebSocket.OPEN)return;
+            timeout=setTimeout(()=>socket.close(1013,'Joining timed out'),45000);
+            // A queued player may have been banned, signed out or removed from
+            // an editing team while waiting. Revalidate before entering.
+            rejected=await moderation.join(identity);
+            if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
+            if(room.build)await getRoom(identity.gameId,identity);
+          }catch(error){socket.close(error.message==='Editing access removed'?4004:error.code||1013,error.message==='Editing access removed'?'Editing access removed':error.code?error.message:'Game unavailable or updated. Refresh and retry.');return;}
           if(socket.readyState!==WebSocket.OPEN)return;
           ({physics,combat,broadcast}=room);
-          if(data.version===8&&room.id!=='crossroads'){socket.close(4002,'Refresh the game');return;}
+          if(data.version===8&&room.gameId!=='crossroads'){socket.close(4002,'Refresh the game');return;}
           let previous=players.get(identity.id);
           if(previous&&previous.room!==room) {
             frameSync.detach(previous,previous.socket);
@@ -278,7 +303,7 @@ wss.on('connection',(socket,requirePortable)=>{
             players.delete(previous.id);previous=null;
           }
 
-          if(!previous&&room.players.size>=24) {
+          if(!previous&&room.players.size>=MAX_ROOM_PLAYERS) {
             socket.close(1013,'Server full');
             return;
           }
@@ -313,7 +338,9 @@ wss.on('connection',(socket,requirePortable)=>{
           send(socket,{
             type:'welcome',
             inputBatchSize:32,
-            gameId:room.id,
+            gameId:room.gameId,
+            serverId:room.serverId,
+            maxPlayers:MAX_ROOM_PLAYERS,
             version:data.version,
             id:player.id,
             admin:isAdminName(player.name),
@@ -328,7 +355,7 @@ wss.on('connection',(socket,requirePortable)=>{
             type:'join',
             player:publicPlayer(player)
           },player);
-        }finally{admission.release(socket);}
+        }finally{roomAdmission.release(socket);admission.release(socket);}
         return;
       }
 
@@ -442,7 +469,7 @@ const tick=setInterval(()=>{
     remaining-=STEP;
     ticks++;
     for(const room of rooms.values()) {
-    if(!room.players.size){if((room.community||room.build)&&Date.now()-room.lastUsed>300000){room.physics.world.free();rooms.delete(room.id);}continue;}
+    if(!room.players.size){if((room.community||room.build||room.instance)&&!roomAdmission.busy(room)&&Date.now()-room.lastUsed>300000){room.physics.world.free();rooms.delete(room.id);}continue;}
     room.lastUsed=Date.now();
     const {physics,combat,broadcast}=room;
     for(const player of room.players.values()) {
@@ -480,6 +507,7 @@ const tick=setInterval(()=>{
 },8);
 
 const activityTimer=setInterval(()=>activity.publish(true),15000);
+const roomQueueTimer=setInterval(()=>roomAdmission.drain(),1000);
 const moderationTimer=setInterval(()=>moderation.refresh(),5000);
 const buildTimer=setInterval(()=>buildRooms.refresh(),1000);
 
@@ -503,7 +531,7 @@ const heartbeat=setInterval(()=>{
 
 process.on('SIGTERM',()=>{
   setTimeout(()=>process.exit(0),15000).unref();
-  clearInterval(tick);httpTransport.dispose();
+  clearInterval(tick);clearInterval(roomQueueTimer);roomAdmission.close();httpTransport.dispose();
   clearInterval(heartbeat);
   clearInterval(moderationTimer);
   clearInterval(buildTimer);

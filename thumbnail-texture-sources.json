@@ -1,0 +1,13 @@
+{
+  "note": "Actual production assets verified against release63 manifest. Night cube cross resampled only for thumbnail memory budget.",
+  "files": {
+    "surfaces.png": "img/Surfaces.png",
+    "day.png": "src/Plain Sky.png",
+    "grass.png": "assets/terrain/grassTop.png",
+    "side.png": "assets/terrain/grassSide.png",
+    "sand.png": "assets/terrain/sandTop.png",
+    "rock.png": "assets/terrain/graniteTop.png"
+  },
+  "night.png": "textures/sky/night-cross.png",
+  "water.png": "textures/2013/water-normal-atlas.png"
+}

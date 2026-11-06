@@ -1,0 +1,86 @@
+{
+  "532219986": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532219986",
+    "bytes": 6121,
+    "sha256": "64324b9a769bc6a870b70204b9d9c88cd779520375d80c9e6efcf7cab334c3ed",
+    "header": "version 2.00\n\f\u0000$\f\ufffd\u0000\u0000\u0000@\u0000\u0000"
+  },
+  "532219991": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532219991",
+    "bytes": 14257,
+    "sha256": "8fdc688659858698b3cab6b63384feeddbcf08287637f31c15754dc7b6f099db",
+    "header": "version 2.00\n\f\u0000$\fV\u0001\u0000\u0000\ufffd\u0000\u0000"
+  },
+  "532219996": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532219996",
+    "bytes": 14137,
+    "sha256": "49f25d78b24dbfeed2a2f053d510acc00bc1a8658d850d1dc8d5afca03545fc7",
+    "header": "version 2.00\n\f\u0000$\fT\u0001\u0000\u0000\ufffd\u0000\u0000"
+  },
+  "532219997": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532219997",
+    "bytes": 6121,
+    "sha256": "4777b0f9c0b9130ba689bab0679813af30c55e5e013343ed172d07eba33cc15e",
+    "header": "version 2.00\n\f\u0000$\f\ufffd\u0000\u0000\u0000@\u0000\u0000"
+  },
+  "532219999": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532219999",
+    "bytes": 14257,
+    "sha256": "8fdc688659858698b3cab6b63384feeddbcf08287637f31c15754dc7b6f099db",
+    "header": "version 2.00\n\f\u0000$\fV\u0001\u0000\u0000\ufffd\u0000\u0000"
+  },
+  "532220004": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220004",
+    "bytes": 14137,
+    "sha256": "d1b4d2434c4c9fbad2592a2641c59547cae3f4dbcb968e17cef1cf87a7dc8225",
+    "header": "version 2.00\n\f\u0000$\fT\u0001\u0000\u0000\ufffd\u0000\u0000"
+  },
+  "532220007": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220007",
+    "bytes": 5041,
+    "sha256": "9ad9e79fe68189ff6926e35a5a89f2a0da6e471bb6bbd3e6f36446a52c978515",
+    "header": "version 2.00\n\f\u0000$\fz\u0000\u0000\u00004\u0000\u0000"
+  },
+  "532220012": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220012",
+    "bytes": 5737,
+    "sha256": "f323baac65a83954d96649c0b8d47cf1214d4d009a69cc4512755d918b9d79d3",
+    "header": "version 2.00\n\f\u0000$\f\ufffd\u0000\u0000\u0000>\u0000\u0000"
+  },
+  "532220017": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220017",
+    "bytes": 19497,
+    "sha256": "b601a4b6a9eaad3659028da452bbe62eaea907e4d5a35ab119dd318018d68cc2",
+    "header": "version 2.00\n\f\u0000(\f\ufffd\u0001\u0000\u0000\ufffd\u0000\u0000"
+  },
+  "532220018": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220018",
+    "bytes": 23977,
+    "sha256": "98bb01cf1eaab9ea215c6650fba578c40139fd862191d4f4c35bb7bdaad880ce",
+    "header": "version 2.00\n\f\u0000$\f@\u0002\u0000\u0000\f\u0001\u0000"
+  },
+  "532220020": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220020",
+    "bytes": 5737,
+    "sha256": "f5fec60c3b49599833e8a0a463011a259450593f3ebedec58b30dada86703cf0",
+    "header": "version 2.00\n\f\u0000$\f\ufffd\u0000\u0000\u0000>\u0000\u0000"
+  },
+  "532220027": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220027",
+    "bytes": 19497,
+    "sha256": "421967d27f9d13baf9350e9711c3be83719558eb32962f5c0b3c0496f6a7ad0c",
+    "header": "version 2.00\n\f\u0000(\f\ufffd\u0001\u0000\u0000\ufffd\u0000\u0000"
+  },
+  "532220031": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220031",
+    "bytes": 23977,
+    "sha256": "11a22ef7efa70b09bdd908e235e449e27ef6665b33f0c335a4ef5fd5b872168c",
+    "header": "version 2.00\n\f\u0000$\f@\u0002\u0000\u0000\f\u0001\u0000"
+  },
+  "532220036": {
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=532220036",
+    "bytes": 5041,
+    "sha256": "02fbe07ce287c42246561997740c89b354ee97e5d2f2ef556a6f7ff378f148e7",
+    "header": "version 2.00\n\f\u0000$\fz\u0000\u0000\u00004\u0000\u0000"
+  }
+}

@@ -1,9 +1,11 @@
-/* Native text layout and menu rows from Roblox's original ChatScript.lua. */
+/* Compatibility layout for the engine DOM; actual UI is the 2017 CoreScripts port. */
+@import url("/game-ui-2017.css?v=68");
+
 #epik-chat{--chat-width:min(500px,46vw);position:fixed;top:5px;left:2px;width:var(--chat-width);color:#fff;font:12px Arial,sans-serif;z-index:20;pointer-events:none;text-shadow:1px 1px #222}
 #epik-chat [hidden]{display:none!important}#epik-chat button,#epik-chat input{font:inherit;border-radius:0}
 #epik-chat-history{position:relative;height:168px;overflow:hidden;contain:layout paint;isolation:isolate;pointer-events:auto}
-/* The original 1024x512 sheet contains a 785x311 panel; exclude its transparent padding. */
-#epik-chat-history::before{content:'';position:absolute;inset:0;pointer-events:none;background:url('/assets/ui-2013/chat-background.png') left top/130.446% 164.63% no-repeat;opacity:0;transition:opacity .15s}
+
+#epik-chat-history::before{content:'';position:absolute;inset:0;pointer-events:none;background:none left top/130.446% 164.63% no-repeat;opacity:0;transition:opacity .15s}
 #epik-chat:hover #epik-chat-history::before,#epik-chat:focus-within #epik-chat-history::before{opacity:1}
 #epik-chat-log{position:absolute;inset:2px;height:auto;min-height:0;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:3px 18px 4px 8px;scrollbar-width:thin;scrollbar-color:#ddd9 transparent;line-height:16px;outline:none}
 #epik-chat-log>div{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;margin:0;padding:0;}
@@ -13,7 +15,7 @@
 #epik-chat #epik-chat-minimize{position:absolute;top:1px;right:0;width:18px;height:18px;border:0;background:transparent;color:white;padding:0;font:16px Arial;line-height:16px;text-shadow:1px 1px #111;pointer-events:auto}
 #epik-chat[data-minimized=true] #epik-chat-compose{display:none}#epik-chat[data-minimized=true] #epik-chat-history{height:18px}
 #epik-chat-status{display:block;position:relative;background:#333a;font-size:12px;padding:4px 7px;pointer-events:none}#epik-chat-status:empty{display:none}
-#epik-chat #epik-chat-toggle{position:fixed;top:35dvh;left:1px;pointer-events:auto;width:44px;height:31px;padding:0;border:0;background:transparent url('/assets/ui-2013/SafeChat.png') center/44px 31px no-repeat}#epik-chat #epik-chat-toggle:hover{filter:brightness(1.15)}
+#epik-chat #epik-chat-toggle{position:fixed;top:35dvh;left:1px;pointer-events:auto;width:44px;height:31px;padding:0;border:0;background:transparent none center/44px 31px no-repeat}#epik-chat #epik-chat-toggle:hover{filter:brightness(1.15)}
 #epik-safe-menu{position:fixed;inset:0;pointer-events:none;text-shadow:none;color:#331919;font:12px Arial,sans-serif}
 .epik-safe-column{position:fixed;display:flex;flex-direction:column;min-width:100px;width:max-content;max-width:180px;max-height:calc(100dvh - 24px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin;border:1px solid #8b8b8b;background:#ffffff80;box-sizing:border-box}
 .epik-safe-row{display:flex;position:relative;min-height:20px;flex:none;border-bottom:1px solid #aaa6}#epik-safe-menu button{color:#331919;border:0;border-radius:0;background:transparent;min-height:20px;font:12px Arial;padding:2px 5px;white-space:nowrap;cursor:pointer}
@@ -24,7 +26,7 @@ body.building #epik-chat{top:40px}
 @media(prefers-reduced-motion:reduce){#epik-chat-log>div,#epik-chat-history::before{transition:none}}
 
 
-/* Keep the native bottom placement, with a slightly taller 28px input. */
+
 #epik-chat-log{display:flex;flex-direction:column}#epik-chat-log>div{flex:none}#epik-chat-log>div:first-child{margin-top:auto}
 @media not all and (pointer:coarse){
  #epik-chat-compose{position:fixed;bottom:0;left:0;width:100%;height:28px;min-height:28px;margin:0;background:#000b;border-top:0}

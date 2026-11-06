@@ -1,0 +1,2 @@
+import fs from 'node:fs/promises';import {buildAnimations92} from './animations92.mjs';
+for(const [rig,source,paths]of [['R6','reference/animations91/r6-before.glb',['src/Avatar-2008.glb','dist/src/Avatar-2008.glb']],['R15','reference/animations91/r15-before.glb',['dist/assets/avatar/r15/Avatar-R15.glb']]]){const bytes=buildAnimations92(await fs.readFile(source),rig);for(const p of paths)await fs.writeFile(p,bytes);console.log(rig,bytes.length);}

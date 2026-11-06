@@ -10,7 +10,7 @@ if(id) {
   $('hub').hidden=true;$('builder').hidden=false;document.body.classList.add('building');
   const loading=createBuildLoading();addEventListener('pagehide',()=>loading.dispose(),{once:true});
   try{
-    const [{startBuild},game,user]=await Promise.all([import('/build/client.js'),buildAPI('/'+encodeURIComponent(id)),reliableJSON('/api/me')]);
+    const [{startBuild},game,user]=await Promise.all([import('/build/client.js?v=build-53'),buildAPI('/'+encodeURIComponent(id)),reliableJSON('/api/me')]);
     if(!user.loggedIn){location.replace('/login');throw Error('Please sign in to open Build.');}
     if(!game.world)throw Error('The server did not return your Build world. Please retry.');
     await startBuild(game,user,buildAPI,loading);

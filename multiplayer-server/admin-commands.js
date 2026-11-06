@@ -46,7 +46,7 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
       send(admin.socket,{type:'admin',op:'roster',players:[...players.values()].filter(isOpen).map(player=>({
         id:player.id,
         name:player.name,
-        game:player.room.id,
+        game:player.room.gameId||player.room.id,
         fly:!!player.actor.fly,
         cooldown:cooldownScaleOf(player),
         self:player===admin

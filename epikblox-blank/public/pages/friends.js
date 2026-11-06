@@ -1,5 +1,6 @@
-import {requireUser} from '/site.js';
-import {queueAvatarPortrait,cancelAvatarPreview} from '/avatars.js';
+import {attachPresence} from '/presence-badge.js';
+import {requireUser} from '/site.js?v=build-59';
+import {queueAvatarPortrait,cancelAvatarPreview} from '/avatars.js?v=build-59';
 import {api} from '/pages/community.js';
 const existing=new Map();
 const el=id=>document.getElementById(id);let rows=[],cursor=null,busy=false;
@@ -13,8 +14,8 @@ function paint(){
       const key=state+':'+row.player.playerId,signature=JSON.stringify(row);
       const old=existing.get(key);if(old?.signature===signature)continue;
       if(old){for(const image of old.card.querySelectorAll('img'))cancelAvatarPreview(image);old.card.remove();}
-      const p=row.player,card=document.createElement('article');card.className='friend-card';const link=document.createElement('a');link.href='/users/'+p.playerId;const img=document.createElement('img');img.alt=p.username+"'s character";img.width=90;img.height=130;const name=document.createElement('strong');name.textContent=p.username;link.append(img,name);card.append(link);
-      queueAvatarPortrait(img,p.bodyColors,p.username,p.material,p.equippedItems,p.face);
+      const p=row.player,card=document.createElement('article');card.className='friend-card';const link=document.createElement('a');link.href='/users/'+p.playerId;const img=document.createElement('img');img.alt=p.username+"'s headshot";img.width=90;img.height=90;const name=document.createElement('strong');name.textContent=p.username;const wrap=document.createElement("span");wrap.className="headshot-wrap";wrap.append(img);link.append(wrap,name);attachPresence(wrap,p);card.append(link);
+      queueAvatarPortrait(img,p.bodyColors,p.username,p.material,p.equippedItems,p.face,'headshot');
       for(const [action,title] of state==='friends'?[['remove','Remove Friend']]:state==='incoming'?[['accept','Accept'],['decline','Decline']]:[['cancel','Cancel Request']]){
         const button=document.createElement('button');button.textContent=title;button.onclick=async()=>{
           if(busy)return;busy=true;button.disabled=true;

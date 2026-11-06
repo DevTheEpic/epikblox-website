@@ -1,0 +1,16 @@
+{
+  "abi": 1,
+  "sourceSha256": "dc91644275853456136ab606ba4bc361436d067274d2b64d555f6535719c5c07",
+  "wasmSha256": "d852262de6b0496dc32215328b3faa276a3302e54f013aa2b38ce1e4868d8c5c",
+  "bytes": 11419,
+  "compiler": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.6 ()",
+  "exports": [
+    "epik_abi_version",
+    "epik_buffer",
+    "epik_capacity",
+    "epik_generate_terrain",
+    "epik_png_unfilter",
+    "epik_clear_template",
+    "epik_has_template_background"
+  ]
+}

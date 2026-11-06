@@ -1,0 +1,61 @@
+{
+  "licenseURL": "https://docs.ambientcg.com/license/",
+  "assets": [
+    {
+      "file": "grass-color.jpg",
+      "source": "https://ambientcg.com/view?id=Grass004",
+      "license": "CC0-1.0",
+      "sha256": "9e1c60da44b34a9738b1256ba827541f097dc583521b1d281e61b5f4b4217bc5"
+    },
+    {
+      "file": "grass-normal.jpg",
+      "source": "https://ambientcg.com/view?id=Grass004",
+      "license": "CC0-1.0",
+      "sha256": "8014a81d896a5c589b60612a769bc39eb1213e48d96f6146f485ea36e9e9610f"
+    },
+    {
+      "file": "grass-roughness.jpg",
+      "source": "https://ambientcg.com/view?id=Grass004",
+      "license": "CC0-1.0",
+      "sha256": "706580983860f942e141acdd68c4128dd683be50fcc5d85b7c67a9a3a8c7bac0"
+    },
+    {
+      "file": "rock-color.jpg",
+      "source": "https://ambientcg.com/view?id=Rock030",
+      "license": "CC0-1.0",
+      "sha256": "1dca8a336518ce0adca4b5cbe2ab30819c8769388f1c15278082a99f022c615a"
+    },
+    {
+      "file": "rock-normal.jpg",
+      "source": "https://ambientcg.com/view?id=Rock030",
+      "license": "CC0-1.0",
+      "sha256": "8fd1d22eb6c7b6e4a374196c0de791f724538b8b86eb9c7a946fec1f5834cb94"
+    },
+    {
+      "file": "rock-roughness.jpg",
+      "source": "https://ambientcg.com/view?id=Rock030",
+      "license": "CC0-1.0",
+      "sha256": "f37850f72994458994716d084683d80611528d1685264bde3071569e8ca53489"
+    },
+    {
+      "file": "sand-color.jpg",
+      "source": "https://ambientcg.com/view?id=Ground080",
+      "license": "CC0-1.0",
+      "sha256": "99c3ed6b80e59253f5755460f527d2a37f1c3d8088be624ad10469f41998f5be"
+    },
+    {
+      "file": "sand-normal.jpg",
+      "source": "https://ambientcg.com/view?id=Ground080",
+      "license": "CC0-1.0",
+      "sha256": "b4c67014a863ff4e89499edf2673a1f58813f5e761f0d31d64e62a9a95f59a5c"
+    },
+    {
+      "file": "sand-roughness.jpg",
+      "source": "https://ambientcg.com/view?id=Ground080",
+      "license": "CC0-1.0",
+      "sha256": "93752e01f9b4a5de77d43567d4ca245372d2a55a8fefa8e2aca4be669f74cbdf"
+    }
+  ],
+  "water": "Original EpikBlox procedural shader, seamless 8-second loop. No external water media.",
+  "privateReference": "User-supplied Poliigon 4585 is excluded from distributed player-building assets pending permission covering that use."
+}

@@ -1,7 +1,7 @@
 import {cleanClothingImage} from '/clothing-template.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {createAvatarPreview} from '/avatar-preview.js';
+import {createAvatarPreview} from '/avatar-preview.js?v=build-53';
 import {prepareAccessoryModel} from '/accessory-anchors.js';
 import {cleanAccessoryFit,DEFAULT_FIT} from '/accessory-fit.js';
 import {inspectAccessoryFile} from '/accessory-file.js';

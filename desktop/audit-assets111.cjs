@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path');const{auditAssets}=require('./asset-policy.cjs');
+const root=path.resolve(__dirname,'..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'release109-assets-manifest.json'))),errors=auditAssets(manifest,{});
+const report={status:'BLOCKED',source:'release110 complete asset manifest (retained release109 manifest)',totalAssets:Object.keys(manifest).length,knownArchiveAssets:errors.filter(e=>e.reason.startsWith('Imported')),unreviewedMedia:errors.filter(e=>e.reason==='Media origin not reviewed'),note:'This is a conservative provenance audit, not a statement that every unreviewed file is from Roblox. No files were deleted.'};
+fs.writeFileSync(path.join(root,'qa/client111/asset-audit.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({totalAssets:report.totalAssets,knownArchiveAssets:report.knownArchiveAssets.length,unreviewedMedia:report.unreviewedMedia.length,packaging:report.status}));

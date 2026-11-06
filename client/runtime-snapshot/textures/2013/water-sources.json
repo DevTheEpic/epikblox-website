@@ -1,0 +1,133 @@
+{
+  "client": "Roblox Player 0.132.0.41338, December 11, 2013",
+  "sourceDirectory": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/",
+  "shader": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/shaders/water.hlsl",
+  "conversion": "All 25 original 256x256 DXT5 DDS frames decoded using the original alpha/green normal packing. Browser atlas resized to 128px per frame, 5x5 with periodic 1px gutters; linear interpolation, no painted detail. Static avatar preview is neutral lighting from frame 1. Animation playback is EpikBlox's 12fps adaptation.",
+  "frames": [
+    {
+      "file": "RealWave_0001.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0001.dds",
+      "sha256": "b39cce7b4d54f36511b8f1a18a0b374cebdd1c787a0f35a2dceec7acc58b7874"
+    },
+    {
+      "file": "RealWave_0002.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0002.dds",
+      "sha256": "81218fbc10fc4af29c58cd5a064c8656ef0e2c0df77a90d3bcec90a8961c1e0c"
+    },
+    {
+      "file": "RealWave_0003.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0003.dds",
+      "sha256": "50774e22c309a0bf25aeb35b2a09f3728344ae4d40f607c01e6e1a7038dc9385"
+    },
+    {
+      "file": "RealWave_0004.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0004.dds",
+      "sha256": "72ff9295d51edf831241428f50f50660c3a3f21b65912bc1469450a1223a1756"
+    },
+    {
+      "file": "RealWave_0005.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0005.dds",
+      "sha256": "83747e10a89121d0d1866571ba1f3a0dc2e4af890f2793be36cb54d85e082450"
+    },
+    {
+      "file": "RealWave_0006.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0006.dds",
+      "sha256": "5ec669c9de0b512649cb109b55a913f83ed103f07ee508727902c5db366c8826"
+    },
+    {
+      "file": "RealWave_0007.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0007.dds",
+      "sha256": "1afb45f00ac85373114b6b39f60ac5e3263c690c392a20455ebb4dc004314b67"
+    },
+    {
+      "file": "RealWave_0008.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0008.dds",
+      "sha256": "43314f1a6710b979412e6fd33cc3d985441d5e706e60ca4c6f085c1f7523508f"
+    },
+    {
+      "file": "RealWave_0009.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0009.dds",
+      "sha256": "ffbbd6df2a35c52bd383059a797c387802a20d2de2bcf0b00fad17ad59e4fd70"
+    },
+    {
+      "file": "RealWave_0010.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0010.dds",
+      "sha256": "86402ff59b3a5026bd4a3aa1c62a2580abfd9b70ce28dc5e525f6648703b5cd9"
+    },
+    {
+      "file": "RealWave_0011.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0011.dds",
+      "sha256": "9689fd02fd5a1fe78c3405e8044ae637d36c2dbf5ff7cdf6edf70de8533dd586"
+    },
+    {
+      "file": "RealWave_0012.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0012.dds",
+      "sha256": "aa9d2dc6312ac365f21b44d01931b5e6393023ca609134530e15defd49830609"
+    },
+    {
+      "file": "RealWave_0013.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0013.dds",
+      "sha256": "22ad88187cc7b1a2031237229a083fbe2df9811cc29d177702047806fe497139"
+    },
+    {
+      "file": "RealWave_0014.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0014.dds",
+      "sha256": "794b1feb434047595e7708f409450db3aab7e189f9371abfc0a1b95476dd22ca"
+    },
+    {
+      "file": "RealWave_0015.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0015.dds",
+      "sha256": "48d0b447af929479cab5a188400f27dbba7e1e64dd8ead08b90324f14c25cc5c"
+    },
+    {
+      "file": "RealWave_0016.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0016.dds",
+      "sha256": "688e62199e6d7073fad6324e09b9c86f018e04139a3188a56c5c1ada8ee24536"
+    },
+    {
+      "file": "RealWave_0017.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0017.dds",
+      "sha256": "414480d3c611a7a0676785371d1dcb028432a77a6c1120007d3c9ab6f834de43"
+    },
+    {
+      "file": "RealWave_0018.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0018.dds",
+      "sha256": "9adc45d239d0f294365c1d6bb1cf70ddb45a46504b31111ec20f4bf92cc1d32f"
+    },
+    {
+      "file": "RealWave_0019.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0019.dds",
+      "sha256": "990dc9c3cd38964d3ae66a68e20f9136a4e691d838218f6c21d99831b6237f52"
+    },
+    {
+      "file": "RealWave_0020.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0020.dds",
+      "sha256": "109beb3531f136701191eaafe1d4573f6694b2ade528d553442853799424c233"
+    },
+    {
+      "file": "RealWave_0021.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0021.dds",
+      "sha256": "fcabf8a4e12c1b3b34c1ea873eba9900048aad7b352d6591bda7455251271c71"
+    },
+    {
+      "file": "RealWave_0022.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0022.dds",
+      "sha256": "ac3071bd8fa3dbd1dd0a2f46cb72344a82f4265f8b27cfefaa1cbd7c78cf0b20"
+    },
+    {
+      "file": "RealWave_0023.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0023.dds",
+      "sha256": "0b78270566d326b9a4f85e16c4998f6a79dd12641792d4a704b12ead85809294"
+    },
+    {
+      "file": "RealWave_0024.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0024.dds",
+      "sha256": "b81140611896bbfeef0bab876fe133f9222fa56b5d32cf4bf63de3b95ecbe489"
+    },
+    {
+      "file": "RealWave_0025.dds",
+      "url": "https://archive.roblonium.com/Client/Windows/RobloxPlayer/main%20%28roblox.com%29/2013/12.2013/December%2011%20%280.132.0.41338%29/content/textures/water/a/RealWave_0025.dds",
+      "sha256": "194b3a20ccf7480d236d56465cad1e9635b3a0c994c9f892b6780394ad5ea0fd"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "idle1": {
+    "id": 507766666,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507766666",
+    "bytes": 618252,
+    "sha256": "0d799a9f7b9ee83ee7b2a5cf4da8587678e78b1dae7d3c03d532e48b9e194adf"
+  },
+  "idle2": {
+    "id": 507766951,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507766951",
+    "bytes": 32879,
+    "sha256": "828f02e297d7a49695c5521a82ce7fb3b2eb1242658a1bf2f36b03abcf547a1d"
+  },
+  "idle": {
+    "id": 507766388,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507766388",
+    "bytes": 354232,
+    "sha256": "4a47128ce6453587afc7abafda0432f07060b5a107d0ca42c2f83f569f426cbd"
+  },
+  "walk": {
+    "id": 507777826,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507777826",
+    "bytes": 11115,
+    "sha256": "8e471bc8aebde8dd798bcc7f0f783ac3a9e2fdfa16c1fb7915fbcfaaeb312c1c"
+  },
+  "run": {
+    "id": 507767714,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507767714",
+    "bytes": 9516,
+    "sha256": "5ed2b75c9d3843abdc4d0b5d8efd829d36a4f0f3c0e59c0db16d746f527d9397"
+  },
+  "swim": {
+    "id": 507784897,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507784897",
+    "bytes": 51404,
+    "sha256": "51d04db09df8c0d0cf4a54961c7972bd7ef62735870df3b8d7f5f237d26e3694"
+  },
+  "swimidle": {
+    "id": 507785072,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507785072",
+    "bytes": 48579,
+    "sha256": "7f991225ebbf1b008b0c24ab3d83ad333530605b21efc42282eb910e57eddf6c"
+  },
+  "jump": {
+    "id": 507765000,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507765000",
+    "bytes": 54828,
+    "sha256": "2c0e5b1dae664b09bf03fae2e45fe82a48096769727d1ae3a875acf5a7b311da"
+  },
+  "fall": {
+    "id": 507767968,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507767968",
+    "bytes": 57793,
+    "sha256": "8104c0c5f49908b05acf36ed6a385ad54bf8986ff70787bc61649f9e7f03d731"
+  },
+  "climb": {
+    "id": 507765644,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507765644",
+    "bytes": 75468,
+    "sha256": "f993d29679a967f3ad59deea6920c2b646f07f511ca5ef2664e2b2010b918292"
+  },
+  "sit": {
+    "id": 507768133,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507768133",
+    "bytes": 1680,
+    "sha256": "fc612f47054a7c7532a2520cae52f64ec89a5d5af4314b42d87b7488e1830ec3"
+  },
+  "toolhold": {
+    "id": 507768375,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507768375",
+    "bytes": 3331,
+    "sha256": "b308d0dba543e48185b72fb73590ddaf03f280b259439b740c34bf401f4489ae"
+  },
+  "toolslash": {
+    "id": 522635514,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=522635514",
+    "bytes": 3385,
+    "sha256": "63329b32e2fcefeeec76ee552d1ee918392be02b286d429a39ba1572d0426cc7"
+  },
+  "toollunge": {
+    "id": 522638767,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=522638767",
+    "bytes": 3596,
+    "sha256": "23bd62fada1084455a42bf0bc8eebf119f5bcff741857991895c198ad2bb6fe2"
+  },
+  "dance1": {
+    "id": 507771019,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507771019",
+    "bytes": 20107,
+    "sha256": "a893b4e3bb9b1605feed7e0543ba6c7eacd95d5b7f422e0f357aa4513c26fb9b"
+  },
+  "dance2": {
+    "id": 507776043,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507776043",
+    "bytes": 34510,
+    "sha256": "ac416989853e06a35d8c66b4a6d3cdd13d5d1c6cd4df9b88136da21068468c41"
+  },
+  "dance3": {
+    "id": 507777268,
+    "url": "https://assetdelivery.roblox.com/v1/asset/?id=507777268",
+    "bytes": 32470,
+    "sha256": "941e82748cc061981dd7efcfe4dfeda069f5b299ba75ecf2900184648f58530c"
+  }
+}

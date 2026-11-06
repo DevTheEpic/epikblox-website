@@ -1,4 +1,20 @@
+import {handleGameplayLab97} from './gameplay-lab97.js';
+import {registrationPolicy,isSignupPath,canonicalSignupPath,signupClosedResponse} from './registration-policy.js';
+import {handleRegistrationAdmin} from './registration-admin.js';
+import {handleDiscordRecovery109} from './discord-recovery109.js';
+import {handleDiscordRecoveryAdmin109} from './discord-recovery-admin109.js';
+import {SCREEN_EFFECTS93,ScreenEffectStore93,handleScreenEffects93} from './screen-effects93.js';
+import {canChooseBodyType,bodyTypeFor,validateBodyType} from './avatar-rig.js';
+import {handleGameServers} from './game-servers.js';
+import {handleGameOwner} from './game-owner76.js';
+import {handleRecentGames} from './recent-games78.js';
+import {handleInventory} from './inventory.js';
+import {ensureBetaBadges} from './account-badges.js';
+import {UI_RESOLVED,currentSiteRedirect,currentSiteURL} from './site-routing.js';
+import {retiredPage} from './retired-pages.js';
 import {handleAvatarImage} from './avatar-image.js';
+import {canUploadPackages} from './package-access.js';
+import {handleAccountBio} from './account-bio.js';
 import {handleAccountDiscord} from './account-discord.js';
 import {handlePolicy,communityStatus,communityRestriction} from './community-policy.js';
 import {handleWindowsDownload} from './download.js';
@@ -12,13 +28,14 @@ import {applyAccountNetwork} from './account-access.js';
 import {TRUSTED_NETWORK_KEY,networkKey,findNetworkBan,networkBlockedResponse} from './network-bans.js';
 import {handleCommunityGames} from './community-games.js';
 import {handleBotCleanup} from './bot-cleanup.js';
-import {validAlphaKey} from './alpha-key.js';
 import {consumeLoginAttempt,throttledLogin} from './login-throttle.js';
 import {handleAccountEmail,normalizeEmail,ensureEmailIndexes} from './account-email.js';
 import {handleAccountSecurity,handlePasswordReset} from './account-security.js';
 import {queueLoginEmail,queueBanEmail,startAccountMailDelivery,flushAccountEmails} from './account-notifications.js';
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 import {consumeSecondFactor} from './totp.js';
+import {handlePresence} from './presence.js';
+import {handlePrivateChat} from './private-chat.js';
 import {handleFriends} from './friends.js';
 import {handlePlayerReports} from './player-reports.js';
 import {handleAccountStats} from './player-stats.js';
@@ -34,13 +51,13 @@ import {isFaceId,BUILT_IN_FACES} from '../epikblox-blank/public/faces.js';
 import {accountBan,activeBan,permissionsFor,isOwner,bannedResponse,banPage,adminPage,handleAdmin,handleModerationStatus} from './moderation.js';
 import {materialIds,canChooseMaterial,materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import { MongoClient } from "mongodb";
-import { handleForums } from "./forums.js";
 import { handleGameRatings,handleRatingSummaries } from "./game-ratings.js";
 import {createPlayer,ensurePlayerIds,handlePlayers,publicMemberFilter} from "./players.js";
 import { handleMultiplayerTicket } from "./multiplayer.js";
 import { handlePageRequest } from "./not-found.js";
 import { handlePortableRequest } from "./portable-api.js";
 import { handlePortableBridge } from "./portable-bridge.js";
+import {handleNewPageRequest} from './new-page-routing.js';
 
 const DATABASE_NAME = "epikblox";
 
@@ -220,7 +237,8 @@ function safeLogError(error) {
 
 const REQUEST_DATABASE=Symbol('request-database');
 async function useDatabase(env,callback){
- if(typeof env.USE_DATABASE==='function')return env.USE_DATABASE(callback);
+ const withBeta=async database=>{await ensureBetaBadges(database);return callback(database);};
+ if(typeof env.USE_DATABASE==='function')return env.USE_DATABASE(withBeta);
  if(!env.MONGODB_URI)throw Error('MONGODB_URI secret is missing');
  const scope=env[REQUEST_DATABASE];
  if(!scope)throw Error('Missing database request context');
@@ -228,7 +246,7 @@ async function useDatabase(env,callback){
   scope.client=new MongoClient(env.MONGODB_URI,{maxPoolSize:1,minPoolSize:0,serverSelectionTimeoutMS:5000});
   scope.promise=scope.client.connect().then(client=>client.db(DATABASE_NAME));
  }
- return callback(await scope.promise);
+ return withBeta(await scope.promise);
 }
 
 async function ensureIndexes(database) {
@@ -277,6 +295,8 @@ async function handleSignup(request, env) {
     return new Response("Forbidden", { status: 403 });
   }
 
+  if(!(await useDatabase(env,registrationPolicy)).enabled)return signupClosedResponse(request,{portable:env.PORTABLE_CLIENT});
+
   const key=await networkKey(request,env);
   if(key&&await useDatabase(env,db=>findNetworkBan(db,[key])))return networkBlockedResponse(request);
 
@@ -284,12 +304,6 @@ async function handleSignup(request, env) {
   const username = String(form.get("characterName") ?? "").trim();
   const usernameKey = username.toLowerCase();
   const password = String(form.get("password") ?? "");
-  const alphaKey = String(form.get("alphaKey") ?? "");
-
-  if (!await validAlphaKey(alphaKey,env)) {
-    return redirect("/signup?error=wrong_key");
-  }
-
   if (!/^[A-Za-z0-9_]{3,20}$/.test(username)||isBotName(username)) {
     return redirect("/signup?error=invalid_name");
   }
@@ -320,13 +334,14 @@ async function handleSignup(request, env) {
         password: passwordRecord,
         data: {
           bobux: 0,
-          isAlphaUser: true,
+          isBetaUser: true,
           joinedAt: now
         },
         createdAt: now,
         updatedAt: now
       });
     } catch (error) {
+      if(error?.code==='SIGNUPS_DISABLED')return signupClosedResponse(request,{portable:env.PORTABLE_CLIENT});
       if (error?.code === 11000) {
         return redirect("/signup?error=name_taken");
       }
@@ -452,10 +467,12 @@ async function handleCurrentUser(request, env) {
     owner: isOwner(user),
     canCreate: canCreate(user.username),
     canBuild: canBuild(user),
+    canUploadPackages:canUploadPackages(user),
+    canChooseBodyType:canChooseBodyType(user),
     playerId: user.playerId,
     username: user.username,
     community: communityStatus(user,env),
-    data: user.data
+    data: {...user.data,bodyType:bodyTypeFor(user)}
   });
 }
 
@@ -566,7 +583,7 @@ async function handleSaveBodyColors(request, env) {
     !body ||
     typeof body !== "object" ||
     Array.isArray(body) ||
-    Object.keys(body).some(key => !["colors","material","face"].includes(key)) ||
+    Object.keys(body).some(key => !["colors","material","face","bodyType"].includes(key)) ||
     !colors ||
     typeof colors !== "object" ||
     Array.isArray(colors) ||
@@ -579,6 +596,9 @@ async function handleSaveBodyColors(request, env) {
       error: "Choose a preset color for every body part."
     }, 400);
   }
+
+  const bodyTypeError=validateBodyType(user,body.bodyType);
+  if(bodyTypeError)return json({error:bodyTypeError.error},bodyTypeError.status);
 
   if(body.face!==undefined){
     if(!isFaceId(body.face))return json({error:"Choose a valid face."},400);
@@ -608,6 +628,7 @@ async function handleSaveBodyColors(request, env) {
       {
         $set: {
           "data.bodyColors": clean,
+          ...(body.bodyType!==undefined?{"data.bodyType":body.bodyType}:{}),
           ...(body.face ? {"data.face":body.face} : {}),
           ...(changeMaterial ? { "data.avatarMaterial": body.material } : {}),
           updatedAt: new Date()
@@ -638,6 +659,7 @@ async function dispatch(request, env, context) {
     }
 
     try {
+      if(path==='/api/gameplay-lab97'||path.startsWith('/api/gameplay-lab97/'))return await handleGameplayLab97(request,env,getSignedInUser);
       // Linking, legal review, sign-out and appeals remain available while
       // community access is restricted. All game ticket transports share this API.
       if(path==='/api/policy')return await handlePolicy(request,env,getSignedInUser,useDatabase);
@@ -650,7 +672,7 @@ async function dispatch(request, env, context) {
         const player=await getSignedInUser(request,env);
         if(activeBan(player))return redirect('/banned');
         const restriction=communityRestriction(player,env);
-        if(restriction)return redirect('/account?restricted='+restriction.code);
+        if(restriction)return redirect('/account?restricted='+restriction.code+(restriction.code==='DISCORD_REQUIRED'?'#discord-settings':''));
       }
       if(/^\/api\/game-transport\/?$/.test(path))return await handleGameTransport(request,env);
       if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);
@@ -672,8 +694,10 @@ async function dispatch(request, env, context) {
         }
       }
 
-      if (path === "/signup" && request.method === "POST") {
-        return await handleSignup(request, env);
+      if (isSignupPath(path)) {
+        if(request.method==='POST')return await handleSignup(request,env);
+        if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD, POST','Cache-Control':'no-store'}});
+        if(!(await useDatabase(env,registrationPolicy)).enabled)return signupClosedResponse(request,{portable:env.PORTABLE_CLIENT});
       }
 
       if (path === "/login" && request.method === "POST") {
@@ -685,8 +709,12 @@ async function dispatch(request, env, context) {
       }
 
       if(['/api/password-reset/request','/api/password-reset/complete'].includes(path))return await handlePasswordReset(request,env,useDatabase,createPasswordRecord);
+      if(path.startsWith('/api/password-reset/discord/'))return await handleDiscordRecovery109(request,env,useDatabase);
 
       if(path==='/api/games/live')return handleGameActivity(request,env);
+      if(path==='/api/games/owner')return await handleGameOwner(request,env,useDatabase);
+      if(path==='/api/games/recent')return await handleRecentGames(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/games/servers')return handleGameServers(request,env);
       if(path==='/api/games/ratings')return await handleRatingSummaries(request,env,useDatabase);
       if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
       if(path==='/api/internal/game-stats')return await handleStatsEvents(request,env,useDatabase);
@@ -703,10 +731,12 @@ async function dispatch(request, env, context) {
         if(activeBan(user))return path.startsWith('/api/')?bannedResponse(user):redirect('/banned');
       }
       if(/^\/admin(?:\/|\/index.html)?$/.test(path))return adminPage(await getSignedInUser(request,env));
-      if(path==='/api/avatar-image'||path==='/api/avatar-profile')return await handleAvatarImage(request,env,useDatabase);
+      if(path==='/api/avatar-image'||path==='/api/avatar-profile')return await handleAvatarImage(request,env,useDatabase,resource=>dispatch(resource,env,context));
       if(path==='/api/faces'||path==='/api/admin/faces'||/^\/api\/faces\/[a-z0-9-]{1,32}\/image$/.test(path))return await handleFaces(request,env,getSignedInUser,useDatabase);
       if(path==='/api/community-games'||path.startsWith('/api/community-games/')||path.startsWith('/games/community/')||/^\/(?:games|play\/community)\/[1-9][0-9]*(?:\/|$)/.test(path))return await handleCommunityGames(request,env,useDatabase);
       if(path==='/api/admin/bot-cleanup')return await handleBotCleanup(request,env,await getSignedInUser(request,env),useDatabase);
+      if(path==='/api/admin/signups')return await handleRegistrationAdmin(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/admin/discord-recovery')return await handleDiscordRecoveryAdmin109(request,env,getSignedInUser,useDatabase,verifyPassword);
       if(path==='/api/admin/appeals'||path==='/api/admin/appeals/action')return await handleAdminAppeals(request,env,getSignedInUser,useDatabase);
       if(path==='/api/admin/player-reports')return await handlePlayerReports(request,env,getSignedInUser,useDatabase);
       if(path==='/api/admin/creations'||path==='/api/admin/creations/file')return await handleAdminCreations(request,env,getSignedInUser,useDatabase);
@@ -725,7 +755,12 @@ async function dispatch(request, env, context) {
       }
       if(['/api/account/security','/api/account/security/setup','/api/account/security/enable','/api/account/security/disable'].includes(path))return await handleAccountSecurity(request,env,getSignedInUser,useDatabase,verifyPassword);
       if(path==='/api/player-reports')return await handlePlayerReports(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/game-screen93')return await handleScreenEffects93(request,env,getSignedInUser);
+      if(path==='/api/presence')return await handlePresence(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/social'||path==='/api/chat'||path.startsWith('/api/chat/'))return await handlePrivateChat(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/inventory'||/^\/inventory\/?$/.test(path)||/^\/users\/[1-9][0-9]{0,14}\/inventory\/?$/.test(path))return await handleInventory(request,env,getSignedInUser,useDatabase);
       if(path==='/api/friends')return await handleFriends(request,env,getSignedInUser,useDatabase);
+      if(path==='/api/account/bio')return await handleAccountBio(request,env,getSignedInUser,useDatabase);
       if(path==='/api/account/stats')return await handleAccountStats(request,env,getSignedInUser,useDatabase);
 
       if(path==='/api/catalog/creations'||/^\/api\/catalog\/creations\/[a-f0-9-]{36}(?:\/(?:image|model))?$/.test(path))return await handleCreations(request,env,useDatabase);
@@ -760,10 +795,6 @@ async function dispatch(request, env, context) {
         }
       }
 
-      if (path === "/api/forums" || path.startsWith("/api/forums/")) {
-  return await handleForums(request, env, getSignedInUser, useDatabase);
-}
-
 if (/^\/users\/[1-9][0-9]{0,14}\/?$/.test(path) && ["GET","HEAD"].includes(request.method)) {
   const playerId=Number(path.split('/')[2]);
   const visible=await useDatabase(env,db=>db.collection('users').findOne(
@@ -779,8 +810,8 @@ return await handlePageRequest(request, env);
     } catch (error) {
       safeLogError(error);
 
-      if (path === "/signup") {
-        return redirect("/signup?error=server_error");
+      if (isSignupPath(path)) {
+        return signupClosedResponse(request,{unavailable:true,portable:env.PORTABLE_CLIENT});
       }
 
       if (path === "/login") {
@@ -814,6 +845,23 @@ const MAIL_FLUSH_PATH='/api/internal/account-mail';
 // bindings. Account data and pending mail live in the shared Mongo database.
 const apiBackendName=env=>'epikblox-api-'+(env.CF_VERSION_METADATA?.id||'request-v3');
 const worker={async fetch(request,env,context){
+ const signupURL=new URL(request.url),signupPath=canonicalSignupPath(signupURL.pathname);
+ if(signupPath&&signupPath!==signupURL.pathname){
+  env={...env,[TRUSTED_NETWORK_KEY]:await networkKey(request,env)};
+  signupURL.pathname=signupPath;request=new Request(signupURL,request);
+ }
+ const retired=retiredPage(request);if(retired)return retired;
+ if(!env[UI_RESOLVED]){
+  const current=currentSiteRedirect(request);if(current)return current;
+  // Form submissions keep their method/body and the existing authorization.
+  const target=currentSiteURL(request);
+  if(target){
+   env={...env,[TRUSTED_NETWORK_KEY]:await networkKey(request,env)};
+   request=new Request(new URL(target,request.url),request);
+  }
+ }
+ const newPage=await handleNewPageRequest(request,env,context,(original,bindings,scope)=>worker.fetch(original,{...bindings,[UI_RESOLVED]:true},scope));
+ if(newPage)return newPage;
  if(/^\/download\/Epikblox(?:-[a-f0-9]{64})?\.exe$/.test(new URL(request.url).pathname))return handleWindowsDownload(request,env);
  // Only the scheduled handler may reach the private mail dispatcher.
  if(new URL(request.url).pathname.replace(/\/$/,'')===MAIL_FLUSH_PATH)return json({error:'Not found.'},404);
@@ -821,16 +869,16 @@ const worker={async fetch(request,env,context){
  // and Build serialization run with the Durable Object's CPU allowance.
  if(env.API_BACKEND&&typeof env.USE_DATABASE!=='function'){
   const path=new URL(request.url).pathname;
-  const light=new Set(['/api/game-transport','/api/game-transport/','/api/games/live','/api/avatar-image','/api/portable-bridge']);
-  if(!light.has(path)&&(path.startsWith('/api/')||!['GET','HEAD'].includes(request.method)||buildPath(path)||/^\/(?:create|admin|banned|users|play)(?:\/|$)/i.test(path)||/^\/games\/(?:community\/|[1-9][0-9]*)/.test(path))){
+  const light=new Set(['/api/game-transport','/api/game-transport/','/api/games/live','/api/games/servers','/api/portable-bridge']);
+  if(!light.has(path)&&(path.startsWith('/api/')||isSignupPath(path)||!['GET','HEAD'].includes(request.method)||buildPath(path)||/^\/(?:inventory|create|admin|banned|users|play)(?:\/|$)/i.test(path)||/^\/games\/(?:community\/|[1-9][0-9]*)/.test(path))){
    const headers=new Headers(request.headers);
    // Never accept a browser's claimed network hash. Derive it from trusted
    // Cloudflare metadata before crossing the private service binding.
    headers.delete('X-Epik-Network-Key');
    const key=await networkKey(request,env);
    if(key)headers.set('X-Epik-Network-Key',key);
-   try{return await env.API_BACKEND.get(env.API_BACKEND.idFromName(apiBackendName(env))).fetch(new Request(request,{headers}));}
-   catch(error){safeLogError(error);return json({error:'The server is temporarily unavailable. Please retry.',code:'API_UNAVAILABLE'},503);}
+   try{return await env.API_BACKEND.get(env.API_BACKEND.idFromName(path==='/api/game-screen93'?'epikblox-screen98':apiBackendName(env))).fetch(new Request(request,{headers}));}
+   catch(error){safeLogError(error);return isSignupPath(path)?signupClosedResponse(request,{unavailable:true,portable:env.PORTABLE_CLIENT}):json({error:'The server is temporarily unavailable. Please retry.',code:'API_UNAVAILABLE'},503);}
   }
  }
  const scope={client:null,promise:null};
@@ -844,7 +892,7 @@ const worker={async fetch(request,env,context){
 }};
 // The namespace is private to this Worker; accounts remain in MongoDB.
 export class EpikApi {
- constructor(state,env){this.env=env;this.state=state;this.database=new DatabasePool(env,state);}
+ constructor(state,env){this.env=env;this.state=state;this.database=new DatabasePool(env,state);this.screen93=new ScreenEffectStore93(state.storage);}
  async fetch(request){
   if(new URL(request.url).pathname===MAIL_FLUSH_PATH){
    if(request.method!=='POST')return json({error:'Forbidden.'},403);
@@ -852,7 +900,8 @@ export class EpikApi {
    if(body!=='{}'||!await verifyModerationRequest(this.env.MULTIPLAYER_SECRET,body,request.headers,'account-mail'))return json({error:'Forbidden.'},403);
    return json(await flushAccountEmails(this.env,typeof this.env.USE_DATABASE==='function'?(_,callback)=>this.env.USE_DATABASE(callback):(_,callback)=>this.database.use(callback)));
   }
-  return worker.fetch(request,{...this.env,API_BACKEND:undefined,
+  return worker.fetch(request,{...this.env,API_BACKEND:undefined,[SCREEN_EFFECTS93]:this.screen93,
+   [UI_RESOLVED]:true,
    [TRUSTED_NETWORK_KEY]:request.headers.get('X-Epik-Network-Key')||null,
    USE_DATABASE:typeof this.env.USE_DATABASE==='function'?this.env.USE_DATABASE:callback=>this.database.use(callback)
   },this.state);

@@ -1,0 +1,18 @@
+{
+  "/assets/terrain111/grass.png": {
+    "origin": "user-provided",
+    "sha256": "c81dee65de012175ff38022f89e3a3739c40ce11273fef065fd11bdd0a475497"
+  },
+  "/assets/terrain111/rock.png": {
+    "origin": "user-provided",
+    "sha256": "248a4a1f70b03792dddbfe9cc86a4ffe84dbf37e32da3c23b77e31fe1d2bd20d"
+  },
+  "/assets/terrain111/sand.png": {
+    "origin": "user-provided",
+    "sha256": "0168c44e9601f034b372413d2d0bdebb502677cf73e28881ad804c5cc2e14f3d"
+  },
+  "/assets/terrain111/water.png": {
+    "origin": "user-provided",
+    "sha256": "595e781731fc9fd0003a471cae231ff1fba1a0438953d26d95b7e688ed88feb2"
+  }
+}

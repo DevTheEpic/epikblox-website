@@ -1,0 +1,5 @@
+{
+  "source": "https://archive.roblonium.com/Client/Windows/RobloxStudio/avatar-evolution/0.419.0.384317%20%28v4%29/content/textures/particles/",
+  "archive": "2020 snapshot containing the late-2010s glow/vortex artwork",
+  "implementation": "Native DDS artwork decoded to PNG; EpikBlox rendering adapter. Not Roblox engine source."
+}

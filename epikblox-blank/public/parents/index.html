@@ -4,11 +4,64 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Parents – EpikBlox</title><link rel="icon" href="/Epic.ico">
   <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/classic-site.css">
-</head>
-<body class="">
-  <div id="shared-header"></div>
-  <main class="site-main classic-page"><div class="ParentsContainer"><h1>EpikBlox Parents</h1><div class="parents-columns"><div id="LeftColumn"><section class="ParentsSection"><a class="SectionIcon" href="/parents/guide" aria-label="EpikBlox Guide"><img src="/assets/classic-site/RobloxGuide-110x115.png" width="110" height="115" alt=""></a><div><h2><a href="/parents/guide">EpikBlox Guide</a></h2><p>Get to know EpikBlox and the things players can do.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/parents/safety" aria-label="Keeping Kids Safe"><img src="/assets/classic-site/KeepingKidsSafe-110x112.png" width="110" height="115" alt=""></a><div><h2><a href="/parents/safety">Keeping Kids Safe</a></h2><p>Practical advice for playing and sharing online.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/parents/faqs" aria-label="FAQs"><img src="/assets/classic-site/FAQs-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/parents/faqs">FAQs</a></h2><p>Answers to common questions about this project.</p></div></section></div><div id="RightColumn"><section class="ParentsSection"><a class="SectionIcon" href="/parents/membership" aria-label="Accounts & Membership"><img src="/assets/classic-site/BuildersClub-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/parents/membership">Accounts & Membership</a></h2><p>Learn about player accounts and community features.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/parents/learning" aria-label="EpikBlox and Learning"><img src="/assets/classic-site/RobloxAndLearning-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/parents/learning">EpikBlox and Learning</a></h2><p>Explore brick worlds, creativity, and problem solving.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/parents/community" aria-label="Parents & the Community"><img src="/assets/classic-site/WhatParentsAreSaying-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/parents/community">Parents & the Community</a></h2><p>See where conversations happen and keep up with updates.</p></div></section></div></div></div></main>
-  <script src="/shared-header.js" defer></script><script type="module" src="/site.js"></script>
+  <link rel="stylesheet" href="/shared-footer.css">
+<script src="/new/theme.js?v=2016-2"></script><link rel="stylesheet" href="/new/fonts.css"><script type="module" src="/new/client/discord-play-prompt.js?v=1"></script><link rel="stylesheet" href="/site-controls.css?v=1"><script type="module" src="/new/client/presence.js"></script><link rel="stylesheet" href="/theme-toggle.css?v=1"><link rel="stylesheet" href="/rating-colors.css?v=1"><script src="/new/client/app-context.js?v=halloween-2"></script><script src="/new/client/app-updates.js?v=1" defer></script><link rel="stylesheet" href="/policy.css?v=1"><script type="module" src="/new/client/policy-notice.js?v=1"></script><link rel="stylesheet" href="/site-icons.css?v=1"><script src="/site-icons.js?v=1" defer></script><link rel="stylesheet" href="/responsive.css"><link rel="stylesheet" href="/new/site-2016.css?v=1"><link rel="stylesheet" href="/new/site-2016-nav.css?v=1"><script type="module" src="/new/navigation-context.js"></script><link data-epik-social-assets rel="stylesheet" href="/social.css?v=77"><script type="module" src="/social.js?v=61"></script><script type="module" src="/image-recovery.js?v=61"></script><link rel="stylesheet" href="/community-ui.css?v=62"><script type="module" src="/community-ui.js?v=62"></script></head>
+<body class=" epik-site-2016">
+  <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<header id="site-header" class="site-header site-shell-2016" data-no-icons>
+  <div class="navbar-fixed-top rbx-header">
+    <div class="container-fluid site-topbar">
+      <div class="rbx-navbar-header">
+        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/new/" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+      </div>
+      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
+        <a class="nav-menu-title" href="/new/games">Games</a>
+        <a class="nav-menu-title" href="/new/catalog">Catalog</a>
+        <a class="nav-menu-title" href="/new/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
+      </nav>
+      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/new/games" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+      <div class="rbx-navbar-right">
+        <div class="site-auth"><span data-guest><a href="/new/login">Log In</a><a href="/new/signup">Sign Up</a></span><div data-member hidden><form action="/new/logout" method="post"><button type="submit">Log out</button></form></div></div>
+        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+      </div>
+    </div>
+  </div>
+  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
+    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
+    <div class="rbx-scrollbar">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul>
+          <li><a href="/new/"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
+          <li data-personal-profile hidden><a href="/new/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
+          <li><a href="/new/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
+          <li><a href="/new/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
+          <li><a href="/new/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
+          <li><a href="/new/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
+        </ul>
+        <div class="site-extra-links">
+          <a href="/new/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+          <a href="/new/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>
+
+
+  <main class="site-main classic-page"><div class="ParentsContainer"><h1>EpikBlox Parents</h1><div class="parents-columns"><div id="LeftColumn"><section class="ParentsSection"><a class="SectionIcon" href="/new/parents/guide" aria-label="EpikBlox Guide"><img src="/assets/classic-site/RobloxGuide-110x115.png" width="110" height="115" alt=""></a><div><h2><a href="/new/parents/guide">EpikBlox Guide</a></h2><p>Get to know EpikBlox and the things players can do.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/new/parents/safety" aria-label="Keeping Kids Safe"><img src="/assets/classic-site/KeepingKidsSafe-110x112.png" width="110" height="115" alt=""></a><div><h2><a href="/new/parents/safety">Keeping Kids Safe</a></h2><p>Practical advice for playing and sharing online.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/new/parents/faqs" aria-label="FAQs"><img src="/assets/classic-site/FAQs-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/new/parents/faqs">FAQs</a></h2><p>Answers to common questions about this project.</p></div></section></div><div id="RightColumn"><section class="ParentsSection"><a class="SectionIcon" href="/new/parents/membership" aria-label="Accounts & Membership"><img src="/assets/classic-site/BuildersClub-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/new/parents/membership">Accounts & Membership</a></h2><p>Learn about player accounts and community features.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/new/parents/learning" aria-label="EpikBlox and Learning"><img src="/assets/classic-site/RobloxAndLearning-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/new/parents/learning">EpikBlox and Learning</a></h2><p>Explore brick worlds, creativity, and problem solving.</p></div></section><section class="ParentsSection"><a class="SectionIcon" href="/new/parents/community" aria-label="Parents & the Community"><img src="/assets/classic-site/WhatParentsAreSaying-110x110.png" width="110" height="115" alt=""></a><div><h2><a href="/new/parents/community">Parents & the Community</a></h2><p>See where conversations happen and keep up with updates.</p></div></section></div></div></div></main>
+  <script src="/new/shared-header.js?v=build-59" defer></script><script type="module" src="/new/client/site.js?v=build-59"></script>
   
+  <footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/new/about">About EpikBlox</a>
+      <a href="/new/parents">Parents</a>
+      <a href="/new/BrickNews">BrickNews</a>
+      <a href="/new/terms">Terms of Service</a>
+      <a href="/new/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer>
 </body>
 </html>

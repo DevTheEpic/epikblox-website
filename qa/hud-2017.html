@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Epikblox in-game UI preview</title><link rel="stylesheet" href="/game-ui-2017.css?v=73"><style>body{margin:0;background:linear-gradient(#8da8bd,#d2dce3 55%,#717d75 55%);height:100vh}</style></head><body><canvas></canvas><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js"}}</script><script type="module">
+import {createClassicHUD} from '/classic-hud.js';
+import {createClassicSettings} from '/classic-settings.js';
+import {createSafeChat} from '/safechat.js';
+import {setGamePlayers,registerGameRuntime} from '/gameplay-72.js?v=72';
+import {installGameUI2017} from '/game-ui-2017.js';
+import {mountShadowSetting,createShadowPreference} from '/global-shadows.js';
+const settings=createClassicSettings();let volume=1;
+const services={capture:{screenshot:async()=>{},toggleRecording:async()=>{}}};
+const hud=createClassicHUD({equip:()=>{},resetInput:()=>{},playerName:'Builder',gameId:'crossroads',settings,getVolume:()=>volume,setVolume:v=>volume=v,leave:()=>{},fetcher:async()=>Response.json({items:[]}),services});hud.showConsole=services.console;
+hud.players([{id:'builder',playerId:1,name:'Builder',kos:4,wipeouts:1},{id:'player1',playerId:2,name:'PlayerOne',kos:2,wipeouts:2},{id:'player2',playerId:3,name:'PlayerTwo',kos:1,wipeouts:0}]);hud.status({health:82,maxHealth:100});
+setGamePlayers([{id:'builder',playerId:1,name:'Builder'},{id:'player1',playerId:2,name:'PlayerOne'},{id:'player2',playerId:3,name:'PlayerTwo'}]);registerGameRuntime({hud,joined:true,resetPlayer:()=>hud.notify('Character','Reset requested'),dispose(){}});installGameUI2017();mountShadowSetting(document,createShadowPreference());
+const socket=new EventTarget();socket.readyState=1;socket.send=payload=>{const m=JSON.parse(payload);socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'chat',id:'builder',name:'Builder',text:m.text||'Hello!'})}));};
+await createSafeChat({camera:null,getSocket:()=>socket,getSelfId:()=> 'builder',getActor:()=>null,resetInput:()=>{},fetcher:async()=>Response.json([{id:'hello',text:'Hello!',children:[]}]),createBubbles:()=>({clear(){},update(){},add(){},render(){},dispose(){}})});
+socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'chat',id:'player1',name:'PlayerOne',text:'Hey everyone!'})}));
+socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'chat',id:'player2',name:'PlayerTwo',text:'Ready to play?'})}));
+</script></body></html>

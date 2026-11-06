@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EpikBlox – Register</title>
+  <link rel="icon" href="/Epic.ico">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/shared-footer.css">
+<script src="/app-context.js?v=halloween-2"></script><link rel="stylesheet" href="/site-2011.css?v=1"><link rel="stylesheet" href="/site-halloween.css?v=2"><link rel="stylesheet" href="/site-icons.css?v=1"><script src="/site-icons.js?v=1" defer></script><script src="/app-updates.js?v=1" defer></script><link rel="stylesheet" href="/policy.css?v=1"><script type="module" src="/policy-notice.js?v=1"></script><link rel="preload" href="/font.ttf" as="font" type="font/ttf" crossorigin><link rel="stylesheet" href="/epikfont.css"><link rel="stylesheet" href="/responsive.css"></head>
+<body>
+  <header id="site-header" class="site-header">
+  <div class="site-topbar">
+    <button id="site-menu-toggle" class="site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false" data-icon="menu">Menu</button>
+    <div class="site-auth">
+      <span data-guest>
+        <a href="/signup">Sign Up</a> <span class="auth-or">or</span> <a href="/login">Login</a>
+      </span>
+      <div data-member hidden>
+        <form action="/logout" method="post">
+          <button type="submit">Log out</button>
+        </form>
+      </div>
+    </div>
+
+    <a class="site-logo-link" href="/home">
+      <img class="site-logo" src="/EpicBloxLogo.png" width="135" height="34" alt="EpikBlox">
+    </a>
+
+    <div id="site-navigation" class="site-navigation" tabindex="-1">
+      <div class="site-drawer-heading"><strong>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation" data-icon="close">Close</button></div>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/home" data-icon="home">Home</a>
+        <a href="/games" data-icon="games">Games</a>
+        <a href="/catalog" data-icon="catalog">Catalog</a>
+        <a href="/character" data-icon="character">Character</a>
+        <a href="/forums" data-icon="chat">Forums</a>
+        <details class="site-more"><summary data-icon="more">More</summary><div class="site-extra-links">
+          <a href="/members" data-icon="users">Members</a>
+          <a href="/epikclub/" data-icon="star">EpikClub</a>
+          <a href="/BrickNews" data-icon="news">BrickNews</a>
+          <a href="/parents" data-icon="shield">Parents</a>
+          <a href="/download" data-icon="download" data-browser-only>Downloads</a>
+        </div></details>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>
+
+
+  <main class="site-main">
+    <div class="auth-layout">
+      <section class="panel">
+        <h1 class="panel-title">Register</h1>
+
+        <div class="panel-body">
+          <p id="message" class="status error" role="alert"></p>
+          <p>Accounts are for users aged 13 or older who also meet Discord’s local minimum age. Read our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>. After signup, you must review the agreement notice; Discord connection is required for games and forum posting once enforcement is enabled.</p>
+
+          <form class="auth-form" action="/signup" method="post">
+            <label for="characterName">Character name</label>
+            <input id="characterName" name="characterName" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required>
+
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+
+            <label for="alphaKey">Alpha key</label>
+            <input id="alphaKey" name="alphaKey" type="password" autocomplete="off" required>
+
+            <button class="yellow" type="submit">Sign up</button>
+          </form>
+          <p><a href="/appeals">Appeal an account or IP ban</a></p>
+
+          <p style="margin-top:15px">
+            <a href="/login">Already have an account? Login!</a>
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Welcome to EpikBlox!</h2>
+        <p>Customize your character, explore classic brick worlds, and meet other players.</p>
+        <iframe
+                src="https://www.youtube-nocookie.com/embed/tw6d3yalkCg?fs=0&amp;playsinline=1&amp;rel=0"
+                title="EpikBlox Trailer"
+                width="480" height="270"
+                style="display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid #000"
+                loading="lazy"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; web-share; fullscreen 'none'"
+               ></iframe>
+        <div class="actions">
+          <a href="/about">About EpikBlox</a>
+          <a href="/parents">Information for parents</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/BrickNews">BrickNews</a>
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer>
+
+  <script src="/shared-header.js?v=build-53" defer></script>
+  <script type="module" src="/site.js?v=build-53"></script>
+  <script type="module" src="/pages/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+/* Consistent shared controls. Keep semantic game colors in either theme. */
+html body a[data-play-button]{display:flex!important;align-items:center;justify-content:center;min-height:48px;box-sizing:border-box;background:#008a38!important;border:1px solid #00722e!important;color:#fff!important;text-shadow:none!important;box-shadow:none!important;text-decoration:none!important;border-radius:3px;font-size:0!important}
+html body a[data-play-button]:hover{background:#006e2c!important}
+html body a[data-play-button]:focus-visible{outline:3px solid #008a38;outline-offset:3px}
+html body a[data-play-button] svg{display:block;flex:none;filter:none}
+html body .vote-actions .rating-thumb{vertical-align:middle;margin-right:6px}.rating-thumb.down{transform:rotate(180deg)}
+html body .rating-distribution{display:inline-block;width:150px;height:8px;background:#d86868;border-radius:0;overflow:hidden;vertical-align:middle}
+html body .rating-distribution>span{display:block;height:100%;background:#02b757}
+html body .rating-distribution[data-empty=true]{background:#aaa}
+html body .headshot-wrap{position:relative;display:block;flex:none;width:90px;height:90px;overflow:visible!important;border-radius:50%;background:var(--new-surface,#eee)}
+html body .headshot-wrap>img,html body .headshot-wrap>a>img{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;border-radius:50%!important}
+html body .headshot-wrap>a{display:block;width:100%;height:100%}
+html body .friend-presence{position:absolute!important;right:0!important;bottom:0!important;width:18px!important;height:18px!important;box-sizing:border-box;border:2px solid var(--new-surface,#fff);border-radius:50%;background:#00a847;z-index:2;padding:0!important;display:block}
+html body .friend-presence[hidden]{display:none!important}
+html body .friend-presence[data-state=playing]{border:0;border-radius:0;background:var(--new-surface,#fff);color:#00a847}
+html body .friend-presence svg{width:18px;height:18px;display:block}
+html body .friend-avatar.headshot-wrap{width:100%;height:auto;aspect-ratio:1}
+html body .friend-avatar.headshot-wrap>img{display:block;aspect-ratio:1}
+html body :is(.friend-card,.member-card) img{aspect-ratio:1;width:90px!important;height:90px!important;object-fit:contain}
+html body #site-header .site-logo,html body #MainLogoImage,html body .site-logo{filter:none!important;box-shadow:none!important;text-shadow:none!important}
+html[data-epik-theme=black] body #site-header .site-logo,html[data-epik-theme=black] body #MainLogoImage{filter:invert(1)!important}
+html body.epik-original-browse #game-pages{position:static!important;float:none!important;clear:both!important;display:flex;flex-wrap:wrap;width:100%!important;height:auto!important;padding:18px 0;gap:8px;margin:0!important}
+html body.epik-original-browse #game-pages[hidden]{display:none!important}
+:root{--new-error:#b42318}:root[data-epik-theme=black]{--new-error:#ff8585}
+html body.account-page.epik-site-2016 :is(.panel,.panel-body,.panel-title,.avatar-frame,.account-settings,.account-settings summary,.auth-form,#recovery-panel){background:var(--new-surface)!important;background-image:none!important;color:var(--new-text)!important;border-color:var(--new-line)!important;box-shadow:none!important;text-shadow:none!important}
+html body.account-page.epik-site-2016 :is(input,select,textarea){background:var(--new-canvas)!important;color:var(--new-text)!important;border:1px solid var(--new-line)!important;border-radius:0;max-width:100%;box-sizing:border-box}
+html body.account-page.epik-site-2016 :is(.status,.account-data dt,.account-settings summary span){color:var(--new-muted)!important;background:transparent!important}
+html body.account-page.epik-site-2016 .status.error{color:var(--new-error)!important}
+html body.account-page .account-equipped{margin:0;padding:12px 16px 16px;list-style:none;display:grid;gap:10px}
+html body.account-page .account-equipped li{display:flex;gap:8px;align-items:center;min-width:0;font-size:14px;overflow-wrap:anywhere}
+html body.account-page .account-equipped img{width:48px;height:48px;object-fit:contain;flex:none;background:var(--new-canvas,#fff)}
+html body.account-page .equipped-heading{font-size:18px!important;margin:0;padding:12px 16px 0}

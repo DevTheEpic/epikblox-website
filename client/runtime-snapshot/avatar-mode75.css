@@ -1,0 +1,11 @@
+.avatar-preview75{position:relative!important;isolation:isolate;overflow:hidden;background:#b18d57!important}
+.avatar-backdrop76{position:absolute;inset:0;pointer-events:none;z-index:0;background:#b18d57 url('/assets/avatar/golden-rays93.png') center top/cover no-repeat}
+.avatar-preview75 .avatar-image75,.avatar-preview75 .avatar-stage75{position:relative;z-index:1;background:transparent!important}
+.avatar-preview75 .avatar-mode75::before,.avatar-preview75 .avatar-mode75::after{content:none!important;display:none!important}
+.avatar-preview75 .avatar-image75,.avatar-preview75 .avatar-stage75{display:block;width:100%;height:100%;object-fit:contain}
+.avatar-preview75 [hidden]{display:none!important}
+.avatar-preview75 .avatar-mode75{position:absolute!important;top:10px!important;right:10px!important;bottom:auto!important;z-index:5;min-width:44px;min-height:44px;padding:8px 10px!important;border:1px solid var(--social-muted,#657181)!important;border-radius:3px!important;background:var(--social-panel,#fff)!important;color:var(--social-text,#202830)!important;font:600 16px/1 Arial,sans-serif!important;cursor:pointer}
+.avatar-preview75 .avatar-mode75:focus-visible{outline:2px solid var(--social-blue,#0074bd);outline-offset:2px}
+.avatar-preview75 .avatar-status75{position:absolute;bottom:8px;left:8px;right:8px;padding:8px;background:var(--social-panel,#fff);color:var(--social-text,#202830);font:14px/1.4 Arial,sans-serif;text-align:center;z-index:4}
+#avatar-lock{display:none!important}
+.avatar-hint{display:none!important}

@@ -1,0 +1,16 @@
+{
+  "source": "https://github.com/MaximumADHD/Roblox-2008-Client",
+  "commit": "ad46e1b34e183c583db727161bcec1cea815dfc3",
+  "files": {
+    "electronicpingshort.wav": "content/sounds/electronicpingshort.wav",
+    "hit.wav": "content/sounds/hit.wav",
+    "switch.wav": "content/sounds/switch.wav",
+    "DragCursor.png": "content/textures/DragCursor.png",
+    "CloneCursor.png": "content/textures/CloneCursor.png",
+    "HammerCursor.png": "content/textures/HammerCursor.png",
+    "ResizeCursor.png": "content/textures/ResizeCursor.png",
+    "MoveTool.png": "content/textures/MoveTool.png",
+    "../../assets/2008/ArrowCursor.png": "content/textures/ArrowCursor.png"
+  },
+  "notes": "Original files unchanged. Trowel and clone wand meshes/textures use the site's existing 2008 assets. Original assets remain subject to their owners' rights. No snap sound is used."
+}

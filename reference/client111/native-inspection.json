@@ -1,0 +1,22 @@
+{
+  "repository": "Intelinsidecom/roblox-master-2016",
+  "commit": "e726dbd332409187f2f543418a6d6ff41b977352",
+  "files": [
+    {
+      "path": "App/App.vcxproj",
+      "bytes": 489370,
+      "sha256": "1c57e6803e4332a0b437ce014d420ad68ff40321b73926980122a0456bd5af51"
+    },
+    {
+      "path": "App/v8world/World.cpp",
+      "bytes": 42895,
+      "sha256": "47e1b13705c66b963bf508c6be9c65790f91788f583e7fc444a9a86749873f9e"
+    },
+    {
+      "path": "App/v8kernel/Kernel.cpp",
+      "bytes": 20272,
+      "sha256": "096a322c734cee87d92e5c66371dd8b26165f3eb3e95791a2a0ac1e3db1792bd"
+    }
+  ],
+  "runtime": "Not built or integrated"
+}

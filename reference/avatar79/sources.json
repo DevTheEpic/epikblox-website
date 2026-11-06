@@ -1,0 +1,30 @@
+{
+  "displayedBackground": {
+    "file": "/assets/avatar/golden-room79.png",
+    "sourcePage": "https://www.roblox.com/games/8696168096/Old-ROBLOX-Avatar-Editor-Background",
+    "sourceDescription": "Preserved Roblox avatar room; the uploader states room proportions were slightly modified. This is a real scene render, not the untouched original Roblox website background image.",
+    "thumbnail": {
+      "data": [
+        {
+          "universeId": 3305329975,
+          "error": null,
+          "thumbnails": [
+            {
+              "targetId": 8696190349,
+              "state": "Completed",
+              "imageUrl": "https://tr.rbxcdn.com/180DAY-989a55e632a94f2e6748e8038de6d0cd/768/432/Image/Png/noFilter",
+              "version": "TN3"
+            }
+          ]
+        }
+      ]
+    },
+    "sha256": "d770cf7e71fd7c585b9543e64f6852c4e90010ac41e138785d0f35f94d445503"
+  },
+  "nativeSceneReference": {
+    "url": "https://raw.githubusercontent.com/bloxstraplabs/bloxstrap/v2.5.4/Bloxstrap/Resources/Mods/OldAvatarBackground.rbxl",
+    "sha256": "70604d44c691309d79035b2695a0ce2efcdc41adcc764e78542eefb52319e20f",
+    "status": "Reference only. Native scene scripts are not executed by the website."
+  },
+  "integration": "EpikBlox avatar-mode75.js/CSS display the static room behind the existing 2D/3D renderer. No second WebGL context or extra animation loop."
+}

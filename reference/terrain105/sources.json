@@ -1,0 +1,248 @@
+[
+  {
+    "path": "PlatformContent/pc/terrain/materials.json",
+    "blob": "6ce791d27ccc80c3154a45d16bcb33e2c43343e0",
+    "sha256": "76bccbedb53b532dadcdad07fa243b899b0a319f2163078e51d2c0474e73942c",
+    "bytes": 2927
+  },
+  {
+    "path": "App/voxel2/MaterialTable.cpp",
+    "blob": "0d8d333d3ebf2fb5239069b4d25512c0544c3afe",
+    "sha256": "8eed61cb89bc82568d1fe74d036cb7013e706776d52c44a145ab56d7e300031e",
+    "bytes": 5095
+  },
+  {
+    "path": "App/voxel2/Mesher.cpp",
+    "blob": "225ea66854be4a85d6a2562a03802d35c182095b",
+    "sha256": "5c7208b231306e88a3f0a58934bda501e7b1ddceaf217eaaee664ca3248dca01",
+    "bytes": 27585
+  },
+  {
+    "path": "Rendering/GfxRender/SmoothCluster.cpp",
+    "blob": "4246084f46324e45570bb627d8ba03302e1ef99c",
+    "sha256": "402ebec1a58840d71c4ef58b5ddd4af67b93236014060bf665ce92190fafdb9d",
+    "bytes": 26668
+  },
+  {
+    "path": "shaders/source/smoothcluster.hlsl",
+    "blob": "6929d5d421d2fe19e5c1630ef306ad1b73c4a791",
+    "sha256": "50b0f28c934cb6d0abebb7e843ef31e0dc3fcef23ff682a83318bd761bad4f2e",
+    "bytes": 5064
+  },
+  {
+    "path": "shaders/source/smoothplastic.hlsl",
+    "blob": "fb0aa90e311c6a28c215cffcbfa090aa458a9172",
+    "sha256": "d2ce87dddde26614a536e930be7d156930e97cdab26fbc922a24d43aa1c6f291",
+    "bytes": 44
+  },
+  {
+    "path": "shaders/source/smoothwater.hlsl",
+    "blob": "4bee0082eb01b522bbecc994986ab60122b9f017",
+    "sha256": "4669981c88025ae0f3ecf38389071c22c984ba3936172d4ad9126a276a440c83",
+    "bytes": 8736
+  },
+  {
+    "path": "PlatformContent/pc/textures/terrain/diffuse.dds",
+    "blob": "26b370d52d547762f967c37d2ebae81786f5b260",
+    "sha256": "25199f4e48ad7da4dd7c0471f5f6f55d3df322f15853284755e5b84149b3b7ca",
+    "bytes": 2796344
+  },
+  {
+    "path": "PlatformContent/pc/textures/terrain/diffusefar.dds",
+    "blob": "657e10b36b6b6fad637969445bae4dd3e310ed1c",
+    "sha256": "c50b4fd2522f730b63817d61598265ce8b710252a0e38480ff39cee255e9a681",
+    "bytes": 2796344
+  },
+  {
+    "path": "PlatformContent/pc/textures/terrain/normal.dds",
+    "blob": "a64ba4aee32d2be7709febba9c316045587c0f8a",
+    "sha256": "b75f30a83d43646be043c2466bdfc8739f998c713e39caf040b42449fbcccb9c",
+    "bytes": 5592560
+  },
+  {
+    "path": "PlatformContent/pc/textures/terrain/specular.dds",
+    "blob": "82bc31fce79c60d3acdcc94d985512925154a99b",
+    "sha256": "58309488c2ea74388de2c61fb2056fb49d3074f7a517ad27f1c35b4d82642188",
+    "bytes": 2796344
+  },
+  {
+    "path": "shaders/source/common.h",
+    "blob": "8a5f993cec6482f852cf18685211b3be00bf40f6",
+    "sha256": "5d665152c31b628fbbe3cd8900082a7769a7736dbd7042f7a66177038a2614e4",
+    "bytes": 8396
+  },
+  {
+    "path": "PlatformContent/pc/terrain/diffuse.dds",
+    "blob": "a279877f3bde5c61ab9954022ad3b1a295af6c6e",
+    "sha256": "6363bdad7a7530fdabd353c84e7eda7a974d251bfa9fbfb6d0f6e2c5c98f145b",
+    "bytes": 11184952
+  },
+  {
+    "path": "PlatformContent/pc/terrain/normal.dds",
+    "blob": "8bd4aa3b751f70b888ccbc6a511a5bf2288d8bfd",
+    "sha256": "aad0cccecaf04d9b25bcbd9b3c7c313a0eacbaaadf245a7a3f9322949551b10f",
+    "bytes": 22369776
+  },
+  {
+    "path": "PlatformContent/pc/terrain/specular.dds",
+    "blob": "8b2c5312a6a48422fd23808cee44c30579dcf2cc",
+    "sha256": "460fd5f3ca4ac248c26c46ab5c43dedbde67e72a185f151ed3665884fe47349d",
+    "bytes": 11184952
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_01.dds",
+    "blob": "d3ba9cc7406d0ed7f927a1016fbcaa669e299428",
+    "sha256": "f142345870c1235af37c7acfb809462b7e69d43f0858a7e1d8f9f80fab613be8",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_02.dds",
+    "blob": "012bf307bdfdacabefa46142765a0c62ed7ebffe",
+    "sha256": "ea1133f1597aa818f98544da42b409fe36bb285430f4bd76cbb04c455b321871",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_03.dds",
+    "blob": "343de724cd8252811281acb7f297809bd4b58bff",
+    "sha256": "e0331d005a34bc0e98622fb4a769fb333d92dbec57ade48f8ff653418c65f319",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_04.dds",
+    "blob": "19a6276c886786e02bcb754daeb9523020520376",
+    "sha256": "173ec65563f51d10daf2184830c6ff89e41585beded74a2ee33b46c62460fa4d",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_05.dds",
+    "blob": "721320dc2347b90a746ad19d0a1f6e5c51c91867",
+    "sha256": "710691fcd97635bf2cb1764d8736b5eca9ab15c0f1246a272cb919c5be78f59f",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_06.dds",
+    "blob": "1e13691793c882a81c54b0cb4ee3f4d5e95e7592",
+    "sha256": "43339a19761b79830a0f112009e12ecc42766b607e391236f34858b4aa5554f5",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_07.dds",
+    "blob": "5edd661a64d8329d5881e77df218a9d9f74d5f45",
+    "sha256": "b22572f299fc5a98d5d662bd4f934d2e79a4c28b2120993d70f1f1d8cd4da706",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_08.dds",
+    "blob": "14693e888d5c6f19aaf4a5d2bbe6f0fc256ce580",
+    "sha256": "ab116467ae78340849503f83f5703135a38eac82af7f8b2178e71d0147e16683",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_09.dds",
+    "blob": "5b161c7a52a9d052c752358f182a4d0da52ef878",
+    "sha256": "2b84cef99cf1f7fcf71ac633d24973847d6345d5e90f98550046ae717bb4c157",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_10.dds",
+    "blob": "353590ec6385969739e1d8a73c49f03d3417d96f",
+    "sha256": "ea5a23632b61e6ce390b9b8872af89f4cbee656fd49798f1a0a737358a9b54cd",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_11.dds",
+    "blob": "8e2c7a0944b3472426b7fe27d52c033f3af3ea79",
+    "sha256": "b925a3d96405ad2c2719661988be09d634299bae06f86d954369a12f2389827d",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_12.dds",
+    "blob": "5babefda082057bc383f0fdd0b930fc0cc2e5b92",
+    "sha256": "ecbce156581016595aa7578de374fc6fe392379798c52449ea305bf1a0f5e3fd",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_13.dds",
+    "blob": "fdc82da70a595ab5c9bc08412bedeb0ae4f538be",
+    "sha256": "a9cbd02ff327f756a37fd7b77f5265439b142d658f4eda7690f0ce998d56afac",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_14.dds",
+    "blob": "7ca5c0679965465ce581442941702e98a464c171",
+    "sha256": "7f6b67c29ffe1971abf16ede3942a48ab6ca508ebeeea80e8f25f38edaff9933",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_15.dds",
+    "blob": "601ebdc06d867845fb0595464cff6cfbf7cdc8b9",
+    "sha256": "feb6ee4b21f6577174ead9a7abbe3f99707b62b8adeee5e9dc1ddcd0d18e7a98",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_16.dds",
+    "blob": "ae10be5c55e29220ce409c05a49a6eb3538e2d72",
+    "sha256": "78e56c755de147294228cb2c3c976538e43cacc7c2e0aed046cdd7d40e2743f3",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_17.dds",
+    "blob": "86667b255084ca5210fb9c2367a5ff95a38ccf05",
+    "sha256": "2df5a155f64052529004827ea461fdab7aae4d0ae1fecdfbfd662a50364bda9f",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_18.dds",
+    "blob": "3cd7cfbca0d820ad7258c8ea18376f7779833c88",
+    "sha256": "492765dc81946f1437ff2a44cae6e97d2ae794bd012efeab3e4b36c2587c7e97",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_19.dds",
+    "blob": "01db6d4f2967d01d4219d3df7a7fc83dcf436f4d",
+    "sha256": "51ccdacfe08d67763bfc585c05eb77690949599541bc991f0c0546ff5e2e194f",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_20.dds",
+    "blob": "0fcdfa86894e266b6e660790207ed50fff408b52",
+    "sha256": "30ba4659c84dc2d0fed2723d796eed48b2b2ae9f8678d09f68292f1e350a346e",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_21.dds",
+    "blob": "2aa6e82724d3a6c4551701c2c6d03adb9d65e59b",
+    "sha256": "5b43cf1f65d6c27d8a82cb7653bf89e244decd8b4c0713babef0d893c8fc9f34",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_22.dds",
+    "blob": "3e91016f272bdf7e58236e8b7930fe155b66f9de",
+    "sha256": "32930ed3b15327c9399262a787bc8adbdb0ed86e1a1ae81fd9fcfd4a88d96681",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_23.dds",
+    "blob": "91e13c6f20582fa9be6dc0fb133cb934a53fc19c",
+    "sha256": "3e5c2d297c44be1fa7c562a244985294a9ab23d9f49519fd046a58698af42d59",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_24.dds",
+    "blob": "87bbbdfc91bce8fff59feabed75bc03cad3db747",
+    "sha256": "0aafb80d447207787169f3e901c1ff6d6ba23227832206fbe1b77e4818ff9681",
+    "bytes": 87536
+  },
+  {
+    "path": "PlatformContent/pc/textures/water/normal_25.dds",
+    "blob": "a0a4b498b65d214b37ac47201f5e43ffd7ed4f6e",
+    "sha256": "d2270dd32bdbf9669d2e3d4515e64a873e46189f50844a0dae88175e169c7c77",
+    "bytes": 87536
+  },
+  {
+    "path": "Rendering/GfxRender/Water.cpp",
+    "blob": "90d98be398ea568fb960dabcd757df7687d85946",
+    "sha256": "72a5227274c1a32df543646290ebd533782a9b79b0bf349b15c12ea1d99c5e96",
+    "bytes": 12823
+  }
+]

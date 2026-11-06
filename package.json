@@ -3,18 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/copy-assets.mjs && node scripts/build-download.mjs",
-    "deploy": "wrangler deploy"
+    "test": "node --test tests/*.test.js",
+    "dev": "node qa/server.mjs",
+    "build": "node scripts/build-site.mjs",
+    "deploy": "wrangler deploy",
+    "build:client": "node desktop/build-engine.mjs",
+    "test:client": "node --test native-desktop/tests/bridge.test.cjs native-desktop/tests/display-shortcuts129.test.cjs native-desktop/tests/fullscreen.test.mjs native-desktop/tests/file-updates.test.mjs native-desktop/tests/map-cache.test.mjs native-desktop/tests/relay.test.mjs native-desktop/tests/retirement.test.mjs native-desktop/tests/updater.test.mjs"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
     "html2canvas": "1.4.1",
+    "jpeg-js": "0.4.4",
     "mongodb": "7.6.0"
   },
   "devDependencies": {
     "@dimforge/rapier3d-compat": "0.19.0",
     "esbuild": "0.25.12",
-    "jsdom": "^26.1.0",
-    "three": "^0.180.0",
+    "jsdom": "26.1.0",
+    "three": "0.180.0",
     "wrangler": "4.129.0"
   }
 }

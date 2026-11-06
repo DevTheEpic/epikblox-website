@@ -1,11 +1,17 @@
-import {createChatBubbles} from './chat-bubbles.js?v=3';
+import {gameRuntime} from './gameplay-72.js?v=72';
+import {createChatBubbles} from './chat-bubbles.js?v=68';
 import {playerColor} from './player-colors.js';
-export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,runCommand=()=>false,fetcher=fetch,createBubbles=createChatBubbles}){
+import {gamePlayers} from './gameplay-72.js?v=72';
+import {isChatMuted,setChatMuted} from './chat-preferences86.js?v=86';
+export const isConsoleCommand=text=>/^\s*\/console\s*$/i.test(text);
+export const isLocalChatCommand=text=>/^\s*\/(?:clear|help|\?|mute|unmute)(?:\s|$)/i.test(text);
+function openDeveloperConsole(){const hud=gameRuntime(globalThis.document)?.hud;if(typeof hud?.showConsole!=='function')return false;hud.showConsole();return true;}
+export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetInput,blocked=()=>false,runCommand=()=>false,openConsole=openDeveloperConsole,fetcher=fetch,createBubbles=createChatBubbles}){
  const response=await fetcher('/safechat.json',{cache:'default',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Safe chat phrases could not load.');
  const tree=await response.json(),phrases=new Map();
  function index(nodes){for(const node of nodes){if(typeof node.id!=='string'||typeof node.text!=='string'||!Array.isArray(node.children))throw Error('Invalid safe chat phrases.');phrases.set(node.id,node.text);index(node.children);}}index(tree);
  const doc=document,win=doc.defaultView,controller=new win.AbortController(),events={signal:controller.signal},make=(tag,parent,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;parent?.append(n);return n;};
- const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=5';
+ const skin=make('link',doc.head);skin.rel='stylesheet';skin.href='/classic-chat.css?v=68';
  const root=make('div',doc.body);root.id='epik-chat';root.dataset.minimized='false';
  const history=make('section',root);history.id='epik-chat-history';history.setAttribute('aria-label','Chat');
  const log=make('div',history);log.id='epik-chat-log';log.setAttribute('role','log');log.setAttribute('aria-live','polite');log.setAttribute('aria-label','Chat history');log.tabIndex=0;
@@ -26,7 +32,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
  function setNotice(text,ms=5000){notice=text;noticeUntil=performance.now()+ms;availability();}
  function availability(){
   const now=performance.now();if(pending&&now>pending.until){pending=null;setNotice('Message not confirmed. You can try again.');return;}
-  const waiting=now<cooldown||!!pending,disabled=!ready()||waiting,submitDisabled=disabled||!input.value.trim();if(submit.disabled!==submitDisabled)submit.disabled=submitDisabled;
+  const waiting=now<cooldown||!!pending,disabled=!ready()||waiting,submitDisabled=!input.value.trim()||(!isConsoleCommand(input.value)&&!isLocalChatCommand(input.value)&&disabled);if(submit.disabled!==submitDisabled)submit.disabled=submitDisabled;
   if(!menu.hidden)for(const b of menu.querySelectorAll('.epik-chat-send'))if(b.disabled!==disabled)b.disabled=disabled;
   const text=now<noticeUntil?notice:'';if(status.textContent!==text)status.textContent=text;
  }
@@ -71,6 +77,19 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const buttons=[...column.querySelectorAll('.epik-chat-send,button')].filter((b,i,a)=>!b.disabled&&a.indexOf(b)===i),at=buttons.indexOf(doc.activeElement);e.preventDefault();buttons[e.key==='Home'?0:e.key==='End'?buttons.length-1:(at+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus();
  },events);
  function sendText(){
+  if(isLocalChatCommand(input.value)){
+   const [,command,target='']=/^\s*\/(\S+)\s*(.*?)\s*$/.exec(input.value),name=command.toLowerCase();
+   if(name==='clear'){log.replaceChildren();entries.length=0;bubbles.clear();followLatest=true;setNotice('Chat cleared.');}
+   else if(name==='help'||name==='?')system('Chat commands: /clear, /mute Username, /unmute Username, /e dance, /console.');
+   else{const people=gamePlayers(doc),person=people.find(p=>p.name.toLowerCase()===target.toLowerCase());
+    if(!target)system('Type /'+name+' followed by a player username.');
+    else if(!person)system('That player is not in this server.');
+    else if(person.id===getSelfId())system('You cannot mute yourself.');
+    else{setChatMuted(person.name,name==='mute',doc);system(person.name+(name==='mute'?' muted for this session.':' unmuted.'));}
+   }
+   input.value='';input.blur();availability();return;
+  }
+  if(isConsoleCommand(input.value)){if(!openConsole()){setNotice('Developer console is still loading. Try again in a moment.');return;}input.value='';input.blur();availability();return;}
   if(!ready()||!input.value.trim()||pending||performance.now()<cooldown)return;const connection=getSocket(),raw=input.value;
   if(runCommand(raw)){input.value='';input.blur();availability();return;}
   if(connection.bufferedAmount>65536){setNotice('Connection is busy. Try again in a moment.');return;}
@@ -85,6 +104,7 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   const text=data.type==='safechat'?phrases.get(data.phrase):data.type==='chat'?data.text:null;
   if(typeof text!=='string'||!text.length||text.length>160||typeof data.id!=='string'||typeof data.name!=='string'||data.name.length>40)return;
   if(data.type==='chat'&&data.id===getSelfId()){if(pending&&input.value===pending.raw)input.value='';pending=null;noticeUntil=0;availability();}
+  if(data.id!==getSelfId()&&isChatMuted(data.name,doc))return;
   const now=performance.now(),actor=getActor(data.id)
   const atBottom=followLatest,previousTop=log.scrollTop,line=make('div',log);
   const name=make('span',line,'['+data.name+']: ');name.style.color=actor?.nameColor||playerColor(data.name);make('span',line,text);entries.push(line);
@@ -110,5 +130,6 @@ export async function createSafeChat({camera,getSocket,getSelfId,getActor,resetI
   setNotice(text);
  }
  function dispose(){if(disposed)return;disposed=true;controller.abort();socket?.removeEventListener('message',receive);bubbles.dispose();root.remove();skin.remove();}
+ doc.addEventListener('epik-chat-mute-change',()=>bubbles.clear(),events);
  win.addEventListener('pagehide',dispose,events);availability();update();return{update,render:renderer=>bubbles.render(renderer),dispose,focus:focusChat,openSafe:showSafe,system};
 }

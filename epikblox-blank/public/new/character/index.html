@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-epik-original-page="avatar-2017"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Avatar – EpikBlox</title><link rel="icon" href="/Epic.ico"><script src="/new/theme.js"></script><link rel="stylesheet" href="/new/fonts.css"><link rel="stylesheet" href="/new/avatar-main-original.css"><link rel="stylesheet" href="/new/avatar-character-original.css"><link rel="stylesheet" href="/avatar-preview.css"><link rel="stylesheet" href="/new/theme.css"><link rel="stylesheet" href="/new/avatar-adapter.css"><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>  <link rel="stylesheet" href="/shared-footer.css">
+<script type="module" src="/new/client/discord-play-prompt.js?v=1"></script><link rel="stylesheet" href="/site-controls.css?v=1"><script type="module" src="/new/client/presence.js"></script><link rel="stylesheet" href="/theme-toggle.css?v=1"><link rel="stylesheet" href="/rating-colors.css?v=1"><script src="/new/client/app-context.js?v=halloween-2"></script><script src="/new/client/app-updates.js?v=1" defer></script><link rel="stylesheet" href="/policy.css?v=1"><script type="module" src="/new/client/policy-notice.js?v=1"></script><link rel="stylesheet" href="/new/site-2016-nav.css?v=1"><script type="module" src="/new/navigation-context.js"></script><link data-epik-social-assets rel="stylesheet" href="/social.css?v=77"><script type="module" src="/social.js?v=61"></script><script type="module" src="/image-recovery.js?v=61"></script><link rel="stylesheet" href="/community-ui.css?v=62"><script type="module" src="/community-ui.js?v=62"></script><link rel="stylesheet" href="/avatar-mode75.css?v=93"></head><body class="epik-new-home epik-original-avatar"><!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<header id="site-header" class="site-header site-shell-2016" data-no-icons>
+  <div class="navbar-fixed-top rbx-header">
+    <div class="container-fluid site-topbar">
+      <div class="rbx-navbar-header">
+        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/new/" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+      </div>
+      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
+        <a class="nav-menu-title" href="/new/games">Games</a>
+        <a class="nav-menu-title" href="/new/catalog">Catalog</a>
+        <a class="nav-menu-title" href="/new/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
+      </nav>
+      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/new/games" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+      <div class="rbx-navbar-right">
+        <div class="site-auth"><span data-guest><a href="/new/login">Log In</a><a href="/new/signup">Sign Up</a></span><div data-member hidden><form action="/new/logout" method="post"><button type="submit">Log out</button></form></div></div>
+        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+      </div>
+    </div>
+  </div>
+  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
+    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
+    <div class="rbx-scrollbar">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul>
+          <li><a href="/new/"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
+          <li data-personal-profile hidden><a href="/new/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
+          <li><a href="/new/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
+          <li><a href="/new/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
+          <li><a href="/new/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
+          <li><a href="/new/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
+        </ul>
+        <div class="site-extra-links">
+          <a href="/new/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+          <a href="/new/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>
+
+
+<main class="site-main"><div id="BodyWrapper"><div id="RepositionBody"><div id="Body" class="body-width"><div class="MyRobloxContainer"><h1>Avatar Customizer</h1><p id="status" role="status">Loading your avatar…</p><div id="character-content" data-default-tab="accessories" hidden><div class="Column1f left-nav-menu"><div id="UserAvatar" class="thumbnail-holder"><div class="avatar-controls"><div id="avatar" class="avatar-view character-preview"><p>Loading your avatar…</p></div><button id="avatar-lock" class="avatar-lock" type="button" aria-label="Lock automatic rotation" aria-pressed="false"></button></div></div><p class="avatar-hint">Drag to turn. Lock pauses rotation.</p><h2>Colors</h2><form id="colors-form"><fieldset id="color-fields"><div class="Mannequin"><p>Click a body part to change its color:</p><div id="ColorChooserFrame" class="ColorChooserFrame" style="height:240px;width:194px;text-align:center;">
+                                    <div style="position: relative; margin: 11px 4px; height: 1%;">
+                                        <div style="position: absolute; left: 72px; top: 0px; cursor: pointer">
+                                            <button id="color-head" class="ColorChooserRegion" style="background-color:#FFCC99;height:44px;width:44px;" type="button" data-color-part="head" aria-label="Change head color" aria-haspopup="dialog">
+
+
+    		</button>
+                                        </div>
+                                        <div style="position: absolute; left: 0px; top: 52px; cursor: pointer">
+                                            <button id="color-rightarm" class="ColorChooserRegion" style="background-color:#FFCC99;height:88px;width:40px;" type="button" data-color-part="rightarm" aria-label="Change rightarm color" aria-haspopup="dialog">
+
+
+    		</button>
+                                        </div>
+                                        <div style="position: absolute; left: 48px; top: 52px; cursor: pointer">
+                                            <button id="color-torso" class="ColorChooserRegion" style="background-color:#FFCC99;height:88px;width:88px;" type="button" data-color-part="torso" aria-label="Change torso color" aria-haspopup="dialog">
+
+
+    		</button>
+                                        </div>
+                                        <div style="position: absolute; left: 144px; top: 52px; cursor: pointer">
+                                            <button id="color-leftarm" class="ColorChooserRegion" style="background-color:#FFCC99;height:88px;width:40px;" type="button" data-color-part="leftarm" aria-label="Change leftarm color" aria-haspopup="dialog">
+
+
+    		</button>
+                                        </div>
+                                        <div style="position: absolute; left: 48px; top: 146px; cursor: pointer">
+                                            <button id="color-rightleg" class="ColorChooserRegion" style="background-color:#FFCC99;height:88px;width:40px;" type="button" data-color-part="rightleg" aria-label="Change rightleg color" aria-haspopup="dialog">
+
+
+    		</button>
+                                        </div>
+                                        <div style="position: absolute; left: 96px; top: 146px; cursor: pointer">
+                                            <button id="color-leftleg" class="ColorChooserRegion" style="background-color:#FFCC99;height:88px;width:40px;" type="button" data-color-part="leftleg" aria-label="Change leftleg color" aria-haspopup="dialog">
+
+
+    		</button>
+                                        </div>
+                                    </div>
+
+    	</div></div><details><summary>Body color selectors</summary><div id="colors"></div></details><button id="save" class="btn-primary-md" type="submit">Save Avatar</button></fieldset><p id="save-status" role="status"></p></form></div><div class="Column2f"><div class="catalog-invitation"><a href="/new/catalog" class="btn btn-more btn-primary-sm">Get More</a><div class="small get-more-text">Explore the catalog to find more clothes!</div></div><div class="tab-container"><div class="tab-active" data-id="tab_wardrobe">Wardrobe</div></div><div id="tab_wardrobe" class="tab-active">
+                        <div id="UpdatePanelWardrobe">
+                                <div class="CustomizeCharacterContainer"><div class="AttireCategory" style="text-align: center" role="tablist" aria-label="Avatar categories"><button id="tab-accessories" class="AttireCategorySelector_Selected" type="button" role="tab" data-tab="accessories" aria-controls="panel-accessories" aria-selected="true" tabindex="0">Accessories</button>
+                                                <button id="tab-tshirts" class="AttireCategorySelector" type="button" role="tab" data-tab="tshirts" aria-controls="panel-tshirts" aria-selected="false" tabindex="-1">T-Shirts</button>
+                                                <button id="tab-shirts" class="AttireCategorySelector" type="button" role="tab" data-tab="shirts" aria-controls="panel-shirts" aria-selected="false" tabindex="-1">Shirts</button>
+                                                <button id="tab-pants" class="AttireCategorySelector" type="button" role="tab" data-tab="pants" aria-controls="panel-pants" aria-selected="false" tabindex="-1">Pants</button>
+                                                <button id="tab-body" class="AttireCategorySelector" type="button" role="tab" data-tab="body" aria-controls="panel-body" aria-selected="false" tabindex="-1">Faces &amp; Colors</button>
+                                                </div>
+
+                                                <label class="wardrobe-search">Find owned items <input id="wardrobe-query" type="search" placeholder="Search your wardrobe"></label><section class="AttireContent" role="tabpanel" id="panel-accessories" aria-labelledby="tab-accessories"><div class="TileGroup" id="owned-accessories"></div><p class="NoResults" id="accessories-empty" hidden>You do not own any accessories yet. <a href="/new/catalog?c=8">Shop the Catalog</a></p><p id="wardrobe-status" role="status"></p></section><section class="AttireContent" role="tabpanel" id="panel-tshirts" aria-labelledby="tab-tshirts" hidden><div class="TileGroup" id="owned-tshirts"></div><p class="NoResults" id="tshirts-empty" hidden>You do not own any T-Shirts yet. <a href="/new/catalog?c=2">Shop the Catalog</a></p><p id="tshirts-status" role="status"></p></section><section class="AttireContent" role="tabpanel" id="panel-shirts" aria-labelledby="tab-shirts" hidden><div class="TileGroup" id="owned-shirts"></div><p class="NoResults" id="shirts-empty" hidden>You do not own any shirts yet. <a href="/new/catalog?c=11">Shop the Catalog</a></p><p id="shirts-status" role="status"></p></section><section class="AttireContent" role="tabpanel" id="panel-pants" aria-labelledby="tab-pants" hidden><div class="TileGroup" id="owned-pants"></div><p class="NoResults" id="pants-empty" hidden>You do not own any pants yet. <a href="/new/catalog?c=12">Shop the Catalog</a></p><p id="pants-status" role="status"></p></section><section class="AttireContent" role="tabpanel" id="panel-body" aria-labelledby="tab-body" hidden><h2>Faces &amp; Colors</h2><div id="face-controls"></div><p>Choose body colors using the mannequin. Select Save Avatar when you are finished.</p><a href="#colors-form">Go to body colors</a></section></div>
+
+    </div>
+                    </div><div class="divider-top"></div><h2>Currently Wearing</h2><div class="CurrentAttireContent"><div id="UpdatePanelAccoutrements"><div id="AccoutrementsPane" class="CustomizeCharacterContainer"><div class="AccoutrementContent"><div class="TileGroup" id="wearing-items"></div><p id="wearing-empty" hidden>No accessories or clothing equipped.</p><p id="wearing-status" role="status"></p></div></div></div></div></div></div></div></div></div></div></main><dialog id="color-picker" class="ColorPickerModal" aria-labelledby="color-picker-title"><h2 id="color-picker-title">Choose a color</h2><div class="ColorPickerContainer" id="color-options"></div><form method="dialog"><button class="btn-control">Done</button></form></dialog><footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/new/about">About EpikBlox</a>
+      <a href="/new/parents">Parents</a>
+      <a href="/new/BrickNews">BrickNews</a>
+      <a href="/new/terms">Terms of Service</a>
+      <a href="/new/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer><script src="/new/shared-header.js?v=build-59" defer></script><script type="module" src="/new/client/site.js?v=build-59"></script><script type="module" src="/new/client/pages/character.js"></script><template id="avatar-item-template"><div class="Asset">
+                                            <div class="AssetThumbnail">
+                                                <a style="display:inline-block;height:110px;width:110px;cursor:pointer;" href="#"><img width="110" height="110" alt=""></a>
+                                                <div style="position: absolute; right: -4px; text-align: center; top: 0;">
+                                                    <button class="btn-small btn-neutral" type="button">Equip</button>
+
+                                                </div>
+                                            </div>
+                                            <div class="AssetDetails">
+                                                <div class="AssetName">
+                                                    <a class="notranslate" href="#"></a>
+                                                </div>
+                                                <div class="AssetType">
+                                                    <span class="Label">Type:</span> <span class="Detail"></span>
+                                                </div>
+                                            </div>
+                                        </div></template></body></html>

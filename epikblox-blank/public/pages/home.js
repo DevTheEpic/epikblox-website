@@ -1,5 +1,5 @@
-import {getSession,setNames} from '/site.js';
-import {paintAvatar} from '/avatars.js';
+import {getSession,setNames} from '/site.js?v=build-59';
+import {paintAvatar} from '/avatars.js?v=build-59';
 const links=document.getElementById('home-links');
 const memberLinks=links.innerHTML;
 links.innerHTML='<form class="auth-form" action="/login" method="post"><label for="home-identifier">Character name or Email</label><input id="home-identifier" name="identifier" autocomplete="username" required maxlength="254"><label for="home-password">Password</label><input id="home-password" name="password" type="password" autocomplete="current-password" required maxlength="128"><button type="submit">Sign In</button></form><a href="/forgot">Forgot your password?</a><a class="button yellow" href="/signup">Sign Up</a>';

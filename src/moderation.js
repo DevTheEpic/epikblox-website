@@ -41,7 +41,7 @@ export function banPage(user) {
 }
 export function adminPage(user) {
   if(!permissionsFor(user).length)return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});
-  return new Response(renderAdminPage(user),{headers});
+  return new Response(renderAdminPage(user,{manageSignups:isOwner(user)}),{headers});
 }
 async function readJSON(request,max=8192) {
   if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')throw new Error('Expected JSON.');

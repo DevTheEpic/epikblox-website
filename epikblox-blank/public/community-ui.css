@@ -1,0 +1,51 @@
+.has-friend-options{position:relative!important}
+.friend-options{position:absolute!important;top:8px!important;right:8px!important;z-index:8;float:none!important;width:auto!important;min-width:0!important;margin:0!important;color:var(--social-text,#222)}
+.friend-options[open]{z-index:60}
+.friend-options>summary{display:flex;align-items:center;justify-content:center;width:36px;height:32px;border:1px solid var(--social-line,#c5ccd2);border-radius:3px;background:var(--social-panel,#fff);color:var(--social-text,#222);cursor:pointer;list-style:none;font:700 18px/1 Arial,sans-serif;letter-spacing:2px}
+.friend-options>summary::-webkit-details-marker{display:none}
+.friend-options>summary:focus-visible{outline:2px solid #009fff;outline-offset:2px}
+.friend-options-items{position:absolute;right:0;top:38px;min-width:160px;padding:5px;background:var(--social-panel,#fff);border:1px solid var(--social-line,#c5ccd2);border-radius:3px}
+.friend-options:not([open])>.friend-options-items{display:none!important}
+html body .friend-options .friend-options-items>a,html body .friend-options .friend-options-items>button{display:block!important;float:none!important;box-sizing:border-box;width:100%!important;min-width:0!important;height:auto!important;min-height:38px!important;margin:0!important;padding:10px 12px!important;background:transparent!important;border:0!important;text-align:left!important;white-space:nowrap!important;font:14px/1.3 Arial,sans-serif!important;color:var(--social-text,#222)!important;text-decoration:none;box-shadow:none!important}
+html body .friend-options .friend-options-items>a:hover,html body .friend-options .friend-options-items>button:hover{background:var(--social-hover,#eaf2fa)!important}
+html body .friend-options .friend-options-items>.friend-options-remove{color:#ce3434!important}
+html[data-epik-theme="black"] body .friend-options .friend-options-items>.friend-options-remove{color:#ff7c7c!important}
+#friends-list [data-person-card],#friends-list .friend-card{overflow:visible!important}
+#friends-list [data-person-actions]:empty{display:none!important}
+#friends-list [data-person-actions]:not(:has(button)){display:none!important}
+.inventory-page{padding-bottom:85px!important}
+.inventory-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px 0 25px}
+.inventory-heading h1{margin:0 0 8px;font-size:30px}.inventory-heading p{margin:0;color:var(--social-muted,#606770)}
+.inventory-heading>a{white-space:nowrap;color:var(--social-link,#0074bd)}
+.inventory-layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px}
+#inventory-categories{display:flex;flex-direction:column;align-items:stretch;gap:3px}
+html body #inventory-categories>button{font:16px/1.3 Arial,sans-serif!important;border:0!important;border-left:4px solid transparent!important;border-radius:0!important;padding:13px 12px!important;background:transparent!important;color:var(--social-text,#222)!important;text-align:left!important;box-shadow:none!important}
+html body #inventory-categories>button[aria-pressed=true]{background:var(--social-panel,#fff)!important;border-left-color:#0089dd!important;font-weight:700!important}
+.inventory-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--social-line,#c5ccd2);padding-bottom:15px}
+.inventory-toolbar h2{margin:0;font-size:24px}#inventory-total{color:var(--social-muted,#606770)}
+.inventory-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:24px 18px;list-style:none;padding:0!important;margin:15px 0 24px!important}
+.inventory-card{position:relative;margin:0!important;padding:0!important;min-width:0;list-style:none}
+.inventory-item-link{display:block;color:var(--social-text,#222)!important;text-decoration:none}
+.inventory-item-link img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:var(--social-panel,#fff);border:1px solid var(--social-line,#c5ccd2);box-sizing:border-box}
+.inventory-item-name{display:block;margin-top:9px;font:600 15px/1.35 Arial,sans-serif;overflow-wrap:anywhere}
+.inventory-creator{display:block;margin-top:3px;color:var(--social-muted,#606770);font-size:13px}
+.inventory-equipped{display:inline-block;margin-top:7px;padding:3px 7px;border:1px solid #279346;border-radius:3px;color:#167e31;font:12px Arial,sans-serif}
+html[data-epik-theme="black"] .inventory-equipped{color:#6ed58c}
+html body .game-details-updated #ItemContainer{display:block!important;border:0!important;background:transparent!important}
+html body .game-details-updated #Item{width:100%!important;float:none!important;box-sizing:border-box;padding:24px!important;background:var(--social-panel,#fff)!important;border:1px solid var(--social-line,#c5ccd2)!important;border-radius:3px}
+html body .game-details-updated #game-title{margin:0 0 22px!important;font-size:clamp(26px,3vw,38px)!important;line-height:1.15!important;color:var(--social-text,#222)!important}
+html body .game-details-updated #Details{display:grid!important;grid-template-columns:minmax(0,1.6fr) minmax(230px,1fr)!important;gap:26px!important;align-items:start;width:auto!important;padding:0!important}
+html body .game-details-updated .place-preview,html body .game-details-updated #Thumbnail_Place{width:100%!important;min-width:0!important;float:none!important;margin:0!important}
+html body .game-details-updated .place-art{display:block!important;width:100%!important;height:auto!important;aspect-ratio:1.6154!important;object-fit:contain!important;background:var(--social-bg,#f0f2f5);border:0!important}
+html body .game-details-updated #Summary{float:none!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;color:var(--social-text,#222)!important}
+html body .game-details-updated #Summary h2{margin-top:0!important;font-size:20px!important}
+html body .game-details-updated #Summary dl{display:grid!important;grid-template-columns:90px minmax(0,1fr);gap:10px 12px;margin:20px 0!important}
+html body .game-details-updated #Summary dt,html body .game-details-updated #Summary dd{width:auto!important;float:none!important;margin:0!important;padding:0!important;overflow-wrap:anywhere}
+html body .game-details-updated #Summary dt{font-weight:600;color:var(--social-muted,#606770)}
+html body .game-details-updated #Summary dd{color:var(--social-text,#222)}
+html body .game-details-updated #Actions_Place{margin:18px 0 0!important;padding:0!important;text-align:center}
+html body .game-details-updated #Actions_Place .classic-play{box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;width:100%!important;min-height:58px!important;padding:12px!important;background:#00a440!important;border:1px solid #008c35!important;border-radius:3px!important;color:white!important;box-shadow:none!important}
+html body .game-details-updated #Actions_Place p{margin:9px 0 0!important;font:13px/1.4 Arial,sans-serif;color:var(--social-muted,#606770)}
+html body .game-details-updated .place-sidebar{display:flex!important;align-items:center;flex-wrap:wrap;gap:12px 24px;float:none!important;width:auto!important;margin:18px 0!important;padding:15px!important;background:var(--social-panel,#fff)!important;border:1px solid var(--social-line,#c5ccd2)!important}
+html body .game-details-updated .place-sidebar h2,html body .game-details-updated .place-sidebar p{margin:0!important;font-size:14px!important}
+@media(max-width:720px){.inventory-layout{grid-template-columns:1fr;gap:18px}#inventory-categories{flex-direction:row;overflow-x:auto;padding-bottom:4px}html body #inventory-categories>button{white-space:nowrap;border-left:0!important;border-bottom:3px solid transparent!important;padding:10px!important;font-size:14px!important}html body #inventory-categories>button[aria-pressed=true]{border-bottom-color:#0089dd!important}.inventory-heading{align-items:start}.inventory-heading h1{font-size:25px}.inventory-heading p{font-size:13px}.inventory-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}html body .game-details-updated #Details{grid-template-columns:1fr!important}html body .game-details-updated #Item{padding:16px!important}}
