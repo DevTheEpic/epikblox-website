@@ -11,8 +11,10 @@ if(!token)throw Error('CLOUDFLARE_API_TOKEN is required.');
 const config=JSON.parse(await readFile(path.join(root,'wrangler.jsonc'),'utf8'));
 const {manifest,sources}=JSON.parse(await readFile(path.join(root,'.site-build/assets.json'),'utf8'));validateManifest(manifest);
 const assetConfig=JSON.parse(await readFile(path.join(root,'website-assets.json'),'utf8')).config;
+const mimeTypes={js:'text/javascript',mjs:'text/javascript',cjs:'text/javascript',css:'text/css',html:'text/html',json:'application/json',map:'application/json',webmanifest:'application/manifest+json',txt:'text/plain',md:'text/markdown',xml:'application/xml',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',ico:'image/x-icon',wav:'audio/wav',mp3:'audio/mpeg',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm',woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',otf:'font/otf',wasm:'application/wasm',glb:'model/gltf-binary',gltf:'model/gltf+json',yml:'text/yaml',yaml:'text/yaml'};
+const mimeFor=name=>mimeTypes[path.extname(name).slice(1).toLowerCase()]||'application/octet-stream';
 async function api(endpoint,{body,auth=token,base64=false,raw=false}={}){
- const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${endpoint}${base64?'?base64=true':''}`,{method:'POST',headers:{Authorization:'Bearer '+auth,...(body instanceof FormData?{}:{'Content-Type':raw?'application/octet-stream':'application/json'})},body:body instanceof FormData||raw?body:JSON.stringify(body),signal:AbortSignal.timeout(120000)});
+ const response=await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${endpoint}${base64?'?base64=true':''}`,{method:'POST',headers:{Authorization:'Bearer '+auth,...(body instanceof FormData?{}:{'Content-Type':raw||'application/json'})},body:body instanceof FormData||raw?body:JSON.stringify(body),signal:AbortSignal.timeout(120000)});
  let result;try{result=await response.json();}catch{throw Error('Cloudflare returned HTTP '+response.status);}
  if(!response.ok||!result.success)throw Error('Cloudflare: '+(result.errors||[]).map(e=>e.message).join('; '));
  return result.result;
@@ -28,15 +30,15 @@ for(const bucket of needed){
   if(!source)throw Error('A preserved release asset is unavailable: '+(name||digest)+'. The live deployment was kept.');
   const bytes=await readFile(path.join(root,source));
   if(bytes.length!==manifest[name].size||assetHash(bytes,name)!==digest)throw Error('An asset changed after the build: '+name);
-  files.push({digest,bytes});
+  files.push({digest,bytes,type:mimeFor(name)});
  }
  uploads.push(files);
 }
 let completion=session.jwt;
 for(const files of uploads){
- if(single){for(const {digest,bytes}of files){const result=await api('/workers/assets/upload/'+digest,{body:bytes,auth:session.jwt,raw:true});completion=result.jwt||completion;}}
+ if(single){for(const {digest,bytes,type}of files){const result=await api('/workers/assets/upload/'+digest,{body:bytes,auth:session.jwt,raw:type});completion=result.jwt||completion;}}
  else{
-  const form=new FormData();for(const {digest,bytes}of files)form.append(digest,new Blob([bytes.toString('base64')],{type:'application/octet-stream'}),digest);
+  const form=new FormData();for(const {digest,bytes,type}of files)form.append(digest,new Blob([bytes.toString('base64')],{type}),digest);
   const result=await api('/workers/assets/upload',{body:form,auth:session.jwt,base64:true});completion=result.jwt||completion;
  }
 }

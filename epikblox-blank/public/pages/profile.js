@@ -46,3 +46,4 @@ async function load(){
   }catch(error){if(error.status===404){location.replace('/404');return;}$('profile-status').textContent=error.message;}
 }
 load();
+
