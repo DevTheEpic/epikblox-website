@@ -27,6 +27,8 @@ jobs:
           npm ci --prefix native-rust/asset-tools --ignore-scripts
       - name: Prepare assets
         run: node native-rust/prepare-assets.mjs
+      - name: Check persistent sessions
+        run: node --test tests/persistent-session.test.js
       - name: Test native core
         run: cargo test --release --locked --manifest-path native-rust/Cargo.toml
       - name: Check terrain parity
@@ -101,6 +103,10 @@ jobs:
       - name: Check cursor
         run: |
           $env:EPIK_DIAGNOSTIC=Join-Path $env:RUNNER_TEMP 'native-error.txt'
+          $session=Join-Path $env:RUNNER_TEMP 'native-session-épik.bin'
+          $s=Start-Process native-rust/target/release/EpikBlox.exe -ArgumentList "--session-test=$session" -Wait -PassThru
+          if ($s.ExitCode -ne 0) { throw 'Encrypted sign-in persistence check failed' }
+          if (Test-Path $session) { throw 'Session logout cleanup failed' }
           $p=Start-Process native-rust/target/release/EpikBlox.exe -ArgumentList '--cursor-test' -Wait -PassThru
           if (Test-Path $env:EPIK_DIAGNOSTIC) { Get-Content $env:EPIK_DIAGNOSTIC }
           if ($p.ExitCode -ne 0) { throw "Cursor visibility check failed ($($p.ExitCode))" }

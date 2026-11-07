@@ -5,6 +5,7 @@
 #include <shobjidl.h>
 #include <commdlg.h>
 #include <stdio.h>
+#include <wchar.h>
 #include "platform.h"
 static int inhibit;static HWND hwnd;static WNDPROC previous;static int mode;static POINT anchor;static float raw_x,raw_y;static int absolute_valid;static LONG absolute_x,absolute_y;
 static void unlock_mouse(void){if(mode)ClipCursor(NULL);mode=0;raw_x=raw_y=0;absolute_valid=0;}
@@ -29,8 +30,21 @@ int ep_cursor_test(void){
  ep_win_poll(&x,&y,1,0);ep_win_mouse(1);GetCursorInfo(&info);if(!(info.flags&CURSOR_SHOWING))return -10;ep_win_poll(&x,&y,1,0);GetClipCursor(&after);if(mode)return -11;if(!EqualRect(&before,&after))return -12;
  }RECT foreign=before;foreign.right=foreign.left+100;foreign.bottom=foreign.top+100;if(!ClipCursor(&foreign))return -13;float x,y;ep_win_poll(&x,&y,0,0);GetClipCursor(&after);int preserved=EqualRect(&foreign,&after);ClipCursor(NULL);if(!preserved)return -14;return 1;
 }
-int ep_secret_save(const char *path,const unsigned char *data,int size){if(size<1||size>4096)return 0;DATA_BLOB in={(DWORD)size,(BYTE*)data},out={0};if(!CryptProtectData(&in,L"EpikBlox session",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;FILE *f=fopen(path,"wb");int ok=0;if(f){ok=fwrite(out.pbData,1,out.cbData,f)==out.cbData;if(fclose(f))ok=0;}SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);return ok;}
-int ep_secret_load(const char *path,unsigned char *data,int capacity){FILE *f=fopen(path,"rb");if(!f)return 0;BYTE buffer[8192];size_t n=fread(buffer,1,sizeof(buffer),f);int extra=fgetc(f);fclose(f);if(!n||extra!=EOF)return 0;DATA_BLOB in={(DWORD)n,buffer},out={0};if(!CryptUnprotectData(&in,NULL,NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;int result=0;if(out.cbData<(DWORD)capacity){memcpy(data,out.pbData,out.cbData);data[out.cbData]=0;result=(int)out.cbData;}SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);SecureZeroMemory(buffer,sizeof(buffer));return result;}
+int ep_secret_save(const char *path,const unsigned char *data,int size){
+ if(size<1||size>4096)return 0;
+ wchar_t file[4096],temporary[4104];
+ if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,path,-1,file,4096))return 0;
+ swprintf(temporary,4104,L"%ls.tmp",file);
+ DATA_BLOB in={(DWORD)size,(BYTE*)data},out={0};
+ if(!CryptProtectData(&in,L"EpikBlox session",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;
+ FILE *f=_wfopen(temporary,L"wb");int ok=0;
+ if(f){ok=fwrite(out.pbData,1,out.cbData,f)==out.cbData;if(fclose(f))ok=0;}
+ SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);
+ if(ok)ok=MoveFileExW(temporary,file,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+ if(!ok)DeleteFileW(temporary);
+ return ok;
+}
+int ep_secret_load(const char *path,unsigned char *data,int capacity){wchar_t file[4096];if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,path,-1,file,4096))return 0;FILE *f=_wfopen(file,L"rb");if(!f)return 0;BYTE buffer[8192];size_t n=fread(buffer,1,sizeof(buffer),f);int extra=fgetc(f);fclose(f);if(!n||extra!=EOF)return 0;DATA_BLOB in={(DWORD)n,buffer},out={0};if(!CryptUnprotectData(&in,NULL,NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;int result=0;if(out.cbData<(DWORD)capacity){memcpy(data,out.pbData,out.cbData);data[out.cbData]=0;result=(int)out.cbData;}SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);SecureZeroMemory(buffer,sizeof(buffer));return result;}
 int ep_cursor_test_window(void){
  HINSTANCE instance=GetModuleHandleW(NULL);WNDCLASSW klass={0};klass.lpfnWndProc=DefWindowProcW;klass.hInstance=instance;klass.hCursor=LoadCursorW(NULL,IDC_ARROW);klass.lpszClassName=L"EpikBloxCursorCheck";RegisterClassW(&klass);
  HWND window=CreateWindowExW(0,klass.lpszClassName,L"EpikBlox cursor check",WS_OVERLAPPEDWINDOW|WS_VISIBLE,40,40,500,350,NULL,NULL,instance,NULL);if(!window)return -100;

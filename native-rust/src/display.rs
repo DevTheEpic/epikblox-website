@@ -15,7 +15,6 @@ use anyhow::{Context, Result, ensure};
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{Mat4, Quat, Vec3};
 use raylib_sys as _;
-use reqwest::Method;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -343,7 +342,6 @@ struct App {
     user: Value,
     busy: bool,
     error: String,
-    remember: bool,
     session_file: PathBuf,
     game: Option<GameSession>,
     scene: Option<Scene>,
@@ -395,13 +393,12 @@ impl App {
             Some(Launch::Build { game: None }) => None,
             None => None,
         };
-        let lobby = Lobby::new(api.clone(), &dir, assets, n > 0);
+        let lobby = Lobby::new(api.clone(), &dir, assets);
         let mut app = Self {
             api,
             user: Value::Null,
             busy: true,
             error: String::new(),
-            remember: n > 0,
             session_file,
             game: None,
             scene: None,
@@ -424,7 +421,7 @@ impl App {
         let api = app.api.clone();
         worker(
             app.tx.clone(),
-            move || api.json(Method::GET, "/api/me", None),
+            move || api.current_user(),
             |result| Reply::User(0, result),
         );
         if matches!(launch, Some(Launch::Build { .. })) {
@@ -465,15 +462,17 @@ impl App {
                         self.pending_build = false;
                     }
                     if self.user["loggedIn"] == true {
-                        if self.remember {
-                            if let Some(cookie) = self.api.cookie() {
-                                unsafe {
-                                    ep_secret_save(
-                                        c(self.session_file.to_str().unwrap_or("")).as_ptr(),
-                                        cookie.as_ptr(),
-                                        cookie.len() as i32,
-                                    );
-                                }
+                        if let Some(cookie) = self.api.cookie() {
+                            let saved = unsafe {
+                                ep_secret_save(
+                                    c(self.session_file.to_str().unwrap_or("")).as_ptr(),
+                                    cookie.as_ptr(),
+                                    cookie.len() as i32,
+                                )
+                            };
+                            if saved == 0 {
+                                let _ = std::fs::remove_file(&self.session_file);
+                                self.error = "Could not save sign-in on this device.".into();
                             }
                         }
                         if let Some(target) = self.pending.take() {
@@ -501,16 +500,20 @@ impl App {
                         Err(e) => self.error = e.to_string(),
                     }
                 }
-                Reply::SignedOut(_, Ok(())) => {
+                Reply::SignedOut(_, result) => {
                     self.user = Value::Null;
                     self.editor = None;
                     self.game = None;
                     self.scene = None;
                     let _ = std::fs::remove_file(&self.session_file);
+                    self.lobby.sync_user(&self.user);
+                    if let Err(e) = result {
+                        self.error = format!(
+                            "Signed out on this device. Server logout could not finish: {e}"
+                        );
+                    }
                 }
-                Reply::User(_, Err(e)) | Reply::Game(_, Err(e)) | Reply::SignedOut(_, Err(e)) => {
-                    self.error = e
-                }
+                Reply::User(_, Err(e)) | Reply::Game(_, Err(e)) => self.error = e,
             }
         }
     }
@@ -533,14 +536,12 @@ impl App {
                     identifier,
                     password,
                     factor,
-                    remember,
                 } => {
                     if self.busy {
                         continue;
                     }
                     self.busy = true;
                     self.error.clear();
-                    self.remember = remember;
                     self.auth_epoch += 1;
                     let epoch = self.auth_epoch;
                     let api = self.api.clone();
@@ -550,17 +551,12 @@ impl App {
                         move |r| Reply::User(epoch, r),
                     );
                 }
-                Command::Signup {
-                    name,
-                    password,
-                    remember,
-                } => {
+                Command::Signup { name, password } => {
                     if self.busy {
                         continue;
                     }
                     self.busy = true;
                     self.error.clear();
-                    self.remember = remember;
                     self.auth_epoch += 1;
                     let epoch = self.auth_epoch;
                     let api = self.api.clone();
@@ -576,6 +572,13 @@ impl App {
                     }
                     self.busy = true;
                     self.error.clear();
+                    let _ = std::fs::remove_file(&self.session_file);
+                    self.user = Value::Null;
+                    self.lobby.sync_user(&self.user);
+                    self.editor = None;
+                    self.game = None;
+                    self.scene = None;
+                    self.pending = None;
                     self.auth_epoch += 1;
                     let epoch = self.auth_epoch;
                     let api = self.api.clone();
@@ -590,7 +593,7 @@ impl App {
                     let epoch = self.auth_epoch;
                     worker(
                         self.tx.clone(),
-                        move || api.json(Method::GET, "/api/me", None),
+                        move || api.current_user(),
                         move |r| Reply::User(epoch, r),
                     );
                 }
@@ -1043,6 +1046,40 @@ pub fn run() -> Result<()> {
     } else {
         Api::new()?
     };
+    if let Some(path) = option("--session-test=") {
+        let token = Zeroizing::new(String::from(
+            "__Host-epikblox_session=native-encryption-fixture",
+        ));
+        let path_c = c(&path);
+        ensure!(
+            unsafe { ep_secret_save(path_c.as_ptr(), token.as_ptr(), token.len() as i32) } == 1,
+            "Could not encrypt session."
+        );
+        ensure!(
+            unsafe { ep_secret_save(path_c.as_ptr(), token.as_ptr(), token.len() as i32) } == 1,
+            "Could not replace the saved session."
+        );
+        let encrypted = std::fs::read(&path)?;
+        ensure!(
+            !encrypted
+                .windows(token.len())
+                .any(|bytes| bytes == token.as_bytes()),
+            "Session was stored in plain text."
+        );
+        let mut restored = Zeroizing::new([0u8; 4096]);
+        let size = unsafe { ep_secret_load(path_c.as_ptr(), restored.as_mut_ptr(), 4096) };
+        ensure!(
+            size == token.len() as i32 && &restored[..size as usize] == token.as_bytes(),
+            "Saved session did not survive restart."
+        );
+        api.restore_cookie(std::str::from_utf8(&restored[..size as usize])?)?;
+        ensure!(
+            api.cookie().as_deref() == Some(token.as_str()),
+            "Saved account cookie could not be restored."
+        );
+        std::fs::remove_file(&path)?;
+        return Ok(());
+    }
     let mut app = App::new(api, launch, &assets)?;
     ensure!(
         unsafe {

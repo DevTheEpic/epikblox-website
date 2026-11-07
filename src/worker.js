@@ -184,8 +184,8 @@ function readCookie(request, cookieName) {
   return null;
 }
 
-function createSessionCookie(token) {
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_LENGTH_SECONDS}`;
+function createSessionCookie(token, persistent=false) {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${persistent?60*60*24*400:SESSION_LENGTH_SECONDS}`;
 }
 
 function clearSessionCookie() {
@@ -423,7 +423,7 @@ async function loadSignedInUser(request, env) {
   return useDatabase(env, async database => {
     const session = await database.collection("sessions").findOne({
       tokenHash,
-      expiresAt: { $gt: new Date() }
+      $or: [{expiresAt: { $gt: new Date() }}, {persistent:true, expiresAt:null}]
     });
 
     if (!session) return null;
@@ -446,6 +446,19 @@ async function loadSignedInUser(request, env) {
     if(user&&(session.credentialVersion||0)!==(user.credentialVersion||0))return null;
     return applyAccountNetwork(request,env,database,user);
   });
+}
+
+async function handlePersistentSession(request, env) {
+  if(request.method!=='POST')return json({error:'Use POST.'},405);
+  if(!requestIsSameOrigin(request))return json({error:'Forbidden.'},403);
+  const user=await getSignedInUser(request,env);
+  if(!user)return json({error:'Log in to keep this device signed in.'},401);
+  const token=readCookie(request,SESSION_COOKIE),tokenHash=await hashSessionToken(token);
+  const result=await useDatabase(env,db=>db.collection('sessions').updateOne(
+    {tokenHash,userId:user._id},{$set:{persistent:true,expiresAt:null}}
+  ));
+  if(!result.matchedCount)return json({error:'This session has ended.'},401);
+  return new Response(JSON.stringify({saved:true}),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Set-Cookie':createSessionCookie(token,true)}});
 }
 
 async function handleCurrentUser(request, env) {
@@ -749,6 +762,7 @@ async function dispatch(request, env, context) {
         return await handleMultiplayerTicket(request, env, getSignedInUser,useDatabase);
       }
 
+      if(path==='/api/account/session/persist')return await handlePersistentSession(request,env);
       if (path === "/api/me" && request.method === "GET") {
         return await handleCurrentUser(request, env);
       }
@@ -916,3 +930,4 @@ export class EpikApi {
  async alarm(){await this.database.alarm();}
 }
 export default worker;
+

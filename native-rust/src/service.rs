@@ -27,6 +27,7 @@ pub struct Api {
     client: Client,
     origin: Url,
     cookies: Arc<Jar>,
+    persistent: Arc<AtomicBool>,
 }
 
 pub struct Reply {
@@ -67,6 +68,7 @@ impl Api {
             client,
             origin,
             cookies,
+            persistent: Arc::new(AtomicBool::new(false)),
         })
     }
     pub fn url(&self, path: &str) -> Result<Url> {
@@ -136,6 +138,7 @@ impl Api {
         Ok(response.value)
     }
     pub fn login(&self, identifier: &str, password: &str, factor: &str) -> Result<Value> {
+        self.persistent.store(false, Ordering::Relaxed);
         ensure!(
             identifier.len() <= 254 && password.len() <= 512 && factor.len() <= 64,
             "Login fields are too long."
@@ -168,7 +171,7 @@ impl Api {
         if !(200..400).contains(&status) || redirect.contains("error=") {
             bail!("Username or password was not accepted.");
         }
-        let user = self.json(Method::GET, "/api/me", None)?;
+        let user = self.current_user()?;
         ensure!(
             user.get("loggedIn").and_then(Value::as_bool) == Some(true),
             "The account could not finish signing in."
@@ -176,22 +179,27 @@ impl Api {
         Ok(user)
     }
     pub fn logout(&self) -> Result<()> {
-        let response = self
-            .client
-            .post(self.url("/logout")?)
-            .header("Origin", self.origin.origin().ascii_serialization())
-            .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
-            .body("")
-            .send()?;
-        let status = response.status().as_u16();
-        let _ = read_bounded(response, 512 * 1024)?;
-        ensure!(
-            (200..400).contains(&status),
-            "Sign out could not finish. Retry when connected."
-        );
-        Ok(())
+        let result = (|| -> Result<()> {
+            let response = self
+                .client
+                .post(self.url("/logout")?)
+                .header("Origin", self.origin.origin().ascii_serialization())
+                .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body("")
+                .send()?;
+            let status = response.status().as_u16();
+            let _ = read_bounded(response, 512 * 1024)?;
+            ensure!(
+                (200..400).contains(&status),
+                "Sign out could not finish. Retry when connected."
+            );
+            Ok(())
+        })();
+        self.forget_session();
+        result
     }
     pub fn signup(&self, name: &str, password: &str) -> Result<Value> {
+        self.persistent.store(false, Ordering::Relaxed);
         ensure!(
             (3..=20).contains(&name.len())
                 && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'),
@@ -228,12 +236,31 @@ impl Api {
             !redirect.contains("error="),
             "The name or password was not accepted."
         );
-        let user = self.json(Method::GET, "/api/me", None)?;
+        let user = self.current_user()?;
         ensure!(
             user["loggedIn"] == true,
             "Your account could not finish signing up."
         );
         Ok(user)
+    }
+    pub fn current_user(&self) -> Result<Value> {
+        let user = self.json(Method::GET, "/api/me", None)?;
+        if user["loggedIn"] == true && !self.persistent.load(Ordering::Relaxed) {
+            self.json(
+                Method::POST,
+                "/api/account/session/persist",
+                Some(&json!({})),
+            )?;
+            self.persistent.store(true, Ordering::Relaxed);
+        }
+        Ok(user)
+    }
+    fn forget_session(&self) {
+        self.cookies.add_cookie_str(
+            "__Host-epikblox_session=; Path=/; Secure; HttpOnly; Max-Age=0",
+            &self.origin,
+        );
+        self.persistent.store(false, Ordering::Relaxed);
     }
     pub fn cookie(&self) -> Option<String> {
         self.cookies
@@ -628,6 +655,20 @@ pub fn map_from_build_reusing(world: &Value, previous: &Map) -> Result<Map> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restored_sign_in_is_shared_and_logout_forgets_the_token() {
+        let api = Api::new().unwrap();
+        api.restore_cookie("__Host-epikblox_session=persistent-fixture")
+            .unwrap();
+        let copy = api.clone();
+        assert_eq!(
+            copy.cookie().as_deref(),
+            Some("__Host-epikblox_session=persistent-fixture")
+        );
+        copy.forget_session();
+        assert!(api.cookie().is_none());
+        assert!(copy.cookie().is_none());
+    }
     #[test]
     fn account_requests_cannot_escape_to_another_origin() {
         let api = Api::new().unwrap();

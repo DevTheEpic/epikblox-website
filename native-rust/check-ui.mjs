@@ -42,6 +42,7 @@ const server=http.createServer(async(req,res)=>{try{
   else if(p==='/api/multiplayer-ticket')response=await handleMultiplayerTicket(request,{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},getUser,database);
   else if(p==='/api/game-transport')response=await handleGameTransport(request,{MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},(_url,options)=>fetch(backend+'/api/game-transport',options));
   else if(p==='/api/me')response=Response.json(signed?{loggedIn:true,username:user.username,playerId:900,canBuild:false,canCreate:true,admin:true,community:{accepted:true,discordLinked:true},data:fresh().data}:{loggedIn:false});
+  else if(p==='/api/account/session/persist')response=Response.json(signed?{saved:true}:{error:'Log in.'},{status:signed?200:401});
   else if(p==='/api/friends')response=await handleFriends(request,{},getUser,database);
   else if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(p))response=await handleCatalog(request,{},getUser,database);
   else if(p==='/api/inventory')response=await handleInventory(request,{},getUser,database);

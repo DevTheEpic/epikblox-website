@@ -45,12 +45,10 @@ pub enum Command {
         identifier: String,
         password: Zeroizing<String>,
         factor: String,
-        remember: bool,
     },
     Signup {
         name: String,
         password: Zeroizing<String>,
-        remember: bool,
     },
     Logout,
     Play(GameRequest),
@@ -127,7 +125,6 @@ pub struct Lobby {
     password: String,
     factor: String,
     confirm_password: String,
-    pub remember: bool,
     search: String,
     query: String,
     category: String,
@@ -201,7 +198,7 @@ fn canonical_game_key(v: &Value) -> String {
 }
 
 impl Lobby {
-    pub fn new(api: Api, dir: &Path, assets: &Path, remember: bool) -> Self {
+    pub fn new(api: Api, dir: &Path, assets: &Path) -> Self {
         let (tx, rx) = unbounded();
         let settings_file = dir.join("native-settings.json");
         let settings: Value = std::fs::read(&settings_file)
@@ -233,7 +230,6 @@ impl Lobby {
             password: String::new(),
             factor: String::new(),
             confirm_password: String::new(),
-            remember,
             search: String::new(),
             query: String::new(),
             category: "all".into(),
@@ -2877,17 +2873,14 @@ impl Lobby {
             0,
             64,
         );
-        if ui::link(
-            1003,
-            Rect::new(fx, y + 394., 180., 30.),
-            if self.remember {
-                "[x] Remember me"
-            } else {
-                "[ ] Remember me"
-            },
-        ) {
-            self.remember = !self.remember;
-        }
+        ui::label(
+            fx,
+            y + 396.,
+            17,
+            fw,
+            "Stay signed in until you log out.",
+            t.muted,
+        );
         let can = !busy && !self.username.is_empty() && !self.password.is_empty();
         let submit = ui::button(1004, Rect::new(fx, y + 442., fw, 44.), "Log In", can)
             || (can && (a || b || d) && f.pressed & (1 << 2) != 0);
@@ -2896,7 +2889,6 @@ impl Lobby {
                 identifier: self.username.trim().into(),
                 password: Zeroizing::new(std::mem::take(&mut self.password)),
                 factor: std::mem::take(&mut self.factor),
-                remember: self.remember,
             });
         }
         if ui::link(
@@ -2965,7 +2957,6 @@ impl Lobby {
             self.commands.push(Command::Signup {
                 name: self.username.trim().into(),
                 password: Zeroizing::new(std::mem::take(&mut self.password)),
-                remember: self.remember,
             });
         }
         if ui::link(
@@ -3230,7 +3221,7 @@ mod tests {
     #[test]
     fn pagination_appends_on_delivery_and_stale_responses_are_ignored() {
         let dir = std::env::temp_dir().join(format!("epik-lobby-{}", uuid::Uuid::new_v4()));
-        let mut lobby = Lobby::new(Api::new().unwrap(), &dir, &dir, false);
+        let mut lobby = Lobby::new(Api::new().unwrap(), &dir, &dir);
         let key = "inventory:900:all";
         let next = format!("{key}:next");
         lobby.resources.insert(

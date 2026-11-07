@@ -70,7 +70,7 @@ fn main() -> anyhow::Result<()> {
         }
     }
     let _window = Window;
-    let mut lobby = Lobby::new(api.clone(), &out.join("userdata"), &assets, false);
+    let mut lobby = Lobby::new(api.clone(), &out.join("userdata"), &assets);
     fn event(kind: u32, a: i32, b: i32) {
         unsafe {
             raylib_sys::PlayAutomationEvent(raylib_sys::AutomationEvent {
