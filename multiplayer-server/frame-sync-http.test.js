@@ -18,7 +18,7 @@ test('ordinary clients keep playing and retain their roll when reconnecting',{ti
   res.setHeader('Content-Type','application/json');res.end(JSON.stringify({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))}));
  });
  accounts.listen(0,'127.0.0.1');await once(accounts,'listening');const origin='http://127.0.0.1:'+accounts.address().port;
- const port=3268,child=spawn(process.execPath,['server.js'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port),MULTIPLAYER_SECRET:secret,WEBSITE_ORIGIN:origin,MONGODB_URI:''},stdio:['ignore','pipe','pipe']});
+ const port=3279,child=spawn(process.execPath,['server.js'],{cwd:new URL('.',import.meta.url),env:{...process.env,PORT:String(port),MULTIPLAYER_SECRET:secret,WEBSITE_ORIGIN:origin,MONGODB_URI:''},stdio:['ignore','pipe','pipe']});
  function waitFor(client,predicate,timeout=5000){
   const seen=client.messages.find(predicate);if(seen)return Promise.resolve(seen);
   return new Promise((resolve,reject)=>{const timer=setTimeout(()=>done(new Error('Message timed out')),timeout);
@@ -29,7 +29,8 @@ test('ordinary clients keep playing and retain their roll when reconnecting',{ti
   });
  }
  async function join(username,playerId){
-  const response=await handleMultiplayerTicket(new Request(origin+'/api/multiplayer-ticket',{method:'POST',headers:{Origin:origin}}),{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>({_id:'fixture-'+playerId,username,playerId,data:{},policyAcceptance:{version:"2026-10-12"}}));
+  const response=await handleMultiplayerTicket(new Request(origin+'/api/multiplayer-ticket',{method:'POST',headers:{Origin:origin,'User-Agent':'EpikbloxApp/Desktop/0.3.5'}}),{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>({_id:'fixture-'+playerId,username,playerId,data:{},policyAcceptance:{version:"2026-10-12"}}));
+  assert.equal(response.status,200);
   const {token}=await response.json(),socket=new WebSocket('ws://127.0.0.1:'+port+'/',{headers:{Origin:origin}}),client={socket,messages:[]};clients.push(client);
   socket.on('message',raw=>client.messages.push(JSON.parse(raw)));await once(socket,'open',{signal:AbortSignal.timeout(5000)});socket.send(JSON.stringify({type:'join',version:VERSION,profileVersion:PROFILE_VERSION,token}));client.welcome=await waitFor(client,m=>m.type==='welcome');return client;
  }

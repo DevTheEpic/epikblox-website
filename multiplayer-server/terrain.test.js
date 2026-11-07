@@ -58,8 +58,12 @@ test('fall into the lake, float, and swim out onto the shore',()=>{
   }finally{physics.dispose();}
 });
 
-test('terrain source and map are identical on the browser and server',async()=>{
-  for(const file of ['terrain-shape.js','physics.js','maps/terrian-test.json']) {
+test('client and server share physics and terrain geometry while keeping visual metadata',async()=>{
+  for(const file of ['terrain-shape.js','physics.js']) {
     assert.equal(await readFile(new URL(file,import.meta.url),'utf8'),await readFile(new URL('../epikblox-blank/public/'+file,import.meta.url),'utf8'));
+    assert.equal(await readFile(new URL(file,import.meta.url),'utf8'),await readFile(new URL('../client/runtime-snapshot/'+file,import.meta.url),'utf8'));
   }
+  const visible=JSON.parse(await readFile(new URL('../epikblox-blank/public/maps/terrian-test.json',import.meta.url),'utf8'));
+  for(const key of ['heights','columns','rows','cell','origin','bottom','waterLevel','materials'])assert.deepEqual(visible.terrain[key],map.terrain[key],key);
+  assert.deepEqual(visible.parts,map.parts);assert.deepEqual(visible.spawns,map.spawns);
 });

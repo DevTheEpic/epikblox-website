@@ -121,7 +121,7 @@ function setup(t) {
   t.after(() => assert.equal(outbound.mock.callCount(), 0, 'No Cloudflare or other HTTP calls'));
   const database = memoryDatabase();
   const app = createNativeApp({
-    env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET, ALPHA_KEY_SHA256:createHash('sha256').update(FIXTURE_ALPHA_KEY).digest('hex') },
+    env: { PUBLIC_ORIGIN: ORIGIN, MULTIPLAYER_SECRET: SECRET, Account_Key:FIXTURE_ALPHA_KEY },
     useDatabase: callback => callback(database)
   });
   return { app, database };

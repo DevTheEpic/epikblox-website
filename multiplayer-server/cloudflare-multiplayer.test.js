@@ -36,7 +36,7 @@ test('Cloudflare tickets join the same Render world and synchronize two players'
   async function connect(id,game='crossroads') {
     // Use the production Cloudflare ticket handler with fixture identities.
     const response=await handleMultiplayerTicket(
-      new Request(origin+'/api/multiplayer-ticket?game='+game,{method:'POST',headers:{Origin:origin}}),
+      new Request(origin+'/api/multiplayer-ticket?game='+game,{method:'POST',headers:{Origin:origin,'User-Agent':'EpikbloxApp/Desktop/0.3.5'}}),
       {MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},
       async()=>({_id:id,username:id,data:{},policyAcceptance:{version:"2026-10-12"}})
     );

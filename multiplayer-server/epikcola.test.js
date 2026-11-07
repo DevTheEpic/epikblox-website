@@ -26,12 +26,12 @@ test('EpikCola eligibility follows every badge, including badge holders without 
   }
 });
 
-test('a drink heals exactly five health gradually over three seconds',()=>{
+test('a drink heals twenty health gradually over three seconds',()=>{
   const a=arena();a.player.health=50;a.start();const n=a.combat.status(a.player).epikCola.n;
   assert.equal(a.player.health,50);a.tick(1);
-  assert(a.player.health>51.5&&a.player.health<51.8);
+  assert(a.player.health>56.5&&a.player.health<56.8);
   assert.equal(a.combat.status(a.player).epikCola.n,n);
-  a.tick(2.1);assert(Math.abs(a.player.health-55)<1e-8);
+  a.tick(2.1);assert(Math.abs(a.player.health-70)<1e-8);
   assert.equal(a.combat.status(a.player).epikCola,undefined);
 });
 
@@ -41,8 +41,8 @@ test('forged slots and client health cannot grant or stack healing',()=>{
   assert.equal(denied.player.health,20);assert.equal(denied.player.equipped,0);
   const a=arena();a.player.health=20;a.start();const n=a.combat.status(a.player).epikCola.n;
   for(let i=0;i<90;i++){a.send({op:'cola',health:100,amount:100});a.tick(1/60);}
-  assert.equal(a.combat.status(a.player).epikCola.n,n);assert(Math.abs(a.player.health-22.5)<1e-8);
-  a.tick(1.6);assert(Math.abs(a.player.health-25)<1e-8);
+  assert.equal(a.combat.status(a.player).epikCola.n,n);assert(Math.abs(a.player.health-30)<1e-8);
+  a.tick(1.6);assert(Math.abs(a.player.health-40)<1e-8);
 });
 
 test('putting away the cola cancels the sip without clearing its cooldown',()=>{

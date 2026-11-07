@@ -66,7 +66,7 @@ export function createNativeApp({env = process.env, publicDir = resolve(dirname(
   const database = useDatabase || (env.MONGODB_URI ? createDatabase(env.MONGODB_URI) : undefined);
   const accountEnv = {
     MONGODB_URI: env.MONGODB_URI,
-    ALPHA_KEY_SHA256: env.ALPHA_KEY_SHA256,
+    Account_Key: env.Account_Key,
     MULTIPLAYER_SECRET: env.MULTIPLAYER_SECRET,
     MULTIPLAYER_URL: env.MULTIPLAYER_URL || origin.replace(/^https:/, 'wss:') + '/',
     DATABASE_CONFIGURED: Boolean(database),

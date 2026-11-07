@@ -1,12 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
 import {WebSocket} from 'ws';
 import {VERSION} from './physics.js';
+import {verifyModerationRequest} from './moderation-auth.js';
 
 test('portable multiplayer requires a signed portable ticket; normal website clients keep working',async()=>{
- const secret=randomBytes(40).toString('hex'),origin='https://epikblox.test',port='3266';
+ const secret=randomBytes(40).toString('hex'),port='3266';
+ const accounts=createServer(async(req,res)=>{
+  let body='';for await(const part of req)body+=part;
+  if(!await verifyModerationRequest(secret,body,new Headers(req.headers),'status')){res.writeHead(403);res.end();return;}
+  res.setHeader('Content-Type','application/json');res.end(JSON.stringify({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))}));
+ });
+ accounts.listen(0,'127.0.0.1');await once(accounts,'listening');
+ const origin='http://127.0.0.1:'+accounts.address().port;
  const child=spawn(process.execPath,['server.js'],{cwd:new URL('.',import.meta.url),env:{...process.env,MULTIPLAYER_SECRET:secret,WEBSITE_ORIGIN:origin,PORT:port},stdio:['ignore','pipe','pipe']});
  const sockets=new Set();
  function ticket(portable=false,expiration=60){
@@ -37,5 +47,5 @@ test('portable multiplayer requires a signed portable ticket; normal website cli
   assert.equal(await connect(singleUse,'null',true),'welcome');
   assert.equal(await connect(singleUse,'null',true),'close1008');
   assert.equal(await connect(ticket(true,-1),'null',true),'close1008');
- }finally{for(const socket of sockets)socket.terminate();child.kill('SIGTERM');}
+ }finally{for(const socket of sockets)socket.terminate();child.kill('SIGTERM');await once(child,'exit');accounts.closeAllConnections();await new Promise(resolve=>accounts.close(resolve));}
 });

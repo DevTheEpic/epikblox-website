@@ -7,11 +7,18 @@ export const STEP=1/60;
 export const VERSION=13;
 export const MAX_STEP_HEIGHT=3.515206;
 export const WALK_SPEED=16;
+export const CLIMB_SPEED=WALK_SPEED*.7;
+export const JUMP_POWER=50;
 export const FLY_SPEED=48;
 export const FLY_VERTICAL=40;
 
 const DT=STEP/2;
 const GRAVITY=196.2;
+// Roblox's default jump power and gravity give a ~6.37-stud rise.
+// Compensate our semi-implicit fixed step so that time discretization does not
+// reduce the intended height. This module must match on client and server.
+export const JUMP_HEIGHT=JUMP_POWER*JUMP_POWER/(2*GRAVITY);
+const JUMP_SPEED=JUMP_POWER+GRAVITY*DT/2;
 const RADIUS=0.85;
 const SKIN=0.035;
 const STEP_SPEED=20;
@@ -231,7 +238,7 @@ export class Physics {
     a.body.setRotation(yawQuaternion(a.yaw),true);
     a.body.setNextKinematicRotation(yawQuaternion(a.yaw));
 
-    a.dead=false; a.collider.setEnabled(true);
+    a.dead=false; a.collider.setEnabled(true);a.ladderLock=null;
     a.voidSent=false; a.groundTime=0; a.climbing=false;
     a.vy=0;
     a.stepTarget=null;
@@ -249,6 +256,7 @@ export class Physics {
   }
 
   launch(a,{x=0,y=0,z=0}) {
+    a.ladderLock=null;
     a.launch={x,z};
     a.vy=y;
     a.grounded=false;
@@ -448,14 +456,14 @@ export class Physics {
       }
       if(nearby<2)continue;
       const toward=(-az*i.x+ax*i.z)*-side;
-      if(toward>.025||a.climbing&&Math.hypot(i.x,i.z)<.05)return ladder;
+      if(toward>.025||a.climbing&&a.ladderLock?.ladder===ladder)return ladder;
     }
     return null;
   }
 
   setDead(a,dead) {
     a.dead=dead; a.collider.setEnabled(!dead);
-    if(dead) {a.input={x:0,z:0,j:false};a.vy=0;a.speed=0;a.state='Dead';a.stepTarget=null;a.inWater=false;a.swimming=false;}
+    if(dead) {a.input={x:0,z:0,j:false};a.vy=0;a.speed=0;a.state='Dead';a.stepTarget=null;a.inWater=false;a.swimming=false;a.ladderLock=null;}
   }
 
   step() {
@@ -489,11 +497,25 @@ export class Physics {
         const support=wasGrounded&&!swimming&&!a.stepTarget&&this.support(a);
         a.groundTime=support?a.groundTime+DT:0;
         if(support)a.lastGround=a.time;
-        const ladder=a.fly||swimming?null:this.ladder(a);
+        let ladder=a.fly||swimming?null:this.ladder(a);
+        if(ladder&&a.ladderLock?.ladder!==ladder){
+          const [ax,az]=ladder.along,side=-az*(position.x-ladder.center[0])+ax*(position.z-ladder.center[1]);
+          a.ladderLock={ladder,x:position.x,z:position.z,towardX:az*Math.sign(side||1),towardZ:-ax*Math.sign(side||1)};
+        }
+        if(ladder&&a.ladderLock){
+          const [ax,az]=ladder.along,sideways=input.x*ax+input.z*az;
+          if(Math.abs(sideways)>.5){
+            const lock=a.ladderLock;
+            this.launch(a,{x:ax*Math.sign(sideways)*10-lock.towardX*6,y:JUMP_SPEED*.72,z:az*Math.sign(sideways)*10-lock.towardZ*6});
+            a.ladderLock=null;ladder=null;a.jumpUntil=0;a.jumpCooldown=a.time+.2;this.events.push({id:a.id,name:'jump'});
+          }
+        }
+        if(!ladder)a.ladderLock=null;
         a.climbing=!!ladder;
         if(!a.fly&&!swimming&&a.jumpUntil>a.time&&a.time>=a.jumpCooldown&&
           (ladder||a.groundTime>=DT*2||a.time-a.lastGround<.06&&!wasGrounded)) {
-          a.vy=50;a.stepTarget=null;a.grounded=false;a.groundTime=0;
+          a.vy=JUMP_SPEED;a.stepTarget=null;a.grounded=false;a.groundTime=0;
+          if(a.ladderLock){a.launch.x=-a.ladderLock.towardX*10;a.launch.z=-a.ladderLock.towardZ*10;a.ladderLock=null;}
           a.climbing=false;a.climbCooldown=a.time+.35;
           a.lastGround=-100;a.jumpUntil=0;a.jumpCooldown=a.time+.2;
           this.events.push({id:a.id,name:'jump'});
@@ -501,12 +523,13 @@ export class Physics {
         const floatY=swimming?terrain.waterLevel-3.2+(input.j?1.5:0):0;
         a.vy=a.fly?(input.u?FLY_VERTICAL:0)-(input.d?FLY_VERTICAL:0):
           swimming?clamp(a.vy+((floatY-position.y)*30-a.vy*9)*DT,-18,12):
-          a.climbing?Math.hypot(input.x,input.z)*9:
+          a.climbing?clamp(input.x*a.ladderLock.towardX+input.z*a.ladderLock.towardZ,-1,1)*CLIMB_SPEED:
           a.stepTarget?0:Math.max(-180,a.vy-GRAVITY*DT);
         const beforeY=a.vy;
         const speed=a.fly?FLY_SPEED:swimming?11:WALK_SPEED;
         const launch=a.launch;
         const desired={x:(input.x*speed+launch.x)*DT,y:a.vy*DT,z:(input.z*speed+launch.z)*DT};
+        if(a.climbing){desired.x=a.ladderLock.x-position.x;desired.z=a.ladderLock.z-position.z;launch.x=launch.z=0;}
         // Follow walkable ground without shortening horizontal walking speed.
         // Leave jumping, swimming, climbing and flight to their own vertical motion.
         const followSlope=support&&support.y>=WALKABLE_NORMAL&&support.y<.99999&&a.vy<=0&&!swimming&&!a.climbing&&!a.fly&&!a.stepTarget;
@@ -523,11 +546,11 @@ export class Physics {
         if(a.grounded) a.vy=0;
         else if(beforeY>0&&m.y<beforeY*DT-.001&&!a.climbing)a.vy=0;
         if(a.grounded&&!wasGrounded&&beforeY<-65)this.events.push({id:a.id,name:'fall'});
-        a.velocity={x:m.x/DT,y:a.vy,z:m.z/DT};
+        a.velocity={x:m.x/DT,y:m.y/DT,z:m.z/DT};
         a.speed=Math.hypot(a.velocity.x,a.velocity.z);
         if(Number.isFinite(input.lookYaw)) {
           a.yaw=input.lookYaw;
-        } else if(Math.hypot(input.x,input.z)>.05) {
+        } else if(!a.climbing&&Math.hypot(input.x,input.z)>.05) {
           const goal=Math.atan2(input.x,input.z);
           const turn=Math.atan2(Math.sin(goal-a.yaw),Math.cos(goal-a.yaw));
           a.yaw+=clamp(turn,-20*DT,20*DT);
