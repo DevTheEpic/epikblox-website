@@ -43,3 +43,22 @@ backup remains separate from the repository and public download files.
 
 The four download buttons are raster PNGs using the website's EpikFont. The
 Android logo is from Simple Icons 16.11.0 (CC0), matching the existing icons.
+
+## Native Windows 0.4.2 (November 7, 2026)
+
+The public Windows download now installs the Rust/C native player. Website pages
+load inside the app; gameplay, rendering and multiplayer run in the native player.
+The installer and portable ZIP passed Windows join, restart, logout and installation
+checks before publication. Closing the app preserves sign-in.
+
+`/download/` and its essential page resources are served directly as Static Assets.
+The installer is smaller than the per-file limit, so the public installer and
+portable ZIP also download directly without using the account/API Worker.
+`/download/windows.json` records the current native release, immutable installer,
+portable ZIP and checksums. The historical Electron updater feed is pinned to its
+matching immutable installer; older C++ component feeds remain separate.
+
+Prepare the verified files with `node scripts/prepare-native042-release.mjs FILE_DIR`
+after placing the previous Windows manifest/feed alongside the three release files.
+Upload the staged content before committing the new asset baseline. Binaries stay
+out of git. The website's normal asset build preserves the uploaded release.

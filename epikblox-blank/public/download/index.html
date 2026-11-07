@@ -4,48 +4,1251 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Download Epikblox</title>
-  <link rel="icon" href="/Epic.ico">
-  <link rel="stylesheet" href="/site.css">
-  <link rel="stylesheet" href="/download/download.css">
-</head>
-<body>
-  <div id="shared-header"></div>
-  <main class="site-main download-page">
+  <link rel="icon" href="/download/page-assets/0.4.2/Epic.ico">
+  
+  
+  
+<style>
+@font-face{font-family:EpikFont;src:url("/download/page-assets/0.4.2/font.ttf") format('truetype');font-display:swap;font-style:normal;font-weight:400}
+html,body,body *,body *::before,body *::after{font-family:EpikFont,Arial,sans-serif!important}
+
+/* Capabilities and viewport widths cover tablets, split-screen and foldables. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body .site-nav{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-padding-inline:10px}
+.site-main{min-width:0}
+.site-main video,.site-main iframe{max-width:100%}
+.site-main input,.site-main select,.site-main textarea{min-width:0}
+@media(pointer:coarse){
+ body .site-nav a{min-height:44px;display:flex;align-items:center;padding:8px 12px}
+ .site-auth a,.site-auth button{display:inline-flex;align-items:center;min-height:40px}
+ .site-main button,.site-main .button,.avatar-tabs button,.catalog-categories button{min-height:44px;touch-action:manipulation}
+ .site-main input,.site-main select,.site-main textarea{font-size:16px;min-height:44px}
+ .site-main input[type=checkbox],.site-main input[type=radio]{min-height:0;width:20px;height:20px}
+}
+@media(max-width:1024px){
+ body .site-header,body .site-main,body .site-footer{max-width:calc(100% - 16px)}
+ body .site-nav{justify-content:flex-start}
+ .site-main .classic-columns{gap:12px}
+ .site-main .catalog-toolbar{flex-wrap:wrap}
+ .site-main .catalog-categories,.avatar-tabs{max-width:100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}
+ .site-main .catalog-categories>*,.avatar-tabs>*{flex-shrink:0}
+}
+@media(max-width:600px){
+ body .site-main{padding:10px;margin-top:8px}
+ .site-banner .site-auth{font-size:13px}
+ .site-banner .site-play img{width:140px}
+ .site-main .classic-columns,.site-main .auth-layout,.site-main .account-layout,.site-main .profile-layout,.site-main .composer-fields{grid-template-columns:minmax(0,1fr)}
+ .site-main .profile-character img{height:240px;max-width:100%}
+ .site-main .catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .site-main .catalog-toolbar>*{min-width:0;max-width:100%}
+ .site-main .classic-game-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .site-main .classic-results-header{flex-wrap:wrap}
+ .site-main .DisplayFilters ul{display:flex;flex-wrap:wrap;gap:8px 14px;margin:8px 0 14px!important}
+ .site-main .character-layout{grid-template-columns:minmax(0,1fr)}
+ .site-main .avatar-controls{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #aaa}
+ .site-main .avatar-sticky{position:static}
+ .site-main .avatar-controls .character-preview{height:clamp(145px,26dvh,220px);min-height:145px}
+ .site-main .wardrobe-panels{max-height:none;overflow:visible;padding:0}
+ .site-main .wardrobe-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .site-main .community-table{display:block;overflow-x:auto}
+ .site-main .forum-post{grid-template-columns:85px minmax(0,1fr)}
+ .site-main .post-author img{width:70px;height:100px}
+ .site-main .post-content{overflow-wrap:anywhere}
+}
+@media(max-width:380px){.site-main .wardrobe-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.site-main .classic-game-grid{grid-template-columns:1fr}}
+
+
+
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:#e5e5e5; color:#333; font:13px/1.5 Verdana,Arial,sans-serif; border-top:4px solid #124e8c; }
+a { color:#005fa5; text-decoration:none; }
+a:hover { text-decoration:underline; }
+button,input,select,textarea { font:inherit; }
+button,.button { display:inline-block; padding:6px 13px; color:#333; background:#fff; border:1px solid #aaa; border-radius:0; cursor:pointer; text-align:center; text-decoration:none; }
+button:hover,.button:hover { color:#fff; background:#124e8c; text-decoration:none; }
+button:disabled { cursor:default; opacity:.55; }
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid #4c9ed9; outline-offset:2px; }
+input,select,textarea { max-width:100%; padding:7px; border:1px solid #777; border-radius:0; background:#fff; color:#111; }
+textarea { width:100%; min-height:150px; resize:vertical; }
+fieldset { min-width:0; margin:0; padding:0; border:0; }
+fieldset:disabled { opacity:.7; }
+label { display:block; margin-bottom:5px; font-weight:bold; }
+h1 { margin:0 0 16px; font-size:27px; font-weight:normal; line-height:1.25; }
+h2 { margin:0 0 10px; font-size:19px; line-height:1.3; }
+h3 { margin:0 0 8px; font-size:16px; }
+p { margin:0 0 13px; }
+img { max-width:100%; }
+.site-header,.site-main,.site-footer { width:min(900px,calc(100% - 20px)); margin-left:auto; margin-right:auto; }
+.site-header { border:1px solid #000; border-top:0; }
+.site-banner { position:relative; background:#fff url("/download/page-assets/0.4.2/Banner.webp") left top/100% auto no-repeat; display:grid; grid-template-columns:32% 30% minmax(0,1fr); align-items:center; }
+.site-banner::after { content:''; grid-column:1/-1; grid-row:1; aspect-ratio:1342/101; pointer-events:none; }
+.site-banner > * { position:relative; grid-row:1; }
+.site-logo-link { position:relative; grid-column:2; justify-self:center; min-width:0; width:94%; height:84%; max-width:270px; }
+.site-logo { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; }
+.site-auth { grid-column:1; margin:6px; min-width:0; overflow-wrap:anywhere; align-self:start; font:bold 12px Verdana,sans-serif; color:#fff; }
+.site-auth > span,.site-auth > [data-member] { display:inline-block; padding:3px 5px; background:#124e8c; }
+.site-auth > [data-member] { background:transparent; padding:0; }
+.site-auth a,.site-auth button { color:#fff; }
+.site-auth form { display:inline; }
+.site-auth button { padding:0; border:0; background:transparent; font:inherit; text-decoration:underline; }
+.site-play { grid-column:3; justify-self:end; display:flex; align-items:center; min-height:44px; max-width:65%; margin:0 8px; }
+.site-play img { display:block; width:210px; height:auto; }
+.site-nav { display:flex; flex-wrap:wrap; justify-content:center; max-width:100%; background:#124e8c; border-top:1px solid #000; padding:5px 0; }
+.site-nav a { flex:0 0 auto; white-space:nowrap; padding:3px 7px; margin:0; color:#fff; border-right:1px solid #ccc; font-size:14px; }
+.site-nav a:last-child { border-right:0; }
+.site-nav a[aria-current="page"] { font-weight:bold; text-decoration:underline; }
+.site-main { margin-top:14px; margin-bottom:20px; min-height:390px; }
+.site-footer { border-top:1px solid #8a00ca; padding:12px 8px 22px; text-align:center; font-size:11px; color:#5a465f; }
+.site-footer nav { margin-bottom:6px; }
+.site-footer a + a { margin-left:14px; }
+.panel { border:1px solid #000; min-width:0; }
+.panel-title { margin:0; padding:5px 10px; background:#ff8a24; color:#333; border-bottom:1px solid #000; font-size:16px; font-weight:bold; text-align:center; }
+.panel-body { padding:14px; }
+.muted,time { color:#6b5570; font-size:12px; }
+.status { margin:12px 0; color:#5a465f; }
+.status:empty { display:none; }
+.error { color:#a40000; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.yellow { background:#ff8a00; color:#333; border:1px solid #555; font-weight:bold; }
+.yellow:hover { background:#ffad42; color:#333; }
+.welcome { font-size:20px; margin-bottom:12px; overflow-wrap:anywhere; }
+.splash { display:grid; grid-template-columns:180px minmax(0,1fr); gap:14px; }
+.side-links { display:grid; gap:10px; }
+.avatar-frame { display:grid; place-items:center; min-height:215px; background:#fff; }
+.avatar-frame img { width:145px; height:210px; object-fit:contain; }
+.glance { padding:14px; background:#fff0e2; }
+.glance > h2 { font-size:27px; margin-bottom:4px; }
+.glance-grid { display:grid; grid-template-columns:1fr 1.2fr; gap:18px; margin-top:20px; }
+.feature { display:grid; grid-template-columns:49px 1fr; gap:8px; margin-bottom:22px; }
+.feature img { width:49px; }
+.feature h3 { line-height:1.2; margin-bottom:6px; }
+.feature p { color:#5a465f; font-size:12px; }
+.showcase { margin:0; }
+.showcase img { display:block; width:100%; border:1px solid #000; aspect-ratio:4/3; object-fit:cover; }
+.showcase figcaption { margin-top:10px; text-align:center; }
+.showcase .button { width:100%; font-size:17px; }
+.places { display:grid; grid-template-columns:180px 1fr; margin-top:14px; }
+.places-label { padding:14px; background:#d9b3ff; border-right:1px solid #000; }
+.places-label p { margin:0; font-size:12px; }
+.places-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:14px; }
+.place img { display:block; width:100%; max-width:190px; aspect-ratio:16/9; object-fit:cover; border:1px solid #000; margin-bottom:5px; }
+.browse-layout { display:grid; grid-template-columns:160px minmax(0,1fr); gap:20px; }
+.browse-menu h2 { font-size:17px; }
+.browse-menu ul { margin:0 0 25px; padding:0; list-style:none; }
+.browse-menu li { margin:8px 0; }
+.search-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#fff0e2; border:1px solid #aaa; padding:8px; margin-bottom:16px; }
+.search-bar label { margin:0; }
+.search-bar input { min-width:100px; flex:1; }
+.game-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+.game-card img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border:1px solid #000; }
+.game-card h2 { font-size:16px; margin:8px 0 5px; }
+.game-card .button { margin-top:9px; width:100%; }
+.catalog-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px; }
+.swatch { display:block; height:100px; border:1px solid #000; margin-bottom:5px; }
+.catalog-item h2 { font-size:13px; }
+.auth-layout { display:grid; grid-template-columns:300px minmax(0,1fr); gap:22px; }
+.auth-form input { display:block; width:100%; margin-bottom:15px; border-style:dashed; }
+.auth-form .button,.auth-form button { min-width:100px; }
+.auth-picture { display:block; width:100%; border:1px solid #000; margin:15px 0; }
+.account-layout { display:grid; grid-template-columns:220px 1fr; gap:20px; }
+.account-data { margin:0 0 20px; }
+.account-data dt { margin-top:10px; font-weight:bold; }
+.account-data dd { margin:3px 0 12px; overflow-wrap:anywhere; }
+.character-layout { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:20px; }
+.character-preview { width:100%; height:390px; object-fit:contain; }
+.color-row { display:grid; grid-template-columns:1fr 145px; align-items:center; gap:12px; margin:0 0 12px; }
+.color-row select { width:100%; border-left:12px solid #777; }
+.member-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.member { min-width:0; display:flex; align-items:center; border:1px solid #aaa; background:#fff7ef; padding:8px; gap:8px; }
+.member img { width:80px; height:120px; flex-shrink:0; object-fit:contain; }
+.member h2 { font-size:14px; overflow-wrap:anywhere; }
+.member p { margin:0; font-size:12px; }
+.member time { display:block; }
+.member > div { min-width:0; }
+.forum-toolbar { display:flex; gap:8px; margin-bottom:14px; }
+.post { display:grid; grid-template-columns:105px minmax(0,1fr); border:1px solid #999; background:#fff; margin-top:10px; }
+.post .avatar { width:100px; height:145px; object-fit:contain; padding:5px; background:#fff0e2; align-self:start; }
+.post .content { padding:10px 14px; border-left:1px solid #bbb; min-width:0; }
+.post h2 { padding:4px 8px; margin:-10px -14px 10px; background:#ead7f7; border-bottom:1px solid #aaa; font-size:16px; overflow-wrap:anywhere; }
+.post .author { font-weight:bold; color:#005fa5; overflow-wrap:anywhere; }
+.post .message { margin:10px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+#editor { margin-top:22px; padding:14px; background:#fff0e2; border:1px solid #000; }
+#editor input { width:100%; margin-bottom:12px; }
+#editor button { margin-top:10px; }
+.news-entry { border:1px solid #000; }
+.news-entry h2 { background:#ccc; padding:8px 12px; border-bottom:1px solid #000; margin:0; }
+.info-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.info-grid .panel-body { min-height:155px; }
+.error-page { text-align:center; padding:45px 15px; }
+.error-number { font-size:65px; color:#4c9ed9; font-weight:bold; }
+.game-card img.logo-thumbnail,.place img.logo-thumbnail { object-fit:contain; padding:12px; background:#f3e5ff; }
+@media (max-width:720px) {
+  .site-banner { grid-template-columns:minmax(0,1fr) auto; }
+  .site-logo-link { grid-column:1/-1; grid-row:1; width:28%; justify-self:start; margin-left:33%; }
+  .site-auth { grid-row:2; align-self:center; }
+  .site-play { grid-column:2; grid-row:2; max-width:100%; }
+  .site-nav a { font-size:14px; padding:3px 9px; }
+  .glance-grid { grid-template-columns:1fr; }
+  .member-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .auth-layout,.account-layout { grid-template-columns:minmax(0,1fr); }
+  .auth-layout > .panel { max-width:420px; width:100%; margin:auto; }
+  .character-layout { grid-template-columns:minmax(0,1fr); }
+  .catalog-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:500px) {
+  body { font-size:14px; }
+  .splash,.places,.browse-layout,.info-grid { grid-template-columns:1fr; }
+  .places-label { border-right:0; border-bottom:1px solid #000; }
+  .browse-menu ul { display:flex; flex-wrap:wrap; gap:15px; margin-bottom:10px; }
+  .member-grid,.game-grid { grid-template-columns:1fr; }
+  .member img { width:100px; height:145px; }
+  .member h2 { font-size:16px; }
+  .catalog-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .side-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .post { grid-template-columns:75px minmax(0,1fr); }
+  .post .avatar { width:74px; height:110px; }
+  .character-preview { height:340px; }
+  .site-play img { width:180px; }
+}
+
+/* Keep the orange surround, purple headers, and readable white content. */
+.site-main{background:#fff;padding:14px}
+.panel,.panel-body,.glance,.places-grid,.member,.search-bar,.post .avatar,#editor{background:#fff}
+.panel-title,.news-entry h2,.post h2,.places-label{background:#124e8c;color:#fff}
+.places-label a,.panel-title a,.news-entry h2 a,.post h2 a{color:inherit}
+.site-footer{color:#333}
+.site-footer a{color:#39184e;text-decoration:underline}
+body .community-bar,body .community-table th{background:#124e8c;color:#fff}
+body .community-bar a,body .community-table th a{color:inherit}
+body .forum-section,body .forum-section:nth-child(even),body .post-author,body .member-card,body .profile-character,body .profile-stats div{background:#fff}
+
+.home-page .site-logo-link{width:100%;height:100%;max-width:320px}
+@media(max-width:720px){
+  .home-page .site-logo-link{width:32%;margin-left:31%}
+}
+
+.download-page { padding:0; }
+.download-page > h1 { margin:0; padding:12px 20px; background:#70309b; color:#fff; border-bottom:1px solid #000; font-size:24px; }
+.download-platforms { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:#fff; }
+.download-platform { min-width:0; padding:42px 18px 32px; text-align:center; color:#111; }
+.download-platform + .download-platform { border-left:1px solid #000; }
+.platform-logo { display:block; width:100px; height:100px; object-fit:contain; margin:0 auto 28px; }
+.download-platform h2 { margin:0 0 24px; min-height:54px; font:700 19px/1.4 "Comic Sans MS",Verdana,sans-serif; }
+.download-button,.download-button:hover,.download-button:disabled { display:inline-block; max-width:100%; padding:0; border:0; background:transparent; border-radius:0; opacity:1; line-height:0; }
+.download-button img { display:block; width:230px; max-width:100%; height:auto; }
+a.download-button:focus-visible { outline:3px solid #532082; outline-offset:5px; }
+a.download-button:hover { filter:brightness(1.06); }
+a.download-button:active { transform:translateY(1px); }
+button.download-button:disabled { cursor:default; }
+.platform-note { margin:12px 0 0; color:#555; font-size:12px; }
+@media(max-width:680px) {
+  .download-platforms { grid-template-columns:1fr; }
+  .download-platform { padding:28px 18px; }
+  .download-platform + .download-platform { border-left:0; border-top:1px solid #000; }
+  .download-platform h2 { min-height:0; }
+  .platform-logo { margin-bottom:20px; }
+}
+
+.download-platform:nth-child(3){border-left:0}
+.download-platform:nth-child(n+3){border-top:1px solid #000}
+
+.site-footer {
+  box-sizing: border-box;
+  width: min(900px, calc(100% - 20px));
+  margin: 20px auto 0;
+  border-top: 1px solid #999;
+  padding: 12px 8px 22px;
+  color: #555;
+  font: 11px/1.5 Verdana, Arial, sans-serif;
+  text-align: center;
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  margin-bottom: 6px;
+}
+
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: #0645ad;
+  text-decoration: none;
+}
+
+.site-footer a + a {
+  margin-left: 0;
+}
+
+.site-footer a:hover {
+  text-decoration: underline;
+}
+
+.site-footer a:focus-visible {
+  outline: 2px solid #0645ad;
+  outline-offset: 3px;
+}
+
+.site-footer.site-footer-game {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid #777;
+  background: rgba(255, 255, 255, 0.94);
+  font-size: 12px;
+  touch-action: manipulation;
+}
+
+.site-footer-game nav {
+  flex-wrap: nowrap;
+  gap: 14px;
+  margin: 0;
+}
+
+.site-footer-game a {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+body[data-game-page] #mobile-controls {
+  --bottom: 56px !important;
+}
+
+body[data-game-page] #stick {
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+.legal-page .legal-date {
+  display: block;
+  margin: 8px 0 14px;
+  color: #555;
+  font-size: 12px;
+}
+
+.legal-page .legal-copy {
+  padding: clamp(16px, 4vw, 28px);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.legal-copy p {
+  margin: 0 0 22px;
+}
+
+.legal-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.legal-copy a {
+  text-decoration: underline;
+}
+
+@font-face {
+  font-family: 'Source Sans Pro';
+  font-display: swap;
+  font-style: normal;
+  font-weight: 700;
+  src: url("/download/page-assets/0.4.2/new/fonts/source-sans-pro-700.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+@font-face {
+  font-family: 'Source Sans Pro';
+  font-display: swap;
+  font-style: normal;
+  font-weight: 600;
+  src: url("/download/page-assets/0.4.2/new/fonts/source-sans-pro-600.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+@font-face {
+  font-family: 'Source Sans Pro';
+  font-display: swap;
+  font-style: normal;
+  font-weight: 400;
+  src: url("/download/page-assets/0.4.2/new/fonts/source-sans-pro-400.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+@font-face {
+  font-family: 'Source Sans Pro';
+  font-display: swap;
+  font-style: normal;
+  font-weight: 300;
+  src: url("/download/page-assets/0.4.2/new/fonts/source-sans-pro-300.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2212, U+2215, U+E0FF, U+EFFD, U+F000;
+}
+
+/* EpikBlox page integration for the preserved 2016 shell in /new.
+   The original Home DOM/CSS and sprites remain in /new; application forms,
+   account state, avatar rendering and game UI keep their existing markup. */
+:root[data-epik-theme="black"] {
+  --new-canvas: #000;
+  --new-surface: #101010;
+  --new-text: #f5f5f5;
+  --new-muted: #b0b0b0;
+  --new-line: #3b3b3b;
+  --new-hover: #262626;
+  --new-action: #fff;
+  --new-action-text: #000;
+  color-scheme: dark;
+}
+:root, :root[data-epik-theme="white"] {
+  --new-canvas: #fff;
+  --new-surface: #fff;
+  --new-text: #111;
+  --new-muted: #606060;
+  --new-line: #d3d3d3;
+  --new-hover: #eee;
+  --new-action: #111;
+  --new-action-text: #fff;
+  color-scheme: light;
+}
+html:has(body.epik-site-2016:not(.building)) { background: var(--new-canvas); }
+html body.epik-site-2016:not(.building) {
+  margin: 0;
+  padding-top: 56px;
+  border-top: 0;
+  background: var(--new-canvas);
+  color: var(--new-text);
+  font: 16px/1.4 'Source Sans Pro', Arial, sans-serif;
+}
+/* The old page base imports an !important EpikFont rule. Override that one
+   rule here rather than changing the fonts of the in-game canvas/HUD. */
+body.epik-site-2016:not(.building),
+body.epik-site-2016:not(.building) *:where(:not(#builder, #builder *, #site-header, #site-header *)),
+body.epik-site-2016:not(.building) *:where(:not(#builder, #builder *, #site-header, #site-header *))::before,
+body.epik-site-2016:not(.building) *:where(:not(#builder, #builder *, #site-header, #site-header *))::after {
+  font-family: 'Source Sans Pro', Arial, sans-serif !important;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(code, pre, kbd, samp, #security-secret, #recovery-codes),
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(code, pre) * {
+  font-family: ui-monospace, Consolas, monospace !important;
+}
+body.epik-site-2016:not(.building) [hidden]:where(:not(#builder, #builder *, #site-header, #site-header *)) { display: none !important; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(a, a:visited) { color: var(--new-text); }
+body.epik-site-2016:not(.building) a:where(:not(#builder, #builder *, #site-header, #site-header *)):hover { text-decoration: underline; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--new-text);
+  outline-offset: 3px;
+}
+html body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.site-main, .legal-document, main:not(#builder)) {
+  box-sizing: border-box;
+  width: min(970px, calc(100% - 30px));
+  max-width: 970px;
+  min-width: 0;
+  margin: 28px auto 30px;
+  padding: 0;
+  border: 0;
+  background: var(--new-canvas);
+  color: var(--new-text);
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(h1, h2, h3, h4, h5, h6) {
+  color: var(--new-text);
+  letter-spacing: 0;
+}
+body.epik-site-2016:not(.building) h1:where(:not(#builder, #builder *, #site-header, #site-header *)) { font-size: 32px; font-weight: 300; line-height: 1.25; }
+body.epik-site-2016:not(.building) h2:where(:not(#builder, #builder *, #site-header, #site-header *)) { font-size: 24px; font-weight: 300; line-height: 1.25; }
+body.epik-site-2016:not(.building) h3:where(:not(#builder, #builder *, #site-header, #site-header *)) { font-size: 18px; font-weight: 600; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.muted, time, .status, .empty-state, .friends-empty,
+  .topic-detail, .section-total, .parent-intro, .rating-help, .platform-note,
+  .create-empty, .create-heading span, .create-info small, .avatar-hint,
+  .account-settings summary span, .profile-details dt, .profile-badge span,
+  .member-card .member-number, .legal-page-number, .legal-date) {
+  color: var(--new-muted);
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.error, .policy-error, .admin-notice.error,
+  #status.error, #appeal-status.error, .create-removed, .creation-removed) {
+  color: var(--new-text);
+  font-weight: 600;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(button, .button, .classic-play, .home-play) {
+  border: 1px solid var(--new-line);
+  border-radius: 3px;
+  padding: 7px 13px;
+  background: var(--new-surface);
+  color: var(--new-text);
+  box-shadow: none;
+  text-shadow: none;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(button, .button):hover {
+  border-color: var(--new-text);
+  background: var(--new-hover);
+  color: var(--new-text);
+  text-decoration: none;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(button, .button):disabled {
+  color: var(--new-muted);
+  background: var(--new-surface);
+  border-color: var(--new-line);
+  opacity: .6;
+  cursor: default;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.yellow, .btn-blue, .btn-red, .btn-green, .btn-gold,
+  button[type="submit"], .classic-play, #create-upload) {
+  color: var(--new-action-text);
+  background: var(--new-action);
+  border-color: var(--new-action);
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.yellow, .btn-blue, .btn-red, .btn-green, .btn-gold,
+  button[type="submit"], .classic-play, #create-upload):hover {
+  color: var(--new-action-text);
+  background: var(--new-action);
+  border-color: var(--new-action);
+  opacity: .85;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(input, select, textarea) {
+  max-width: 100%;
+  border: 1px solid var(--new-line);
+  border-radius: 3px;
+  padding: 7px 9px;
+  background: var(--new-surface);
+  color: var(--new-text);
+  box-shadow: none;
+  font-size: 16px;
+  accent-color: var(--new-text);
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(input, textarea)::placeholder { color: var(--new-muted); }
+body.epik-site-2016:not(.building) input[type="checkbox"]:where(:not(#builder, #builder *, #site-header, #site-header *)) { width: auto; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.auth-form input, .SearchBar .TextBox) { border-style: solid; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.panel, .panel-body, .community-panel, .admin-panel,
+  .catalog-results, .accessory-card, .member, .member-card, .friend-card,
+  .glance, .places-grid, .profile-character, .profile-stats div, .avatar-frame,
+  .avatar-view, .avatar-hint, .create-page, .create-preview-panel,
+  .download-platforms, .download-platform, #BuildersClubContainer,
+  .legal-intro, .legal-sheet, .post, .post-author, .post .avatar,
+  .forum-post, .forum-section, .forum-section:nth-child(even),
+  .community-page #editor, .site-main > #editor, .legal-note,
+  .discord-access-note, #recovery-panel, #appeal-cases li) {
+  color: var(--new-text);
+  border-color: var(--new-line);
+  background: var(--new-surface);
+  background-image: none;
+  box-shadow: none;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.panel-title, .community-bar, .admin-panel-title,
+  .admin-panel-title.title-green, .admin-panel-title.title-red,
+  .admin-panel-title.title-gold, .news-entry h2, .post h2, .places-label,
+  .create-preview-panel h2, #brick-news, .download-page > h1) {
+  margin: 0;
+  padding: 12px;
+  border-color: var(--new-line);
+  border-bottom: 1px solid var(--new-line);
+  background: var(--new-surface);
+  color: var(--new-text);
+  text-align: left;
+  font-size: 22px;
+  font-weight: 300;
+}
+body.epik-site-2016:not(.building) .panel-body { padding: 16px; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.panel-title, .community-bar, .admin-panel-title) a { color: inherit; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.search-bar, .SearchBar, .catalog-toolbar, .member-filters,
+  .wardrobe-search, .create-side, .create-thumb, .account-settings,
+  .profile-stats, .profile-stats div + div, .friend-tabs a, .member-badge,
+  .admin-badge, .permission-tags span, .permission-grid label,
+  .admin-empty, .admin-notice, .ban-details, .ban-preview,
+  .ban-preview > div, .admin-form-block summary, .admin-staff > li,
+  .appeal-card, .post-meta, .community-table th, .admin-table th,
+  #epikclub-unavailable, .classic-controls, .game-rating, .classic-results-header) {
+  background: var(--new-surface);
+  background-image: none;
+  color: var(--new-text);
+  border-color: var(--new-line);
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.community-table, .admin-table, .post .content,
+  .post-meta, .post-author, .create-item, .recent-topics li, .live-games li,
+  .admin-table td, .community-table td, .admin-history > li,
+  .account-heading, .admin-form-block, #create-fitting, .create-saved,
+  .classic-results-header, .download-platform + .download-platform,
+  .download-platform:nth-child(n+3), #JoinBuildersClubNow) {
+  border-color: var(--new-line);
+}
+body.epik-site-2016:not(.building) .community-table tbody tr:nth-child(even) { background: var(--new-canvas); }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.forum-section:hover, .admin-nav a:hover) {
+  background: var(--new-hover);
+  color: var(--new-text);
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.forum-section h3, .community-heading h1,
+  .community-composer h2, .profile-stats strong, .account-badge strong,
+  .account-settings summary, .admin-stat strong, .admin-stat p,
+  .admin-empty strong, .account-heading h3, .ban-preview summary,
+  .live-games strong, .appeal-overdue > strong, .post .author,
+  #MembershipOptions .Label, .game-activity, .price,
+  .PriceInRobux, .PriceInTickets) { color: var(--new-text); }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.admin-help, .admin-stat small, .admin-session small,
+  .account-heading p, .field-heading small, .permission-grid small,
+  .admin-table td small, .staff-heading small, .history-stamp time) {
+  color: var(--new-muted);
+}
+
+/* 2016 card and filter spacing; thumbnail/portrait pixels are unchanged. */
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-layout-2011, .classic-columns) {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+body.epik-site-2016:not(.building) .catalog-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--new-line);
+  overflow: visible;
+}
+body.epik-site-2016:not(.building) .catalog-categories a {
+  padding: 9px 10px;
+  background: transparent;
+  color: var(--new-text);
+  border: 0;
+  font-size: 16px;
+  white-space: normal;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-categories a[aria-current="page"],
+  .create-side a[aria-current], .admin-nav a[aria-current="page"],
+  #game-pages a[aria-current="page"], .avatar-tabs button[aria-selected="true"],
+  .accessory-card button[aria-pressed="true"], .vote-actions button[aria-pressed="true"]) {
+  background: var(--new-action);
+  border-color: var(--new-action);
+  color: var(--new-action-text);
+  font-weight: 600;
+}
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-content-2011, .Assets, #Games) { min-width: 0; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-results, .catalog-toolbar) { border: 0; padding: 0; }
+body.epik-site-2016:not(.building) .catalog-toolbar { padding-bottom: 18px; border-bottom: 1px solid var(--new-line); }
+body.epik-site-2016:not(.building) .catalog-count { margin: 18px 0 12px; }
+body.epik-site-2016:not(.building) .catalog-count h2 { margin: 0; font-size: 24px; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-grid, .classic-game-grid) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 14px;
+}
+body.epik-site-2016:not(.building) .accessory-card { border: 0; padding: 0; gap: 6px; }
+body.epik-site-2016:not(.building) .accessory-card img { background: var(--new-surface); border-color: var(--new-line); }
+body.epik-site-2016:not(.building) .accessory-card :is(h3, p, button) { font-size: 14px; }
+body.epik-site-2016:not(.building) .accessory-card h3 { font-weight: 600; }
+body.epik-site-2016:not(.building) .accessory-card button { margin-top: auto; min-height: 34px; }
+body.epik-site-2016:not(.building) .accessory-card button:disabled { background: var(--new-surface); color: var(--new-muted); }
+body.epik-site-2016:not(.building) .wardrobe-search { top: 0; }
+body.epik-site-2016:not(.building) .avatar-sticky,
+body.epik-site-2016:not(.building) .create-preview-panel { top: 74px; }
+body.epik-site-2016:not(.building) .avatar-tabs { gap: 4px; }
+body.epik-site-2016:not(.building) .avatar-tabs button { border-bottom-width: 1px; padding: 8px 12px; }
+body.epik-site-2016:not(.building) .avatar-lock { background: var(--new-surface); border-color: var(--new-line); color: var(--new-text); }
+body.epik-site-2016:not(.building) .avatar-lock[aria-pressed="true"] { background: var(--new-action); color: var(--new-action-text); }
+body.epik-site-2016:not(.building) .create-side a { color: var(--new-text); }
+body.epik-site-2016:not(.building) .create-thumb svg { stroke: var(--new-text); }
+body.epik-site-2016:not(.building) .create-preview-panel > img { background: var(--new-surface); }
+body.epik-site-2016:not(.building) .classic-page :is(#CatalogContainer, #GamesContainer, .GameDetails) { font-family: inherit; }
+body.epik-site-2016:not(.building) .classic-page :is(h1, #GamesContainer h2, #CatalogContainer h2) {
+  font-size: 32px;
+  font-weight: 300;
+}
+body.epik-site-2016:not(.building) .classic-page #GamesContainer .GameName a { font-size: 16px; font-weight: 600; }
+body.epik-site-2016:not(.building) .classic-page :is(.GameDetails p, #GamesContainer .Label, #GamesContainer .Detail) { font-size: 14px; }
+body.epik-site-2016:not(.building) .classic-page :is(.HeaderPager, .NoResults) { color: var(--new-muted); }
+body.epik-site-2016:not(.building) .classic-page :is(#GamesContainer h2.GamesDisplaySet, #CatalogContainer h2.AssetsDisplaySet) {
+  font-size: 24px;
+  font-weight: 300;
+}
+body.epik-site-2016:not(.building) .classic-page #ItemContainer { grid-template-columns: minmax(0, 1fr) 150px; }
+body.epik-site-2016:not(.building) .classic-page #ItemContainer :is(#Item, #Summary, #Actions_Place, #Thumbnail_Place) {
+  background: var(--new-surface);
+  color: var(--new-text);
+  border-color: var(--new-line);
+}
+body.epik-site-2016:not(.building) .classic-page #ItemContainer h1 {
+  padding: 16px;
+  background: var(--new-surface);
+  border-color: var(--new-line);
+  color: var(--new-text);
+  font-size: 28px;
+  font-weight: 300;
+  text-align: left;
+}
+body.epik-site-2016:not(.building) .classic-page #ItemContainer #Summary :is(h2, h3, #Description) {
+  color: var(--new-text);
+  background: transparent;
+  border-color: var(--new-line);
+}
+body.epik-site-2016:not(.building) .classic-page #ItemContainer #Summary :is(dt, dd, #Description) { font-size: 14px; }
+body.epik-site-2016:not(.building) .classic-page #ItemContainer .classic-play { font-size: 24px; }
+body.epik-site-2016:not(.building) #game-pages a {
+  padding: 7px 12px;
+  border-color: var(--new-line);
+  background: var(--new-surface);
+  color: var(--new-text);
+}
+body.epik-site-2016:not(.building) #game-pages a[aria-current="page"] { background: var(--new-action); color: var(--new-action-text); }
+body.epik-site-2016:not(.building) .friend-tabs a { padding: 8px 14px; }
+body.epik-site-2016:not(.building) .profile-character { border-bottom: 1px solid var(--new-line); }
+body.epik-site-2016:not(.building) .profile-badges { padding: 18px; }
+body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.admin-heading, .admin-nav, .admin-stat) {
+  background: var(--new-surface);
+  color: var(--new-text);
+  border-color: var(--new-line);
+}
+body.epik-site-2016:not(.building) .admin-heading :is(p, p:last-child) { color: var(--new-text); }
+body.epik-site-2016:not(.building) .admin-nav a { border-color: var(--new-line); color: var(--new-text); }
+body.epik-site-2016:not(.building) .admin-panel-title h2 { font-size: 20px; font-weight: 300; }
+body.epik-site-2016:not(.building) .admin-main .button-link { background: transparent; color: var(--new-text); }
+body.epik-site-2016:not(.building) .admin-main section { scroll-margin-top: 74px; }
+body.epik-site-2016:not(.building) .skip-link { z-index: 1100; background: var(--new-action); color: var(--new-action-text); }
+body.epik-site-2016:not(.building) .legal-sheet { scroll-margin-top: 74px; }
+body.epik-site-2016:not(.building) .legal-sheet h2,
+body.epik-site-2016.appeals-page:not(.building) :is(h1, h2) { color: var(--new-text); background: var(--new-surface); }
+body.epik-site-2016:not(.building) .policy-notice {
+  background: var(--new-surface);
+  color: var(--new-text);
+  border: 1px solid var(--new-line);
+  border-radius: 3px;
+  box-shadow: 0 8px 40px #0008;
+}
+body.epik-site-2016:not(.building) .policy-notice::backdrop { background: #000b; }
+body.epik-site-2016:not(.building) .policy-notice h2 { padding: 0 0 12px; background: transparent; color: var(--new-text); }
+body.epik-site-2016:not(.building) .policy-notice :is(a, label, p) { color: var(--new-text); }
+body.epik-site-2016:not(.building) .policy-actions button { background: var(--new-action); color: var(--new-action-text); border-color: var(--new-action); }
+body.epik-site-2016:not(.building) .app-update-status { background: var(--new-surface); color: var(--new-text); }
+body.epik-site-2016:not(.building) .site-theme-standalone {
+  float: right;
+  margin: 0 0 16px 18px;
+  font-size: 14px;
+}
+body.epik-site-2016:not(.building) .download-page > h1 { padding: 16px 20px; }
+body.epik-site-2016:not(.building) .platform-logo { padding: 6px; background: #fff; }
+body.epik-site-2016:not(.building) .download-button,
+body.epik-site-2016:not(.building) .download-button:hover,
+body.epik-site-2016:not(.building) .download-button:disabled { background: transparent; border: 0; padding: 0; opacity: 1; }
+body.epik-site-2016:not(.building) .home-2011-top {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 170px;
+  gap: 20px;
+  align-items: start;
+}
+body.epik-site-2016:not(.building) .home-trailer { margin: 0; }
+body.epik-site-2016:not(.building) .home-trailer iframe { width: 100%; height: auto; aspect-ratio: 4/3; border: 1px solid var(--new-line); }
+body.epik-site-2016:not(.building) .home-play-block .home-play {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  min-height: 90px;
+  margin-bottom: 12px;
+  border-radius: 3px;
+  background: var(--new-action);
+  color: var(--new-action-text);
+  border-color: var(--new-action);
+  font-size: 28px;
+  text-align: center;
+}
+body.epik-site-2016:not(.building) .home-2011-lower { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-top: 24px; }
+body.epik-site-2016:not(.building) .home-news { padding: 16px; border: 1px solid var(--new-line); background: var(--new-surface); }
+body.epik-site-2016:not(.building) .home-news ul { list-style: none; margin: 0; padding: 0; }
+body.epik-site-2016:not(.building) .home-news li { margin: 12px 0; }
+html body.epik-site-2016:not(.building) .site-footer {
+  box-sizing: border-box;
+  width: min(970px, calc(100% - 30px));
+  max-width: 970px;
+  margin: 24px auto 0;
+  padding: 24px 12px;
+  border-top: 1px solid var(--new-line);
+  background: var(--new-canvas);
+  color: var(--new-muted);
+  font-size: 13px;
+  text-align: center;
+}
+body.epik-site-2016:not(.building) .site-footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
+body.epik-site-2016:not(.building) .site-footer a { color: var(--new-text); }
+body.epik-site-2016:not(.building) .site-footer a + a { margin-left: 0; }
+
+@media (min-width: 992px) {
+  html body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.site-main, .legal-document, main:not(#builder), .site-footer) {
+    width: min(970px, calc(100% - 205px));
+    margin-left: calc(175px + max(15px, (100% - 1145px) / 2));
+    margin-right: 15px;
+  }
+  html.site-sidebar-collapsed body.epik-site-2016:not(.building) :is(.site-main, .legal-document, main:not(#builder), .site-footer) {
+    width: min(970px, calc(100% - 30px));
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+@media (max-width: 991px) {
+  html body.epik-site-2016:not(.building) { padding-top: 112px; }
+  body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-grid, .classic-game-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.avatar-sticky, .create-preview-panel) { top: 128px; }
+  body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.legal-sheet, .admin-main section) { scroll-margin-top: 128px; }
+  body.epik-site-2016:not(.building) .home-2011-top { grid-template-columns: 200px minmax(0, 1fr); }
+  body.epik-site-2016:not(.building) .home-play-block { grid-column: 2; }
+}
+@media (max-width: 650px) {
+  html body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.site-main, .legal-document, main:not(#builder)) { width: calc(100% - 24px); margin-top: 20px; }
+  body.epik-site-2016:not(.building) h1:where(:not(#builder, #builder *, #site-header, #site-header *)) { font-size: 28px; }
+  body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-layout-2011, .classic-columns, .character-layout,
+    .classic-page #ItemContainer, .classic-page #ItemContainer #Details,
+    .auth-layout, .profile-layout, .home-2011-top, .home-2011-lower) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.epik-site-2016:not(.building) .catalog-categories { flex-direction: row; flex-wrap: wrap; padding: 0 0 12px; border-right: 0; border-bottom: 1px solid var(--new-line); }
+  body.epik-site-2016:not(.building) .catalog-categories a { padding: 8px 10px; }
+  body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.catalog-grid, .classic-game-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+  body.epik-site-2016:not(.building) .avatar-sticky { position: static; }
+  body.epik-site-2016:not(.building) .avatar-controls .character-preview { min-height: 240px; height: min(340px, 48vh); }
+  body.epik-site-2016:not(.building) .wardrobe-panels { max-height: none; overflow: visible; padding-right: 0; }
+  body.epik-site-2016:not(.building) .wardrobe-search { position: static; }
+  body.epik-site-2016:not(.building) .avatar-tabs { max-width: 100%; overflow-x: auto; }
+  body.epik-site-2016:not(.building) .home-play-block { grid-column: auto; }
+  body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(button, .button, input:not([type="checkbox"]), select) { min-height: 40px; }
+  body.epik-site-2016.account-page:not(.building) .account-layout { grid-template-columns: minmax(0, 1fr); }
+}
+/* Ban letters, login throttling and appeal forms intentionally have no
+   authenticated navigation. Keep those notices centered and readable. */
+html body.epik-site-2016:not(.building):not(:has(#site-header)) {
+  padding-top: 0;
+}
+html body.epik-site-2016:not(.building):not(:has(#site-header)) > main:not(#builder) {
+  width: min(760px, calc(100% - 24px));
+  margin: 28px auto;
+  padding: 24px;
+  border: 1px solid var(--new-line);
+  background: var(--new-surface);
+}
+@media print {
+  html body.epik-site-2016:not(.building) { padding-top: 0; background: #fff !important; color: #000 !important; }
+  html body.epik-site-2016:not(.building) :where(:not(#builder, #builder *, #site-header, #site-header *)):is(.legal-document, main:not(#builder)) { width: auto; max-width: none; margin: 0; }
+  body.epik-site-2016:not(.building) .legal-sheet { background: #fff; color: #000; }
+  body.epik-site-2016:not(.building) .legal-sheet :is(h2, h3, a, .legal-page-number) { color: #000; background: transparent; }
+}
+
+@media(max-width:650px){body.epik-site-2016:not(.building) .catalog-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}body.epik-site-2016:not(.building) .catalog-toolbar .catalog-search{grid-column:1/-1}body.epik-site-2016:not(.building) .catalog-toolbar :is(input,select){width:100%}}
+
+body.epik-site-2016:not(.building) #home-links:has(form){display:flex;flex-direction:column;align-items:stretch}body.epik-site-2016:not(.building) #home-links form{width:100%}
+
+body.epik-site-2016:not(.building) .download-platforms,body.epik-site-2016:not(.building) .download-platform{background:var(--new-surface);color:var(--new-text);border-color:var(--new-line)}
+body.epik-site-2016:not(.building) .platform-logo{width:72px;height:72px;padding:0;background:transparent;filter:grayscale(1) brightness(0)}
+html[data-epik-theme=black] body.epik-site-2016:not(.building) .platform-logo{filter:grayscale(1) brightness(0) invert(1)}
+body.epik-site-2016:not(.building) .download-button,body.epik-site-2016:not(.building) .download-button:hover{padding:12px 28px;min-width:180px;line-height:1.4;background:var(--new-action);color:var(--new-action-text);border:1px solid var(--new-action);font:600 17px 'Source Sans Pro',Arial,sans-serif}
+body.epik-site-2016:not(.building) .download-button:disabled{padding:12px 28px;line-height:1.4;min-width:180px;background:var(--new-surface);color:var(--new-muted);border:1px solid var(--new-line);font:600 17px 'Source Sans Pro',Arial,sans-serif}
+.ui-preference{padding:18px;margin-bottom:20px;border:1px solid var(--new-line,#ccc)}
+
+html body.epik-site-2016:not(.building) a.download-button,html body.epik-site-2016:not(.building) a.download-button:visited{color:var(--new-action-text)!important}
+
+/* The shared header, navigation structure and sprite positions are taken from
+   the preserved 2016 Home page. Rules are scoped to avoid resetting page/game UI. */
+#site-header.site-shell-2016{display:contents;width:auto;max-width:none;margin:0;padding:0;border:0;font-family:'Source Sans Pro',Arial,sans-serif;font-size:16px;line-height:1.5;color:var(--new-text)}
+#site-header [hidden]{display:none!important}
+#site-header :is(a,a:visited,button){color:var(--new-text);text-decoration:none;font-family:inherit}
+#site-header :is(a,button):focus-visible{outline:2px solid var(--new-text);outline-offset:2px}
+#site-header .rbx-header{position:fixed;z-index:1030;inset:0 0 auto;height:56px;background:var(--new-surface);border:0;border-bottom:1px solid var(--new-line);font-size:16px}
+#site-header .container-fluid{height:100%;padding:0 12px;display:flex;align-items:center;gap:12px;max-width:none;width:100%;margin:0}
+#site-header .rbx-navbar-header{display:flex;align-items:center;flex:0 0 166px;max-width:none;margin:0;float:none;width:auto}
+#site-header .rbx-nav-collapse{display:block;position:static;float:none;flex:0 0 34px;width:34px;height:36px;padding:4px 5px 4px 0;margin:0 12px 0 0;background:none;border:0;border-radius:0;cursor:pointer}
+#site-header .navbar-header{float:none;width:118px;height:56px}
+#site-header .site-logo-link{position:static;display:block;height:56px;width:118px;max-width:none;margin:0;padding:13px 0}
+#site-header .site-logo{position:static;display:block;width:118px;height:30px;max-width:none;object-fit:contain;filter:brightness(0) invert(1)}
+html[data-epik-theme=white] #site-header .site-logo{filter:brightness(0)}
+#site-header .site-primary-links{display:flex;align-items:center;justify-content:flex-start;gap:0;height:56px;flex:0 0 auto;padding:0;margin:0;background:none;border:0;overflow:visible}
+#site-header .nav-menu-title{display:block;height:56px;line-height:56px;font-size:16px;font-weight:400;padding:0 12px;border:0;margin:0;white-space:nowrap}
+#site-header :is(.nav-menu-title,.site-nav a):hover{background:var(--new-hover);text-decoration:none}
+#site-header [aria-current=page]{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+#site-header .rbx-navbar-search{flex:1;min-width:90px;max-width:320px;margin:0;padding:0}
+#site-header .input-group{display:flex;width:100%;height:28px;position:relative}
+#site-header .input-field{width:100%;min-width:0;height:28px;padding:4px 30px 4px 8px;font:14px 'Source Sans Pro',Arial,sans-serif;background:var(--new-canvas);color:var(--new-text);border:1px solid var(--new-line);border-radius:3px;box-shadow:none}
+#site-header .input-field::placeholder{color:var(--new-muted);opacity:1}
+#site-header .input-addon-btn{position:absolute;right:1px;top:0;display:block;height:28px;width:28px;min-width:0;padding:0;border:0;background:none;cursor:pointer}
+#site-header .rbx-navbar-right{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-left:auto;flex:0 0 auto;position:static;width:auto;min-width:0}
+#site-header .site-auth{position:static;margin:0;padding:0;align-self:auto;font:14px 'Source Sans Pro',Arial,sans-serif;color:var(--new-text);overflow:visible}
+#site-header .site-auth>[data-guest]{display:flex;align-items:center;gap:12px;padding:0;background:none}
+#site-header .site-auth>[data-member]{padding:0;background:none}
+#site-header .site-auth a{display:inline-block;padding:0;white-space:nowrap;min-height:0}
+#site-header .site-auth form{display:block;padding:0;margin:0}
+#site-header .site-auth button{display:block;padding:0;border:0;background:none;text-decoration:none;cursor:pointer;font:inherit;white-space:nowrap;min-height:0}
+#site-header .site-auth a:hover,#site-header .site-auth button:hover{text-decoration:underline}
+#site-header #site-theme-toggle{font:600 13px 'Source Sans Pro',Arial,sans-serif;line-height:18px;white-space:nowrap;min-height:30px;min-width:0;padding:5px 9px;background:var(--new-action);color:var(--new-action-text);border:1px solid var(--new-action);border-radius:3px;box-shadow:none;cursor:pointer}
+#site-header .rbx-left-col{position:fixed;z-index:1020;top:56px;left:0;bottom:0;width:175px;height:calc(100dvh - 56px);margin:0;padding:0;background:var(--new-surface);border:0;border-right:1px solid var(--new-line);box-shadow:none;overflow:hidden;font-size:16px;transform:none;transition:none}
+#site-header .site-drawer-heading{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:10px;color:var(--new-text);border-bottom:1px solid var(--new-line)}
+#site-header .site-drawer-heading strong{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#site-header #site-menu-close{display:none;background:none;border:0;padding:3px;font-size:14px;cursor:pointer}
+#site-header .rbx-scrollbar{width:175px;height:calc(100% - 50px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#site-header .site-nav{display:block;overflow:visible;width:100%;margin:0;padding:0;background:none;border:0;white-space:normal}
+#site-header .site-nav ul{display:block;padding:5px 10px 0;margin:0;list-style:none}
+#site-header .site-nav li{display:block;margin:0;padding:0;list-style:none}
+#site-header .site-nav a{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:36px;font-size:16px;font-weight:400;line-height:28px;white-space:nowrap;margin:0;padding:3px 0;color:var(--new-text);border:0;overflow:hidden;text-overflow:ellipsis}
+#site-header .site-nav a[aria-current=page]{font-weight:600;text-decoration:underline}
+#site-header .site-extra-links{display:block;margin:7px 10px 0;padding:6px 0 14px;border-top:1px solid var(--new-line);background:none;position:static;box-shadow:none}
+#site-header .site-extra-links>a{display:flex}
+#site-header .site-menu-backdrop{position:fixed;z-index:1015;inset:112px 0 0;margin:0;padding:0;width:100%;height:calc(100dvh - 112px);border:0;border-radius:0;background:rgb(0 0 0 / .5);cursor:pointer}
+#site-header.navigation-collapsed .rbx-left-col{display:none}
+/* Original 28px navigation sprite coordinates, without the legacy site reset. */
+#site-header [class^=icon-nav-]{background-image:url("/download/page-assets/0.4.2/new/images/Shared/navigation_02012016.svg");background-repeat:no-repeat;background-size:auto auto;width:28px;height:28px;display:inline-block;vertical-align:middle;flex-shrink:0;filter:brightness(0) invert(1)}
+html[data-epik-theme=white] #site-header [class^=icon-nav-]{filter:grayscale(1) brightness(0)}
+#site-header .icon-nav-menu{background-position:0 0}
+#site-header .icon-nav-robux{background-image:url("/download/page-assets/0.4.2/new/images/epik-currency.svg");background-position:0 0;background-size:28px 28px}
+#site-header .icon-nav-settings{background-position:0 -84px}
+#site-header .icon-nav-search{background-position:0 -112px}
+#site-header .icon-nav-home{background-position:0 -140px}
+#site-header .icon-nav-profile{background-position:0 -168px}
+#site-header .icon-nav-friends{background-position:0 -224px}
+#site-header .icon-nav-charactercustomizer{background-position:0 -252px}
+#site-header .icon-nav-inventory{background-position:0 -280px}
+#site-header .icon-nav-trade{background-position:0 -308px}
+#site-header .icon-nav-group{background-position:0 -336px}
+#site-header .icon-nav-forum{background-position:0 -364px}
+#site-header .icon-nav-blog{background-position:0 -392px}
+#site-header .icon-nav-shop{background-position:0 -448px}
+@media(max-width:1150px){#site-header .nav-menu-title{padding-inline:9px}#site-header .container-fluid{gap:8px}#site-header .rbx-navbar-search{max-width:200px}}
+@media(max-width:991px){
+ #site-header .rbx-header{height:112px}
+ #site-header .container-fluid{height:112px;display:grid;grid-template-columns:166px minmax(90px,1fr) auto;grid-template-rows:56px 56px;column-gap:12px}
+ #site-header .rbx-navbar-header{grid-row:1;grid-column:1}
+ #site-header .site-primary-links{grid-row:2;grid-column:1/-1;justify-content:center;width:100%}
+ #site-header .rbx-navbar-search{grid-row:1;grid-column:2;max-width:none;width:100%}
+ #site-header .rbx-navbar-right{grid-row:1;grid-column:3}
+ #site-header .rbx-left-col{top:112px;height:calc(100dvh - 112px);width:175px;display:none;z-index:1025}
+ #site-header.navigation-open .rbx-left-col{display:block}
+ #site-header #site-menu-close{display:block}
+}
+@media(max-width:600px){
+ #site-header .container-fluid{padding-inline:8px;grid-template-columns:155px minmax(0,1fr);gap:0}
+ #site-header .rbx-navbar-header{flex-basis:155px;width:155px}
+ #site-header .site-logo-link,#site-header .navbar-header,#site-header .site-logo{width:108px}
+ #site-header .rbx-navbar-search{display:none}
+ #site-header .rbx-navbar-right{grid-column:2;gap:8px}
+ #site-header .site-auth{font-size:12px}
+ #site-header .site-auth>[data-guest]{gap:8px}
+ #site-header #site-theme-toggle{font-size:12px;padding-inline:6px}
+ #site-header .site-primary-links .nav-menu-title{padding-inline:18px}
+}
+@media(pointer:coarse){#site-header .site-nav a{min-height:44px}#site-header .site-auth a,#site-header .site-auth button{min-height:56px;display:flex;align-items:center}}
+
+/* Base page styles import EpikFont with !important; keep the preserved shell font. */
+#site-header.site-shell-2016,#site-header.site-shell-2016 *{font-family:'Source Sans Pro',Arial,sans-serif!important}
+
+/* Archived clearfix rules must not occupy grid/flex cells in the shared bar. */
+#site-header .container-fluid::before,#site-header .container-fluid::after,#site-header .rbx-navbar::before,#site-header .rbx-navbar::after,#site-header .rbx-navbar-right::before,#site-header .rbx-navbar-right::after{display:none;content:none}
+#site-header .nav-menu-title{display:flex;align-items:center;justify-content:center;gap:4px;line-height:1}
+#site-header .rbx-navbar-header,#site-header .navbar-header,#site-header .rbx-navbar-right,#site-header .site-primary-links{align-self:center;float:none}
+#site-header .rbx-navbar-header{padding:0}
+
+@media(max-width:360px){#site-header .container-fluid{grid-template-columns:139px minmax(0,1fr)}#site-header .rbx-navbar-header{width:139px;flex-basis:139px}#site-header .site-logo-link,#site-header .navbar-header,#site-header .site-logo{width:94px}#site-header .site-auth{font-size:11px}#site-header .site-auth>[data-guest]{gap:6px}#site-header #site-theme-toggle{font-size:11px;padding-inline:5px}#site-header .site-primary-links .nav-menu-title{padding-inline:12px}}
+
+/* The same shell is used by Home, archived pages and modern page adapters. */
+html body #site-header.site-shell-2016 *,html body #site-header.site-shell-2016 *::before,html body #site-header.site-shell-2016 *::after{box-sizing:border-box}
+html body #site-header.site-shell-2016 .rbx-left-col{width:175px!important;min-width:175px;max-width:175px}
+html body #site-header.site-shell-2016 .rbx-scrollbar{width:100%;max-width:100%;padding:0;margin:0}
+html body #site-header.site-shell-2016 .site-drawer-heading{height:50px;min-height:50px;padding:10px;border-bottom:1px solid var(--new-line);background:var(--new-surface)}
+html body #site-header.site-shell-2016 .site-drawer-heading strong{font-size:16px;line-height:28px;margin:0}
+html body #site-header.site-shell-2016 .site-nav ul{padding:6px 10px 0;margin:0;list-style:none}
+html body #site-header.site-shell-2016 .site-nav li{width:100%;height:auto;padding:0;margin:0;float:none}
+html body #site-header.site-shell-2016 .site-nav a{display:flex;align-items:center;gap:8px;float:none;min-height:44px;height:44px;width:100%;padding:8px 0;margin:0;border:0;background:transparent;color:var(--new-text);font-size:16px;line-height:28px;text-shadow:none}
+html body #site-header.site-shell-2016 .site-nav a:hover,html body #site-header.site-shell-2016 .site-nav a[aria-current=page]{background:var(--new-hover)}
+html body #site-header.site-shell-2016 .site-nav a>span:not([class^=icon-]){display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html body #site-header.site-shell-2016 .site-extra-links{margin:6px 10px 0;padding:6px 0 12px;border-top:1px solid var(--new-line)}
+html body #site-header.site-shell-2016 .input-addon-btn{background:transparent;border:0;border-radius:0}
+</style><script>(() => {
+  'use strict';
+
+  const storageKey = 'epik.new.theme';
+  const connectedButtons = new WeakSet();
+  const updateButtons = new Set();
+  let theme = 'white';
+
+  // This classic script runs in the head, before the page can paint.
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved === 'white' || saved === 'black') theme = saved;
+  } catch {
+    // Storage may be unavailable in private or restricted browsers.
+  }
+
+  function applyTheme() {
+    document.documentElement.dataset.epikTheme = theme;
+    document.documentElement.style.colorScheme = theme === 'black' ? 'dark' : 'light';
+  }
+
+  applyTheme();
+
+  function connectButton() {
+    const buttons = new Set([
+      document.getElementById('new-theme-toggle'),
+      document.getElementById('site-theme-toggle'),
+      ...(document.querySelectorAll?.('[data-epik-theme-toggle]') || [])
+    ]);
+    for (const button of buttons) {
+      if (!button || connectedButtons.has(button)) continue;
+      connectedButtons.add(button);
+
+      function updateButton() {
+        const black = theme === 'black';
+        button.textContent = black ? 'White theme' : 'Black theme';
+        // Keep the accessible toggle name stable; pressed means black is active.
+        button.setAttribute('aria-label', 'Black theme');
+        button.setAttribute('aria-pressed', String(black));
+        button.title = black
+          ? 'Black theme is on. Switch to white theme.'
+          : 'Black theme is off. Switch to black theme.';
+      }
+
+      updateButtons.add(updateButton);
+      updateButton();
+      button.addEventListener('click', () => {
+        theme = theme === 'black' ? 'white' : 'black';
+        applyTheme();
+        updateButtons.forEach(update => update());
+        try {
+          localStorage.setItem(storageKey, theme);
+        } catch {
+          // The button still works for this page when preferences cannot save.
+        }
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', connectButton, {once: true});
+  } else {
+    connectButton();
+  }
+
+  // Unbuilt pages can fetch their shared navbar after DOM ready.
+  document.addEventListener('epik:navigation-ready', connectButton);
+})();
+
+(() => {
+ 'use strict';
+ if(window.epikDisplayShortcuts129)return;
+ const doc=document,win=window,native=win.epikFullscreen;
+ const abort=new AbortController(),options={capture:true,signal:abort.signal};
+ let runtime=null,hidden=false,toast=null,style=null,timer=0,fullscreen=false,initializing=!!native,stop=()=>{};
+ function clearNotice(){clearTimeout(timer);timer=0;if(toast){toast.hidden=true;toast.textContent='';}}
+ function notice(message){
+  if(!doc.body)return;
+  if(!toast){toast=doc.createElement('div');toast.id='epik-shortcut-toast129';toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');doc.body.append(toast);}
+  clearTimeout(timer);toast.textContent=message;toast.hidden=false;timer=setTimeout(clearNotice,6000);
+ }
+ function setHidden(value){
+  hidden=!!value;
+  doc.documentElement.classList.toggle('epik-gui-hidden129',hidden);
+  if(hidden)doc.documentElement.dataset.epikGuiHidden='true';else delete doc.documentElement.dataset.epikGuiHidden;
+ }
+ function toggleGUI(){
+  if(!runtime?.canvas?.isConnected||runtime.joined===false)return;
+  if(!hidden){runtime.hud?.menu?.close();doc.activeElement?.blur?.();setHidden(true);notice('Press F10 to regain GUI');}
+  else{setHidden(false);clearNotice();}
+ }
+ function syncFullscreen(value){
+  const next=!!value;
+  if(!initializing&&next&&!fullscreen)notice('Press F11 to exit Fullscreen');
+  if(!next&&fullscreen&&toast?.textContent==='Press F11 to exit Fullscreen')clearNotice();
+  fullscreen=next;
+ }
+ function ready(){
+  if(style)return;
+  style=doc.createElement('style');style.textContent=`
+   #epik-shortcut-toast129{position:fixed;z-index:2147483647;left:50%;top:max(24px,env(safe-area-inset-top));transform:translateX(-50%);max-width:calc(100vw - 32px);padding:13px 20px;border:1px solid #ffffff30;border-radius:10px;background:#202124ed;color:#fff;font:500 15px/1.4 Arial,sans-serif;text-align:center;box-shadow:0 4px 20px #0003;pointer-events:none!important;visibility:visible!important}
+   #epik-shortcut-toast129[hidden]{display:none!important}
+   html.epik-gui-hidden129 body *:not([data-epik-game-canvas129]):not(#epik-shortcut-toast129){visibility:hidden!important;pointer-events:none!important}
+   html.epik-gui-hidden129 [data-epik-game-canvas129]{visibility:visible!important;pointer-events:auto!important}
+  `;doc.head.append(style);
+  if(native){stop=native.subscribe(syncFullscreen);native.state().then(value=>{fullscreen=!!value;initializing=false;}).catch(()=>{initializing=false;});}
+  else fullscreen=!!doc.fullscreenElement;
+ }
+ const key=event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey)return;
+  if(event.key==='F11'&&!native){
+   event.preventDefault();event.stopImmediatePropagation();if(event.repeat)return;
+   Promise.resolve().then(()=>doc.fullscreenElement?doc.exitFullscreen():doc.documentElement.requestFullscreen()).catch(()=>notice('Fullscreen is unavailable.'));return;
+  }
+  if(event.key==='F10'&&runtime){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)toggleGUI();return;}
+  if(hidden&&['Escape','Tab','F1','F9','Enter','/','`'].includes(event.key)){event.preventDefault();event.stopImmediatePropagation();}
+ };
+ win.addEventListener('keydown',key,options);
+ win.addEventListener('epik-toggle-gui129',toggleGUI,{signal:abort.signal});
+ doc.addEventListener('fullscreenchange',()=>syncFullscreen(!!doc.fullscreenElement),{signal:abort.signal});
+ const api=Object.freeze({
+  bindGame(value){if(runtime===value)return;api.clearGame(runtime);runtime=value;runtime?.canvas?.setAttribute('data-epik-game-canvas129','');},
+  clearGame(value){if(value!==runtime)return;runtime?.canvas?.removeAttribute('data-epik-game-canvas129');runtime=null;setHidden(false);clearNotice();},
+  get hidden(){return hidden;},
+  destroy(){api.clearGame(runtime);stop();abort.abort();toast?.remove();style?.remove();delete win.epikDisplayShortcuts129;}
+ });
+ win.epikDisplayShortcuts129=api;
+ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',ready,{once:true,signal:abort.signal});else ready();
+ win.addEventListener('pagehide',event=>{if(event.persisted){setHidden(false);clearNotice();}else api.destroy();},{signal:abort.signal});
+})();
+</script></head>
+<body class="epik-site-2016">
+  <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
+<header id="site-header" class="site-header site-shell-2016" data-no-icons>
+  <div class="navbar-fixed-top rbx-header">
+    <div class="container-fluid site-topbar">
+      <div class="rbx-navbar-header">
+        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/home" aria-label="EpikBlox home"><img class="site-logo" src="/download/page-assets/0.4.2/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+      </div>
+      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
+        <a class="nav-menu-title" href="/games">Games</a>
+        <a class="nav-menu-title" href="/catalog">Catalog</a>
+        <a class="nav-menu-title" href="/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
+      </nav>
+      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/games" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+      <div class="rbx-navbar-right">
+        <div class="site-auth"><span data-guest><a href="/login">Log In</a><a href="/signup">Sign Up</a></span><div data-member hidden><form action="/logout" method="post"><button type="submit">Log out</button></form></div></div>
+        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+      </div>
+    </div>
+  </div>
+  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
+    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
+    <div class="rbx-scrollbar">
+      <nav class="site-nav" aria-label="Main navigation">
+        <ul>
+          <li><a href="/home"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
+          <li data-personal-profile hidden><a href="/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
+          <li><a href="/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
+          <li><a href="/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
+          <li><a href="/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
+          <li><a href="/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
+        </ul>
+        <div class="site-extra-links">
+          <a href="/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+          <a href="/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+        </div>
+      </nav>
+    </div>
+  </div>
+  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+</header>
+
+
+
+  <main class="site-main download-page" data-no-icons>
     <h1>Download Epikblox</h1>
     <div class="download-platforms">
       <section class="download-platform" aria-labelledby="windows-title">
-        <img class="platform-logo" src="/download/windows.svg" width="100" height="100" alt="Windows">
+        <img class="platform-logo" src="/download/page-assets/0.4.2/download/windows.svg" width="100" height="100" alt="Windows">
         <h2 id="windows-title">Download Epikblox for Windows</h2>
-        <a class="download-button" href="/download/Epikblox.exe" download="Epikblox.exe" aria-label="Download Epikblox for Windows">
-          <img src="/assets/halloween/download.png" width="230" height="58" alt="DOWNLOAD">
+        <a class="download-button" href="/download/EpikBlox-0.4.2-Setup.exe" download="EpikBlox-0.4.2-Setup.exe" aria-label="Download Epikblox for Windows">
+          <span>Download</span>
         </a>
-        <p class="platform-note">Windows 64-bit · Automatic updates</p>
+        <p class="platform-note">Windows 10/11 64-bit · Version 0.4.2</p><p class="platform-note"><a href="/download/EpikBlox-0.4.2-Portable.zip">Portable ZIP</a> · <a href="/download/EpikBlox-0.4.2-SHA256SUMS.txt">SHA-256 checksums</a></p>
       </section>
       <section class="download-platform" aria-labelledby="android-title">
-        <img class="platform-logo" src="/download/android.svg" width="100" height="100" alt="Android">
+        <img class="platform-logo" src="/download/page-assets/0.4.2/download/android.svg" width="100" height="100" alt="Android">
         <h2 id="android-title">Download Epikblox for Android</h2>
-        <a class="download-button" href="/download/Epikblox.apk" download="Epikblox.apk" aria-label="Download Epikblox for Android">
-          <img src="/assets/halloween/download.png" width="230" height="58" alt="DOWNLOAD">
-        </a>
-        <p class="platform-note">Android 9 or newer · Online app</p>
+        <button class="download-button" type="button" disabled aria-label="Android download unavailable"><span>Unavailable</span></button>
+        <p class="platform-note">Android download unavailable</p>
       </section>
       <section class="download-platform" aria-labelledby="mac-title">
-        <img class="platform-logo" src="/download/apple.svg" width="100" height="100" alt="Apple">
+        <img class="platform-logo" src="/download/page-assets/0.4.2/download/apple.svg" width="100" height="100" alt="Apple">
         <h2 id="mac-title">Download Epikblox for Mac</h2>
         <button class="download-button" type="button" disabled aria-label="Epikblox for Mac is unavailable">
-          <img src="/assets/halloween/unavailable.png" width="230" height="58" alt="UNAVAILABLE">
+          <span>Unavailable</span>
         </button>
       </section>
       <section class="download-platform" aria-labelledby="linux-title">
-        <img class="platform-logo" src="/download/linux.svg" width="100" height="100" alt="Linux">
+        <img class="platform-logo" src="/download/page-assets/0.4.2/download/linux.svg" width="100" height="100" alt="Linux">
         <h2 id="linux-title">Download Epikblox for Linux</h2>
         <button class="download-button" type="button" disabled aria-label="Epikblox for Linux is unavailable">
-          <img src="/assets/halloween/unavailable.png" width="230" height="58" alt="UNAVAILABLE">
+          <span>Unavailable</span>
         </button>
       </section>
     </div>
   </main>
-  <script src="/shared-header.js" defer></script>
-  <script type="module" src="/site.js"></script>
-</body>
+  
+  
+  <footer class="site-footer" id="site-footer">
+    <nav aria-label="Footer">
+      <a href="/about">About EpikBlox</a>
+      <a href="/parents">Parents</a>
+      <a href="/BrickNews">BrickNews</a>
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+    </nav>
+    &copy; EpikBlox Corporation <span data-year>2026</span>
+  </footer>
+<script>function installNavigation(header, win = window) {
+  if (!header || header.dataset.navigationReady) return;
+  const doc = header.ownerDocument, panel = header.querySelector('#site-navigation');
+  const toggle = header.querySelector('#site-menu-toggle'), close = header.querySelector('#site-menu-close');
+  const backdrop = header.querySelector('.site-menu-backdrop');
+  if (!panel || !toggle || !close || !backdrop) return;
+  header.dataset.navigationReady = 'true';
+  const compact = win.matchMedia('(max-width: 991px)');
+  let opened = false, desktopCollapsed = false, previousFocus, oldOverflow, inerted = [];
+  const focusable = () => [...panel.querySelectorAll('a[href],button,[tabindex="0"]')].filter(el => !el.hidden && !el.disabled && el.getClientRects().length);
+
+  function updateState() {
+    const visible = compact.matches ? opened : !desktopCollapsed;
+    header.classList.toggle('navigation-open', compact.matches && opened);
+    header.classList.toggle('navigation-collapsed', !compact.matches && desktopCollapsed);
+    doc.documentElement.classList.toggle('site-sidebar-collapsed', !compact.matches && desktopCollapsed);
+    toggle.setAttribute('aria-expanded', String(visible));
+    toggle.setAttribute('aria-label', visible ? 'Close navigation' : 'Open navigation');
+    backdrop.hidden = !(compact.matches && opened);
+    panel.inert = !visible;
+  }
+
+  function setOpen(value, restoreFocus = true) {
+    value = !!value && compact.matches;
+    if (value === opened) { updateState(); return; }
+    opened = value;
+    if (value) {
+      previousFocus = doc.activeElement; oldOverflow = doc.body.style.overflow;
+      doc.body.style.overflow = 'hidden';
+      panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', 'Navigation');
+      for (let node = panel; node && node !== doc.body; node = node.parentElement) {
+        for (const sibling of node.parentElement.children) {
+          if (sibling !== node && sibling !== backdrop && !sibling.inert) { sibling.inert = true; inerted.push(sibling); }
+        }
+      }
+      updateState();
+      close.focus();
+    } else {
+      for (const node of inerted) node.inert = false;
+      inerted = []; doc.body.style.overflow = oldOverflow || '';
+      panel.removeAttribute('role'); panel.removeAttribute('aria-modal'); panel.removeAttribute('aria-label');
+      updateState();
+      if (restoreFocus) (previousFocus?.isConnected ? previousFocus : toggle).focus();
+    }
+  }
+
+  function resize() { setOpen(false, false); updateState(); }
+  toggle.addEventListener('click', () => {
+    if (compact.matches) setOpen(!opened);
+    else { desktopCollapsed = !desktopCollapsed; updateState(); }
+  });
+  close.addEventListener('click', () => setOpen(false));
+  backdrop.addEventListener('click', () => setOpen(false));
+  panel.addEventListener('click', event => { if (event.target.closest('a[href]')) setOpen(false, false); });
+  doc.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && opened) { event.preventDefault(); setOpen(false); }
+    if (opened && event.key === 'Tab') {
+      const items = focusable(), first = items[0], last = items.at(-1);
+      if (event.shiftKey && (doc.activeElement === first || !panel.contains(doc.activeElement))) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && (doc.activeElement === last || !panel.contains(doc.activeElement))) { event.preventDefault(); first?.focus(); }
+    }
+  });
+  compact.addEventListener('change', resize);
+  if (doc.documentElement.dataset.epikApp) header.querySelectorAll('[data-browser-only]').forEach(el => el.remove());
+  if (doc.documentElement.dataset.epikApp === 'android') {
+    const link = doc.createElement('a'); link.href = '/app/check-updates';
+    const icon = doc.createElement('span'); icon.className = 'icon-nav-settings'; icon.setAttribute('aria-hidden', 'true');
+    const label = doc.createElement('span'); label.textContent = 'App updates'; link.append(icon, label);
+    header.querySelector('.site-extra-links')?.append(link);
+  }
+  resize();
+}
+
+installNavigation(document.getElementById('site-header'));document.querySelectorAll('[data-year]').forEach(e=>e.textContent=new Date().getFullYear());</script></body>
 </html>

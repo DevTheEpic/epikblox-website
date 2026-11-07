@@ -29,7 +29,8 @@
     ]
   },
   "vars": {
-    "MULTIPLAYER_URL": "wss://epikblox-website.onrender.com"
+    "MULTIPLAYER_URL": "wss://epikblox-website.onrender.com",
+    "CLIENT117_INSTALLER_SHA256": "612bd95526f1faff0166e23223bc4addc6f99fdae18578afc7153ce5a1b1a744"
   },
   "assets": {
     "directory": "./dist",

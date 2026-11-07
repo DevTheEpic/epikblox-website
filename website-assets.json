@@ -1,6 +1,6 @@
 {
-  "baseline": "release130-assets-manifest.json",
-  "baselineSha256": "f555a0e7039c70d3f47237edf8d11b8c4c75fc78399fec06e7e72b7d10937977",
+  "baseline": "release-native042-assets-manifest.json",
+  "baselineSha256": "d2863b74670c480cc181366048c19e2df6d99c081b9afeed47a5cab0d537f945",
   "overrides": [
     {
       "path": "/new/fonts.css",
@@ -17,6 +17,10 @@
     {
       "path": "/new/client/pages/profile-song-page.js",
       "source": "epikblox-blank/public/new/client/pages/profile-song-page.js"
+    },
+    {
+      "path": "/download/index.html",
+      "source": "epikblox-blank/public/download/index.html"
     }
   ],
   "config": {
@@ -29,8 +33,17 @@
       "!/native/latest.json",
       "!/download/releases/*",
       "!/download/windows.json",
-      "!/download/latest.yml"
+      "!/download/latest.yml",
+      "!/download",
+      "!/download/",
+      "!/download/index.html",
+      "!/download/EpikBlox-0.4.2-Setup.exe",
+      "!/download/Epikblox.exe",
+      "!/download/Epikblox-612bd95526f1faff0166e23223bc4addc6f99fdae18578afc7153ce5a1b1a744.exe",
+      "!/download/EpikBlox-0.4.2-Portable.zip",
+      "!/download/EpikBlox-0.4.2-SHA256SUMS.txt",
+      "!/download/page-assets/0.4.2/*"
     ],
-    "_headers": "/native-desktop/latest.json\n  Cache-Control: no-store\n  X-EpikBlox-Client-Release: 0.3.5\n/native-desktop/updates/latest.json\n  Cache-Control: no-store\n  X-EpikBlox-Client-Release: 0.3.5\n/native-preview/latest.json\n  Cache-Control: no-store\n/native/latest.json\n  Cache-Control: no-store\n/download/latest.yml\n  Cache-Control: no-store\n/download/windows.json\n  Cache-Control: no-store\n/native-desktop/chunks/*\n  Cache-Control: public, max-age=31536000, immutable\n/native-desktop/manifests/*\n  Cache-Control: public, max-age=31536000, immutable\n/native-desktop/files/*\n  Cache-Control: public, max-age=31536000, immutable\n/download/releases/*\n  Cache-Control: public, max-age=31536000, immutable\n"
+    "_headers": "/native-desktop/latest.json\n  Cache-Control: no-store\n  X-EpikBlox-Client-Release: 0.3.5\n/native-desktop/updates/latest.json\n  Cache-Control: no-store\n  X-EpikBlox-Client-Release: 0.3.5\n/native-preview/latest.json\n  Cache-Control: no-store\n/native/latest.json\n  Cache-Control: no-store\n/download/latest.yml\n  Cache-Control: no-store\n/download/windows.json\n  Cache-Control: no-store\n/native-desktop/chunks/*\n  Cache-Control: public, max-age=31536000, immutable\n/native-desktop/manifests/*\n  Cache-Control: public, max-age=31536000, immutable\n/native-desktop/files/*\n  Cache-Control: public, max-age=31536000, immutable\n/download/releases/*\n  Cache-Control: public, max-age=31536000, immutable\n\n# Native Windows 0.4.2 downloads\n/download/page-assets/0.4.2/font.ttf\n  Content-Type: font/ttf\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/Banner.webp\n  Content-Type: image/webp\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/new/fonts/source-sans-pro-700.woff2\n  Content-Type: font/woff2\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/new/fonts/source-sans-pro-600.woff2\n  Content-Type: font/woff2\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/new/fonts/source-sans-pro-400.woff2\n  Content-Type: font/woff2\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/new/fonts/source-sans-pro-300.woff2\n  Content-Type: font/woff2\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/new/images/Shared/navigation_02012016.svg\n  Content-Type: image/svg+xml\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/new/images/epik-currency.svg\n  Content-Type: image/svg+xml\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/Epic.ico\n  Content-Type: image/x-icon\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/assets/branding/epikblox-monochrome-2015-o.png\n  Content-Type: image/png\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/download/windows.svg\n  Content-Type: image/svg+xml\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/download/android.svg\n  Content-Type: image/svg+xml\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/download/apple.svg\n  Content-Type: image/svg+xml\n  Cache-Control: public, max-age=31536000, immutable\n/download/page-assets/0.4.2/download/linux.svg\n  Content-Type: image/svg+xml\n  Cache-Control: public, max-age=31536000, immutable\n/download\n  Content-Type: text/html; charset=utf-8\n  Cache-Control: no-store\n/download/\n  Content-Type: text/html; charset=utf-8\n  Cache-Control: no-store\n/download/index.html\n  Content-Type: text/html; charset=utf-8\n  Cache-Control: no-store\n/download/EpikBlox-0.4.2-Setup.exe\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename=\"EpikBlox-0.4.2-Setup.exe\"\n  Cache-Control: public, max-age=31536000, immutable\n/download/Epikblox.exe\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename=\"EpikBlox-0.4.2-Setup.exe\"\n  Cache-Control: no-store\n/download/Epikblox-612bd95526f1faff0166e23223bc4addc6f99fdae18578afc7153ce5a1b1a744.exe\n  Content-Type: application/octet-stream\n  Content-Disposition: attachment; filename=\"EpikBlox-0.4.2-Setup.exe\"\n  Cache-Control: public, max-age=31536000, immutable\n/download/EpikBlox-0.4.2-Portable.zip\n  Content-Type: application/zip\n  Content-Disposition: attachment; filename=\"EpikBlox-0.4.2-Portable.zip\"\n  Cache-Control: public, max-age=31536000, immutable\n# End Native Windows 0.4.2 downloads\n"
   }
 }

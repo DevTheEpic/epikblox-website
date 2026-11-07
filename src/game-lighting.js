@@ -3,7 +3,6 @@ import {patchCamera100} from './camera100.js';
 import {patchHumanoid104} from './humanoid104.js';
 import {patchTerrain105} from './terrain105.js';
 import {patchTerrain106} from './terrain106.js';
-import {patchHellClient94} from './hell-client94.js';
 import {patchScreenClient93} from './screen-client93.js';
 import {patchMotion92} from './motion92.js';
 import {patchGraphics91} from './graphics91.js';
@@ -63,7 +62,7 @@ function currentBundle(env,origin){
   try{patched={...patched,...patchGameClient85(patched.source)};}catch(error){console.error('R15 initialization failed:',error.message);}
   try{patched={...patched,...patchGameHealth86(patched.source)};}catch(error){console.error('Health display initialization failed:',error.message);}
   try{patched={...patched,...patchGameAvatar86(patched.source)};}catch(error){console.error('R15 appearance initialization failed:',error.message);}
-  try{patched.source=patchPackages87(patched.source,true);patched.source=patchAvatarSurfaces89(patchToolGrips88(patched.source));patched.packagesReady=true;patched.source=patchWorldSurfaces90(patched.source);patched.surfacesReady=true;patched.source=patchGraphics91(patched.source);patched.graphicsReady=true;patched.source=patchMotion92(patched.source);patched.motionReady=true;patched.source=patchScreenClient93(patched.source);patched.screenReady=true;patched.source=patchHellClient94(patched.source);patched.hellReady=true;}catch(error){console.error("Package initialization failed:",error.message);}
+  try{patched.source=patchPackages87(patched.source,true);patched.source=patchAvatarSurfaces89(patchToolGrips88(patched.source));patched.packagesReady=true;patched.source=patchWorldSurfaces90(patched.source);patched.surfacesReady=true;patched.source=patchGraphics91(patched.source);patched.graphicsReady=true;patched.source=patchMotion92(patched.source);patched.motionReady=true;patched.source=patchScreenClient93(patched.source);patched.screenReady=true;}catch(error){console.error("Package initialization failed:",error.message);}
   try{patched.source=patchSun99(patched.source);patched.sun99Ready=true;}catch(error){console.error('Sun initialization failed:',error.message);}
   try{patched.source=patchCamera100(patched.source);patched.camera100Ready=true;}catch(error){console.error('Camera initialization failed:',error.message);}
   try{patched.source=patchHumanoid104(patched.source);patched.humanoid104Ready=true;}catch(error){console.error('Humanoid initialization failed:',error.message);}
