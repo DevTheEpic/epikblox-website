@@ -16,7 +16,7 @@ Section
  IfFileExists "$LOCALAPPDATA\EpikBloxClient\EpikBloxClient.exe" launch 0
  InitPluginsDir
  SetOutPath "$PLUGINSDIR"
- File /oname=EpikBloxSetup.exe "../build/EpikBlox-0.3.5-Setup.exe"
+ File /oname=EpikBloxSetup.exe "../build/EpikBlox-0.3.6-Setup.exe"
  DetailPrint "Installing EpikBlox…"
  ExecWait '$\"$PLUGINSDIR\EpikBloxSetup.exe$\" /S /NOAUTORUN=1' $0
  ${If} $0 != 0

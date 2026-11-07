@@ -1,0 +1,71 @@
+name: Windows client
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'client/**'
+      - 'desktop/**'
+      - 'native-desktop/**'
+      - 'reference/rook/**'
+      - 'multiplayer-server/physics.js'
+      - 'package*.json'
+      - 'tests/client-runtime.test.js'
+      - '.github/workflows/client.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.2'
+          cache: npm
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix desktop --ignore-scripts
+          sudo apt-get update -qq
+          sudo apt-get install -y g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 nsis
+      - name: Test client
+        run: |
+          npm test
+          npm run test:client
+          node --test desktop/tests/*.test.cjs
+      - name: Prepare Windows dependencies
+        run: python3 native-desktop/build-inputs.py "$RUNNER_TEMP/client-inputs"
+      - name: Build Windows installer
+        env:
+          EPIK_BUILD_INPUTS: ${{ runner.temp }}/client-inputs
+        run: |
+          runtime_sha=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.env.EPIK_BUILD_INPUTS+"/inputs.json")).runtimeSha256')
+          python3 native-desktop/build-integrated.py \
+            --toolchain / \
+            --loader "$EPIK_BUILD_INPUTS/WebView2Loader.dll" \
+            --runtime "$EPIK_BUILD_INPUTS/EpikRuntime.exe" \
+            --runtime-sha256 "$runtime_sha" \
+            --bootstrapper "$EPIK_BUILD_INPUTS/MicrosoftEdgeWebview2Setup.exe"
+          cp "$EPIK_BUILD_INPUTS/NODE-LICENSE" native-desktop/build/preview/NODE-LICENSE
+          cd native-desktop/build
+          sha256sum EpikBlox-0.3.6-Setup.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Epikblox-Windows
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            native-desktop/build/EpikBlox-0.3.6-Setup.exe
+            native-desktop/build/SHA256SUMS.txt
+            native-desktop/build/preview/integrity.json

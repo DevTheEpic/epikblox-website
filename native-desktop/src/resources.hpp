@@ -37,7 +37,7 @@ struct GameResources{
   if(ec||size!=entry.value("size",uint64_t(-1))){text(env,a,"Installed game file missing. Reinstall EpikBlox to repair it.",head,404);return true;}
   Ptr<ICoreWebView2HttpRequestHeaders>reqHeaders;request->get_Headers(reqHeaders.out());
   auto header=[&](LPCWSTR name){LPWSTR value=nullptr;if(reqHeaders)reqHeaders->GetHeader(name,&value);return utf8(take(value));};
-  auto etag="\"0.3.5-"+entry.value("sha256",std::string())+"\"";
+  auto etag="\"0.3.6-"+entry.value("sha256",std::string())+"\"";
   auto headers=L"Content-Type: "+wide(entry.value("type",std::string("application/octet-stream")))+L"\r\nX-Content-Type-Options: nosniff\r\nCache-Control: private, max-age=0, must-revalidate\r\nAccept-Ranges: bytes\r\nETag: "+wide(etag)+L"\r\n";
   if(header(L"If-None-Match")==etag){response(env,a,nullptr,304,headers);return true;}
   auto rangeHeader=header(L"Range"),ifRange=header(L"If-Range");if(!ifRange.empty()&&ifRange!=etag)rangeHeader.clear();auto range=epik::range(rangeHeader,size);

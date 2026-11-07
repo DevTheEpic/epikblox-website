@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const SITE='https://epikblox-website.justusguy421.workers.dev',VERSION='0.3.5';
+ const SITE='https://epikblox-website.justusguy421.workers.dev',VERSION='0.3.6';
  if(location.origin!==SITE||window!==window.top||!window.chrome?.webview)return;
  const transport=window.chrome.webview,pending=new Map(),subscribers=new Set();let sequence=0;const fullscreenSubscribers=new Set();let fullscreenValue=false;
  const receiveFullscreen=value=>{fullscreenValue=!!value;for(const fn of fullscreenSubscribers)fn(fullscreenValue);};

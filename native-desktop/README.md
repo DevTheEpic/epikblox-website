@@ -1,6 +1,12 @@
-# EpikBlox 0.3.5 — single-window client
+# EpikBlox 0.3.6 — single-window client
 
-This update uses the preserved Electron gameplay runtime and full game UI
+This update rewrites input, frame timing, camera control and listener ownership
+in the installed gameplay runtime. Frame-clock code adapts Rook under Apache-2.0;
+the source revision and license are included in engine/licenses/rook. Movement
+and camera input no longer retain held keys after focus loss. Mouse sensitivity
+is independent of window size. Arrow controls run inside the game frame.
+
+The client uses the existing gameplay renderer and full game UI
 inside the same Win32/WebView2 window used for browsing the current website.
 Play, chat, inventory, menus, editor, and Leave stay in that window. Godot and
 the separate C++ gameplay executable are not bundled or launched.
@@ -28,7 +34,7 @@ access or cross-origin host API is exposed.
 
 Build with build-integrated.py. The older build.py/native renderer source is
 retained only as history and for development comparisons. The release installer
-uses EpikBloxClient/versions/0.3.5 and preserves the existing UserData directory.
+uses EpikBloxClient/versions/0.3.6 and preserves the existing UserData directory.
 Updates after installation use the epikblox-files-v1 manifest. Unchanged files
 are reused locally; changed files reuse verified 1 MiB chunks and download only
 missing Brotli-compressed chunks. Downloads resume from verified cached chunks.

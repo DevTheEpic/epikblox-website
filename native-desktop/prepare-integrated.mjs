@@ -7,5 +7,5 @@ const build=await fs.readFile(path.join(output,'build/client.js'),'utf8');await 
 // Keep the original runtime and UI; install the shared terrain119 renderer and CC0 textures.
 const manifest=JSON.parse(await fs.readFile(path.join(output,'manifest.json')));
 for(const key of ['/app-game.html','/join-game.js','/build/client.js']){const bytes=await fs.readFile(path.join(output,key));manifest.files[key]={type:key.endsWith('.html')?'text/html; charset=utf-8':'text/javascript',size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};}
-manifest.engineVersion='integrated120-'+createHash('sha256').update(JSON.stringify(manifest.files)).digest('hex').slice(0,16);await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify(manifest));
+manifest.engineVersion='integrated131-'+createHash('sha256').update(JSON.stringify(manifest.files)).digest('hex').slice(0,16);await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify(manifest));
 console.log(JSON.stringify({files:Object.keys(manifest.files).length,engineVersion:manifest.engineVersion,physicsCodeUnchanged:true,sitePages:'live',gameplay:'installed WebGL runtime in the same WebView2 window'}));

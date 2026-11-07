@@ -3,6 +3,7 @@ import{patchShortcuts129}from'../client/patch-shortcuts129.mjs';
 import{patchWindow120,patchClassicMenu120}from'../client/patch-window120.mjs';
 import{patchClient112,patchBuild112}from'../client/patch-client112.mjs';
 import{patchGameTerrain119,patchBuildTerrain119}from'../client/patch-terrain119.mjs';
+import{patchRuntime}from'../client/patch-runtime.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(here,'..'),snapshot=path.join(root,'client/runtime-snapshot'),output=path.join(here,'engine');
 const original=JSON.parse(await fs.readFile(path.join(snapshot,'manifest.json')));
 for(const [key,entry]of Object.entries(original.files)){const bytes=await fs.readFile(path.join(snapshot,key));if(bytes.length!==entry.size||createHash('sha256').update(bytes).digest('hex')!==entry.sha256)throw Error('Snapshot changed: '+key);}
@@ -12,8 +13,11 @@ await fs.copyFile(path.join(here,'app-updates.js'),path.join(output,'app-updates
 await fs.cp(path.join(root,'client/assets/terrain111'),path.join(output,'assets/terrain111'),{recursive:true});
 await fs.cp(path.join(root,'client/assets/terrain119'),path.join(output,'assets/terrain119'),{recursive:true});
 for(const name of ['terrain111.js','terrain-water111.js','terrain119.js','terrain-water119.js','terrain119-shape.js','fullscreen120.js','display-shortcuts129.js'])await fs.copyFile(path.join(root,'client',name),path.join(output,name));
-const game=patchShortcuts129(patchWindow120(patchGameTerrain119(patchClient112(await fs.readFile(path.join(output,'game.js'),'utf8')))));await fs.writeFile(path.join(output,'game.js'),game);
-await fs.writeFile(path.join(output,'build/client.js'),patchShortcuts129(patchWindow120(patchBuildTerrain119(patchBuild112(await fs.readFile(path.join(output,'build/client.js'),'utf8'))),true)));
+await fs.cp(path.join(root,'client/runtime'),path.join(output,'runtime'),{recursive:true,filter:source=>!source.endsWith('.md')});
+await fs.mkdir(path.join(output,'licenses/rook'),{recursive:true});
+for(const name of ['LICENSE','NOTICE','source.json'])await fs.copyFile(path.join(root,'reference/rook',name),path.join(output,'licenses/rook',name));
+const game=patchRuntime(patchShortcuts129(patchWindow120(patchGameTerrain119(patchClient112(await fs.readFile(path.join(output,'game.js'),'utf8'))))));await fs.writeFile(path.join(output,'game.js'),game);
+await fs.writeFile(path.join(output,'build/client.js'),patchRuntime(patchShortcuts129(patchWindow120(patchBuildTerrain119(patchBuild112(await fs.readFile(path.join(output,'build/client.js'),'utf8'))),true))));
 await fs.writeFile(path.join(output,'classic-menu.js'),patchClassicMenu120(await fs.readFile(path.join(output,'classic-menu.js'),'utf8')));
 await fs.writeFile(path.join(output,'terrain-view.js'),"export {addEpikTerrain119 as addClassicTerrain} from './terrain119.js';\n");
 await fs.copyFile(path.join(output,'pages/character.js'),path.join(output,'new/client/pages/character.js'));
@@ -24,5 +28,5 @@ const html=(await fs.readFile(path.join(root,'client/game-shell112.html'))).toSt
 if(!html.includes('data-game="crossroads"')||!html.includes('join-game.js'))throw Error('Game shell changed');await fs.writeFile(path.join(here,'game.html'),html);await fs.copyFile(path.join(here,'assets/app-icon.ico'),path.join(here,'icon.ico'));
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2','.ttf':'font/ttf','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.glb':'model/gltf-binary'};
 const files={};async function inventory(dir,prefix=''){for(const entry of await fs.readdir(dir,{withFileTypes:true})){if(entry.name.startsWith('.'))continue;const p=path.join(dir,entry.name),key=prefix+'/'+entry.name;if(entry.isDirectory())await inventory(p,key);else if(key!=='/manifest.json'){const data=await fs.readFile(p);files[key]={type:mime[path.extname(p)]||'application/octet-stream',size:data.length,sha256:createHash('sha256').update(data).digest('hex')};}}}await inventory(output);
-const manifest={engineVersion:'client120-'+createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0,16),files};await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify(manifest));
+const manifest={engineVersion:'client131-'+createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0,16),files};await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify(manifest));
 console.log(JSON.stringify({files:Object.keys(files).length,bytes:Object.values(files).reduce((n,f)=>n+f.size,0),physics:'matches server',clickToMove:false,artwork:'ambientCG CC0 terrain maps and original animated water; no new revival media imports'}));

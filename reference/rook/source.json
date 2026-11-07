@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/AsyncFinn/rook",
+  "tree": "5783d34c9ff039bdc67f2e2d757e9dfa09695399",
+  "license": "Apache-2.0",
+  "adapted": [
+    {
+      "source": "apps/rook-player/src/app/frame_clock.rs",
+      "target": "client/runtime/frame-clock.js"
+    }
+  ],
+  "designReferences": [
+    "apps/rook-player/src/app.rs",
+    "apps/rook-player/src/app/mouse.rs",
+    "apps/rook-player/src/app/camera.rs",
+    "crates/rook-engine/src/frame.rs"
+  ],
+  "comparison": [
+    {"repository": "Novetus/Novetus_src", "tree": "1abd6d033272d7806e31ccb0c3d9e6c9183c1f73", "sourceFiles": 173, "sourceBytes": 3077583, "role": "Windows launcher and scripts"},
+    {"repository": "AsyncFinn/rook", "tree": "5783d34c9ff039bdc67f2e2d757e9dfa09695399", "sourceFiles": 662, "sourceBytes": 4571648, "role": "Engine and player; external hosting planned"},
+    {"repository": "openblox/libopenblox", "tree": "e5ac160e5f957aa2c2bb7bd8f8999f86f1bff885", "sourceFiles": 182, "sourceBytes": 880015, "role": "Legacy engine library"}
+  ],
+  "counting": "Git tree blob sizes for .rs/.c/.cc/.cpp/.cxx/.h/.hpp/.cs/.lua/.luau/.py/.js/.ts, including tests and generated source; binary assets excluded. Not a ranking of every revival."
+}

@@ -23,7 +23,7 @@
 #include "bridge.h"
 using json=nlohmann::json; namespace fs=std::filesystem;
 const std::wstring SITE=L"https://epikblox-website.justusguy421.workers.dev";
-const std::string VERSION="0.3.5";
+const std::string VERSION="0.3.6";
 std::wstring wide(const std::string&s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),(int)s.size(),nullptr,0);if(!n)return {};std::wstring r(n,0);MultiByteToWideChar(CP_UTF8,0,s.data(),(int)s.size(),r.data(),n);return r;}
 std::string utf8(const std::wstring&s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.data(),(int)s.size(),nullptr,0,nullptr,nullptr);std::string r(n,0);WideCharToMultiByte(CP_UTF8,0,s.data(),(int)s.size(),r.data(),n,nullptr,nullptr);return r;}
 std::wstring take(LPWSTR p){std::wstring v=p?p:L"";CoTaskMemFree(p);return v;}

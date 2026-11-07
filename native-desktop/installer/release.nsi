@@ -3,7 +3,7 @@ Unicode true
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 Name "EpikBlox"
-OutFile "../build/EpikBlox-0.3.5-Setup.exe"
+OutFile "../build/EpikBlox-0.3.6-Setup.exe"
 InstallDir "$LOCALAPPDATA\EpikBloxClient"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -21,15 +21,15 @@ BrandingText "EpikBlox"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 Section
- SetOutPath "$INSTDIR\versions\0.3.5"
+ SetOutPath "$INSTDIR\versions\0.3.6"
  File /r /x ".*" "../build/preview/*"
- IfFileExists "$INSTDIR\versions\0.3.5\EpikBlox.exe" +3 0
+ IfFileExists "$INSTDIR\versions\0.3.6\EpikBlox.exe" +3 0
   SetErrorLevel 1
   Abort "The app could not be installed. The previous app is unchanged."
  SetOutPath "$INSTDIR"
  File "../build/EpikBloxClient.exe"
  ClearErrors
- WriteINIStr "$INSTDIR\current.next.ini" "client" "version" "0.3.5"
+ WriteINIStr "$INSTDIR\current.next.ini" "client" "version" "0.3.6"
  IfErrors activationFailed
  Delete "$INSTDIR\current.previous.ini"
  IfFileExists "$INSTDIR\current.ini" 0 activate
@@ -50,7 +50,7 @@ Section
  CreateShortcut "$DESKTOP\EpikBlox.lnk" "$INSTDIR\EpikBloxClient.exe"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EpikBloxClient" "DisplayName" "EpikBlox"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EpikBloxClient" "DisplayVersion" "0.3.5"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EpikBloxClient" "DisplayVersion" "0.3.6"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EpikBloxClient" "DisplayIcon" "$INSTDIR\EpikBloxClient.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EpikBloxClient" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\EpikBloxClient" "NoModify" 1

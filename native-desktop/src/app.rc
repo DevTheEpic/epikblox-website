@@ -1,7 +1,7 @@
 1 ICON "../assets/source/icon.ico"
 1 VERSIONINFO
-FILEVERSION 0,3,5,0
-PRODUCTVERSION 0,3,5,0
+FILEVERSION 0,3,6,0
+PRODUCTVERSION 0,3,6,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -11,7 +11,7 @@ BEGIN
   BEGIN
    VALUE "FileDescription", "EpikBlox Client"
    VALUE "ProductName", "EpikBlox"
-   VALUE "ProductVersion", "0.3.5"
+   VALUE "ProductVersion", "0.3.6"
    VALUE "CompanyName", "EpikBlox"
   END
  END

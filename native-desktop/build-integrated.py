@@ -2,8 +2,8 @@
 import argparse,hashlib,json,os,shutil,subprocess,zipfile
 from pathlib import Path
 root=Path(__file__).resolve().parent;project=root.parent
-p=argparse.ArgumentParser();p.add_argument('--toolchain',type=Path,required=True);p.add_argument('--loader',type=Path,required=True);p.add_argument('--runtime',type=Path,required=True);p.add_argument('--bootstrapper',type=Path,required=True);args=p.parse_args()
-assert hashlib.sha256(args.runtime.read_bytes()).hexdigest()=='dccc52de28d8df2ee22d2062424f8c563070d95d8ad70c54c4bf01d590dec14f'
+p=argparse.ArgumentParser();p.add_argument('--toolchain',type=Path,required=True);p.add_argument('--loader',type=Path,required=True);p.add_argument('--runtime',type=Path,required=True);p.add_argument('--bootstrapper',type=Path,required=True);p.add_argument('--runtime-sha256',default='dccc52de28d8df2ee22d2062424f8c563070d95d8ad70c54c4bf01d590dec14f');args=p.parse_args()
+if hashlib.sha256(args.runtime.read_bytes()).hexdigest()!=args.runtime_sha256:raise RuntimeError('Windows runtime checksum differs.')
 out=root/'build';out.mkdir(exist_ok=True);app=out/'preview'
 if app.exists():shutil.rmtree(app)
 app.mkdir()
@@ -25,12 +25,14 @@ run(common+[root/'src/launcher.cpp',out/'app.o','-o',out/'EpikBloxClient.exe','-
 run(common+[root/'src/updater.cpp',out/'app.o','-o',app/'EpikUpdater.exe','-lshell32','-lshlwapi','-lole32','-luuid','-luser32','-lgdi32','-lcomctl32'])
 run(common+[root/'presence/windows.cpp','-o',app/'EpikPresence.exe','-luser32'])
 for name in ['README.md','LICENSES.txt']:shutil.copy2(root/name,app/name)
+node_license=args.runtime.parent/'NODE-LICENSE'
+if node_license.exists():shutil.copy2(node_license,app/'NODE-LICENSE')
 files={str(f.relative_to(app)).replace(os.sep,'/'):{'size':f.stat().st_size,'sha256':hashlib.sha256(f.read_bytes()).hexdigest()}for f in app.rglob('*')if f.is_file() and not any(part.startswith('.') for part in f.relative_to(app).parts)}
-(app/'integrity.json').write_text(json.dumps({'version':'0.3.5','gameplayRuntime':'WebGL/JavaScript/WebAssembly inside WebView2','sameWindowGameplay':True,'separateGameExecutable':False,'godotBundled':False,'windowsHandsOnValidated':False,'files':files},indent=2)+'\n')
+(app/'integrity.json').write_text(json.dumps({'version':'0.3.6','gameplayRuntime':'WebGL/JavaScript/WebAssembly inside WebView2','sameWindowGameplay':True,'separateGameExecutable':False,'godotBundled':False,'windowsHandsOnValidated':False,'files':files},indent=2)+'\n')
 assert 'EpikRenderer.exe' not in files and 'simulation.cjs' not in files
 assert not any(name.lower().endswith(('.gd','.pck')) or 'godot' in name.lower()for name in files)
 for name in ['release.nsi','migration.nsi']:run([args.toolchain/'usr/bin/makensis','-V2',name],root/'installer')
 d=out/'migration';d.mkdir(exist_ok=True)
 with zipfile.ZipFile(d/'engine.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6)as z:z.write(out/'EpikBloxMigration.exe','EpikbloxEngine.exe')
-(d/'client.pck').write_text('EpikBlox 0.3.5 migration compatibility marker. This is not an engine or game pack.\n')
-print(json.dumps({'files':len(files),'bytes':sum(x['size']for x in files.values()),'installer':str(out/'EpikBlox-0.3.5-Setup.exe')}))
+(d/'client.pck').write_text('EpikBlox 0.3.6 migration compatibility marker. This is not an engine or game pack.\n')
+print(json.dumps({'files':len(files),'bytes':sum(x['size']for x in files.values()),'installer':str(out/'EpikBlox-0.3.6-Setup.exe')}))
