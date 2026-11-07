@@ -156,6 +156,14 @@ jobs:
           $env:GALLIUM_DRIVER='llvmpipe'
           $env:LIBGL_ALWAYS_SOFTWARE='1'
           $env:EPIK_NO_AUDIO='1'
+          # Exercise the distributed launcher with the real production origin.
+          # The isolated-service check below cannot catch production profile guards.
+          $productionCapture=Join-Path $env:RUNNER_TEMP 'native-production-startup.png'
+          $env:EPIK_DIAGNOSTIC=Join-Path $env:RUNNER_TEMP 'native-production-startup-error.txt'
+          $production=Start-Process native-rust/release/bundle/EpikBlox.exe -ArgumentList @('--native-pages','--frames=5',"--capture=$productionCapture") -PassThru
+          if (-not $production.WaitForExit(30000)) { Stop-Process -Id $production.Id -Force; throw 'Production launcher startup timed out' }
+          if ($production.ExitCode -ne 0) { if(Test-Path $env:EPIK_DIAGNOSTIC){Get-Content $env:EPIK_DIAGNOSTIC};throw 'Production launcher startup failed' }
+          if (-not (Test-Path $productionCapture)) { throw 'Production launcher did not render its window' }
           node native-rust/check-ui.mjs native-rust/release/bundle/EpikBlox.exe "$env:RUNNER_TEMP/native-site" site
           if ($LASTEXITCODE -ne 0) { throw 'Website/native game handoff failed' }
       - name: Check complete uninstall

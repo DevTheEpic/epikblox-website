@@ -1180,12 +1180,6 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     let data_dir = option("--data-dir=").map(PathBuf::from);
-    if data_dir.is_some() {
-        ensure!(
-            crate::site::local_origin(&api.origin()),
-            "Custom test data requires a local test service."
-        );
-    }
     let mut app = App::new(api, launch, &assets, data_dir)?;
     ensure!(
         unsafe {

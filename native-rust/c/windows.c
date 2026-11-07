@@ -77,7 +77,7 @@ void ep_register_bundle(void){
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\epikblox\\shell\\open\\command",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){swprintf(command,32768,L"\"%ls\" \"%%1\"",stable);RegSetValueExW(key,NULL,0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegCloseKey(key);}
  RegDeleteKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",KEY_WOW64_32KEY,0);
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){
-  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.5";DWORD one=1;
+  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.6";DWORD one=1;
   RegSetValueExW(key,L"DisplayName",0,REG_SZ,(BYTE*)name,sizeof(name));RegSetValueExW(key,L"DisplayVersion",0,REG_SZ,(BYTE*)version,sizeof(version));RegSetValueExW(key,L"InstallLocation",0,REG_SZ,(BYTE*)root,(DWORD)((wcslen(root)+1)*2));
   swprintf(command,32768,L"\"%ls\"",uninstall);RegSetValueExW(key,L"UninstallString",0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegSetValueExW(key,L"DisplayIcon",0,REG_SZ,(BYTE*)exe,(DWORD)((wcslen(exe)+1)*2));RegSetValueExW(key,L"NoModify",0,REG_DWORD,(BYTE*)&one,4);RegSetValueExW(key,L"NoRepair",0,REG_DWORD,(BYTE*)&one,4);RegCloseKey(key);
  }

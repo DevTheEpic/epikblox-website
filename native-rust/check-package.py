@@ -19,12 +19,12 @@ with zipfile.ZipFile(file) as archive:
  for item in game['files']:
   data=archive.read(prefix+'assets/'+item['path']);assert len(data)==item['size'] and hashlib.sha256(data).hexdigest()==item['sha256'],'Native game asset mismatch: '+item['path']
  ui=json.loads(archive.read(prefix+'ui/manifest.json'))
- assert ui['version']=='0.4.5'
+ assert ui['version']=='0.4.6'
  for name,item in ui['files'].items():
   data=archive.read(prefix+'ui'+name);assert len(data)==item['size'] and hashlib.sha256(data).hexdigest()==item['sha256'],'Bundled UI mismatch: '+name
  assert 'Recent Games' in archive.read(prefix+'ui/new/index.html').decode()
  download=archive.read(prefix+'ui/new/download/index.html').decode()
  assert 'data-epik-bundle' in download and 'download="Epikblox.zip"' in download and 'Portable ZIP' not in download,'The bundled download page is outdated'
  assert b'WebView2' not in archive.read(prefix+'THIRD-PARTY.txt')
- assert 'version=0.4.5' in archive.read(prefix+'EpikBlox.ini').decode()
+ assert 'version=0.4.6' in archive.read(prefix+'EpikBlox.ini').decode()
  print(f'ZIP verified: three top-level entries, x64 native gameplay, {len(ui["files"])} local website resources and the required runtime inside UserData.')
