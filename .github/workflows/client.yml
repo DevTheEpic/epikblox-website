@@ -41,7 +41,8 @@ jobs:
           sudo apt-get install -y g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 nsis
       - name: Test client
         run: |
-          npm test
+          npm run build:client
+          node --test tests/client-runtime.test.js
           npm run test:client
           node --test desktop/tests/*.test.cjs
       - name: Prepare Windows dependencies
