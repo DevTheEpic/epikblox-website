@@ -2,6 +2,8 @@
 import argparse
 import base64
 import hashlib
+import gzip
+import io
 import json
 import urllib.request
 import zipfile
@@ -32,6 +34,9 @@ def download(url, destination):
 def fetch_text(url):
     with urllib.request.urlopen(url, timeout=60) as response:
         data = response.read(1024 * 1024 + 1)
+    if data.startswith(b'\x1f\x8b'):
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as compressed:
+            data = compressed.read(1024 * 1024 + 1)
     if len(data) > 1024 * 1024:
         raise RuntimeError('Checksum response exceeded the download limit.')
     return data.decode('utf8')
@@ -56,7 +61,14 @@ def prepare(directory):
 
     sdk_url = f'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/{WEBVIEW_SDK}/microsoft.web.webview2.{WEBVIEW_SDK}.nupkg'
     sdk = download(sdk_url, directory / 'webview2.zip')
-    expected_sdk = fetch_text(sdk_url + '.sha512').strip()
+    registration = json.loads(fetch_text(f'https://api.nuget.org/v3/registration5-semver1/microsoft.web.webview2/{WEBVIEW_SDK}.json'))
+    catalog_url = registration.get('catalogEntry', '')
+    if not isinstance(catalog_url, str) or not catalog_url.startswith('https://api.nuget.org/v3/catalog0/'):
+        raise RuntimeError('The WebView2 catalog address is invalid.')
+    catalog = json.loads(fetch_text(catalog_url))
+    if catalog.get('packageHashAlgorithm') != 'SHA512':
+        raise RuntimeError('The WebView2 package hash algorithm is invalid.')
+    expected_sdk = catalog.get('packageHash')
     if base64.b64encode(hashlib.sha512(sdk.read_bytes()).digest()).decode() != expected_sdk:
         raise RuntimeError('The WebView2 SDK checksum differs.')
     with zipfile.ZipFile(sdk) as package:
