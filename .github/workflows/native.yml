@@ -138,19 +138,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Portable verification failed' }
           & 'C:\Program Files (x86)\NSIS\makensis.exe' native-rust/setup.nsi
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
-          $file='native-rust/release/EpikBlox-0.4.2-Setup.exe'
+          $file='native-rust/release/EpikBlox-0.4.3-Setup.exe'
           $hash=(Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
-          Add-Content native-rust/release/SHA256SUMS.txt "$hash  EpikBlox-0.4.2-Setup.exe"
+          Add-Content native-rust/release/SHA256SUMS.txt "$hash  EpikBlox-0.4.3-Setup.exe"
       - name: Check Windows installation
         run: |
           $install=Join-Path $env:RUNNER_TEMP 'EpikBloxInstall'
           New-Item -ItemType Directory -Path "$install/UserData" -Force | Out-Null
           Set-Content "$install/UserData/keep.txt" 'native-install-check'
-          $p=Start-Process native-rust/release/EpikBlox-0.4.2-Setup.exe -ArgumentList "/S /NOAUTORUN=1 /D=$install" -Wait -PassThru
+          $p=Start-Process native-rust/release/EpikBlox-0.4.3-Setup.exe -ArgumentList "/S /NOAUTORUN=1 /D=$install" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Installer could not finish' }
           if ((Get-Content "$install/UserData/keep.txt").Trim() -ne 'native-install-check') { throw 'UserData was changed' }
-          if (-not (Select-String -Path "$install/current.ini" -Pattern 'version=0.4.2' -SimpleMatch)) { throw 'Version was not activated' }
-          $exe="$install/versions/0.4.2/EpikBlox.exe"
+          if (-not (Select-String -Path "$install/current.ini" -Pattern 'version=0.4.3' -SimpleMatch)) { throw 'Version was not activated' }
+          $exe="$install/versions/0.4.3/EpikBlox.exe"
           if ((Get-Item $exe).VersionInfo.ProductName -ne 'EpikBlox') { throw 'Windows app identity is missing' }
           $imports=& dumpbin /DEPENDENTS $exe
           if ($LASTEXITCODE -ne 0 -or $imports -match 'WebView2|node\.dll|libcef|electron|chrome') { throw 'Unexpected executable dependency' }
@@ -185,8 +185,8 @@ jobs:
         with:
           name: Epikblox Native Windows
           path: |
-            native-rust/release/EpikBlox-0.4.2-Setup.exe
-            native-rust/release/EpikBlox-0.4.2-Portable.zip
+            native-rust/release/EpikBlox-0.4.3-Setup.exe
+            native-rust/release/EpikBlox-0.4.3-Portable.zip
             native-rust/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30

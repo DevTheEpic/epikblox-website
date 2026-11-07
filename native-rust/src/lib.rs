@@ -22,5 +22,6 @@ pub mod rig;
 #[cfg(feature = "native")]
 pub mod site;
 pub mod terrain;
+pub mod transport;
 #[cfg(feature = "native")]
 pub mod ui;

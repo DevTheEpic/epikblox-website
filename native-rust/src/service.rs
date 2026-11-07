@@ -1,9 +1,8 @@
 use crate::{
     map::Map,
-    protocol::{AGENT, SITE, VERSION},
+    protocol::{AGENT, SITE},
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use crossbeam_channel::{Receiver, Sender, bounded};
 use reqwest::{
     Method,
     blocking::{Client, Response},
@@ -17,7 +16,6 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    thread,
     time::Duration,
 };
 use url::Url;
@@ -354,35 +352,9 @@ impl Api {
         );
         Ok(data)
     }
-    fn relay(&self, encoded: &str, session: Option<&str>) -> Result<Value> {
-        ensure!(encoded.len() <= 32768, "Game message is too large.");
-        let mut request = self
-            .client
-            .post(self.url("/api/game-transport")?)
-            .header("Origin", self.origin.origin().ascii_serialization())
-            .header(CONTENT_TYPE, "application/json")
-            .timeout(Duration::from_secs(15))
-            .body(encoded.to_owned());
-        if let Some(id) = session {
-            request = request.bearer_auth(id);
-        }
-        let response = request
-            .send()
-            .context("The game connection was interrupted.")?;
-        let status = response.status().as_u16();
-        let bytes = read_bounded(response, 8 * 1024 * 1024)?;
-        let value: Value =
-            serde_json::from_slice(&bytes).context("The game server returned invalid data.")?;
-        ensure!(
-            (200..300).contains(&status),
-            "{}",
-            error_message(status, &value)
-        );
-        Ok(value)
-    }
 }
 
-fn error_message(status: u16, value: &Value) -> String {
+pub(crate) fn error_message(status: u16, value: &Value) -> String {
     value
         .get("error")
         .and_then(Value::as_str)
@@ -397,7 +369,7 @@ fn error_message(status: u16, value: &Value) -> String {
         })
 }
 
-fn read_bounded(mut response: Response, limit: u64) -> Result<Vec<u8>> {
+pub(crate) fn read_bounded(mut response: Response, limit: u64) -> Result<Vec<u8>> {
     ensure!(
         response.content_length().is_none_or(|n| n <= limit),
         "Service response is too large."
@@ -411,141 +383,7 @@ fn read_bounded(mut response: Response, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub struct Transport {
-    outgoing: Sender<Value>,
-    pub incoming: Receiver<Result<Value, String>>,
-    stop: Arc<AtomicBool>,
-}
-
-impl Transport {
-    pub fn connect(api: Api, token: String) -> Result<Self> {
-        ensure!(
-            token.len() <= 16384
-                && token.split('.').count() == 2
-                && token
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-' || c == b'.'),
-            "Invalid game ticket."
-        );
-        let (tx, rx) = bounded::<Value>(256);
-        let (event_tx, event_rx) = bounded(512);
-        let stop = Arc::new(AtomicBool::new(false));
-        let stopped = stop.clone();
-        thread::Builder::new()
-            .name("epik-game".into())
-            .spawn(move || {
-                let run = || -> Result<()> {
-                    let mut body =
-                        json!({"join":{"type":"join", "version":VERSION, "token":token}})
-                            .to_string();
-                    let mut session: Option<String> = None;
-                    let mut sequence = 0u64;
-                    while !stopped.load(Ordering::Relaxed) {
-                        let mut response = None;
-                        let mut failure = None;
-                        for attempt in 0..3 {
-                            if stopped.load(Ordering::Relaxed) {
-                                break;
-                            }
-                            match api.relay(&body, session.as_deref()) {
-                                Ok(value) => {
-                                    response = Some(value);
-                                    break;
-                                }
-                                Err(error) => {
-                                    failure = Some(error);
-                                    thread::sleep(Duration::from_millis(200 * (attempt + 1)));
-                                }
-                            }
-                        }
-                        if stopped.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        let response = response.ok_or_else(|| {
-                            failure.unwrap_or_else(|| anyhow!("The game connection closed."))
-                        })?;
-                        if session.is_none() {
-                            let id = response
-                                .get("id")
-                                .and_then(Value::as_str)
-                                .ok_or_else(|| anyhow!("Missing game session."))?;
-                            ensure!(
-                                id.len() == 43
-                                    && id.bytes().all(|c| c.is_ascii_alphanumeric()
-                                        || c == b'_'
-                                        || c == b'-'),
-                                "Invalid game session."
-                            );
-                            session = Some(id.to_owned());
-                        }
-                        let messages = response
-                            .get("messages")
-                            .and_then(Value::as_array)
-                            .ok_or_else(|| anyhow!("Missing game data."))?;
-                        ensure!(messages.len() <= 512, "Too many game messages.");
-                        for message in messages {
-                            let value = if let Some(text) = message.as_str() {
-                                serde_json::from_str(text)?
-                            } else {
-                                message.clone()
-                            };
-                            event_tx
-                                .send_timeout(Ok(value), Duration::from_secs(1))
-                                .map_err(|_| anyhow!("The game is not consuming network data."))?;
-                        }
-                        if response
-                            .get("closed")
-                            .is_some_and(|v| !v.is_null() && v != false)
-                        {
-                            bail!("The game session closed. Rejoin to reconnect.");
-                        }
-                        thread::sleep(Duration::from_millis(35));
-                        let mut messages = Vec::new();
-                        let mut size = 0;
-                        for value in rx.try_iter().take(24) {
-                            let text = value.to_string();
-                            size += text.len();
-                            ensure!(size < 28000, "The outgoing game queue is too large.");
-                            messages.push(text);
-                        }
-                        sequence += 1;
-                        body = json!({"session":session, "sequence":sequence, "messages":messages})
-                            .to_string();
-                    }
-                    if let Some(id) = session {
-                        let _ =
-                            api.relay(&json!({"session":id,"close":true}).to_string(), Some(&id));
-                    }
-                    Ok(())
-                };
-                if let Err(error) = run() {
-                    let _ = event_tx.try_send(Err(error.to_string()));
-                }
-            })?;
-        Ok(Self {
-            outgoing: tx,
-            incoming: event_rx,
-            stop,
-        })
-    }
-    pub fn send(&self, value: Value) -> Result<()> {
-        ensure!(
-            value.to_string().len() <= 16000,
-            "Game action is too large."
-        );
-        self.outgoing
-            .try_send(value)
-            .map_err(|_| anyhow!("The game connection is too slow. Rejoin to reconnect."))
-    }
-    pub fn close(&self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
-impl Drop for Transport {
-    fn drop(&mut self) {
-        self.close();
-    }
-}
+pub use crate::transport::Transport;
 
 #[derive(Clone, Debug)]
 pub struct GameRequest {
@@ -651,7 +489,10 @@ pub fn prepare_game(
         .get("token")
         .and_then(Value::as_str)
         .ok_or_else(|| anyhow!("The game ticket is missing."))?;
-    let transport = Transport::connect(api.clone(), token.into())?;
+    let server = ticket["server"]
+        .as_str()
+        .ok_or_else(|| anyhow!("The game server address is missing."))?;
+    let transport = Transport::connect(api, token.into(), server)?;
     Ok(PreparedGame {
         map: Arc::new(map),
         game,

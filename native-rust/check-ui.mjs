@@ -30,6 +30,7 @@ const websiteCache=new Map();
 async function websiteAsset(pathname){
   if(!websiteCache.has(pathname))websiteCache.set(pathname,(async()=>{
     const response=await fetch(publicWebsite+pathname,{signal:AbortSignal.timeout(25000)});
+    if(!response.ok)throw Error('Public website fixture returned '+response.status+': '+pathname);
     return {bytes:Buffer.from(await response.arrayBuffer()),status:response.status,type:response.headers.get('Content-Type')||'application/octet-stream'};
   })());
   const value=await websiteCache.get(pathname);return new Response(value.bytes,{status:value.status,headers:{'Content-Type':value.type,'Cache-Control':'no-store'}});
@@ -51,7 +52,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(p==='/login'&&req.method==='POST'){const form=new URLSearchParams(body);assert.equal(form.get('identifier'),'NativeUiFixture');assert.equal(form.get('password'),'fixture-only');response=new Response(null,{status:303,headers:{Location:'/home','Set-Cookie':'fixture=native-ui; HttpOnly; Path=/'}});}
   else if(p==='/logout'&&req.method==='POST')response=new Response(null,{status:303,headers:{Location:'/login','Set-Cookie':'fixture=; Max-Age=0; HttpOnly; Path=/'}});
   else if(p==='/api/internal/moderation'){assert.ok(await verifyModerationRequest(secret,body,new Headers(req.headers),'status'));response=Response.json({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))});}
-  else if(p==='/api/multiplayer-ticket')response=retiredClient117(request,{enabled:true})||await handleMultiplayerTicket(request,{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},getUser,database);
+  else if(p==='/api/multiplayer-ticket'){response=retiredClient117(request,{enabled:true})||await handleMultiplayerTicket(request,{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},getUser,database);if(response.ok){const value=await response.json();response=Response.json({...value,server:backend.replace('http://','ws://')+'/'});}}
   else if(p==='/api/game-transport')response=await handleGameTransport(request,{MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},(_url,options)=>fetch(backend+'/api/game-transport',options));
   else if(p==='/api/me')response=Response.json(signed?{loggedIn:true,username:user.username,playerId:900,canBuild:false,canCreate:true,admin:true,community:{accepted:true,discordLinked:true},data:fresh().data}:{loggedIn:false});
   else if(p==='/api/account/session/persist')response=Response.json(signed?{saved:true}:{error:'Log in.'},{status:signed?200:401});
@@ -78,7 +79,7 @@ const server=http.createServer(async(req,res)=>{try{
   else if(p==='/api/avatar-image'){
     const person=url.searchParams.get('user')===other.username?other:fresh();const item=url.searchParams.get('item');
     response=await avatarThumbnail(request,{profile:item?{equippedItems:[item]}:{username:person.username,bodyColors:person.data.bodyColors,equippedItems:person.data.equippedItems||[],face:'Smile'},items:[],catalog:!!item},{ASSETS:assets},r=>assets.fetch(r));
-  }else if(siteMode&&p==='/home')response=new Response(null,{status:303,headers:{Location:'/terms'}});
+  }else if(siteMode&&(p==='/home'||p==='/login'))response=new Response(null,{status:303,headers:{Location:'/download/'}});
   else if(siteMode&&req.method==='GET'&&!p.startsWith('/api/'))response=await websiteAsset(req.url);
   else response=Response.json({error:'Unknown fixture request: '+p},{status:404});
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
@@ -97,7 +98,7 @@ try{
       const diagnostic=path.join(output,'site-error.txt');const child=spawn(executable,args,{stdio:'inherit',env:{...process.env,EPIK_DIAGNOSTIC:diagnostic}});const limit=setTimeout(()=>child.kill('SIGTERM'),130000);const [code]=await once(child,'exit');clearTimeout(limit);if(code!==0){try{console.error(await fs.readFile(diagnostic,'utf8'));}catch{}}assert.equal(code,0,'Website/native player handoff failed');await delay(1200);
     }
     assert.equal(calls.filter(c=>c==='POST /login').length,1,'Restart prompted for sign-in again');
-    assert(calls.includes('POST /logout'));assert(calls.includes('POST /api/multiplayer-ticket'));assert(calls.includes('POST /api/game-transport'));
+    assert(calls.includes('POST /logout'));assert(calls.includes('POST /api/multiplayer-ticket'));assert(!calls.includes('POST /api/game-transport'),'Native gameplay used the Cloudflare relay');
     assert(!calls.some(c=>/^GET \/play\//.test(c)),'The app loaded website gameplay instead of the native renderer');
     for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png'])assert((await fs.stat(path.join(output,file))).size>1000);
     console.log('Real website pages, browser/native cookie handoff, native gameplay, restart and logout passed.');

@@ -39,5 +39,5 @@ const pages=spawnSync(process.env.PYTHON||'python3',[path.join(root,'native-rust
 const {TOOL_GRIPS}=await import('../multiplayer-server/weapon-grips.js');await fs.writeFile(path.join(out,'grips.json'),JSON.stringify(TOOL_GRIPS));
 const {createHash}=await import('node:crypto');const files=[];
 async function list(folder){for(const entry of await fs.readdir(folder,{withFileTypes:true})){const file=path.join(folder,entry.name);if(entry.isDirectory())await list(file);else if(entry.name!=='manifest.json'){const bytes=await fs.readFile(file);files.push({path:path.relative(out,file).split(path.sep).join('/'),size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});}}}
-await list(out);files.sort((a,b)=>a.path.localeCompare(b.path));await fs.writeFile(path.join(out,'manifest.json'),JSON.stringify({version:'0.4.2',files}));
+await list(out);files.sort((a,b)=>a.path.localeCompare(b.path));await fs.writeFile(path.join(out,'manifest.json'),JSON.stringify({version:'0.4.3',files}));
 console.log(`Prepared native assets in ${out}`);

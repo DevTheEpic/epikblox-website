@@ -138,6 +138,11 @@ fn main() -> Result<()> {
         a.physics.map.parts.len() == 2 && b.physics.map.parts.len() == 2,
         "Saved edits did not reach both native physics worlds"
     );
+    ensure!(
+        api.current_user()?["username"] == "NativeFixtureOne"
+            && api2.current_user()?["username"] == "NativeFixtureTwo",
+        "The game connection changed a website sign-in cookie."
+    );
     println!(
         "Two native editors joined the real Build room; saved changes reached both clients and collision maps."
     );
