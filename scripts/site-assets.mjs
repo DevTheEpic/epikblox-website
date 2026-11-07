@@ -36,3 +36,10 @@ export function deploymentConfig(config,{root,assetJWT,assetConfig}){
  result.unsafe={...result.unsafe,bindings:[...(result.unsafe?.bindings||[]),{name:'ASSETS',type:'assets'}],metadata:{...result.unsafe?.metadata,assets:{jwt:assetJWT,config:assetConfig}}};
  return result;
 }
+export function forwardDeploymentOutput(stream,destination,secrets){
+ let pending='';
+ const write=line=>{for(const secret of secrets)if(secret)line=line.replaceAll(secret,'[redacted]');destination.write(line);};
+ stream.setEncoding('utf8');
+ stream.on('data',chunk=>{pending+=chunk;let end;while((end=pending.indexOf('\n'))>=0){write(pending.slice(0,end+1));pending=pending.slice(end+1);}});
+ stream.on('end',()=>{if(pending)write(pending);pending='';});
+}

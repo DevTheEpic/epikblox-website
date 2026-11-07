@@ -4,7 +4,9 @@ import {readFile,mkdtemp,writeFile,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {prepareSiteAssets,validateManifest,deploymentConfig} from '../scripts/site-assets.mjs';
+import {PassThrough} from 'node:stream';
+import {once} from 'node:events';
+import {prepareSiteAssets,validateManifest,deploymentConfig,forwardDeploymentOutput} from '../scripts/site-assets.mjs';
 
 test('website publishing retains the full release, homepage and every download part',async()=>{
  const root=path.resolve('.'),baseline=JSON.parse(await readFile('release130-assets-manifest.json'));
@@ -35,4 +37,10 @@ test('worker publishing keeps the complete asset session and existing account bi
  assert.deepEqual(config.durable_objects,original.durable_objects);assert.deepEqual(config.version_metadata,original.version_metadata);
  assert.deepEqual(config.unsafe.bindings,[{name:'ASSETS',type:'assets'}]);assert.equal(config.unsafe.metadata.assets.jwt,'fixture-completion');
  assert.deepEqual(config.unsafe.metadata.assets.config.run_worker_first,['/*','!/native-desktop/*']);
+});
+test('deployment logs redact credentials even when output splits across chunks',async()=>{
+ const stream=new PassThrough(),output=[];
+ forwardDeploymentOutput(stream,{write:value=>output.push(value)},['fixture-upload-token','fixture-api-token']);
+ stream.write('Deploying\nmetadata: fixture-up');stream.write('load-token\napi: fixture-api-token');stream.end();await once(stream,'end');
+ assert.equal(output.join(''),'Deploying\nmetadata: [redacted]\napi: [redacted]');
 });

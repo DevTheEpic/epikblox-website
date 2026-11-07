@@ -2,7 +2,7 @@ import {readFile,writeFile,rm} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-import {assetHash,validateManifest,deploymentConfig} from './site-assets.mjs';
+import {assetHash,validateManifest,deploymentConfig,forwardDeploymentOutput} from './site-assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const account=process.env.CLOUDFLARE_ACCOUNT_ID||'057c1f14212793ba84913052790dcf16';
@@ -45,6 +45,10 @@ const temporary=path.join(root,'.site-build/wrangler.json');
 await writeFile(temporary,JSON.stringify(deploymentConfig(config,{root,assetJWT:completion,assetConfig})),{mode:0o600});
 try{
  const cli=path.join(root,'node_modules/wrangler/bin/wrangler.js');
- const code=await new Promise((resolve,reject)=>{const child=spawn(process.execPath,[cli,'deploy','--config',temporary],{cwd:root,stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});child.once('error',reject);child.once('exit',resolve);});
+ const code=await new Promise((resolve,reject)=>{
+  const child=spawn(process.execPath,[cli,'deploy','--config',temporary],{cwd:root,stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+  for(const [stream,destination]of [[child.stdout,process.stdout],[child.stderr,process.stderr]])forwardDeploymentOutput(stream,destination,[completion,session.jwt,token]);
+  child.once('error',reject);child.once('close',resolve);
+ });
  if(code!==0)throw Error('Worker deployment failed.');
 }finally{await rm(temporary,{force:true});}
