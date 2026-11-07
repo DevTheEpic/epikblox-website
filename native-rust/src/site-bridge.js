@@ -1,9 +1,9 @@
 (() => {
   'use strict';
-  if (window !== window.top || !window.chrome?.webview) return;
+  if (window !== window.top || !window.epikNativeTransport) return;
   const allowed = @@ORIGIN@@;
   if (location.origin !== allowed) return;
-  const transport = window.chrome.webview, pending = new Map();
+  const transport = window.epikNativeTransport, pending = new Map();
   let sequence = Date.now() * 1000, syncing = null, launching = false, loggingOut = false;
   function call(action, extra = {}) {
     return new Promise((resolve, reject) => {
@@ -104,3 +104,4 @@
   window.addEventListener('focus', () => { if (!launching && !loggingOut) sync().catch(() => {}); });
   window.addEventListener('pagehide', () => { for (const item of pending.values()) { clearTimeout(item.timer); item.reject(Error('Page changed.')); } pending.clear(); });
 })();
+

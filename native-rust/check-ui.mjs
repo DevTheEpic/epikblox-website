@@ -25,16 +25,6 @@ import {configureAvatarWebP} from '../src/avatar-pixels.js';
 import {createRequire} from 'node:module';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const siteMode=process.argv[4]==='site';
-const publicWebsite='https://epikblox-website.justusguy421.workers.dev';
-const websiteCache=new Map();
-async function websiteAsset(pathname){
-  if(!websiteCache.has(pathname))websiteCache.set(pathname,(async()=>{
-    const response=await fetch(publicWebsite+pathname,{signal:AbortSignal.timeout(25000)});
-    if(!response.ok)throw Error('Public website fixture returned '+response.status+': '+pathname);
-    return {bytes:Buffer.from(await response.arrayBuffer()),status:response.status,type:response.headers.get('Content-Type')||'application/octet-stream'};
-  })());
-  const value=await websiteCache.get(pathname);return new Response(value.bytes,{status:value.status,headers:{'Content-Type':value.type,'Cache-Control':'no-store'}});
-}
 configureAvatarWebP(await WebAssembly.compile(await fs.readFile(createRequire(import.meta.url).resolve('@jsquash/webp/codec/dec/webp_dec.wasm'))));
 const user={_id:'native-ui',playerId:900,username:'NativeUiFixture',usernameKey:'nativeuifixture',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'},ownedItems:['2026-epikblox-visor'],equippedItems:['2026-epikblox-visor'],isBetaUser:true,bobux:0,bio:'Native UI verification account.'}};
 const other={_id:'native-friend',playerId:901,username:'NativeFriend',usernameKey:'nativefriend',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{},equippedItems:[]}};
@@ -79,8 +69,7 @@ const server=http.createServer(async(req,res)=>{try{
   else if(p==='/api/avatar-image'){
     const person=url.searchParams.get('user')===other.username?other:fresh();const item=url.searchParams.get('item');
     response=await avatarThumbnail(request,{profile:item?{equippedItems:[item]}:{username:person.username,bodyColors:person.data.bodyColors,equippedItems:person.data.equippedItems||[],face:'Smile'},items:[],catalog:!!item},{ASSETS:assets},r=>assets.fetch(r));
-  }else if(siteMode&&(p==='/home'||p==='/login'))response=new Response(null,{status:303,headers:{Location:'/download/'}});
-  else if(siteMode&&req.method==='GET'&&!p.startsWith('/api/'))response=await websiteAsset(req.url);
+  }else if(siteMode&&req.method==='GET'&&!p.startsWith('/api/'))response=Response.json({error:'Live website pages and static files are disabled for this check.'},{status:503});
   else response=Response.json({error:'Unknown fixture request: '+p},{status:404});
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
 }catch(error){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error(error);}});
@@ -100,8 +89,9 @@ try{
     assert.equal(calls.filter(c=>c==='POST /login').length,1,'Restart prompted for sign-in again');
     assert(calls.includes('POST /logout'));assert(calls.includes('POST /api/multiplayer-ticket'));assert(!calls.includes('POST /api/game-transport'),'Native gameplay used the Cloudflare relay');
     assert(!calls.some(c=>/^GET \/play\//.test(c)),'The app loaded website gameplay instead of the native renderer');
+    assert(!calls.some(c=>/^GET \/(?:home|login)(?:$|\?)/.test(c)||/^GET .*\.(?:html|js|css|woff2?)(?:$|\?)/.test(c)),'The bundled interface fetched website pages or scripts');
     for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png'])assert((await fs.stat(path.join(output,file))).size>1000);
-    console.log('Real website pages, browser/native cookie handoff, native gameplay, restart and logout passed.');
+    console.log('Bundled website pages loaded with live pages disabled; native gameplay, cookie handoff, restart and logout passed.');
   }else{
   const process_=spawn(executable,[origin(),output],{stdio:'inherit'});const timeout=setTimeout(()=>process_.kill('SIGTERM'),240000);const [code]=await once(process_,'exit');clearTimeout(timeout);assert.equal(code,0,'Native UI checks failed');
   assert.ok(calls.includes('POST /api/catalog/buy'));assert.ok(calls.includes('GET /api/friends'));assert.ok(calls.includes('GET /api/social'));assert.ok(calls.includes('GET /api/inventory'));assert.ok(calls.includes('GET /api/chat'));assert.ok(calls.includes('POST /api/chat/send'));assert.ok(calls.includes('GET /api/search'));console.log('Native UI used the existing friends, catalog, inventory and chat handlers and invoked header search.');

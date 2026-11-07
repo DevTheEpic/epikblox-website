@@ -1229,6 +1229,15 @@ pub fn run() -> Result<()> {
         app.scene = Some(Scene::load(&assets, &game.physics.map, app.api.clone())?);
         app.game = Some(game);
     }
+    #[cfg(target_os = "windows")]
+    if option("--offline=").is_none() && !crate::site::local_origin(&app.api.origin()) {
+        unsafe extern "C" {
+            fn ep_register_bundle();
+        }
+        unsafe {
+            ep_register_bundle();
+        }
+    }
     let frame_limit = option("--frames=").map(|v| v.parse::<u64>()).transpose()?;
     let capture = option("--capture=");
     #[cfg(target_os = "windows")]

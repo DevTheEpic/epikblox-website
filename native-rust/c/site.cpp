@@ -2,175 +2,165 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
-#include <shlwapi.h>
-#include <wrl.h>
-#include <wrl/event.h>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <deque>
 #include <filesystem>
-#include <string>
-#include "../../native-desktop/vendor/WebView2.h"
+#include <fstream>
+#include <map>
+#include <regex>
+#include <mutex>
+#include <thread>
+#include "include/cef_app.h"
+#include "include/cef_browser.h"
+#include "include/cef_client.h"
+#include "include/cef_cookie.h"
+#include "include/cef_parser.h"
+#include "include/cef_request_handler.h"
+#include "include/cef_resource_handler.h"
+#include "include/cef_resource_request_handler.h"
+#include "include/cef_v8.h"
+#include "include/cef_devtools_message_observer.h"
 #include "../../native-desktop/vendor/json.hpp"
-
-using Microsoft::WRL::ComPtr;
-using Microsoft::WRL::Callback;
-using json = nlohmann::json;
-namespace fs = std::filesystem;
-static std::wstring wide(const std::string &s) {
-    int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),(int)s.size(),nullptr,0);
-    if(!n)return {};std::wstring out(n,0);MultiByteToWideChar(CP_UTF8,0,s.data(),(int)s.size(),out.data(),n);return out;
+using json=nlohmann::json;
+namespace fs=std::filesystem;
+static std::wstring wide(const std::string &s){int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),(int)s.size(),nullptr,0);std::wstring out(n,0);if(n)MultiByteToWideChar(CP_UTF8,0,s.data(),(int)s.size(),out.data(),n);return out;}
+static bool own(const std::string &url,const std::string &origin){return url==origin||url.rfind(origin+"/",0)==0;}
+static std::string read(const fs::path &file){std::ifstream f(file,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{});}
+static bool safePath(const std::string &p){if(p.empty()||p[0]!='/'||p.find_first_of("\\%\r\n\0")!=std::string::npos)return false;for(const auto &part:fs::path(p.substr(1)))if(part==L".."||part==L".")return false;return true;}
+struct Interface {
+ HWND window=nullptr;fs::path data,binaries;std::string origin,agent,script;json files;
+ CefRefPtr<CefBrowser> browser;CefRefPtr<CefCookieManager> cookies;CefRefPtr<CefRegistration> observer;
+ std::mutex mutex;std::deque<std::string> events;std::atomic<bool> alive{false},loggingOut{false};std::atomic<unsigned> generation{0};
+ bool initialized=false,visible=true;int state=0;RECT bounds{};
+ std::map<int,fs::path> captures;int captureId=100;
+ void event(const json &j){std::lock_guard<std::mutex> lock(mutex);if(alive&&events.size()<64)events.push_back(j.dump());}
+ void error(const char *message){state=-1;event({{"kind","error"},{"message",message}});}
+ void clearSaved(){DeleteFileW((data/L"native-session.bin").c_str());}
+ void clearCookie(){if(cookies){cookies->DeleteCookies(origin,origin.rfind("http:",0)==0?"fixture":"__Host-epikblox_session",nullptr);cookies->FlushStore(nullptr);}clearSaved();}
+ bool game(const std::string &url){if(url.rfind("epikblox://",0)==0)return true;if(!own(url,origin))return false;auto p=url.substr(origin.size());return p.rfind("/play/",0)==0||p.rfind("/new/play/",0)==0||((p.rfind("/build?",0)==0||p.rfind("/new/build?",0)==0)&&p.find("game=")!=std::string::npos);}
+ void session(const json &message);
+ void navigate(const std::string &url){if(game(url)){session({{"action","play"},{"url",url}});return;}if(own(url,origin)){if(browser)browser->GetMainFrame()->LoadURL(url);}else if(url.rfind("https://",0)==0||url.rfind("http://",0)==0)ShellExecuteW(window,L"open",wide(url).c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
+ void execute(const std::string &code){if(browser&&own(browser->GetMainFrame()->GetURL(),origin))browser->GetMainFrame()->ExecuteJavaScript(code,browser->GetMainFrame()->GetURL(),0);}
+} ui;
+class CookieVisitor:public CefCookieVisitor {
+ json message;unsigned generation;std::string header;
+ public:
+ CookieVisitor(json m,unsigned g):message(std::move(m)),generation(g){}
+ ~CookieVisitor() override {if(!ui.alive||(generation!=ui.generation&&message.value("action",std::string())!="logout")||(ui.loggingOut&&message.value("action",std::string())=="session"))return;ui.event({{"kind","request"},{"message",message},{"cookie",header}});if(!header.empty())SecureZeroMemory(header.data(),header.size());}
+ bool Visit(const CefCookie &cookie,int,int,bool&) override {auto name=CefString(&cookie.name).ToString(),value=CefString(&cookie.value).ToString();if(value.size()<=2048&&(name=="__Host-epikblox_session"||(ui.origin.rfind("http:",0)==0&&name=="fixture")))header=name+"="+value;return true;}
+ IMPLEMENT_REFCOUNTING(CookieVisitor);
+};
+void Interface::session(const json &message){if(cookies)cookies->VisitUrlCookies(origin,true,new CookieVisitor(message,generation));else event({{"kind","request"},{"message",message},{"cookie",""}});}
+class LocalResource:public CefResourceHandler {
+ std::string bytes,mime;size_t offset=0;int status;
+ public:
+ LocalResource(fs::path file,std::string type,int code=200):bytes(read(file)),mime(std::move(type)),status(code){}
+ bool Open(CefRefPtr<CefRequest>,bool &handle,CefRefPtr<CefCallback>) override {handle=true;return true;}
+ void GetResponseHeaders(CefRefPtr<CefResponse> response,int64_t &length,CefString&) override {response->SetStatus(status);response->SetMimeType(mime);response->SetHeaderByName("X-EpikBlox-UI","bundled",true);response->SetHeaderByName("Cache-Control","no-store",true);length=bytes.size();}
+ bool Read(void *output,int length,int &count,CefRefPtr<CefResourceReadCallback>) override {count=(int)std::min((size_t)length,bytes.size()-offset);if(count){memcpy(output,bytes.data()+offset,count);offset+=count;}return count>0;}
+ void Cancel() override {}
+ IMPLEMENT_REFCOUNTING(LocalResource);
+};
+class LocalRequests:public CefResourceRequestHandler {
+ bool navigation;
+ public:
+ explicit LocalRequests(bool n):navigation(n){}
+ CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request) override {
+  auto url=request->GetURL().ToString(),method=request->GetMethod().ToString();if(!own(url,ui.origin)||(method!="GET"&&method!="HEAD"))return nullptr;
+  auto p=url.substr(ui.origin.size());p=p.substr(0,p.find_first_of("?#"));if(p.empty())p="/";if(!safePath(p)||p.rfind("/api/",0)==0)return nullptr;
+  std::string key=p;
+  if(!ui.files.contains(key)&&navigation){
+   auto canonical=p;if(canonical.rfind("/new/",0)==0)canonical=canonical.substr(4);if(canonical.size()>1&&canonical.back()=='/')canonical.pop_back();
+   if(canonical=="/"||canonical=="/home"||canonical=="/new")key="/new/index.html";
+   else if(std::regex_match(canonical,std::regex("/users/[0-9]+/inventory"))||canonical=="/inventory")key="/_native/inventory.html";
+   else if(canonical=="/build")key="/_native/build.html";
+   else if(canonical=="/admin")key="/_native/admin.html";
+   else if(canonical=="/appeals")key="/_native/appeals.html";
+   else if(std::regex_match(canonical,std::regex("/games/([0-9]+(/[^/]+)?|community/[a-f0-9-]{36})")))key="/_native/community.html";
+   else if(canonical.rfind("/users/",0)==0&&canonical.find('/',7)==std::string::npos)key="/new/users/index.html";
+   else {key="/new"+canonical+"/index.html";if(!ui.files.contains(key))key=canonical+"/index.html";}
+   if(!ui.files.contains(key))key="/404/index.html";
+  }
+  if(!ui.files.contains(key))return nullptr;
+  return new LocalResource(ui.binaries/L"ui"/fs::path(wide(key.substr(1))),ui.files[key].value("type","application/octet-stream"),navigation&&key=="/404/index.html"?404:200);
+ }
+ IMPLEMENT_REFCOUNTING(LocalRequests);
+};
+class NativeBinding:public CefV8Handler {
+ public:
+ bool Execute(const CefString&,CefRefPtr<CefV8Value>,const CefV8ValueList &args,CefRefPtr<CefV8Value> &value,CefString&) override {
+  auto context=CefV8Context::GetCurrentContext();if(!context||!context->GetFrame()->IsMain()||args.size()!=1||!args[0]->IsString())return false;auto text=args[0]->GetStringValue().ToString();if(text.size()>16384)return false;
+  auto m=CefProcessMessage::Create("epik-request");m->GetArgumentList()->SetString(0,text);context->GetFrame()->SendProcessMessage(PID_BROWSER,m);value=CefV8Value::CreateBool(true);return true;
+ }
+ IMPLEMENT_REFCOUNTING(NativeBinding);
+};
+class PageApp:public CefApp,public CefRenderProcessHandler {
+ std::map<int,std::pair<std::string,std::string>> pages;
+ public:
+ CefRefPtr<CefRenderProcessHandler> GetRenderProcessHandler() override {return this;}
+ void OnBrowserCreated(CefRefPtr<CefBrowser> browser,CefRefPtr<CefDictionaryValue> extra) override {if(extra)pages[browser->GetIdentifier()]={extra->GetString("origin"),extra->GetString("script")};}
+ void OnBrowserDestroyed(CefRefPtr<CefBrowser> browser) override {pages.erase(browser->GetIdentifier());}
+ void OnContextCreated(CefRefPtr<CefBrowser> browser,CefRefPtr<CefFrame> frame,CefRefPtr<CefV8Context> context) override {
+  auto it=pages.find(browser->GetIdentifier());if(it==pages.end()||!frame->IsMain()||!own(frame->GetURL(),it->second.first))return;
+  context->GetGlobal()->SetValue("__epikSend",CefV8Value::CreateFunction("__epikSend",new NativeBinding()),static_cast<cef_v8_propertyattribute_t>(V8_PROPERTY_ATTRIBUTE_READONLY|V8_PROPERTY_ATTRIBUTE_DONTDELETE));
+  frame->ExecuteJavaScript("Object.defineProperty(window,'epikNativeTransport',{value:Object.freeze({postMessage:m=>__epikSend(JSON.stringify(m)),addEventListener:(type,fn)=>{if(type==='message')window.addEventListener('epik-native-reply',fn)}})});\n"+it->second.second,frame->GetURL(),0);
+ }
+ IMPLEMENT_REFCOUNTING(PageApp);
+};
+class PageClient:public CefClient,public CefLifeSpanHandler,public CefLoadHandler,public CefRequestHandler,public CefKeyboardHandler,public CefContextMenuHandler,public CefDevToolsMessageObserver {
+ public:
+ CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override {return this;}CefRefPtr<CefLoadHandler> GetLoadHandler() override {return this;}CefRefPtr<CefRequestHandler> GetRequestHandler() override {return this;}CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override {return this;}CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override {return this;}
+ void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);}
+ void OnBeforeClose(CefRefPtr<CefBrowser>) override {ui.observer=nullptr;ui.browser=nullptr;}
+ bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString &url,const CefString&,WindowOpenDisposition,bool,const CefPopupFeatures&,CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,CefRefPtr<CefDictionaryValue>&,bool*) override {ui.navigate(url);return true;}
+ bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefRefPtr<CefRequest> request,bool,bool) override {
+  auto url=request->GetURL().ToString();if(!frame->IsMain())return !own(url,ui.origin);
+  if(ui.game(url)){ui.session({{"action","play"},{"url",url}});return true;}
+  if(own(url,ui.origin)&&url.find("/api/account/discord/browser")!=std::string::npos){ShellExecuteW(ui.window,L"open",wide(ui.origin+"/account?discord=browser#discord-settings").c_str(),nullptr,nullptr,SW_SHOWNORMAL);return true;}
+  if(!own(url,ui.origin)){ui.navigate(url);return true;}ui.generation++;ui.loggingOut=false;return false;
+ }
+ CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request,bool navigation,bool,const CefString&,bool &disable) override {
+  if(!own(request->GetURL(),ui.origin))return nullptr;disable=false;return new LocalRequests(navigation);
+ }
+ void OnLoadEnd(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,int status) override {if(frame->IsMain()&&ui.alive){ui.state=1;ui.event({{"kind","loaded"},{"bundled",true},{"status",status}});}}
+ void OnLoadError(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,ErrorCode code,const CefString&,const CefString&) override {if(frame->IsMain()&&code!=ERR_ABORTED)ui.error("The local interface could not load. Press Retry.");}
+ bool OnProcessMessageReceived(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefProcessId source,CefRefPtr<CefProcessMessage> message) override {
+  if(!ui.alive||source!=PID_RENDERER||message->GetName()!="epik-request"||!frame->IsMain()||!own(frame->GetURL(),ui.origin))return false;
+  auto text=message->GetArgumentList()->GetString(0).ToString();if(text.size()>16384)return true;
+  try{auto m=json::parse(text);if(!m.is_object())return true;auto action=m.value("action",std::string());if(action=="logout"){ui.loggingOut=true;ui.clearSaved();}if(action=="play"||action=="session"||action=="logout")ui.session(m);else ui.event({{"kind","request"},{"message",m}});}catch(...){}return true;
+ }
+ bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent &event,CefEventHandle,bool*) override {if(event.windows_key_code!=VK_F11||event.modifiers&(EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN|EVENTFLAG_SHIFT_DOWN))return false;if(event.type==KEYEVENT_RAWKEYDOWN)ui.event({{"kind","request"},{"message",{{"action","fullscreen"}}}});return true;}
+ void OnBeforeContextMenu(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefContextMenuParams>,CefRefPtr<CefMenuModel> model) override {model->Clear();}
+ void OnDevToolsMethodResult(CefRefPtr<CefBrowser>,int id,bool success,const void *data,size_t size) override {
+  auto it=ui.captures.find(id);if(it==ui.captures.end())return;bool saved=false;
+  try{if(success){auto result=json::parse((const char*)data,(const char*)data+size);auto bytes=CefBase64Decode(result.at("data").get<std::string>());if(bytes){std::vector<char> buffer(bytes->GetSize());bytes->GetData(buffer.data(),buffer.size(),0);std::ofstream out(it->second,std::ios::binary);out.write(buffer.data(),buffer.size());saved=out.good();}}}catch(...){}
+  ui.captures.erase(it);ui.event({{"kind","capture"},{"ok",saved}});
+ }
+ IMPLEMENT_REFCOUNTING(PageClient);
+};
+static CefRefPtr<PageApp> app;
+extern "C" int ep_site_process(){app=new PageApp();CefMainArgs args(GetModuleHandleW(nullptr));return CefExecuteProcess(args,app,nullptr);}
+extern "C" int ep_site_init(void *window,const char *folder,const char *origin,const char *agent,const char *script,const char *initialCookie){
+ ui.window=(HWND)window;ui.data=wide(folder);ui.origin=origin;ui.agent=agent;ui.script=script;ui.alive=true;
+ wchar_t file[32768];GetModuleFileNameW(nullptr,file,32768);ui.binaries=fs::path(file).parent_path();
+ try{ui.files=json::parse(read(ui.binaries/L"ui"/L"manifest.json")).at("files");if(ui.files.empty())throw std::runtime_error("empty");fs::create_directories(ui.data/L"Interface");}catch(...){ui.error("Bundled interface files are missing. Extract the complete Epikblox ZIP and try again.");return 0;}
+ CefSettings settings;settings.no_sandbox=true;settings.persist_session_cookies=true;CefString(&settings.root_cache_path)=fs::absolute(ui.data/L"Interface").wstring();CefString(&settings.cache_path)=fs::absolute(ui.data/L"Interface"/L"Profile").wstring();CefString(&settings.resources_dir_path)=ui.binaries.wstring();CefString(&settings.locales_dir_path)=(ui.binaries/L"locales").wstring();CefString(&settings.log_file)=(ui.data/L"Interface"/L"renderer.log").wstring();CefString(&settings.user_agent_product)=ui.agent;settings.log_severity=LOGSEVERITY_ERROR;
+ CefMainArgs args(GetModuleHandleW(nullptr));if(!app)app=new PageApp();if(!CefInitialize(args,settings,app,nullptr)){ui.error("The bundled interface renderer could not start.");return 0;}ui.initialized=true;
+ ui.cookies=CefCookieManager::GetGlobalManager(nullptr);
+ std::string cookieHeader=initialCookie?initialCookie:"",name=ui.origin.rfind("http:",0)==0?"fixture":"__Host-epikblox_session",prefix=name+"=";auto start=cookieHeader.find(prefix);
+ if(start!=std::string::npos){auto value=cookieHeader.substr(start+prefix.size());value=value.substr(0,value.find(';'));CefCookie cookie;CefString(&cookie.name)=name;CefString(&cookie.value)=value;CefURLParts parts;CefParseURL(ui.origin,parts);CefString(&cookie.domain)="";CefString(&cookie.path)="/";cookie.httponly=true;cookie.secure=ui.origin.rfind("https:",0)==0;cookie.same_site=CEF_COOKIE_SAME_SITE_LAX;cookie.has_expires=true;CefBaseTime expires=CefBaseTime::Now();expires.val+=400LL*86400*1000000;cookie.expires=expires;ui.cookies->SetCookie(ui.origin,cookie,nullptr);SecureZeroMemory(value.data(),value.size());}if(!cookieHeader.empty())SecureZeroMemory(cookieHeader.data(),cookieHeader.size());
+ SetWindowLongPtrW(ui.window,GWL_STYLE,GetWindowLongPtrW(ui.window,GWL_STYLE)|WS_CLIPCHILDREN);GetClientRect(ui.window,&ui.bounds);
+ CefWindowInfo info;info.SetAsChild(ui.window,CefRect(0,0,ui.bounds.right,ui.bounds.bottom));info.runtime_style=CEF_RUNTIME_STYLE_ALLOY;CefBrowserSettings browserSettings;auto extra=CefDictionaryValue::Create();extra->SetString("origin",ui.origin);extra->SetString("script",ui.script);
+ auto browser=CefBrowserHost::CreateBrowserSync(info,new PageClient(),ui.origin+"/home",browserSettings,extra,nullptr);if(!browser){ui.error("The bundled interface window could not start.");return 0;}return 1;
 }
-static std::string utf8(const std::wstring &s) {
-    int n=WideCharToMultiByte(CP_UTF8,0,s.data(),(int)s.size(),nullptr,0,nullptr,nullptr);
-    if(!n)return {};std::string out(n,0);WideCharToMultiByte(CP_UTF8,0,s.data(),(int)s.size(),out.data(),n,nullptr,nullptr);return out;
-}
-static std::wstring take(LPWSTR s){std::wstring out=s?s:L"";CoTaskMemFree(s);return out;}
-
-struct Website {
-    HWND window=nullptr;HMODULE loader=nullptr;HANDLE installer=nullptr;
-    ComPtr<ICoreWebView2Environment> environment;
-    ComPtr<ICoreWebView2Controller> controller;
-    ComPtr<ICoreWebView2> view;
-    ComPtr<ICoreWebView2CookieManager> cookies;
-    std::deque<std::string> events;
-    std::wstring origin,domain,agent,script,initialCookie;
-    fs::path data,binaries;
-    RECT bounds{};
-    int state=0;unsigned int generation=0;bool alive=false,visible=true,installed=false,com=false,loggingOut=false;
-    bool own(const std::wstring &s)const{return s==origin||s.rfind(origin+L"/",0)==0;}
-    bool game(const std::wstring &s)const{
-        if(s.rfind(L"epikblox://",0)==0)return true;
-        if(!own(s))return false;
-        auto p=s.substr(origin.size());
-        return p.rfind(L"/play/",0)==0||p.rfind(L"/new/play/",0)==0||
-            ((p.rfind(L"/build?",0)==0||p.rfind(L"/new/build?",0)==0)&&p.find(L"game=")!=std::wstring::npos);
-    }
-    void event(const json &j){if(alive&&events.size()<64)events.push_back(j.dump());}
-    void error(const char *message){state=-1;if(controller)controller->put_IsVisible(FALSE);event({{"kind","error"},{"message",message}});}
-    void clearSaved(){DeleteFileW((data/L"native-session.bin").c_str());}
-    void clearCookie(){if(cookies)cookies->DeleteCookiesWithDomainAndPath(domain==L"127.0.0.1"||domain==L"localhost"?L"fixture":L"__Host-epikblox_session",domain.c_str(),L"/");clearSaved();}
-    void session(json message){
-        if(!cookies){event({{"kind","request"},{"message",message},{"cookie",""}});return;}
-        auto page=generation;
-        cookies->GetCookies(origin.c_str(),Callback<ICoreWebView2GetCookiesCompletedHandler>([this,message,page](HRESULT h,ICoreWebView2CookieList *list)->HRESULT{
-            if(!alive||(page!=generation&&message.value("action",std::string())!="logout")||(loggingOut&&message.value("action",std::string())=="session"))return S_OK;std::string header;
-            if(SUCCEEDED(h)&&list){UINT count=0;list->get_Count(&count);for(UINT i=0;i<count;i++){
-                ComPtr<ICoreWebView2Cookie> cookie;list->GetValueAtIndex(i,&cookie);LPWSTR raw=nullptr;cookie->get_Name(&raw);auto name=take(raw);
-                if(name!=L"__Host-epikblox_session"&&!(origin.rfind(L"http://",0)==0&&name==L"fixture"))continue;
-                cookie->get_Value(&raw);auto value=take(raw);if(value.size()>2048)continue;header=utf8(name+L"="+value);break;
-            }}
-            if(message.value("action",std::string())=="logout")clearCookie();
-            event({{"kind","request"},{"message",message},{"cookie",header}});return S_OK;
-        }).Get());
-    }
-    void installCookie(){
-        if(initialCookie.empty()||!cookies)return;
-        std::wstring prefix=origin.rfind(L"http://",0)==0?L"fixture=":L"__Host-epikblox_session=";
-        auto start=initialCookie.find(prefix);if(start==std::wstring::npos)return;
-        auto value=initialCookie.substr(start+prefix.size());auto end=value.find(L';');if(end!=std::wstring::npos)value.resize(end);
-        ComPtr<ICoreWebView2Cookie> cookie;if(SUCCEEDED(cookies->CreateCookie(prefix.substr(0,prefix.size()-1).c_str(),value.c_str(),domain.c_str(),L"/",&cookie))){
-            cookie->put_IsHttpOnly(TRUE);cookie->put_IsSecure(origin.rfind(L"https://",0)==0);
-            cookie->put_SameSite(COREWEBVIEW2_COOKIE_SAME_SITE_KIND_LAX);
-            cookie->put_Expires((double)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count()+400.*86400.);
-            cookies->AddOrUpdateCookie(cookie.Get());
-        }
-        SecureZeroMemory(initialCookie.data(),initialCookie.size()*sizeof(wchar_t));initialCookie.clear();
-    }
-    void resize(){if(!controller)return;RECT next;GetClientRect(window,&next);if(!EqualRect(&next,&bounds)){bounds=next;controller->put_Bounds(bounds);}}
-    void show(bool show){
-        if(visible==show)return;visible=show;if(!controller)return;
-        ComPtr<ICoreWebView2_3> extended;view.As(&extended);
-        if(show){if(extended)extended->Resume();if(state==1){controller->put_IsVisible(TRUE);if(GetForegroundWindow()==window)controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);}}
-        else{controller->put_IsVisible(FALSE);if(extended)extended->TrySuspend(Callback<ICoreWebView2TrySuspendCompletedHandler>([](HRESULT,BOOL)->HRESULT{return S_OK;}).Get());if(GetForegroundWindow()==window)SetFocus(window);}
-    }
-    void failure(HRESULT h){
-        if(!alive)return;
-        if(!installed&&(h==HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)||h==HRESULT_FROM_WIN32(ERROR_PRODUCT_UNINSTALLED))&&fs::exists(binaries/L"MicrosoftEdgeWebview2Setup.exe")){
-            installed=true;SHELLEXECUTEINFOW execute{sizeof(execute)};execute.fMask=SEE_MASK_NOCLOSEPROCESS;execute.hwnd=window;execute.lpVerb=L"open";
-            auto setup=binaries/L"MicrosoftEdgeWebview2Setup.exe";execute.lpFile=setup.c_str();execute.lpParameters=L"/silent /install";execute.nShow=SW_HIDE;
-            if(ShellExecuteExW(&execute)&&execute.hProcess){installer=execute.hProcess;event({{"kind","installing"}});return;}
-        }
-        error("The website renderer could not start. Reconnect and press Retry to install or start Microsoft WebView2.");
-    }
-    void configure(){
-        ComPtr<ICoreWebView2Settings> settings;view->get_Settings(&settings);
-        settings->put_AreDefaultContextMenusEnabled(FALSE);settings->put_IsStatusBarEnabled(FALSE);settings->put_AreHostObjectsAllowed(FALSE);
-        ComPtr<ICoreWebView2Settings4> privacy;settings.As(&privacy);if(privacy){privacy->put_IsPasswordAutosaveEnabled(FALSE);privacy->put_IsGeneralAutofillEnabled(FALSE);}
-        ComPtr<ICoreWebView2Settings2> settings2;settings.As(&settings2);if(settings2){LPWSTR raw=nullptr;settings2->get_UserAgent(&raw);settings2->put_UserAgent((take(raw)+L" "+agent).c_str());}
-        ComPtr<ICoreWebView2_2> version2;view.As(&version2);if(!version2||FAILED(version2->get_CookieManager(&cookies))){error("The website renderer needs an update.");return;}
-        installCookie();EventRegistrationToken token;
-        view->add_NavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>([this](ICoreWebView2*,ICoreWebView2NavigationStartingEventArgs *args)->HRESULT{
-            LPWSTR raw=nullptr;args->get_Uri(&raw);auto url=take(raw);
-            if(game(url)){args->put_Cancel(TRUE);session({{"action","play"},{"url",utf8(url)}});return S_OK;}
-            if(own(url)&&url.find(L"/api/account/discord/browser")!=std::wstring::npos){args->put_Cancel(TRUE);ShellExecuteW(window,L"open",(origin+L"/account?discord=browser#discord-settings").c_str(),nullptr,nullptr,SW_SHOWNORMAL);return S_OK;}
-            if(!own(url)){args->put_Cancel(TRUE);if(url.rfind(L"https://",0)==0||url.rfind(L"http://",0)==0)ShellExecuteW(window,L"open",url.c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
-            else {generation++;loggingOut=false;}
-            return S_OK;
-        }).Get(),&token);
-        view->add_NewWindowRequested(Callback<ICoreWebView2NewWindowRequestedEventHandler>([this](ICoreWebView2*,ICoreWebView2NewWindowRequestedEventArgs *args)->HRESULT{
-            args->put_Handled(TRUE);LPWSTR raw=nullptr;args->get_Uri(&raw);auto url=take(raw);
-            if(game(url))session({{"action","play"},{"url",utf8(url)}});
-            else if(own(url))view->Navigate(url.c_str());else if(url.rfind(L"https://",0)==0||url.rfind(L"http://",0)==0)ShellExecuteW(window,L"open",url.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
-            return S_OK;
-        }).Get(),&token);
-        view->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>([this](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs *args)->HRESULT{
-            if(!alive)return S_OK;LPWSTR raw=nullptr;args->get_Source(&raw);auto source=take(raw);if(!own(source))return S_OK;view->get_Source(&raw);if(source!=take(raw))return S_OK;
-            args->get_WebMessageAsJson(&raw);auto value=take(raw);if(value.size()>16384)return S_OK;
-            try{auto m=json::parse(utf8(value));if(!m.is_object())return S_OK;auto action=m.value("action",std::string());
-                if(action=="logout"){loggingOut=true;clearSaved();}
-                if(action=="play"||action=="session"||action=="logout")session(m);else event({{"kind","request"},{"message",m}});
-            }catch(...){}return S_OK;
-        }).Get(),&token);
-        view->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>([this](ICoreWebView2*,ICoreWebView2NavigationCompletedEventArgs *args)->HRESULT{
-            if(!alive)return S_OK;BOOL ok=FALSE;args->get_IsSuccess(&ok);if(!ok){COREWEBVIEW2_WEB_ERROR_STATUS status;args->get_WebErrorStatus(&status);if(status!=COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED)error("Could not load EpikBlox. Check your connection and press Retry.");return S_OK;}
-            state=1;if(visible)controller->put_IsVisible(TRUE);event({{"kind","loaded"}});return S_OK;
-        }).Get(),&token);
-        controller->add_AcceleratorKeyPressed(Callback<ICoreWebView2AcceleratorKeyPressedEventHandler>([this](ICoreWebView2Controller*,ICoreWebView2AcceleratorKeyPressedEventArgs *args)->HRESULT{
-            UINT key=0;args->get_VirtualKey(&key);if(key!=VK_F11||(GetKeyState(VK_CONTROL)&0x8000)||(GetKeyState(VK_MENU)&0x8000)||(GetKeyState(VK_SHIFT)&0x8000))return S_OK;
-            args->put_Handled(TRUE);COREWEBVIEW2_KEY_EVENT_KIND kind;args->get_KeyEventKind(&kind);COREWEBVIEW2_PHYSICAL_KEY_STATUS status{};args->get_PhysicalKeyStatus(&status);
-            if((kind==COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN||kind==COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN)&&!status.WasKeyDown)event({{"kind","request"},{"message",{{"action","fullscreen"}}}});return S_OK;
-        }).Get(),&token);
-        resize();controller->put_IsVisible(visible);
-        view->AddScriptToExecuteOnDocumentCreated(script.c_str(),Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>([this](HRESULT h,LPCWSTR)->HRESULT{
-            if(!alive)return S_OK;if(FAILED(h)){failure(h);return S_OK;}view->Navigate((origin+L"/home").c_str());return S_OK;
-        }).Get());
-    }
-    void create(){
-        if(!alive)return;state=0;
-        using Create=HRESULT(STDAPICALLTYPE*)(PCWSTR,PCWSTR,ICoreWebView2EnvironmentOptions*,ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*);
-        if(!loader)loader=LoadLibraryExW((binaries/L"WebView2Loader.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-        auto create=loader?reinterpret_cast<Create>(GetProcAddress(loader,"CreateCoreWebView2EnvironmentWithOptions")):nullptr;if(!create){failure(E_FAIL);return;}
-        auto profile=data/L"Website";fs::create_directories(profile);
-        auto result=create(nullptr,profile.c_str(),nullptr,Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT h,ICoreWebView2Environment *env)->HRESULT{
-            if(!alive)return S_OK;if(FAILED(h)||!env){failure(h);return S_OK;}environment=env;
-            env->CreateCoreWebView2Controller(window,Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT h,ICoreWebView2Controller *control)->HRESULT{
-                if(!alive)return S_OK;if(FAILED(h)||!control){failure(h);return S_OK;}controller=control;controller->get_CoreWebView2(&view);configure();return S_OK;
-            }).Get());return S_OK;
-        }).Get());if(FAILED(result))failure(result);
-    }
-} website;
-
-extern "C" int ep_site_init(void *window,const char *folder,const char *origin,const char *agent,const char *script,const char *cookie){
-    website.window=(HWND)window;website.data=wide(folder);website.origin=wide(origin);website.agent=wide(agent);website.script=wide(script);website.initialCookie=wide(cookie);
-    auto start=website.origin.find(L"://");auto host=website.origin.substr(start+3);auto port=host.find(L':');website.domain=host.substr(0,port);
-    wchar_t path[32768];GetModuleFileNameW(nullptr,path,32768);website.binaries=fs::path(path).parent_path();
-    auto hr=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);website.com=SUCCEEDED(hr);website.alive=true;
-    SetWindowLongPtrW(website.window,GWL_STYLE,GetWindowLongPtrW(website.window,GWL_STYLE)|WS_CLIPCHILDREN);
-    if(FAILED(hr)){website.error("The website renderer could not initialize its UI thread.");return 0;}
-    try{website.create();}catch(...){website.error("The website renderer could not create its profile folder.");}return 1;
-}
-extern "C" void ep_site_tick(){
-    website.resize();if(website.installer&&WaitForSingleObject(website.installer,0)==WAIT_OBJECT_0){DWORD code=1;GetExitCodeProcess(website.installer,&code);CloseHandle(website.installer);website.installer=nullptr;if(code==0||code==3010)website.create();else website.error("The website renderer could not install. Reconnect and press Retry.");}
-}
-extern "C" int ep_site_state(){return website.state;}
-extern "C" void ep_site_show(int visible){website.show(visible!=0);}
-extern "C" int ep_site_pop(char *output,int capacity){if(website.events.empty())return 0;auto &s=website.events.front();if((int)s.size()+1>capacity){SecureZeroMemory(s.data(),s.size());website.events.pop_front();return 0;}int n=(int)s.size();memcpy(output,s.c_str(),n+1);SecureZeroMemory(s.data(),s.size());website.events.pop_front();return n;}
-extern "C" void ep_site_post(const char *value){if(website.view)website.view->PostWebMessageAsJson(wide(value).c_str());}
-extern "C" void ep_site_execute(const char *value){if(website.view)website.view->ExecuteScript(wide(value).c_str(),nullptr);}
-extern "C" void ep_site_retry(){if(website.view){website.state=0;website.view->Reload();}else{website.installed=false;website.create();}}
-extern "C" void ep_site_capture(const char *path){
-    if(!website.view)return;ComPtr<IStream> stream;auto file=wide(path);if(FAILED(SHCreateStreamOnFileEx(file.c_str(),STGM_CREATE|STGM_WRITE|STGM_SHARE_EXCLUSIVE,FILE_ATTRIBUTE_NORMAL,TRUE,nullptr,&stream)))return;
-    website.view->CapturePreview(COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,stream.Get(),Callback<ICoreWebView2CapturePreviewCompletedHandler>([stream](HRESULT h)->HRESULT{stream->Commit(STGC_DEFAULT);website.event({{"kind","capture"},{"ok",SUCCEEDED(h)}});return S_OK;}).Get());
-}
-extern "C" void ep_site_close(){website.alive=false;if(website.loggingOut)website.clearCookie();if(website.controller)website.controller->Close();website.view.Reset();website.cookies.Reset();website.controller.Reset();website.environment.Reset();if(website.installer)CloseHandle(website.installer);website.installer=nullptr;for(auto &s:website.events)SecureZeroMemory(s.data(),s.size());website.events.clear();if(website.com)CoUninitialize();website.com=false;}
+extern "C" void ep_site_tick(){if(!ui.initialized)return;CefDoMessageLoopWork();if(!ui.browser)return;RECT next;GetClientRect(ui.window,&next);if(!EqualRect(&next,&ui.bounds)){ui.bounds=next;SetWindowPos(ui.browser->GetHost()->GetWindowHandle(),nullptr,0,0,next.right,next.bottom,SWP_NOZORDER|SWP_NOACTIVATE);ui.browser->GetHost()->NotifyMoveOrResizeStarted();}}
+extern "C" int ep_site_state(){return ui.state;}
+extern "C" void ep_site_show(int visible){if(ui.visible==(visible!=0))return;ui.visible=visible!=0;if(!ui.browser)return;auto host=ui.browser->GetHost();auto params=CefDictionaryValue::Create();params->SetString("state",visible?"active":"frozen");host->ExecuteDevToolsMethod(0,"Page.setWebLifecycleState",params);host->SetAudioMuted(!visible);ShowWindow(host->GetWindowHandle(),visible?SW_SHOW:SW_HIDE);if(GetForegroundWindow()==ui.window){if(visible)host->SetFocus(true);else SetFocus(ui.window);}}
+extern "C" int ep_site_pop(char *output,int capacity){std::lock_guard<std::mutex> lock(ui.mutex);if(ui.events.empty())return 0;auto &s=ui.events.front();int n=(int)s.size();if(n+1>capacity)n=0;if(n)memcpy(output,s.c_str(),n+1);SecureZeroMemory(s.data(),s.size());ui.events.pop_front();return n;}
+extern "C" void ep_site_post(const char *value){try{auto m=json::parse(value);if(m.value("kind",std::string())=="response"&&m.value("ok",false)&&m.contains("value")&&m["value"].value("signedOut",false))ui.clearCookie();ui.execute("window.dispatchEvent(new MessageEvent('epik-native-reply',{data:"+m.dump()+"}));");}catch(...){}}
+extern "C" void ep_site_execute(const char *value){ui.execute(value);}
+extern "C" void ep_site_retry(){if(ui.browser){ui.state=0;ui.browser->Reload();}}
+extern "C" void ep_site_capture(const char *path){if(!ui.browser)return;int id=++ui.captureId;ui.captures[id]=fs::path(wide(path));auto params=CefDictionaryValue::Create();params->SetString("format","png");ui.browser->GetHost()->ExecuteDevToolsMethod(id,"Page.captureScreenshot",params);}
+extern "C" void ep_site_close(){if(!ui.initialized)return;if(ui.loggingOut)ui.clearCookie();ui.cookies->FlushStore(nullptr);if(ui.browser)ui.browser->GetHost()->CloseBrowser(true);for(int i=0;i<500&&ui.browser;i++){CefDoMessageLoopWork();std::this_thread::sleep_for(std::chrono::milliseconds(10));}ui.alive=false;ui.cookies=nullptr;ui.observer=nullptr;ui.captures.clear();if(!ui.browser){CefShutdown();ui.initialized=false;}app=nullptr;std::lock_guard<std::mutex> lock(ui.mutex);for(auto &s:ui.events)SecureZeroMemory(s.data(),s.size());ui.events.clear();}

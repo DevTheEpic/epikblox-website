@@ -1,6 +1,6 @@
 EpikBlox native client
 
-Microsoft WebView2 renders the live website pages on Windows. Its loader and signed Evergreen bootstrapper are redistributed with the SDK license in licenses/WebView2.txt. The native game renderer and simulation use C, Rust and Rapier; website game scripts are not bundled or used for gameplay.
+CEF/Chromium renders the bundled website HTML, CSS and JavaScript on Windows. CEF license and Chromium third-party credits are included in licenses/CEF-LICENSE.txt and licenses/CEF-CREDITS.html. No Edge runtime installation is required. The native game renderer and simulation use C, Rust and Rapier; website game scripts are not bundled or used for gameplay.
 
 The Windows page bridge uses nlohmann/json 3.12.0 (MIT), copyright Niels Lohmann and contributors. Its license is included in licenses/json-3.12.0.txt.
 

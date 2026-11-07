@@ -43,7 +43,9 @@ impl Check {
         }
         if message["action"] == "diagnostic" {
             ensure!(
-                message["version"] == env!("CARGO_PKG_VERSION") && message["native"] == true,
+                message["version"] == env!("CARGO_PKG_VERSION")
+                    && message["native"] == true
+                    && message["bundled"] == true,
                 "The website-to-player bridge did not load."
             );
             self.diagnosed = true;
@@ -64,7 +66,7 @@ impl Check {
         match self.phase {
             0 if site.loaded => {
                 if !self.resume {
-                    site.execute("fetch('/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=NativeUiFixture&password=fixture-only'}).then(()=>location.assign('/home'))");
+                    site.execute("fetch('/login',{method:'POST',redirect:'manual',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=NativeUiFixture&password=fixture-only'}).then(()=>location.assign('/home'))");
                 }
                 self.phase = 1;
                 self.phase_at = Instant::now();
@@ -74,7 +76,7 @@ impl Check {
                 && site.loaded
                 && self.phase_at.elapsed() > Duration::from_secs(2) =>
             {
-                site.execute("window.chrome.webview.postMessage({action:'diagnostic',native:document.documentElement.dataset.epikApp==='desktop',version:window.epikNativePlayer?.version,href:location.href})");
+                site.execute("window.epikNativeTransport.postMessage({action:'diagnostic',native:document.documentElement.dataset.epikApp==='desktop',version:window.epikNativePlayer?.version,bundled:!!document.getElementById('HomeContainer'),href:location.href})");
                 site.capture(&self.output.join(if self.resume {
                     "website-restored.png"
                 } else {

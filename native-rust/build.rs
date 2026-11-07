@@ -15,6 +15,12 @@ fn main() {
         .flag_if_supported("-std=c99")
         .flag_if_supported("/std:c11");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
+        let cef = std::path::PathBuf::from(
+            std::fs::read_to_string(root.join("site-tools/cef-root.txt"))
+                .expect("Run prepare-site.py before building Windows")
+                .trim(),
+        );
         build
             .file("c/windows.c")
             .define("UNICODE", None)
@@ -22,13 +28,24 @@ fn main() {
         cc::Build::new()
             .cpp(true)
             .file("c/site.cpp")
-            .flag_if_supported("/std:c++17")
+            .include(&cef)
+            .flag_if_supported("/std:c++20")
             .flag_if_supported("/EHsc")
             .define("UNICODE", None)
             .define("_UNICODE", None)
             .compile("epik_site");
+        println!(
+            "cargo:rustc-link-search=native={}",
+            cef.join("Release").display()
+        );
+        println!(
+            "cargo:rustc-link-search=native={}",
+            root.join("site-tools/build/libcef_dll_wrapper").display()
+        );
+        println!("cargo:rustc-link-lib=static=libcef_dll_wrapper");
+        println!("cargo:rustc-link-lib=dylib=libcef");
         for lib in [
-            "shell32", "ole32", "uuid", "propsys", "crypt32", "comdlg32", "shlwapi",
+            "advapi32", "shell32", "ole32", "uuid", "propsys", "crypt32", "comdlg32", "shlwapi",
         ] {
             println!("cargo:rustc-link-lib={lib}");
         }

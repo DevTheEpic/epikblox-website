@@ -1,23 +1,24 @@
-"""Fetch the signed page renderer loader and official per-user bootstrapper."""
-import base64, hashlib, json, urllib.request, zipfile
+"""Prepare the bundled CEF renderer; no Edge/WebView2 install is needed."""
+import hashlib,json,urllib.request,tarfile,subprocess,shutil,os
 from pathlib import Path
-
-SDK='1.0.4314.35'
-out=Path(__file__).resolve().parent/'site-tools';out.mkdir(exist_ok=True)
-def download(url,path):
-    with urllib.request.urlopen(url,timeout=120) as source,path.open('wb') as target:
-        while block:=source.read(1024*1024):target.write(block)
-    return path
-def read_json(url):
-    with urllib.request.urlopen(url,timeout=60) as response:return json.load(response)
-archive=download(f'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/{SDK}/microsoft.web.webview2.{SDK}.nupkg',out/'sdk.zip')
-registration=read_json(f'https://api.nuget.org/v3/registration5-semver1/microsoft.web.webview2/{SDK}.json')
-catalog=registration['catalogEntry']
-if not isinstance(catalog,str) or not catalog.startswith('https://api.nuget.org/v3/catalog0/'):raise RuntimeError('Invalid WebView2 catalog address.')
-metadata=read_json(catalog)
-if metadata.get('packageHashAlgorithm')!='SHA512' or base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()!=metadata.get('packageHash'):raise RuntimeError('WebView2 SDK checksum mismatch.')
-with zipfile.ZipFile(archive) as package:(out/'WebView2Loader.dll').write_bytes(package.read('build/native/x64/WebView2Loader.dll'))
-download('https://go.microsoft.com/fwlink/p/?LinkId=2124703',out/'MicrosoftEdgeWebview2Setup.exe')
-for name in ('WebView2Loader.dll','MicrosoftEdgeWebview2Setup.exe'):
-    if (out/name).read_bytes()[:2]!=b'MZ':raise RuntimeError('Invalid Windows page-renderer dependency: '+name)
-print('Verified WebView2 loader; downloaded Microsoft runtime bootstrapper.')
+VERSION='156.0.26+g8ea0c73+chromium-156.0.8078.88'
+NAME=f'cef_binary_{VERSION}_windows64_minimal'
+SHA256='2b0aa070793a6bb858b737f5edf9cb01a3ef7b9adcad5efe1e08affaf250f809'
+root=Path(__file__).resolve().parent;out=root/'site-tools';out.mkdir(exist_ok=True)
+archive=out/(NAME+'.tar.bz2');sdk=out/NAME
+if not archive.exists() or hashlib.sha256(archive.read_bytes()).hexdigest()!=SHA256:
+ temporary=archive.with_suffix('.partial')
+ with urllib.request.urlopen('https://cef-builds.spotifycdn.com/'+archive.name,timeout=120) as source,temporary.open('wb') as target:
+  while block:=source.read(1024*1024):target.write(block)
+ if hashlib.sha256(temporary.read_bytes()).hexdigest()!=SHA256:raise RuntimeError('CEF release checksum mismatch')
+ temporary.replace(archive)
+if not (sdk/'Release/libcef.dll').exists():
+ with tarfile.open(archive) as package:package.extractall(out,filter='data')
+(out/'cef-root.txt').write_text(str(sdk))
+if os.name=='nt':
+ build=out/'build'
+ subprocess.run(['cmake','-S',str(sdk),'-B',str(build),'-G','Ninja','-DCMAKE_BUILD_TYPE=Release','-DUSE_SANDBOX=OFF','-DCEF_RUNTIME_LIBRARY_FLAG=/MD'],check=True)
+ subprocess.run(['cmake','--build',str(build),'--target','libcef_dll_wrapper','--parallel','4'],check=True)
+ target=root/'target/release';target.mkdir(parents=True,exist_ok=True)
+ for file in (sdk/'Release').glob('*.dll'):shutil.copy2(file,target/file.name)
+print('Verified bundled CEF runtime and prepared the native page bridge.')

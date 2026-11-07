@@ -2,6 +2,16 @@
 
 #[cfg(feature = "native")]
 fn main() {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        unsafe extern "C" {
+            fn ep_site_process() -> i32;
+        }
+        let code = ep_site_process();
+        if code >= 0 {
+            std::process::exit(code);
+        }
+    }
     if let Err(error) = epikblox_native::display::run() {
         eprintln!("EpikBlox: {error:#}");
         if let Some(path) = std::env::var_os("EPIK_DIAGNOSTIC") {

@@ -1,4 +1,4 @@
-//! The website is the Windows page UI. The game renderer and simulation stay native.
+//! Bundled website assets form the Windows page UI. The game renderer and simulation stay native.
 use crate::{
     protocol::{self, Launch},
     ui::{self, Frame, Rect, Theme},
@@ -64,6 +64,7 @@ impl Site {
                 c(&script).as_ptr(),
                 c(cookie).as_ptr(),
             );
+            raylib_sys::SetTargetFPS(30);
         }
         #[cfg(not(target_os = "windows"))]
         {
@@ -72,7 +73,7 @@ impl Site {
         }
         #[cfg(target_os = "windows")]
         Ok(Self {
-            status: "Loading the EpikBlox website…".into(),
+            status: "Loading EpikBlox…".into(),
             error: String::new(),
             visible: true,
             loaded: false,
