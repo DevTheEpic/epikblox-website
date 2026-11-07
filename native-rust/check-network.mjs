@@ -4,6 +4,7 @@ import {spawn}from'node:child_process';
 import {randomBytes}from'node:crypto';
 import {fileURLToPath}from'node:url';
 import {handleMultiplayerTicket}from'../src/multiplayer.js';
+import {retiredClient117}from'../src/client-release117.js';
 import {verifyModerationRequest}from'../multiplayer-server/moderation-auth.js';
 import {handleBuild}from'../src/build.js';
 import {memoryDB}from'../tests/helpers/memory-db.js';
@@ -17,7 +18,7 @@ const accounts=http.createServer(async(req,res)=>{try{let body='';for await(cons
  const user=users.get(req.headers.cookie?.match(/(?:^|;\s*)fixture=([A-Za-z]+)/)?.[1]);
  if(req.url==='/api/me')result=Response.json(user?{loggedIn:true,username:user.username}:{loggedIn:false});
  else if(req.url==='/api/account/session/persist'&&req.method==='POST')result=Response.json(user?{saved:true}:{error:'Log in.'},{status:user?200:401});
- else if(req.url.startsWith('/api/multiplayer-ticket'))result=await handleMultiplayerTicket(new Request(origin+req.url,{method:req.method,headers:req.headers}),{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>user,useDatabase);
+ else if(req.url.startsWith('/api/multiplayer-ticket')){const request=new Request(origin+req.url,{method:req.method,headers:req.headers});result=retiredClient117(request,{enabled:true})||await handleMultiplayerTicket(request,{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>user,useDatabase);}
  else if(req.url.startsWith('/api/build/'))result=await handleBuild(new Request(origin+req.url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body}:{})}),{MULTIPLAYER_SECRET:secret},async()=>user,useDatabase);
  else if(req.url==='/api/game-transport'){const response=await fetch(backend+'/api/game-transport',{method:'POST',headers:{...req.headers,host:undefined},body});result=new Response(await response.text(),{status:response.status,headers:{'Content-Type':'application/json'}});}
  else if(req.url==='/api/internal/moderation'){if(!await verifyModerationRequest(secret,body,new Headers(req.headers),'status')){result=Response.json({error:'Forbidden'}, {status:403});}else{result=Response.json({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))});}}

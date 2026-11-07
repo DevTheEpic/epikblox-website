@@ -19,6 +19,8 @@ pub mod images;
 #[cfg(feature = "native")]
 pub mod lobby;
 pub mod rig;
+#[cfg(feature = "native")]
+pub mod site;
 pub mod terrain;
 #[cfg(feature = "native")]
 pub mod ui;

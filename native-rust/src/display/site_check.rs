@@ -1,0 +1,144 @@
+use super::*;
+use std::time::Duration;
+
+pub(super) struct Check {
+    output: PathBuf,
+    resume: bool,
+    phase: u8,
+    started: Instant,
+    phase_at: Instant,
+    captured: bool,
+    diagnosed: bool,
+    logged_out: bool,
+}
+impl Check {
+    pub(super) fn new(output: PathBuf, resume: bool, origin: &str) -> Result<Self> {
+        ensure!(
+            crate::site::local_origin(origin),
+            "Website checks require an isolated local account service."
+        );
+        std::fs::create_dir_all(&output)?;
+        Ok(Self {
+            output,
+            resume,
+            phase: 0,
+            started: Instant::now(),
+            phase_at: Instant::now(),
+            captured: false,
+            diagnosed: false,
+            logged_out: false,
+        })
+    }
+    pub(super) fn event(&mut self, event: &Value) -> Result<bool> {
+        if event["kind"] == "error" {
+            anyhow::bail!("Website check: {}", event["message"]);
+        }
+        if event["kind"] == "capture" {
+            ensure!(event["ok"] == true, "Website preview capture failed.");
+            self.captured = true;
+        }
+        let message = &event["message"];
+        if message["action"] == "session" && message["loggedIn"] == false && event["cookie"] == "" {
+            self.logged_out = true;
+        }
+        if message["action"] == "diagnostic" {
+            ensure!(
+                message["version"] == env!("CARGO_PKG_VERSION") && message["native"] == true,
+                "The website-to-player bridge did not load."
+            );
+            self.diagnosed = true;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+    pub(super) fn tick(&mut self, app: &mut App, site: &crate::site::Site) -> Result<bool> {
+        ensure!(
+            self.started.elapsed() < Duration::from_secs(100),
+            "Website check timed out at phase {}, account={}, busy={}, renderer={}, error={}",
+            self.phase,
+            app.user["loggedIn"],
+            app.busy,
+            site.loaded,
+            site.error
+        );
+        match self.phase {
+            0 if site.loaded => {
+                if !self.resume {
+                    site.execute("fetch('/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=NativeUiFixture&password=fixture-only'}).then(()=>location.assign('/home'))");
+                }
+                self.phase = 1;
+                self.phase_at = Instant::now();
+            }
+            1 if app.user["loggedIn"] == true
+                && !app.busy
+                && site.loaded
+                && self.phase_at.elapsed() > Duration::from_secs(2) =>
+            {
+                site.execute("window.chrome.webview.postMessage({action:'diagnostic',native:document.documentElement.dataset.epikApp==='desktop',version:window.epikNativePlayer?.version,href:location.href})");
+                site.capture(&self.output.join(if self.resume {
+                    "website-restored.png"
+                } else {
+                    "website-pages.png"
+                }));
+                self.phase = 2;
+            }
+            2 if self.diagnosed && self.captured => {
+                if self.resume {
+                    self.logged_out = false;
+                    site.execute("const form=document.createElement('form');form.method='post';form.action='/logout';document.body.append(form);form.requestSubmit()");
+                    self.phase = 4;
+                } else {
+                    site.execute("const link=document.createElement('a');link.href='/play/crossroads/';link.textContent='Play';document.body.append(link);link.click()");
+                    self.phase = 3;
+                }
+                self.phase_at = Instant::now();
+            }
+            3 => {
+                if let Some(game) = &app.game {
+                    ensure!(
+                        game.failure.is_none(),
+                        "The website Play button could not join: {:?}",
+                        game.failure
+                    );
+                    if game.connected() && self.phase_at.elapsed() > Duration::from_secs(2) {
+                        ensure!(app.scene.is_some(), "The native renderer did not start.");
+                        unsafe {
+                            ep_capture(
+                                c(self
+                                    .output
+                                    .join("native-game-from-website.png")
+                                    .to_str()
+                                    .unwrap())
+                                .as_ptr(),
+                            );
+                        }
+                        ensure!(
+                            app.session_file.is_file(),
+                            "Website login was not saved for restart."
+                        );
+                        println!(
+                            "Website sign-in and Play joined the native renderer with a real multiplayer session."
+                        );
+                        return Ok(true);
+                    }
+                }
+            }
+            4 if self.logged_out && app.user["loggedIn"] != true && !app.busy => {
+                ensure!(
+                    !app.session_file.exists(),
+                    "Log out retained the saved native session."
+                );
+                ensure!(
+                    app.api.current_user()?["loggedIn"] != true,
+                    "The native player stayed authenticated after website logout."
+                );
+                println!(
+                    "Website sign-in survived process restart; website logout cleared browser/native authentication."
+                );
+                return Ok(true);
+            }
+            _ => {}
+        }
+        Ok(false)
+    }
+}

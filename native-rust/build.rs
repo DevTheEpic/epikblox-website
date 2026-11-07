@@ -19,7 +19,17 @@ fn main() {
             .file("c/windows.c")
             .define("UNICODE", None)
             .define("_UNICODE", None);
-        for lib in ["shell32", "ole32", "uuid", "propsys", "crypt32", "comdlg32"] {
+        cc::Build::new()
+            .cpp(true)
+            .file("c/site.cpp")
+            .flag_if_supported("/std:c++17")
+            .flag_if_supported("/EHsc")
+            .define("UNICODE", None)
+            .define("_UNICODE", None)
+            .compile("epik_site");
+        for lib in [
+            "shell32", "ole32", "uuid", "propsys", "crypt32", "comdlg32", "shlwapi",
+        ] {
             println!("cargo:rustc-link-lib={lib}");
         }
         let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());

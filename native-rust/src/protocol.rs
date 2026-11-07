@@ -5,7 +5,10 @@ use std::collections::{BTreeMap, HashSet};
 use url::Url;
 
 pub const SITE: &str = "https://epikblox-website.justusguy421.workers.dev";
-pub const AGENT: &str = "EpikbloxApp/Desktop/1.290.11430 EpikbloxNativeRust/0.4.1";
+pub const AGENT: &str = concat!(
+    "EpikbloxApp/Desktop/1.290.11430 EpikbloxNativeRust/",
+    env!("CARGO_PKG_VERSION")
+);
 pub const VERSION: u32 = 13;
 pub const BUILT_INS: [&str; 8] = [
     "crossroads",
@@ -95,7 +98,15 @@ pub fn parse_launch(text: &str) -> Result<Launch> {
         if path == "/build" {
             (true, args.remove("game"))
         } else if let Some(id) = path.strip_prefix("/play/community/") {
-            ensure!(numeric(id), "Invalid community game.");
+            let mut parts = id.split('/');
+            let id = parts.next().unwrap_or("");
+            let slug = parts.next();
+            ensure!(
+                numeric(id)
+                    && slug.is_none_or(|s| !s.is_empty() && s.len() <= 128)
+                    && parts.next().is_none(),
+                "Invalid community game."
+            );
             (false, Some(format!("community:{id}")))
         } else if let Some(id) = path.strip_prefix("/play/") {
             (false, Some(id.to_owned()))

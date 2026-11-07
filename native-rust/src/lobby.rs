@@ -658,6 +658,11 @@ impl Lobby {
         }
         ui::hit(Rect::new(r.x, r.y, r.w, r.h - 42.))
     }
+    pub fn tick(&mut self, user: &Value, playing: bool) {
+        self.sync_user(user);
+        self.poll();
+        self.heartbeat(playing);
+    }
     pub fn draw(
         &mut self,
         f: &Frame,
@@ -666,9 +671,7 @@ impl Lobby {
         app_error: &str,
         playing: bool,
     ) -> Vec<Command> {
-        self.sync_user(user);
-        self.poll();
-        self.heartbeat(playing);
+        self.tick(user, playing);
         if playing {
             return std::mem::take(&mut self.commands);
         }

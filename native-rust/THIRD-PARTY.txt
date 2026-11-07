@@ -1,5 +1,9 @@
 EpikBlox native client
 
+Microsoft WebView2 renders the live website pages on Windows. Its loader and signed Evergreen bootstrapper are redistributed with the SDK license in licenses/WebView2.txt. The native game renderer and simulation use C, Rust and Rapier; website game scripts are not bundled or used for gameplay.
+
+The Windows page bridge uses nlohmann/json 3.12.0 (MIT), copyright Niels Lohmann and contributors. Its license is included in licenses/json-3.12.0.txt.
+
 Raylib 6.0 and raylib-sys 6.0: zlib/libpng license. Copyright Ramon Santamaria and raylib contributors; raylib-sys copyright Paul Clement and contributors. License notices accompany the C headers and source distributions.
 
 Rapier 0.26.1: Apache-2.0. Copyright Dimforge and contributors.

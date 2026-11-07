@@ -1,4 +1,5 @@
 use crate::editor::Editor;
+mod site_check;
 use crate::lobby::{Command, Lobby};
 use crate::ui::{self, Frame};
 use crate::{
@@ -362,12 +363,19 @@ struct App {
     last_game: Option<GameRequest>,
 }
 impl App {
-    fn new(api: Api, launch: Option<Launch>, assets: &Path) -> Result<Self> {
+    fn new(
+        api: Api,
+        launch: Option<Launch>,
+        assets: &Path,
+        directory: Option<PathBuf>,
+    ) -> Result<Self> {
         let (tx, rx) = unbounded();
-        let dir = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or(std::env::current_dir()?)
-            .join("EpikBloxClient/UserData");
+        let dir = directory.unwrap_or(
+            std::env::var_os("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .unwrap_or(std::env::current_dir()?)
+                .join("EpikBloxClient/UserData"),
+        );
         std::fs::create_dir_all(&dir)?;
         let session_file = dir.join("native-session.bin");
         let mut bytes = Zeroizing::new([0u8; 4096]);
@@ -478,6 +486,8 @@ impl App {
                         if let Some(target) = self.pending.take() {
                             self.join(target, assets);
                         }
+                    } else if self.pending.take().is_some() {
+                        self.error = "Log in to join this game.".into();
                     }
                 }
                 Reply::Game(_, Ok(prepared)) => {
@@ -525,6 +535,9 @@ impl App {
         let commands = self
             .lobby
             .draw(f, &self.user, self.busy, &self.error, false);
+        self.commands(commands, assets);
+    }
+    fn commands(&mut self, commands: Vec<Command>, assets: &Path) {
         for command in commands {
             match command {
                 Command::Play(target) => {
@@ -582,9 +595,13 @@ impl App {
                     self.auth_epoch += 1;
                     let epoch = self.auth_epoch;
                     let api = self.api.clone();
+                    let logout_cookie = api.cookie();
                     worker(
                         self.tx.clone(),
-                        move || api.logout(),
+                        move || {
+                            let cookie = logout_cookie;
+                            api.logout_cookie(cookie.as_deref())
+                        },
                         move |r| Reply::SignedOut(epoch, r),
                     );
                 }
@@ -598,6 +615,85 @@ impl App {
                     );
                 }
             }
+        }
+    }
+    fn website_request(&mut self, message: &Value, cookie: &str, assets: &Path) -> Result<Value> {
+        match message["action"].as_str().unwrap_or("") {
+            "session" => {
+                if cookie.is_empty() || message["loggedIn"] == false {
+                    self.auth_epoch += 1;
+                    self.api.forget_session();
+                    let _ = std::fs::remove_file(&self.session_file);
+                    self.user = Value::Null;
+                    self.lobby.sync_user(&self.user);
+                    self.pending = None;
+                    self.busy = false;
+                    self.game = None;
+                    self.scene = None;
+                    self.editor = None;
+                } else if self.api.cookie().as_deref() != Some(cookie)
+                    || self.user["loggedIn"] != true
+                {
+                    self.auth_epoch += 1;
+                    self.api.browser_cookie(cookie)?;
+                    self.busy = true;
+                    let epoch = self.auth_epoch;
+                    let api = self.api.clone();
+                    worker(
+                        self.tx.clone(),
+                        move || api.current_user(),
+                        move |r| Reply::User(epoch, r),
+                    );
+                }
+                Ok(json!({"saved":true}))
+            }
+            "play" => {
+                let target =
+                    crate::site::launch(message["url"].as_str().unwrap_or(""), &self.api.origin())?;
+                let request = match target {
+                    Launch::Play { game, server } => GameRequest { game, server },
+                    Launch::Build { game: Some(id) } => GameRequest {
+                        game: format!("build:{id}"),
+                        server: None,
+                    },
+                    Launch::Build { game: None } => return Ok(json!({"navigate":"/build"})),
+                };
+                ensure!(!cookie.is_empty(), "Log in to join this game.");
+                self.auth_epoch += 1;
+                self.api.browser_cookie(cookie)?;
+                self.pending = Some(request);
+                self.busy = true;
+                self.error.clear();
+                let epoch = self.auth_epoch;
+                let api = self.api.clone();
+                worker(
+                    self.tx.clone(),
+                    move || api.current_user(),
+                    move |r| Reply::User(epoch, r),
+                );
+                Ok(json!({"started":true}))
+            }
+            "logout" => {
+                self.api.browser_cookie(cookie)?;
+                self.busy = false;
+                self.commands(vec![Command::Logout], assets);
+                Ok(json!({"signedOut":true}))
+            }
+            "fullscreen-state" => {
+                Ok(json!({"fullscreen":unsafe{raylib_sys::IsWindowFullscreen()}}))
+            }
+            "fullscreen" | "fullscreen-set" => {
+                let current = unsafe { raylib_sys::IsWindowFullscreen() };
+                let wanted = message["fullscreen"].as_bool().unwrap_or(!current);
+                if wanted != current {
+                    unsafe {
+                        ep_mouse_mode(0);
+                        ep_fullscreen();
+                    }
+                }
+                Ok(json!({"fullscreen":unsafe{raylib_sys::IsWindowFullscreen()}}))
+            }
+            _ => anyhow::bail!("Unsupported website action."),
         }
     }
     fn playing(&mut self, f: &Frame, now: Instant, assets: &Path) {
@@ -1080,7 +1176,14 @@ pub fn run() -> Result<()> {
         std::fs::remove_file(&path)?;
         return Ok(());
     }
-    let mut app = App::new(api, launch, &assets)?;
+    let data_dir = option("--data-dir=").map(PathBuf::from);
+    if data_dir.is_some() {
+        ensure!(
+            crate::site::local_origin(&api.origin()),
+            "Custom test data requires a local test service."
+        );
+    }
+    let mut app = App::new(api, launch, &assets, data_dir)?;
     ensure!(
         unsafe {
             ep_init(
@@ -1128,8 +1231,35 @@ pub fn run() -> Result<()> {
     }
     let frame_limit = option("--frames=").map(|v| v.parse::<u64>()).transpose()?;
     let capture = option("--capture=");
+    #[cfg(target_os = "windows")]
+    let mut website =
+        if option("--offline=").is_none() && !args.iter().any(|a| a == "--native-pages") {
+            Some(crate::site::Site::new(
+                app.session_file.parent().unwrap(),
+                &app.api.origin(),
+                app.api.cookie().as_deref().unwrap_or(""),
+            )?)
+        } else {
+            None
+        };
+    #[cfg(not(target_os = "windows"))]
+    let mut website: Option<crate::site::Site> = None;
     let mut frames = 0u64;
     let mut clock = FrameClock::default();
+    let mut website_logout: Option<u64> = None;
+    let mut site_check = option("--site-check=")
+        .map(|out| {
+            site_check::Check::new(
+                PathBuf::from(out),
+                args.iter().any(|a| a == "--site-check-resume"),
+                &app.api.origin(),
+            )
+        })
+        .transpose()?;
+    ensure!(
+        site_check.is_none() || website.is_some(),
+        "Website checks require the Windows page renderer."
+    );
     loop {
         let mut frame = Frame::default();
         unsafe {
@@ -1141,12 +1271,73 @@ pub fn run() -> Result<()> {
         let now = Instant::now();
         frame.dt = clock.step(frame.dt as f64) as f32;
         app.replies(&assets);
+        if let Some(site) = website.as_mut() {
+            if !app.busy {
+                if let Some(id) = website_logout.take() {
+                    site.reply(id, Ok(json!({"signedOut":true})));
+                }
+            }
+            for mut event in site.tick() {
+                if let Some(check) = &mut site_check {
+                    if check.event(&event)? {
+                        continue;
+                    }
+                }
+                if event["kind"] != "request" {
+                    continue;
+                }
+                let message = event["message"].take();
+                if website_logout.is_some() {
+                    site.reply(
+                        message["id"].as_u64().unwrap_or(0),
+                        Err("Sign out is finishing.".into()),
+                    );
+                    continue;
+                }
+                let cookie = Zeroizing::new(event["cookie"].as_str().unwrap_or("").to_owned());
+                let result = app
+                    .website_request(&message, &cookie, &assets)
+                    .map_err(|e| e.to_string());
+                if let Ok(value) = &result {
+                    if let Some(path) = value["navigate"].as_str() {
+                        site.execute(&format!(
+                            "location.assign({})",
+                            serde_json::to_string(path)?
+                        ));
+                    }
+                }
+                if message["action"]
+                    .as_str()
+                    .is_some_and(|a| a.starts_with("fullscreen"))
+                {
+                    if let Ok(value) = &result {
+                        site.post(json!({"kind":"fullscreen","fullscreen":value["fullscreen"]}));
+                    }
+                }
+                if let Err(error) = &result {
+                    site.post(json!({"kind":"error","message":error}));
+                }
+                if message["action"] == "logout" && result.is_ok() {
+                    website_logout = Some(message["id"].as_u64().unwrap_or(0));
+                } else {
+                    site.reply(message["id"].as_u64().unwrap_or(0), result);
+                }
+            }
+            site.show(app.game.is_none());
+            if !app.error.is_empty() {
+                site.post(json!({"kind":"error","message":app.error}));
+                app.error.clear();
+            }
+        }
         if frame.pressed & (1 << 6) != 0 {
             unsafe {
                 ep_mouse_mode(0);
                 ep_fullscreen();
             }
             app.notify("Press F11 to exit fullscreen");
+            if let Some(site) = &website {
+                site.post(json!({"kind":"fullscreen","fullscreen":unsafe{raylib_sys::IsWindowFullscreen()}}));
+            }
         }
         if frame.pressed & (1 << 5) != 0 && app.game.is_some() {
             app.gui = !app.gui;
@@ -1173,7 +1364,12 @@ pub fn run() -> Result<()> {
             unsafe {
                 ep_mouse_mode(0);
             }
-            app.lobby(&frame, &assets);
+            if let Some(site) = &website {
+                app.lobby.tick(&app.user, false);
+                site.panel(&frame);
+            } else {
+                app.lobby(&frame, &assets);
+            }
         }
         if app.toast_until.is_some_and(|t| now < t) {
             text(
@@ -1188,6 +1384,11 @@ pub fn run() -> Result<()> {
             ep_end();
         }
         frames += 1;
+        if let (Some(check), Some(site)) = (&mut site_check, &website) {
+            if check.tick(&mut app, site)? {
+                break;
+            }
+        }
         if frame_limit.is_some_and(|n| frames >= n) {
             if let Some(path) = &capture {
                 unsafe {

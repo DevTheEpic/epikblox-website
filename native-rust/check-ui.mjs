@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {handleMultiplayerTicket} from '../src/multiplayer.js';
+import {retiredClient117} from '../src/client-release117.js';
 import {handleGameTransport} from '../src/game-transport.js';
 import {handleCommunityGames} from '../src/community-games.js';
 import {verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
@@ -23,6 +24,16 @@ import {avatarThumbnail} from '../src/avatar-thumbnail.js';
 import {configureAvatarWebP} from '../src/avatar-pixels.js';
 import {createRequire} from 'node:module';
 const root=fileURLToPath(new URL('../',import.meta.url));
+const siteMode=process.argv[4]==='site';
+const publicWebsite='https://epikblox-website.justusguy421.workers.dev';
+const websiteCache=new Map();
+async function websiteAsset(pathname){
+  if(!websiteCache.has(pathname))websiteCache.set(pathname,(async()=>{
+    const response=await fetch(publicWebsite+pathname,{signal:AbortSignal.timeout(25000)});
+    return {bytes:Buffer.from(await response.arrayBuffer()),status:response.status,type:response.headers.get('Content-Type')||'application/octet-stream'};
+  })());
+  const value=await websiteCache.get(pathname);return new Response(value.bytes,{status:value.status,headers:{'Content-Type':value.type,'Cache-Control':'no-store'}});
+}
 configureAvatarWebP(await WebAssembly.compile(await fs.readFile(createRequire(import.meta.url).resolve('@jsquash/webp/codec/dec/webp_dec.wasm'))));
 const user={_id:'native-ui',playerId:900,username:'NativeUiFixture',usernameKey:'nativeuifixture',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'},ownedItems:['2026-epikblox-visor'],equippedItems:['2026-epikblox-visor'],isBetaUser:true,bobux:0,bio:'Native UI verification account.'}};
 const other={_id:'native-friend',playerId:901,username:'NativeFriend',usernameKey:'nativefriend',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{},equippedItems:[]}};
@@ -37,9 +48,10 @@ const server=http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,origin()),p=url.pathname;calls.push(req.method+' '+p);let response;
   const signed=req.headers.cookie?.includes('fixture=native-ui');const getUser=async()=>signed?fresh():null;
   const request=new Request(url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body}: {})});
-  if(p==='/login'){const form=new URLSearchParams(body);assert.equal(form.get('identifier'),'NativeUiFixture');assert.equal(form.get('password'),'fixture-only');response=new Response(null,{status:303,headers:{Location:'/home','Set-Cookie':'fixture=native-ui; HttpOnly; Path=/'}});}
+  if(p==='/login'&&req.method==='POST'){const form=new URLSearchParams(body);assert.equal(form.get('identifier'),'NativeUiFixture');assert.equal(form.get('password'),'fixture-only');response=new Response(null,{status:303,headers:{Location:'/home','Set-Cookie':'fixture=native-ui; HttpOnly; Path=/'}});}
+  else if(p==='/logout'&&req.method==='POST')response=new Response(null,{status:303,headers:{Location:'/login','Set-Cookie':'fixture=; Max-Age=0; HttpOnly; Path=/'}});
   else if(p==='/api/internal/moderation'){assert.ok(await verifyModerationRequest(secret,body,new Headers(req.headers),'status'));response=Response.json({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))});}
-  else if(p==='/api/multiplayer-ticket')response=await handleMultiplayerTicket(request,{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},getUser,database);
+  else if(p==='/api/multiplayer-ticket')response=retiredClient117(request,{enabled:true})||await handleMultiplayerTicket(request,{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},getUser,database);
   else if(p==='/api/game-transport')response=await handleGameTransport(request,{MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},(_url,options)=>fetch(backend+'/api/game-transport',options));
   else if(p==='/api/me')response=Response.json(signed?{loggedIn:true,username:user.username,playerId:900,canBuild:false,canCreate:true,admin:true,community:{accepted:true,discordLinked:true},data:fresh().data}:{loggedIn:false});
   else if(p==='/api/account/session/persist')response=Response.json(signed?{saved:true}:{error:'Log in.'},{status:signed?200:401});
@@ -66,7 +78,9 @@ const server=http.createServer(async(req,res)=>{try{
   else if(p==='/api/avatar-image'){
     const person=url.searchParams.get('user')===other.username?other:fresh();const item=url.searchParams.get('item');
     response=await avatarThumbnail(request,{profile:item?{equippedItems:[item]}:{username:person.username,bodyColors:person.data.bodyColors,equippedItems:person.data.equippedItems||[],face:'Smile'},items:[],catalog:!!item},{ASSETS:assets},r=>assets.fetch(r));
-  }else response=Response.json({error:'Unknown fixture request: '+p},{status:404});
+  }else if(siteMode&&p==='/home')response=new Response(null,{status:303,headers:{Location:'/terms'}});
+  else if(siteMode&&req.method==='GET'&&!p.startsWith('/api/'))response=await websiteAsset(req.url);
+  else response=Response.json({error:'Unknown fixture request: '+p},{status:404});
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
 }catch(error){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error(error);}});
 server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -76,6 +90,19 @@ try{
   for(let attempt=0;!logs.includes('is ready');attempt++){assert.ok(attempt<150,'Game server did not start: '+logs);await delay(100);}
 
   const executable=process.argv[2];const output=process.argv[3];assert.ok(executable&&output,'Pass the UI-check executable and screenshot folder.');
+  if(siteMode){
+    await fs.mkdir(output,{recursive:true});
+    for(const resume of [false,true]){
+      const args=['--service='+origin(),'--site-check='+output,'--data-dir='+path.join(output,'account-data'),...(resume?['--site-check-resume']:[])];
+      const diagnostic=path.join(output,'site-error.txt');const child=spawn(executable,args,{stdio:'inherit',env:{...process.env,EPIK_DIAGNOSTIC:diagnostic}});const limit=setTimeout(()=>child.kill('SIGTERM'),130000);const [code]=await once(child,'exit');clearTimeout(limit);if(code!==0){try{console.error(await fs.readFile(diagnostic,'utf8'));}catch{}}assert.equal(code,0,'Website/native player handoff failed');await delay(1200);
+    }
+    assert.equal(calls.filter(c=>c==='POST /login').length,1,'Restart prompted for sign-in again');
+    assert(calls.includes('POST /logout'));assert(calls.includes('POST /api/multiplayer-ticket'));assert(calls.includes('POST /api/game-transport'));
+    assert(!calls.some(c=>/^GET \/play\//.test(c)),'The app loaded website gameplay instead of the native renderer');
+    for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png'])assert((await fs.stat(path.join(output,file))).size>1000);
+    console.log('Real website pages, browser/native cookie handoff, native gameplay, restart and logout passed.');
+  }else{
   const process_=spawn(executable,[origin(),output],{stdio:'inherit'});const timeout=setTimeout(()=>process_.kill('SIGTERM'),240000);const [code]=await once(process_,'exit');clearTimeout(timeout);assert.equal(code,0,'Native UI checks failed');
   assert.ok(calls.includes('POST /api/catalog/buy'));assert.ok(calls.includes('GET /api/friends'));assert.ok(calls.includes('GET /api/social'));assert.ok(calls.includes('GET /api/inventory'));assert.ok(calls.includes('GET /api/chat'));assert.ok(calls.includes('POST /api/chat/send'));assert.ok(calls.includes('GET /api/search'));console.log('Native UI used the existing friends, catalog, inventory and chat handlers and invoked header search.');
+  }
 }finally{game.kill();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

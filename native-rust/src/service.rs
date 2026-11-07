@@ -179,14 +179,26 @@ impl Api {
         Ok(user)
     }
     pub fn logout(&self) -> Result<()> {
+        let cookie = self.cookie();
+        self.logout_cookie(cookie.as_deref())
+    }
+    pub fn logout_cookie(&self, cookie: Option<&str>) -> Result<()> {
         let result = (|| -> Result<()> {
-            let response = self
-                .client
+            let client = Client::builder()
+                .user_agent(AGENT)
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(Duration::from_secs(25))
+                .connect_timeout(Duration::from_secs(12))
+                .build()?;
+            let mut request = client
                 .post(self.url("/logout")?)
                 .header("Origin", self.origin.origin().ascii_serialization())
                 .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
-                .body("")
-                .send()?;
+                .body("");
+            if let Some(cookie) = cookie {
+                request = request.header("Cookie", cookie);
+            }
+            let response = request.send()?;
             let status = response.status().as_u16();
             let _ = read_bounded(response, 512 * 1024)?;
             ensure!(
@@ -195,7 +207,9 @@ impl Api {
             );
             Ok(())
         })();
-        self.forget_session();
+        if self.cookie().as_deref() == cookie {
+            self.forget_session();
+        }
         result
     }
     pub fn signup(&self, name: &str, password: &str) -> Result<Value> {
@@ -255,12 +269,33 @@ impl Api {
         }
         Ok(user)
     }
-    fn forget_session(&self) {
+    pub fn forget_session(&self) {
+        if self.origin.scheme() == "http" {
+            self.cookies
+                .add_cookie_str("fixture=; Path=/; HttpOnly; Max-Age=0", &self.origin);
+        }
         self.cookies.add_cookie_str(
             "__Host-epikblox_session=; Path=/; Secure; HttpOnly; Max-Age=0",
             &self.origin,
         );
         self.persistent.store(false, Ordering::Relaxed);
+    }
+    pub fn origin(&self) -> String {
+        self.origin.origin().ascii_serialization()
+    }
+    pub fn browser_cookie(&self, value: &str) -> Result<()> {
+        if self.cookie().as_deref() == Some(value) {
+            return Ok(());
+        }
+        self.forget_session();
+        if !value.is_empty() {
+            self.restore_cookie(value)?;
+            ensure!(
+                self.cookie().is_some(),
+                "Could not share the website sign-in with the native player."
+            );
+        }
+        Ok(())
     }
     pub fn cookie(&self) -> Option<String> {
         self.cookies
@@ -273,6 +308,12 @@ impl Api {
             "Invalid saved session."
         );
         for cookie in value.split(';') {
+            if self.origin.scheme() == "http" && cookie.trim().starts_with("fixture=") {
+                self.cookies.add_cookie_str(
+                    &format!("{}; Path=/; HttpOnly", cookie.trim()),
+                    &self.origin,
+                );
+            }
             if cookie.trim().starts_with("__Host-epikblox_session=") {
                 self.cookies.add_cookie_str(
                     &format!("{}; Path=/; Secure; HttpOnly", cookie.trim()),
