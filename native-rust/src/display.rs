@@ -1,9 +1,13 @@
+use crate::editor::Editor;
+use crate::lobby::{Command, Lobby};
+use crate::ui::Frame;
 use crate::{
+    appearance::Appearances,
+    avatar::Avatars,
     camera::Camera,
     clock::FrameClock,
     map::{Map, parse_color},
-    protocol::{self, Launch, Player},
-    rig::Rig,
+    protocol::{self, Launch},
     service::{Api, GameRequest, PreparedGame, prepare_game},
     session::GameSession,
 };
@@ -21,29 +25,7 @@ use std::{
     time::Instant,
 };
 use zeroize::Zeroizing;
-#[repr(C)]
-#[derive(Default)]
-struct Frame {
-    dt: f32,
-    mx: f32,
-    my: f32,
-    dx: f32,
-    dy: f32,
-    wheel: f32,
-    width: i32,
-    height: i32,
-    focused: i32,
-    close: i32,
-    keys: u32,
-    pressed: u32,
-    left: i32,
-    right: i32,
-}
 unsafe extern "C" {
-    fn ep_label(x: f32, y: f32, size: f32, width: f32, label: *const c_char, color: u32);
-    fn ep_ui_theme(dark: i32);
-    fn ep_link(id: i32, x: f32, y: f32, w: f32, h: f32, label: *const c_char) -> i32;
-    fn ep_image(path: *const c_char, x: f32, y: f32, w: f32, h: f32, tint: u32);
     fn ep_init(assets: *const c_char, width: i32, height: i32, hidden: i32) -> i32;
     fn ep_close();
     fn ep_poll(f: *mut Frame);
@@ -77,11 +59,14 @@ unsafe extern "C" {
         secret: i32,
     ) -> i32;
     fn ep_focus(id: i32);
-    fn ep_fullscreen();
+    fn ep_fullscreen() -> i32;
     fn ep_capture(path: *const c_char);
-    fn ep_open(url: *const c_char);
     fn ep_secret_save(path: *const c_char, data: *const u8, size: i32) -> i32;
     fn ep_secret_load(path: *const c_char, data: *mut u8, capacity: i32) -> i32;
+    fn ep_audio_play(name: *const c_char, volume: f32, pan: f32, pitch: f32);
+    fn ep_audio_walk(speed: f32, grounded: i32);
+    fn ep_audio_stop();
+    fn ep_selected(p: *const f32, s: *const f32);
 }
 fn c(s: &str) -> CString {
     CString::new(s.replace('\0', "")).unwrap()
@@ -116,9 +101,6 @@ fn field(id: i32, x: f32, y: f32, w: f32, h: f32, value: &mut String, secret: bo
     value.push_str(&String::from_utf8_lossy(&buffer[..n]));
     active
 }
-fn open(path: &str) {
-    unsafe { ep_open(c(&format!("{}{path}", protocol::SITE)).as_ptr()) }
-}
 fn draw(mesh: i32, matrices: &[Mat4], color: u32) {
     draw_style(mesh, matrices, color, if mesh == 1 { 1 } else { 0 });
 }
@@ -131,33 +113,24 @@ fn draw_style(mesh: i32, matrices: &[Mat4], color: u32, style: i32) {
     }
 }
 struct Scene {
-    avatar: Vec<(i32, u32)>,
-    rig: Rig,
+    avatars: Avatars,
+    appearances: Appearances,
     terrain: Vec<(i32, u32)>,
     tools: BTreeMap<u32, i32>,
     grips: Value,
+    terrain_spec: Value,
 }
 impl Scene {
-    fn load(assets: &Path, map: &Map) -> Result<Self> {
+    fn load(assets: &Path, map: &Map, api: Api) -> Result<Self> {
         unsafe {
             ep_reset_scene();
         }
-        let rig = Rig::load(&assets.join("avatar-rig.json"))?;
-        let metadata: Value = serde_json::from_slice(&std::fs::read(assets.join("avatar.json"))?)?;
-        let mut avatar = vec![];
-        for item in metadata.as_array().context("Missing avatar meshes.")? {
-            let file = item["file"].as_str().context("Missing avatar mesh.")?;
-            let mesh = unsafe {
-                ep_ept(c(assets.join(file).to_str().context("Invalid asset path.")?).as_ptr())
-            };
-            ensure!(mesh >= 0, "Could not load avatar mesh.");
-            let rgba = item["color"].as_array().context("Invalid avatar color.")?;
-            let mut color = 0u32;
-            for value in rgba {
-                color = (color << 8) | (value.as_f64().unwrap_or(1.).clamp(0., 1.) * 255.) as u32;
-            }
-            avatar.push((mesh, color));
-        }
+        let avatars = Avatars::load(assets)?;
+        let dir = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or(std::env::current_dir()?)
+            .join("EpikBloxClient/UserData/NativeAppearance");
+        let appearances = Appearances::new(api, assets.into(), dir);
         let mut terrain = vec![];
         if let Some(t) = &map.terrain {
             let triangles = t.triangles();
@@ -231,11 +204,12 @@ impl Scene {
         }
         let grips = serde_json::from_slice(&std::fs::read(assets.join("grips.json"))?)?;
         Ok(Self {
-            avatar,
-            rig,
+            avatars,
+            appearances,
             terrain,
             tools,
             grips,
+            terrain_spec: map.extra.get("terrainSpec").cloned().unwrap_or(Value::Null),
         })
     }
     fn render(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, dt: f32) {
@@ -293,20 +267,29 @@ impl Scene {
             }
         }
         let players = game.render_players(now);
-        self.rig
+        self.avatars
             .retain(&players.iter().map(|p| p.id.clone()).collect::<Vec<_>>());
-        let mut bodies = BTreeMap::<(i32, u32), Vec<Mat4>>::new();
         for player in players {
             if player.dead {
                 continue;
             }
-            let (bones, hand) = self.rig.advance(&player, dt);
-            if !camera.first_person() || game.id.as_deref() != Some(&player.id) {
-                for (i, (mesh, color)) in self.avatar.iter().enumerate() {
-                    let color = body_color(&player, i, *color);
-                    bodies.entry((*mesh, color)).or_default().push(bones[i]);
-                }
-            }
+            let appearance = self.appearances.get(
+                &player.name,
+                &format!(
+                    "{}:{}",
+                    player.extra.get("equippedItems").unwrap_or(&Value::Null),
+                    player.extra.get("face").unwrap_or(&Value::Null)
+                ),
+            );
+            let hand = self
+                .avatars
+                .draw(
+                    &player,
+                    &appearance,
+                    dt,
+                    !camera.first_person() || game.id.as_deref() != Some(&player.id),
+                )
+                .unwrap_or(Mat4::IDENTITY);
             if let Some(mesh) = self.tools.get(&player.equipped) {
                 let grip = &self.grips[player.equipped.saturating_sub(1) as usize];
                 let position = grip
@@ -327,9 +310,6 @@ impl Scene {
                 draw(*mesh, &[m], 0xb2b9c7ff);
             }
         }
-        for ((mesh, color), matrices) in bodies {
-            draw(mesh, &matrices, color);
-        }
         for projectile in &game.projectiles {
             if let Some(p) = projectile
                 .get("p")
@@ -344,27 +324,15 @@ impl Scene {
         }
     }
 }
-fn body_color(player: &Player, mesh: usize, default: u32) -> u32 {
-    let names = [
-        "head", "torso", "rightarm", "leftarm", "rightleg", "leftleg",
-    ];
-    let name = names.get(mesh).copied().unwrap_or("");
-    player
-        .colors
-        .get(name)
-        .map(|c| parse_color(c, 1.))
-        .unwrap_or(default)
-}
 enum Reply {
-    User(Result<Value, String>),
-    Games(Result<Value, String>),
+    User(u64, Result<Value, String>),
     Game(Result<PreparedGame, String>),
-    SignedOut(Result<(), String>),
+    SignedOut(u64, Result<(), String>),
 }
 fn worker<T: Send + 'static>(
     tx: Sender<Reply>,
     f: impl FnOnce() -> Result<T> + Send + 'static,
-    wrap: fn(Result<T, String>) -> Reply,
+    wrap: impl FnOnce(Result<T, String>) -> Reply + Send + 'static,
 ) {
     std::thread::spawn(move || {
         let _ = tx.send(wrap(f().map_err(|e| e.to_string())));
@@ -375,12 +343,8 @@ struct App {
     user: Value,
     busy: bool,
     error: String,
-    username: String,
-    password: String,
-    factor: String,
     remember: bool,
     session_file: PathBuf,
-    community: Vec<Value>,
     game: Option<GameSession>,
     scene: Option<Scene>,
     camera: Camera,
@@ -393,13 +357,13 @@ struct App {
     tx: Sender<Reply>,
     rx: Receiver<Reply>,
     pending: Option<GameRequest>,
-    dark: bool,
-    page: String,
-    search: String,
-    drawer: bool,
+    lobby: Lobby,
+    editor: Option<Editor>,
+    pending_build: bool,
+    auth_epoch: u64,
 }
 impl App {
-    fn new(api: Api, launch: Option<Launch>) -> Result<Self> {
+    fn new(api: Api, launch: Option<Launch>, assets: &Path) -> Result<Self> {
         let (tx, rx) = unbounded();
         let dir = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
@@ -423,20 +387,21 @@ impl App {
                 game: game.clone(),
                 server: server.clone(),
             }),
-            Some(Launch::Build { .. }) => None,
+            Some(Launch::Build { game: Some(id) }) => Some(GameRequest {
+                game: format!("build:{id}"),
+                server: None,
+            }),
+            Some(Launch::Build { game: None }) => None,
             None => None,
         };
+        let lobby = Lobby::new(api.clone(), &dir, assets, n > 0);
         let mut app = Self {
             api,
             user: Value::Null,
             busy: true,
             error: String::new(),
-            username: String::new(),
-            password: String::new(),
-            factor: String::new(),
             remember: n > 0,
             session_file,
-            community: vec![],
             game: None,
             scene: None,
             camera: Camera::default(),
@@ -449,21 +414,19 @@ impl App {
             tx,
             rx,
             pending,
-            dark: false,
-            page: "Games".into(),
-            search: String::new(),
-            drawer: false,
+            lobby,
+            editor: None,
+            pending_build: matches!(launch, Some(Launch::Build { game: None })),
+            auth_epoch: 0,
         };
         let api = app.api.clone();
         worker(
             app.tx.clone(),
             move || api.json(Method::GET, "/api/me", None),
-            Reply::User,
+            |result| Reply::User(0, result),
         );
         if matches!(launch, Some(Launch::Build { .. })) {
-            app.error =
-                "Build opens in your browser while the native editor is being ported.".into();
-            open("/build");
+            app.lobby.navigate(crate::lobby::Page::Build);
         }
         Ok(app)
     }
@@ -480,13 +443,22 @@ impl App {
     }
     fn replies(&mut self, assets: &Path) {
         while let Ok(reply) = self.rx.try_recv() {
+            match &reply {
+                Reply::User(epoch, _) | Reply::SignedOut(epoch, _) if *epoch != self.auth_epoch => {
+                    continue;
+                }
+                _ => {}
+            }
             self.busy = false;
             match reply {
-                Reply::User(Ok(value)) => {
+                Reply::User(_, Ok(value)) => {
                     self.user = value;
+                    self.lobby.sync_user(&self.user);
+                    if self.pending_build && self.user["loggedIn"] == true {
+                        self.lobby.navigate(crate::lobby::Page::Build);
+                        self.pending_build = false;
+                    }
                     if self.user["loggedIn"] == true {
-                        self.password.clear();
-                        self.factor.clear();
                         if self.remember {
                             if let Some(cookie) = self.api.cookie() {
                                 unsafe {
@@ -498,23 +470,19 @@ impl App {
                                 }
                             }
                         }
-                        let api = self.api.clone();
-                        worker(
-                            self.tx.clone(),
-                            move || api.json(Method::GET, "/api/community-games", None),
-                            Reply::Games,
-                        );
                         if let Some(target) = self.pending.take() {
                             self.join(target, assets);
                         }
                     }
                 }
-                Reply::Games(Ok(value)) => {
-                    self.community = value["games"].as_array().cloned().unwrap_or_default();
-                }
                 Reply::Game(Ok(prepared)) => {
+                    self.editor = prepared
+                        .build
+                        .clone()
+                        .and_then(|v| Editor::new(self.api.clone(), v).ok());
                     match GameSession::new(prepared).and_then(|session| {
-                        Scene::load(assets, &session.physics.map).map(|scene| (session, scene))
+                        Scene::load(assets, &session.physics.map, self.api.clone())
+                            .map(|scene| (session, scene))
                     }) {
                         Ok((game, scene)) => {
                             self.game = Some(game);
@@ -527,16 +495,16 @@ impl App {
                         Err(e) => self.error = e.to_string(),
                     }
                 }
-                Reply::SignedOut(Ok(())) => {
+                Reply::SignedOut(_, Ok(())) => {
                     self.user = Value::Null;
+                    self.editor = None;
                     self.game = None;
                     self.scene = None;
                     let _ = std::fs::remove_file(&self.session_file);
                 }
-                Reply::User(Err(e))
-                | Reply::Games(Err(e))
-                | Reply::Game(Err(e))
-                | Reply::SignedOut(Err(e)) => self.error = e,
+                Reply::User(_, Err(e)) | Reply::Game(Err(e)) | Reply::SignedOut(_, Err(e)) => {
+                    self.error = e
+                }
             }
         }
     }
@@ -545,271 +513,86 @@ impl App {
         self.toast_until = Some(Instant::now() + std::time::Duration::from_secs(4));
     }
     fn lobby(&mut self, f: &Frame, assets: &Path) {
-        let w = f.width as f32;
-        let h = f.height as f32;
-        let fg = if self.dark { 0xf5f5f5ff } else { 0x111111ff };
-        let muted = if self.dark { 0xb0b0b0ff } else { 0x606060ff };
-        let line = if self.dark { 0x3b3b3bff } else { 0xd3d3d3ff };
-        unsafe {
-            ep_ui_theme(self.dark as i32);
-        }
-        rect(0., 55., w, 1., line);
-        let link = |id, x, y, width, height, label: &str| unsafe {
-            ep_link(id, x, y, width, height, c(label).as_ptr()) != 0
-        };
-        if link(500, 12., 10., 34., 36., "") {
-            self.drawer = !self.drawer;
-        }
-        for y in [21., 27., 33.] {
-            rect(18., y, 18., 2., fg);
-        }
-        unsafe {
-            ep_image(
-                c(assets.join("logo.png").to_str().unwrap_or("")).as_ptr(),
-                58.,
-                13.,
-                118.,
-                30.,
-                fg,
-            );
-        }
-        for (i, name) in ["Games", "Catalog", "Bobux"].iter().enumerate() {
-            if link(501 + i as i32, 188. + i as f32 * 84., 0., 84., 55., name) {
-                if *name == "Games" {
-                    self.page = (*name).into();
-                } else {
-                    open(if *name == "Catalog" {
-                        "/catalog"
-                    } else {
-                        "/bobux"
-                    });
+        let commands = self
+            .lobby
+            .draw(f, &self.user, self.busy, &self.error, false);
+        for command in commands {
+            match command {
+                Command::Play(target) => {
+                    if !self.busy {
+                        self.join(target, assets);
+                    }
                 }
-            }
-        }
-        field(
-            510,
-            452.,
-            14.,
-            (w - 740.).max(80.),
-            28.,
-            &mut self.search,
-            false,
-        );
-        if link(
-            511,
-            w - 268.,
-            0.,
-            160.,
-            55.,
-            self.user["username"].as_str().unwrap_or("Log in"),
-        ) {
-            if self.user["loggedIn"] == true {
-                open("/account");
-            }
-        }
-        if link(
-            512,
-            w - 100.,
-            8.,
-            88.,
-            38.,
-            if self.dark { "Light" } else { "Dark" },
-        ) {
-            self.dark = !self.dark;
-        }
-        let x = ((w - 1000.) / 2.).max(32.);
-        let width = (w - 64.).min(1000.);
-        if self.user["loggedIn"] != true {
-            text(x, 110., 32., "Log in to EpikBlox", fg);
-            let form_x = x + 100.;
-            let y = 206.;
-            text(form_x, y, 20., "Character name or Email", fg);
-            field(
-                1,
-                form_x + 220.,
-                y - 8.,
-                300.,
-                40.,
-                &mut self.username,
-                false,
-            );
-            text(form_x, y + 64., 20., "Password", fg);
-            field(
-                2,
-                form_x + 220.,
-                y + 56.,
-                300.,
-                40.,
-                &mut self.password,
-                true,
-            );
-            text(form_x, y + 128., 19., "Authenticator or recovery code", fg);
-            field(
-                3,
-                form_x + 220.,
-                y + 120.,
-                300.,
-                40.,
-                &mut self.factor,
-                false,
-            );
-            if link(
-                4,
-                form_x + 220.,
-                y + 172.,
-                180.,
-                30.,
-                if self.remember {
-                    "Remember me: on"
-                } else {
-                    "Remember me: off"
-                },
-            ) {
-                self.remember = !self.remember;
-            }
-            if button(5, form_x + 220., y + 220., 300., 40., "Log In", !self.busy)
-                && !self.username.is_empty()
-                && !self.password.is_empty()
-            {
-                self.busy = true;
-                self.error.clear();
-                let api = self.api.clone();
-                let username = self.username.clone();
-                let password = Zeroizing::new(std::mem::take(&mut self.password));
-                let factor = self.factor.clone();
-                worker(
-                    self.tx.clone(),
-                    move || api.login(&username, &password, &factor),
-                    Reply::User,
-                );
-            }
-            if link(
-                6,
-                form_x + 220.,
-                y + 274.,
-                300.,
-                30.,
-                "Forgot password? / Sign Up",
-            ) {
-                open("/signup");
-            }
-        } else {
-            text(x, 96., 32., &self.page, fg);
-            let catalog: Value = std::fs::read(assets.join("games.json"))
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or(Value::Null);
-            let cols = ((width + 16.) / 200.).floor().max(1.) as usize;
-            let card_width = (width - (cols - 1) as f32 * 16.) / cols as f32;
-            let mut target = None;
-            let matching: Vec<_> = protocol::BUILT_INS
-                .iter()
-                .filter(|id| {
-                    catalog[**id]["name"]
-                        .as_str()
-                        .unwrap_or(id)
-                        .to_lowercase()
-                        .contains(&self.search.to_lowercase())
-                })
-                .collect();
-            for (i, id) in matching.iter().enumerate() {
-                let cx = x + (i % cols) as f32 * (card_width + 16.);
-                let cy = 158. + (i / cols) as f32 * 246.;
-                if cy + 220. > h - 60. {
-                    continue;
-                }
-                rect(cx, cy, card_width, 220., line);
-                rect(
-                    cx + 1.,
-                    cy + 1.,
-                    card_width - 2.,
-                    218.,
-                    if self.dark { 0x101010ff } else { 0xffffffff },
-                );
-                unsafe {
-                    ep_image(
-                        c(assets
-                            .join("places")
-                            .join(format!("{id}.png"))
-                            .to_str()
-                            .unwrap_or(""))
-                        .as_ptr(),
-                        cx + 1.,
-                        cy + 1.,
-                        card_width - 2.,
-                        116.,
-                        0xffffffff,
+                Command::Login {
+                    identifier,
+                    password,
+                    factor,
+                    remember,
+                } => {
+                    if self.busy {
+                        continue;
+                    }
+                    self.busy = true;
+                    self.error.clear();
+                    self.remember = remember;
+                    self.auth_epoch += 1;
+                    let epoch = self.auth_epoch;
+                    let api = self.api.clone();
+                    worker(
+                        self.tx.clone(),
+                        move || api.login(&identifier, &password, &factor),
+                        move |r| Reply::User(epoch, r),
                     );
                 }
-                unsafe {
-                    ep_label(
-                        cx + 10.,
-                        cy + 126.,
-                        17.,
-                        card_width - 20.,
-                        c(catalog[**id]["name"].as_str().unwrap_or(id)).as_ptr(),
-                        fg,
+                Command::Signup {
+                    name,
+                    password,
+                    remember,
+                } => {
+                    if self.busy {
+                        continue;
+                    }
+                    self.busy = true;
+                    self.error.clear();
+                    self.remember = remember;
+                    self.auth_epoch += 1;
+                    let epoch = self.auth_epoch;
+                    let api = self.api.clone();
+                    worker(
+                        self.tx.clone(),
+                        move || api.signup(&name, &password),
+                        move |r| Reply::User(epoch, r),
                     );
                 }
-                if button(
-                    20 + i as i32,
-                    cx + 10.,
-                    cy + 176.,
-                    card_width - 20.,
-                    30.,
-                    "Play",
-                    !self.busy,
-                ) {
-                    target = Some(GameRequest {
-                        game: (**id).to_owned(),
-                        server: None,
-                    });
+                Command::Logout => {
+                    if self.busy {
+                        continue;
+                    }
+                    self.busy = true;
+                    self.error.clear();
+                    self.auth_epoch += 1;
+                    let epoch = self.auth_epoch;
+                    let api = self.api.clone();
+                    worker(
+                        self.tx.clone(),
+                        move || api.logout(),
+                        move |r| Reply::SignedOut(epoch, r),
+                    );
+                }
+                Command::RefreshUser => {
+                    let api = self.api.clone();
+                    let epoch = self.auth_epoch;
+                    worker(
+                        self.tx.clone(),
+                        move || api.json(Method::GET, "/api/me", None),
+                        move |r| Reply::User(epoch, r),
+                    );
                 }
             }
-            if let Some(target) = target {
-                self.join(target, assets);
-            }
-        }
-        if self.drawer {
-            rect(
-                0.,
-                56.,
-                190.,
-                h - 56.,
-                if self.dark { 0x101010ff } else { 0xffffffff },
-            );
-            rect(189., 56., 1., h - 56., line);
-            for (i, (name, path)) in [
-                ("Home", "/home"),
-                ("Profile", "/account"),
-                ("Settings", "/account"),
-                ("Avatar", "/character"),
-                ("Friends", "/friends"),
-                ("BrickNews", "/BrickNews"),
-            ]
-            .iter()
-            .enumerate()
-            {
-                if link(550 + i as i32, 12., 78. + i as f32 * 44., 165., 40., name) {
-                    open(path);
-                    self.drawer = false;
-                }
-            }
-            if self.user["loggedIn"] == true && link(560, 12., h - 65., 165., 40., "Log out") {
-                self.busy = true;
-                self.drawer = false;
-                let api = self.api.clone();
-                worker(self.tx.clone(), move || api.logout(), Reply::SignedOut);
-            }
-        }
-        if self.busy {
-            text(x, h - 62., 18., "Connecting…", muted);
-        }
-        if !self.error.is_empty() {
-            text(x, h - 38., 18., &self.error, 0xc4281cff);
         }
     }
-    fn playing(&mut self, f: &Frame, now: Instant) {
+    fn playing(&mut self, f: &Frame, now: Instant, assets: &Path) {
+        let _ = self.lobby.draw(f, &self.user, self.busy, "", true);
         let w = f.width as f32;
         let h = f.height as f32;
         let dt = f.dt.clamp(0., 0.1);
@@ -832,7 +615,8 @@ impl App {
         if f.pressed & (1 << 7) != 0 && !self.chat_open && !self.menu {
             self.camera.shift_lock = !self.camera.shift_lock;
         }
-        let blocked = self.menu || self.chat_open || f.focused == 0;
+        let editor_typing = self.editor.as_ref().is_some_and(|e| e.typing);
+        let blocked = self.menu || self.chat_open || f.focused == 0 || editor_typing;
         let mode = if blocked {
             0
         } else if self.camera.first_person() || self.camera.shift_lock {
@@ -848,11 +632,32 @@ impl App {
         if mode != 0 {
             self.camera.turn(f.dx, f.dy, 1.);
         }
-        if !blocked {
+        if !blocked && !(self.editor.is_some() && (f.mx >= f.width as f32 - 276. || f.my <= 96.)) {
             self.camera.zoom(f.wheel);
         }
         let game = self.game.as_mut().unwrap();
         game.poll(now);
+        if game.render_rebuild {
+            let spec = game
+                .physics
+                .map
+                .extra
+                .get("terrainSpec")
+                .cloned()
+                .unwrap_or(Value::Null);
+            if self
+                .scene
+                .as_ref()
+                .is_none_or(|scene| scene.terrain_spec != spec)
+            {
+                self.scene = None;
+                match Scene::load(assets, &game.physics.map, self.api.clone()) {
+                    Ok(scene) => self.scene = Some(scene),
+                    Err(e) => self.error = e.to_string(),
+                }
+            }
+            game.render_rebuild = false;
+        }
         game.input
             .sample(f.keys, f.pressed & 1 != 0, f.focused != 0, blocked);
         game.advance(dt, self.camera.yaw, mode != 0, now);
@@ -863,6 +668,64 @@ impl App {
             game.physics.camera(head, wanted)
         };
         self.camera.place(game.physics.position(), safe);
+        unsafe {
+            ep_audio_walk(
+                game.physics.actor.speed,
+                (game.physics.actor.grounded && !game.physics.actor.dead && !blocked) as i32,
+            );
+        }
+        for effect in std::mem::take(&mut game.effects) {
+            let mut name = effect["name"].as_str().unwrap_or("");
+            if effect["type"] == "combat" {
+                name = match effect["op"].as_str().unwrap_or("") {
+                    "equip" => "equip",
+                    "sword" => {
+                        if effect["lunge"] == true {
+                            "lunge"
+                        } else {
+                            "sword"
+                        }
+                    }
+                    "death" => "death",
+                    "explosion" => "explosion",
+                    "bomb-tick" => "tick",
+                    "paint-splat" => "paint",
+                    "bounce" => {
+                        if effect["sound"] == "boing" {
+                            "boing"
+                        } else {
+                            "collide"
+                        }
+                    }
+                    "projectile" => match effect["projectile"]["kind"].as_str().unwrap_or("") {
+                        "rocket" => "rocket",
+                        "slingshot" => "sling",
+                        _ => "",
+                    },
+                    _ => "",
+                };
+            }
+            if name.is_empty() {
+                continue;
+            }
+            let position = effect["p"]
+                .as_array()
+                .and_then(|_| serde_json::from_value::<[f32; 3]>(effect["p"].clone()).ok())
+                .map(Vec3::from)
+                .or_else(|| {
+                    effect["id"]
+                        .as_str()
+                        .and_then(|id| game.player_position(id))
+                })
+                .unwrap_or(game.physics.position());
+            let offset = position - self.camera.position;
+            let distance = offset.length();
+            let volume = (1. - distance / 110.).clamp(0., 1.);
+            let pan = 0.5 + offset.normalize_or_zero().dot(self.camera.right()) * 0.45;
+            unsafe {
+                ep_audio_play(c(name).as_ptr(), volume, pan, 1.);
+            }
+        }
         unsafe {
             ep_sky(
                 self.camera.position.to_array().as_ptr(),
@@ -876,6 +739,14 @@ impl App {
         }
         if let Some(scene) = &mut self.scene {
             scene.render(game, &self.camera, now, dt);
+            if let Some(editor) = self.editor.as_ref() {
+                if let Some(index) = editor.selected_part(&game.physics.map) {
+                    let part = &game.physics.map.parts[index];
+                    unsafe {
+                        ep_selected(part.p.as_ptr(), part.s.as_ptr());
+                    }
+                }
+            }
         }
         unsafe {
             ep_world_end();
@@ -889,7 +760,14 @@ impl App {
                     }
                 }
             }
-            if f.left != 0 {
+            let hotbar_width = game.tools.len().min(10) as f32 * 70.;
+            let over_gui = self.gui
+                && (f.my < 48.
+                    || (f.mx < 410. && f.my < 280.)
+                    || (f.my > h - 86.
+                        && f.mx > (w - hotbar_width) / 2.
+                        && f.mx < (w + hotbar_width) / 2.));
+            if f.left != 0 && !over_gui && self.editor.is_none() {
                 let aim = self.camera.aim(f.mx, f.my, w, h, mode != 0);
                 let op = if game.equipped() == 12 { "cola" } else { "use" };
                 if let Err(e)=game.action(json!({"type":"tool","op":op,"aim":aim.to_array(),"rayOrigin":self.camera.position.to_array()})){self.error=e.to_string();}
@@ -992,6 +870,12 @@ impl App {
                 text(20., h - 108., 18., &self.error, 0xffbabaff);
             }
         }
+        if !self.menu && self.gui {
+            if let Some(editor) = self.editor.as_mut() {
+                editor.world_click(f, &self.camera, &game.physics.map);
+                editor.draw(f, self.lobby.dark);
+            }
+        }
         if self.menu {
             rect(0., 0., w, h, 0x00000099);
             let x = (w - 340.) / 2.;
@@ -1014,8 +898,12 @@ impl App {
                 self.menu = false;
             }
             if button(402, x, y + 174., 340., 42., "Leave game", true) {
+                unsafe {
+                    ep_audio_stop();
+                }
                 self.game = None;
                 self.scene = None;
+                self.editor = None;
                 self.menu = false;
                 unsafe {
                     ep_mouse_mode(0);
@@ -1071,6 +959,7 @@ pub fn run() -> Result<()> {
         assets.join("games.json").is_file(),
         "Native assets are missing. Run node native-rust/prepare-assets.mjs before building."
     );
+    crate::assets::verify(&assets)?;
     let launch = args
         .iter()
         .find(|a| a.starts_with("epikblox:") || a.starts_with(protocol::SITE))
@@ -1081,7 +970,7 @@ pub fn run() -> Result<()> {
     } else {
         Api::new()?
     };
-    let mut app = App::new(api, launch)?;
+    let mut app = App::new(api, launch, &assets)?;
     ensure!(
         unsafe {
             ep_init(
@@ -1124,7 +1013,7 @@ pub fn run() -> Result<()> {
             assets.join("maps").join(format!("{id}.json")),
         )?)?);
         let game = GameSession::offline(map, "Offline physics test".into())?;
-        app.scene = Some(Scene::load(&assets, &game.physics.map)?);
+        app.scene = Some(Scene::load(&assets, &game.physics.map, app.api.clone())?);
         app.game = Some(game);
     }
     let frame_limit = option("--frames=").map(|v| v.parse::<u64>()).transpose()?;
@@ -1161,11 +1050,15 @@ pub fn run() -> Result<()> {
             ep_begin(if app.game.is_some() {
                 0x89b9dcff
             } else {
-                if app.dark { 0x000000ff } else { 0xffffffff }
+                if app.lobby.dark {
+                    0x000000ff
+                } else {
+                    0xffffffff
+                }
             });
         }
         if app.game.is_some() {
-            app.playing(&frame, now);
+            app.playing(&frame, now, &assets);
         } else {
             unsafe {
                 ep_mouse_mode(0);

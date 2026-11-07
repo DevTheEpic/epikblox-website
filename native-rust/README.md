@@ -1,11 +1,19 @@
 # EpikBlox native client
 
-C owns the window, OpenGL drawing and Windows Raw Input. Rust owns accounts, game state, networking and Rapier movement. The executable does not load HTML, JavaScript, Node, Electron or WebView2.
+C handles the window, OpenGL renderer, Windows Raw Input and audio. Rust handles accounts, pages, gameplay, networking and Rapier movement. The executable does not load HTML, JavaScript, Node, Electron or WebView2.
 
-Build assets with `node native-rust/prepare-assets.mjs`, then run `cargo run --manifest-path native-rust/Cargo.toml`. CMake, a C compiler and libclang are required. On Linux, install the X11, OpenGL, ALSA and udev development packages used in the native workflow. Windows builds use MSVC and LLVM.
+Run `node native-rust/prepare-assets.mjs`, then `cargo run --locked --manifest-path native-rust/Cargo.toml`. CMake, a C compiler and libclang are required. Linux needs the development packages listed in the native workflow; Windows uses MSVC, LLVM and the Windows SDK. Asset sizes and SHA-256 hashes are checked before launch.
 
-`--offline=private-lab` runs the local movement map. `--offline=crossroads` runs the bundled Crossroads map. Offline sessions are labeled in the game window and do not create accounts or simulated remote players. Normal Play uses existing EpikBlox accounts, protocol 13 tickets and the authenticated game transport. Community maps are fetched at their published revision.
+Home, Games, game details and servers, profiles, friends, catalog purchases, inventory, avatar customization, account settings and private chat use the existing account service. Layout, typography, monochrome colors, logo and thumbnails follow the website. Discord authorization opens the provider's normal authorization page; EpikBlox pages render in the native window.
 
-Right-click uses raw relative mouse input and clips the visible Windows cursor to the click position. Release, focus loss and window disposal release the clip. The code never hides the cursor for a camera turn.
+The R6 renderer uses the existing meshes, animation clips, faces, clothing and accessory models. The avatar preview supports dragging, zoom and a 2D toggle. Gameplay uses the existing maps, protocol 13 tickets, authoritative movement, equipment and filtered chat. C audio plays movement and game effects with distance and stereo positioning.
 
-The native game browser uses the website’s monochrome palette, logo, font and game images. Its layout is being matched to the website; full visual and page parity is not complete. The full native editor, clothing/accessory renderer, account pages and spatial audio are still being ported. The website remains available in the normal browser. Version 0.4.0 is a native preview until those features and manual Windows gameplay checks pass.
+Build joins the existing multiplayer editing rooms. Brick selection, transforms, adding and deleting bricks, conflict-checked edits, undo/redo, terrain generation, invitations and publishing use the existing backend. Publishing captures a native map thumbnail. Server Build updates replace both the rendered map and collision world.
+
+`--offline=private-lab` runs the local movement map; `--offline=crossroads` runs the bundled Crossroads map. Offline sessions are labeled and do not create accounts or remote players. Normal Play requires the account and multiplayer services.
+
+Right-click clips the visible Windows cursor at its current position while Raw Input turns the camera. Release, focus loss, minimization and disposal release the clip. Camera turns never hide the cursor. The Windows workflow checks visibility, clipping, accumulated motion, release and focus inhibition, then checks the installed executable.
+
+The 0.4.0 installer retains the stable launcher, protocol association, app identity and UserData directory. The workflow produces an installer, a portable ZIP and checksums, verifies every packaged asset, and tests installation without replacing UserData. It also runs native unit tests, two-player gameplay and collaborative Build checks, and rendered page/editor checks against isolated account fixtures.
+
+This remains a native preview. Full visual parity, uploaded character packages, special tools such as boombox playback, creation/admin pages and manual Windows gameplay validation are still incomplete. The browser-based client remains separate from this native package.

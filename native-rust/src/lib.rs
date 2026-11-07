@@ -9,5 +9,16 @@ pub mod protocol;
 pub mod service;
 pub mod session;
 
+pub mod appearance;
+pub mod assets;
+#[cfg(feature = "native")]
+pub mod avatar;
+#[cfg(feature = "native")]
+pub mod editor;
+pub mod images;
+#[cfg(feature = "native")]
+pub mod lobby;
 pub mod rig;
 pub mod terrain;
+#[cfg(feature = "native")]
+pub mod ui;

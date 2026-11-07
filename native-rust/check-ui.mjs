@@ -1,0 +1,61 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+import {memoryDB} from '../tests/helpers/memory-db.js';
+import {handleFriends} from '../src/friends.js';
+import {handleCatalog} from '../src/catalog.js';
+import {handleInventory} from '../src/inventory.js';
+import {handleAccountBio} from '../src/account-bio.js';
+import {handlePrivateChat} from '../src/private-chat.js';
+import {handlePresence} from '../src/presence.js';
+import {handleBuild} from '../src/build.js';
+import {avatarThumbnail} from '../src/avatar-thumbnail.js';
+import {configureAvatarWebP} from '../src/avatar-pixels.js';
+import {createRequire} from 'node:module';
+const root=fileURLToPath(new URL('../',import.meta.url));
+configureAvatarWebP(await WebAssembly.compile(await fs.readFile(createRequire(import.meta.url).resolve('@jsquash/webp/codec/dec/webp_dec.wasm'))));
+const user={_id:'native-ui',playerId:900,username:'NativeUiFixture',usernameKey:'nativeuifixture',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'},ownedItems:['2026-epikblox-visor'],equippedItems:['2026-epikblox-visor'],isBetaUser:true,bobux:0,bio:'Native UI verification account.'}};
+const other={_id:'native-friend',playerId:901,username:'NativeFriend',usernameKey:'nativefriend',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{},equippedItems:[]}};
+const buildId='22345678-1234-4234-9234-123456789012';
+const buildWorld={version:1,spawn:[0,.04,0],parts:[{id:'baseplate',name:'Baseplate',p:[0,-.5,0],q:[0,0,0,1],s:[128,1,128],shape:1,color:'#73777c',surface:'studs',locked:true},{id:'ui-brick',name:'Brick',p:[0,2,0],q:[0,0,0,1],s:[4,4,2],shape:1,color:'#0d69ac',surface:'studs',locked:false}]};
+const db=memoryDB({users:[user,other],counters:[{_id:'build-collaboration-indexes-v2',ready:true}],privateBuildGames:[{_id:'900:'+buildId,id:buildId,owner:900,creator:user.username,name:'Native UI Map',revision:1,world:buildWorld}],friendships:[{_id:'900:901',members:[900,901],status:'accepted',sender:900,recipient:901}],chatMessages:[],chatThreads:[],chatBlocks:[]});
+const database=(_env,fn)=>fn(db);const calls=[];const origin=()=>`http://127.0.0.1:${server.address().port}`;const fresh=()=>db.rows.users.find(p=>p.playerId===900);
+const assets={async fetch(request){const pathname=new URL(request.url).pathname;for(const folder of ['epikblox-blank/public','client/runtime-snapshot','dist','qa/base']){try{const bytes=await fs.readFile(path.join(root,folder,pathname));return new Response(bytes,{headers:{'Content-Type':pathname.endsWith('.png')?'image/png':pathname.endsWith('.webp')?'image/webp':'application/octet-stream'}});}catch{}}return new Response(null,{status:404});}};
+const server=http.createServer(async(req,res)=>{try{
+  let body='';for await(const part of req){body+=part;if(body.length>2e6)throw Error('Large request');}
+  const url=new URL(req.url,origin()),p=url.pathname;calls.push(req.method+' '+p);let response;
+  const signed=req.headers.cookie?.includes('fixture=native-ui');const getUser=async()=>signed?fresh():null;
+  const request=new Request(url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body}: {})});
+  if(p==='/login'){const form=new URLSearchParams(body);assert.equal(form.get('identifier'),'NativeUiFixture');assert.equal(form.get('password'),'fixture-only');response=new Response(null,{status:303,headers:{Location:'/home','Set-Cookie':'fixture=native-ui; HttpOnly; Path=/'}});}
+  else if(p==='/api/me')response=Response.json(signed?{loggedIn:true,username:user.username,playerId:900,canBuild:false,community:{accepted:true,discordLinked:true},data:fresh().data}:{loggedIn:false});
+  else if(p==='/api/friends')response=await handleFriends(request,{},getUser,database);
+  else if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(p))response=await handleCatalog(request,{},getUser,database);
+  else if(p==='/api/inventory')response=await handleInventory(request,{},getUser,database);
+  else if(p==='/api/account/bio')response=await handleAccountBio(request,{},getUser,database);
+  else if(p==='/api/presence')response=await handlePresence(request,{},getUser,database);
+  else if(p.startsWith('/api/build/'))response=await handleBuild(request,{},getUser,database);
+  else if(p==='/api/social'||p.startsWith('/api/chat'))response=await handlePrivateChat(request,{},getUser,database);
+  else if(p==='/api/catalog/creations'||p==='/api/community-games')response=Response.json({items:[],games:[]});
+  else if(p==='/api/faces')response=Response.json({faces:[]});
+  else if(p.startsWith('/api/users/'))response=Response.json({player:{playerId:900,username:user.username,...fresh().data,badges:[{name:'Beta Tester'}]},gameplayStats:{friends:1,plays:0,kos:0,wipeouts:0}});
+  else if(p==='/api/games/recent')response=Response.json({games:['crossroads','doomspire','fencing','terrian-test','moon-falling'].map(id=>({id,gameId:id,name:id,thumbnail:`/assets/places/${id}.png`}))});
+  else if(p.endsWith('/rating'))response=Response.json({likes:1,dislikes:0,myVote:0});
+  else if(p==='/api/games/servers')response=Response.json({maxPlayers:20,servers:[]});
+  else if(p==='/api/account/email')response=Response.json({email:'fixture@example.invalid',verified:true,deliveryAvailable:false});
+  else if(p==='/api/avatar-profile')response=Response.json({profile:{username:user.username,face:'Smile',equippedItems:fresh().data.equippedItems,bodyColors:fresh().data.bodyColors},items:[]});
+  else if(p==='/api/avatar-image'){
+    const person=url.searchParams.get('user')===other.username?other:fresh();const item=url.searchParams.get('item');
+    response=await avatarThumbnail(request,{profile:item?{equippedItems:[item]}:{username:person.username,bodyColors:person.data.bodyColors,equippedItems:person.data.equippedItems||[],face:'Smile'},items:[],catalog:!!item},{ASSETS:assets},r=>assets.fetch(r));
+  }else response=Response.json({error:'Unknown fixture request: '+p},{status:404});
+  res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
+}catch(error){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error(error);}});
+server.listen(0,'127.0.0.1');await once(server,'listening');
+try{
+  const executable=process.argv[2];const output=process.argv[3];assert.ok(executable&&output,'Pass the UI-check executable and screenshot folder.');
+  const process_=spawn(executable,[origin(),output],{stdio:'inherit'});const timeout=setTimeout(()=>process_.kill('SIGTERM'),240000);const [code]=await once(process_,'exit');clearTimeout(timeout);assert.equal(code,0,'Native UI checks failed');
+  assert.ok(calls.includes('POST /api/catalog/buy'));assert.ok(calls.includes('GET /api/friends'));assert.ok(calls.includes('GET /api/social'));assert.ok(calls.includes('GET /api/inventory'));assert.ok(calls.includes('GET /api/chat'));console.log('Native UI used the existing friends, catalog, inventory and chat handlers.');
+}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

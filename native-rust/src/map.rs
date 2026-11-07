@@ -3,6 +3,7 @@ use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 fn yes() -> bool {
     true
@@ -241,7 +242,7 @@ pub struct Map {
     #[serde(default)]
     pub spawns: Vec<[f32; 3]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub terrain: Option<Terrain>,
+    pub terrain: Option<Arc<Terrain>>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -252,7 +253,7 @@ impl Map {
         let mut map: Self = serde_json::from_slice(bytes)?;
         if map.terrain.is_none() {
             if let Some(spec) = map.extra.get("terrainSpec") {
-                map.terrain = Some(crate::terrain::generate(spec)?);
+                map.terrain = Some(Arc::new(crate::terrain::generate(spec)?));
             }
         }
         map.validate()?;

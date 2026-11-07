@@ -5,12 +5,19 @@ import {randomBytes}from'node:crypto';
 import {fileURLToPath}from'node:url';
 import {handleMultiplayerTicket}from'../src/multiplayer.js';
 import {verifyModerationRequest}from'../multiplayer-server/moderation-auth.js';
+import {handleBuild}from'../src/build.js';
+import {memoryDB}from'../tests/helpers/memory-db.js';
+const privateId='12345678-1234-4234-9234-123456789012';
+const storage=memoryDB({counters:[{_id:'build-collaboration-indexes-v2',ready:true}],privateBuildGames:[{_id:'901:'+privateId,id:privateId,name:'Native shared map',owner:901,creator:'NativeFixtureOne',collaborators:[902],revision:1,world:{version:1,spawn:[0,.04,0],parts:[{id:'baseplate',name:'Baseplate',p:[0,-.5,0],s:[128,1,128],q:[0,0,0,1],shape:1,color:'#73777c',surface:'studs',locked:true}]}}]});
+const db={...storage,collection(name){const collection=storage.collection(name);return {...collection,async findOne(query,options){if(options?.projection?.world===0){const row=await collection.findOne(query);if(row)delete row.world;return row;}return collection.findOne(query,options);},find(query,options){if(options?.projection?.world!==0)return collection.find(query,options);const cursor=collection.find(query);const wrapped={sort(value){cursor.sort(value);return wrapped;},limit(value){cursor.limit(value);return wrapped;},async toArray(){return(await cursor.toArray()).map(row=>{delete row.world;return row;});}};return wrapped;}};}};
+const useDatabase=(_env,callback)=>callback(db);
 const secret=randomBytes(40).toString('hex'),users=new Map();let backend;
 const accounts=http.createServer(async(req,res)=>{try{let body='';for await(const part of req){body+=part;if(body.length>65536)throw Error('Request too large');}let result;
  if(req.url==='/login'&&req.method==='POST'){const form=new URLSearchParams(body),name=form.get('identifier');if(!['NativeFixtureOne','NativeFixtureTwo'].includes(name)||form.get('password')!=='fixture-only')throw Error('Invalid fixture login');users.set(name,{_id:name,username:name,playerId:name.endsWith('One')?901:902,data:{},policyAcceptance:{version:'2026-10-12'}});res.writeHead(303,{'Set-Cookie':`fixture=${name}; HttpOnly; Path=/`,Location:'/home'});res.end();return;}
  const user=users.get(req.headers.cookie?.match(/(?:^|;\s*)fixture=([A-Za-z]+)/)?.[1]);
  if(req.url==='/api/me')result=Response.json(user?{loggedIn:true,username:user.username}:{loggedIn:false});
- else if(req.url.startsWith('/api/multiplayer-ticket'))result=await handleMultiplayerTicket(new Request(origin+req.url,{method:req.method,headers:req.headers}),{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>user);
+ else if(req.url.startsWith('/api/multiplayer-ticket'))result=await handleMultiplayerTicket(new Request(origin+req.url,{method:req.method,headers:req.headers}),{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/'},async()=>user,useDatabase);
+ else if(req.url.startsWith('/api/build/'))result=await handleBuild(new Request(origin+req.url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body}:{})}),{MULTIPLAYER_SECRET:secret},async()=>user,useDatabase);
  else if(req.url==='/api/game-transport'){const response=await fetch(backend+'/api/game-transport',{method:'POST',headers:{...req.headers,host:undefined},body});result=new Response(await response.text(),{status:response.status,headers:{'Content-Type':'application/json'}});}
  else if(req.url==='/api/internal/moderation'){if(!await verifyModerationRequest(secret,body,new Headers(req.headers),'status')){result=Response.json({error:'Forbidden'}, {status:403});}else{result=Response.json({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))});}}
  else result=Response.json({error:'Not found'},{status:404});
