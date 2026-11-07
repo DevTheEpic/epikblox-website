@@ -121,7 +121,7 @@ impl Check {
                                         "--data-dir={}",
                                         app.session_file.parent().unwrap().display()
                                     ))
-                                    .arg("epikblox://play/crossroads")
+                                    .arg("epikblox://play?game=crossroads")
                                     .spawn()?,
                             );
                             return Ok(false);
