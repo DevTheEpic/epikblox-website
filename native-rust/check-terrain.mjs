@@ -1,0 +1,4 @@
+import {generateTerrainJS}from'../epikblox-blank/public/procedural-terrain.js';
+import {createHash}from'node:crypto';import{execFileSync}from'node:child_process';import{fileURLToPath}from'node:url';import assert from'node:assert/strict';
+const expected={};for(const seed of [42,4294967295]){const t=generateTerrainJS({version:2,size:3000,cell:4,seed});const heights=Float32Array.from(t.heights,h=>h===0?0:h);const hash=createHash('sha256').update(Buffer.from(heights.buffer)).update(Buffer.from(t.materials.map(m=>m==='grass'?0:m==='sand'?1:2))).digest('hex');expected[seed]=hash;}
+const actual=JSON.parse(execFileSync(process.env.CARGO||'cargo',['run','--locked','--release','--manifest-path',fileURLToPath(new URL('Cargo.toml',import.meta.url)),'--no-default-features','--example','terrain_check'],{encoding:'utf8',maxBuffer:1e6}));assert.deepEqual(actual,expected);console.log('Native terrain heights and materials match the existing generator for both seeds.');

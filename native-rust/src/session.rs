@@ -1,0 +1,583 @@
+use crate::{
+    input::{InputFrame, InputState},
+    map::Map,
+    physics::{Physics, STEP},
+    protocol::{Player, VERSION},
+    service::{PreparedGame, Transport},
+};
+use anyhow::{Result, anyhow, ensure};
+use glam::{Quat, Vec3};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, HashMap, VecDeque},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+#[derive(Clone)]
+struct Sample {
+    at: Instant,
+    p: Vec3,
+    q: Quat,
+}
+struct Remote {
+    player: Player,
+    samples: VecDeque<Sample>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ChatLine {
+    pub name: String,
+    pub text: String,
+    pub at: Instant,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct PartUpdate {
+    pub id: usize,
+    #[serde(default)]
+    pub p: Option<[f32; 3]>,
+    #[serde(default)]
+    pub q: Option<[f32; 4]>,
+    #[serde(default)]
+    pub gone: bool,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+pub struct GameSession {
+    pub physics: Physics,
+    pub name: String,
+    pub game: String,
+    pub tools: Vec<u32>,
+    pub id: Option<String>,
+    pub status: String,
+    pub failure: Option<String>,
+    pub joined: bool,
+    pub offline: bool,
+    pub input: InputState,
+    pub chat: VecDeque<ChatLine>,
+    pub part_updates: BTreeMap<usize, PartUpdate>,
+    pub world_reset: bool,
+    pub projectiles: Vec<Value>,
+    pub effects: Vec<Value>,
+    pub dropped: Vec<Value>,
+    pub hint: String,
+    pub clock_hour: f32,
+    pub my_player: Option<Player>,
+    players: HashMap<String, Remote>,
+    transport: Option<Transport>,
+    revision: u64,
+    sequence: u64,
+    equip_sequence: u64,
+    predicted_equipment: Option<(u64, u32)>,
+    epoch: Option<u64>,
+    history: BTreeMap<u64, Vec3>,
+    outgoing: Vec<InputFrame>,
+    accumulator: f32,
+    last_packet: Instant,
+    last_send: Instant,
+}
+
+impl GameSession {
+    pub fn new(prepared: PreparedGame) -> Result<Self> {
+        let mut session = Self::base(prepared.map, prepared.game, prepared.name, prepared.tools)?;
+        session.transport = Some(prepared.transport);
+        Ok(session)
+    }
+    fn base(map: Arc<Map>, game: String, name: String, tools: Vec<u32>) -> Result<Self> {
+        let physics = Physics::new(map)?;
+        let now = Instant::now();
+        Ok(Self {
+            physics,
+            game,
+            name,
+            tools,
+            id: None,
+            status: "Joining the game…".into(),
+            failure: None,
+            joined: false,
+            offline: false,
+            input: InputState::default(),
+            chat: VecDeque::new(),
+            part_updates: BTreeMap::new(),
+            world_reset: false,
+            projectiles: vec![],
+            effects: vec![],
+            dropped: vec![],
+            hint: String::new(),
+            clock_hour: 14.0,
+            my_player: None,
+            players: HashMap::new(),
+            transport: None,
+            revision: 0,
+            sequence: 0,
+            equip_sequence: 0,
+            predicted_equipment: None,
+            epoch: None,
+            history: BTreeMap::new(),
+            outgoing: vec![],
+            accumulator: 0.0,
+            last_packet: now,
+            last_send: now,
+        })
+    }
+    pub fn offline(map: Arc<Map>, name: String) -> Result<Self> {
+        let game = map.game_id.clone();
+        let p = map.spawn().to_array();
+        let mut session = Self::base(map, game.clone(), name, vec![1, 2, 3, 4])?;
+        session.offline = true;
+        session.receive(json!({"type":"welcome","version":VERSION,"gameId":game,"id":"offline","world":{"epoch":1,"parts":[]},
+            "players":[{"id":"offline","name":"Offline test","p":p,"q":[0,0,0,1],"health":100,"maxHealth":100,"state":"Idle"}]}), Instant::now())?;
+        session.status = "Offline physics test".into();
+        Ok(session)
+    }
+    pub fn connected(&self) -> bool {
+        self.joined && self.failure.is_none()
+    }
+    pub fn fail(&mut self, message: String) {
+        if let Some(t) = &self.transport {
+            t.close();
+        }
+        self.input.clear();
+        self.outgoing.clear();
+        self.failure = Some(message);
+        self.joined = false;
+    }
+    pub fn poll(&mut self, now: Instant) {
+        let events: Vec<_> = self
+            .transport
+            .as_ref()
+            .map(|t| t.incoming.try_iter().take(128).collect())
+            .unwrap_or_default();
+        for event in events {
+            match event {
+                Ok(value) => {
+                    if let Err(error) = self.receive(value, now) {
+                        self.fail(error.to_string());
+                        break;
+                    }
+                }
+                Err(error) => {
+                    self.fail(error);
+                    break;
+                }
+            }
+        }
+        if !self.offline
+            && now.duration_since(self.last_packet)
+                > Duration::from_secs(if self.joined { 30 } else { 65 })
+            && self.failure.is_none()
+        {
+            self.fail("The game server stopped responding. Rejoin to reconnect.".into());
+        }
+        while self
+            .chat
+            .front()
+            .is_some_and(|line| now.duration_since(line.at) > Duration::from_secs(180))
+        {
+            self.chat.pop_front();
+        }
+    }
+    pub fn receive(&mut self, value: Value, now: Instant) -> Result<()> {
+        self.last_packet = now;
+        match value.get("type").and_then(Value::as_str).unwrap_or("") {
+            "welcome" => {
+                ensure!(
+                    !self.joined && value["version"] == VERSION && value["gameId"] == self.game,
+                    "The game server returned an incompatible session."
+                );
+                let id = value["id"]
+                    .as_str()
+                    .ok_or_else(|| anyhow!("Missing player identity."))?
+                    .to_owned();
+                let players = value["players"]
+                    .as_array()
+                    .ok_or_else(|| anyhow!("Missing game players."))?;
+                ensure!(
+                    players.len() <= 64 && players.iter().any(|p| p["id"] == id),
+                    "The game server returned invalid players."
+                );
+                self.id = Some(id);
+                self.joined = true;
+                self.status = "Connected".into();
+                self.apply_world(&value["world"], true)?;
+                for player in players {
+                    self.apply_player(serde_json::from_value(player.clone())?, now, true)?;
+                }
+            }
+            "queued" => {
+                self.status = format!(
+                    "Server full · queue position {}",
+                    value["position"].as_u64().unwrap_or(1)
+                )
+            }
+            "world" if self.joined => {
+                self.apply_world(&value, false)?;
+                if let Some(players) = value["players"].as_array() {
+                    ensure!(players.len() <= 64, "Too many game players.");
+                    let mut seen = std::collections::HashSet::new();
+                    for player in players {
+                        let p: Player = serde_json::from_value(player.clone())?;
+                        seen.insert(p.id.clone());
+                        self.apply_player(p, now, false)?;
+                    }
+                    let removed: Vec<_> = self
+                        .players
+                        .keys()
+                        .filter(|id| !seen.contains(*id))
+                        .cloned()
+                        .collect();
+                    for id in removed {
+                        self.players.remove(&id);
+                        self.physics.remove_proxy(&id);
+                    }
+                }
+            }
+            "join" if self.joined => {
+                self.apply_player(serde_json::from_value(value["player"].clone())?, now, true)?
+            }
+            "leave" => {
+                if let Some(id) = value["id"].as_str() {
+                    self.players.remove(id);
+                    self.physics.remove_proxy(id);
+                }
+            }
+            "chat" | "safechat" => {
+                let text = value
+                    .get("text")
+                    .or(value.get("message"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let name = value
+                    .get("name")
+                    .or(value.get("username"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if text.len() <= 4096 && name.len() <= 128 {
+                    self.chat.push_back(ChatLine {
+                        name: name.into(),
+                        text: text.into(),
+                        at: now,
+                    });
+                }
+                while self.chat.len() > 200 {
+                    self.chat.pop_front();
+                }
+            }
+            "combat" | "sound" => {
+                if self.effects.len() < 64 {
+                    self.effects.push(value);
+                }
+            }
+            "chat-error" | "error" => {
+                self.status = value
+                    .get("message")
+                    .or(value.get("error"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("The action was rejected.")
+                    .chars()
+                    .take(256)
+                    .collect()
+            }
+            _ => {}
+        }
+        self.physics.refresh();
+        Ok(())
+    }
+    fn apply_world(&mut self, value: &Value, initial: bool) -> Result<()> {
+        if value.is_null() {
+            return Ok(());
+        }
+        let epoch = value["epoch"].as_u64();
+        if initial || epoch.is_some() && epoch != self.epoch {
+            self.physics.reset_parts()?;
+            self.world_reset = true;
+            self.part_updates.clear();
+        }
+        self.epoch = epoch.or(self.epoch);
+        self.clock_hour = value["clockHour"]
+            .as_f64()
+            .filter(|n| n.is_finite())
+            .unwrap_or(self.clock_hour as f64) as f32;
+        if let Some(hint) = value["hint"].as_str() {
+            self.hint = hint.chars().take(1024).collect();
+        }
+        if let Some(parts) = value["parts"].as_array() {
+            ensure!(parts.len() <= 30000, "Invalid world update.");
+            for value in parts {
+                let mut part: PartUpdate = serde_json::from_value(value.clone())?;
+                if part.id == self.physics.map.parts.len() {
+                    if let Some(definition) = part.extra.get("definition") {
+                        self.physics
+                            .define_part(part.id, serde_json::from_value(definition.clone())?)?;
+                    }
+                }
+                if part.id >= self.physics.map.parts.len()
+                    || part.p.is_some_and(|v| !v.into_iter().all(f32::is_finite))
+                    || part.q.is_some_and(|v| !v.into_iter().all(f32::is_finite))
+                {
+                    continue;
+                }
+                self.physics.part_update(part.id, part.p, part.q, part.gone);
+                if let Some(previous) = self.part_updates.get(&part.id) {
+                    part.p = part.p.or(previous.p);
+                    part.q = part.q.or(previous.q);
+                }
+                self.part_updates.insert(part.id, part);
+            }
+        }
+        if let Some(projectiles) = value["projectiles"].as_array() {
+            ensure!(projectiles.len() <= 4096, "Invalid projectiles.");
+            self.projectiles = projectiles.clone();
+        }
+        if let Some(dropped) = value["dropped"].as_array() {
+            self.dropped = dropped.iter().take(256).cloned().collect();
+        }
+        Ok(())
+    }
+    fn apply_player(&mut self, player: Player, now: Instant, force: bool) -> Result<()> {
+        player.validate()?;
+        if Some(player.id.as_str()) != self.id.as_deref() {
+            ensure!(
+                self.players.len() < 64 || self.players.contains_key(&player.id),
+                "Too many remote players."
+            );
+            let remote = self
+                .players
+                .entry(player.id.clone())
+                .or_insert_with(|| Remote {
+                    player: player.clone(),
+                    samples: VecDeque::new(),
+                });
+            remote.samples.push_back(Sample {
+                at: now,
+                p: Vec3::from(player.p),
+                q: Quat::from_array(player.q).normalize(),
+            });
+            while remote.samples.len() > 12 {
+                remote.samples.pop_front();
+            }
+            self.physics
+                .proxy(&player.id, player.p, player.q, player.dead);
+            remote.player = player;
+            return Ok(());
+        }
+        let a = &mut self.physics.actor;
+        a.fly = player.fly;
+        a.launch = player.l.into();
+        if force || player.revision != self.revision {
+            self.physics
+                .place(player.p.into(), Quat::from_array(player.q).normalize());
+            self.physics.actor.vy = player.v[1];
+            self.physics.actor.fly = player.fly;
+            self.physics.actor.launch = player.l.into();
+            self.history.clear();
+            self.outgoing.clear();
+            self.revision = player.revision;
+            self.accumulator = 0.0;
+            self.input.clear();
+        } else if let Some(predicted) = self.history.get(&player.ack).copied() {
+            let desired = Vec3::from(player.ack_position.unwrap_or(player.p));
+            let delta = desired - predicted;
+            if delta.length() > 0.03 {
+                let correction = self.physics.correct(delta.clamp_length_max(0.75));
+                for p in self.history.values_mut() {
+                    *p += correction;
+                }
+            }
+            self.history.retain(|n, _| *n > player.ack);
+        }
+        self.physics.dead(player.dead);
+        if self.predicted_equipment.is_some_and(|(n, _)| {
+            player
+                .extra
+                .get("equipSeq")
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                >= n
+        }) {
+            self.predicted_equipment = None;
+        }
+        self.my_player = Some(player);
+        Ok(())
+    }
+    pub fn advance(&mut self, dt: f32, camera_yaw: f32, face_camera: bool, now: Instant) {
+        if !self.connected() {
+            self.accumulator = 0.0;
+            return;
+        }
+        self.accumulator += dt.clamp(0.0, 0.1);
+        let paused = self
+            .my_player
+            .as_ref()
+            .is_some_and(|p| p.dead || p.account_paused);
+        if paused {
+            self.input.clear();
+        }
+        while self.accumulator + 1e-7 >= STEP {
+            self.accumulator = (self.accumulator - STEP).max(0.0);
+            self.sequence += 1;
+            let input = self.input.frame(self.sequence, camera_yaw, face_camera);
+            self.physics.step(input);
+            if !self.offline {
+                self.history.insert(input.n, self.physics.position());
+                self.outgoing.push(input);
+                if self.history.len() > 1024 {
+                    self.fail("Movement acknowledgements stopped. Rejoin to resynchronize.".into());
+                    return;
+                }
+            } else if self.physics.position().y < -100.0 {
+                self.physics.place(self.physics.map.spawn(), Quat::IDENTITY);
+            }
+        }
+        if !self.outgoing.is_empty()
+            && now.duration_since(self.last_send) >= Duration::from_millis(45)
+        {
+            let frames: Vec<_> = self.outgoing.drain(..self.outgoing.len().min(32)).collect();
+            if let Some(t) = &self.transport {
+                if let Err(e) =
+                    t.send(json!({"type":"input","revision":self.revision,"frames":frames}))
+                {
+                    self.fail(e.to_string());
+                    return;
+                }
+            }
+            self.last_send = now;
+        }
+    }
+    pub fn render_players(&mut self, now: Instant) -> Vec<Player> {
+        let mut result = Vec::with_capacity(self.players.len() + 1);
+        if let Some(mut player) = self.my_player.clone() {
+            player.p = self.physics.position().to_array();
+            player.q = Quat::from_rotation_y(self.physics.actor.yaw).to_array();
+            player.speed = self.physics.actor.speed;
+            player.state = self.physics.actor.state.into();
+            player.in_water = self.physics.actor.in_water;
+            player.swimming = self.physics.actor.swimming;
+            player.equipped = self.equipped();
+            result.push(player);
+        }
+        let target = now.checked_sub(Duration::from_millis(80)).unwrap_or(now);
+        for remote in self.players.values_mut() {
+            while remote.samples.len() > 2 && remote.samples[1].at <= target {
+                remote.samples.pop_front();
+            }
+            let mut player = remote.player.clone();
+            if let Some(a) = remote.samples.front() {
+                let b = remote.samples.get(1).unwrap_or(a);
+                let span = b.at.duration_since(a.at).as_secs_f32();
+                let t = if span > 0.0 {
+                    target.saturating_duration_since(a.at).as_secs_f32() / span
+                } else {
+                    1.0
+                };
+                player.p = a.p.lerp(b.p, t.clamp(0.0, 1.0)).to_array();
+                player.q = a.q.slerp(b.q, t.clamp(0.0, 1.0)).to_array();
+            }
+            result.push(player);
+        }
+        result
+    }
+    pub fn equipped(&self) -> u32 {
+        self.predicted_equipment
+            .map(|(_, slot)| slot)
+            .unwrap_or_else(|| self.my_player.as_ref().map(|p| p.equipped).unwrap_or(0))
+    }
+    pub fn equip(&mut self, slot: u32) -> Result<()> {
+        if self.offline {
+            if let Some(p) = &mut self.my_player {
+                p.equipped = slot;
+            }
+            return Ok(());
+        }
+        self.equip_sequence += 1;
+        self.action(
+            json!({"type":"tool","op":"equip","slot":slot,"equipSeq":self.equip_sequence}),
+        )?;
+        self.predicted_equipment = Some((self.equip_sequence, slot));
+        Ok(())
+    }
+    pub fn action(&mut self, value: Value) -> Result<()> {
+        ensure!(
+            self.connected() && !self.my_player.as_ref().is_some_and(|p| p.account_paused),
+            "The game is not connected."
+        );
+        if let Some(t) = &self.transport {
+            t.send(value)?;
+        }
+        Ok(())
+    }
+    pub fn send_chat(&mut self, text: &str) -> Result<()> {
+        ensure!(
+            !text.trim().is_empty() && text.encode_utf16().count() <= 160,
+            "Chat messages must be between 1 and 160 characters."
+        );
+        if self.offline {
+            self.chat.push_back(ChatLine {
+                name: "Offline test".into(),
+                text: text.into(),
+                at: Instant::now(),
+            });
+            return Ok(());
+        }
+        self.action(json!({"type":"chat","text":text}))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn live_part_changes_are_bounded_and_reset_with_the_epoch() {
+        let map=Arc::new(Map::read(br#"{"gameId":"crossroads","parts":[{"p":[0,-1,0],"s":[200,2,200]}],"spawns":[[0,0.04,0]]}"#).unwrap());
+        let mut game = GameSession::offline(map, "Offline test".into()).unwrap();
+        let now = Instant::now();
+        game.receive(json!({"type":"world","epoch":1,"parts":[{"id":1,"definition":{"p":[0,5,8],"s":[10,10,1]},"p":[0,5,8],"q":[0,0,0,1]}]}),now).unwrap();
+        assert_eq!(game.physics.map.parts.len(), 2);
+        assert!(
+            game.physics
+                .camera(Vec3::new(0., 5., 0.), Vec3::new(0., 5., 20.))
+                .z
+                < 8.
+        );
+        for n in 0..1000 {
+            game.receive(json!({"type":"world","epoch":1,"parts":[{"id":1,"color":if n%2==0{"#ff0000"}else{"#00ff00"}}]}),now).unwrap();
+        }
+        assert_eq!(game.part_updates.len(), 1);
+        assert_eq!(game.part_updates[&1].p, Some([0., 5., 8.]));
+        game.receive(json!({"type":"world","epoch":2,"parts":[]}), now)
+            .unwrap();
+        assert_eq!(game.physics.map.parts.len(), 1);
+        assert!(game.part_updates.is_empty());
+        assert_eq!(
+            game.physics
+                .camera(Vec3::new(0., 5., 0.), Vec3::new(0., 5., 20.))
+                .z,
+            20.
+        );
+    }
+    #[test]
+    fn local_mode_is_explicit_and_network_snapshots_keep_their_own_clock() {
+        let map = Arc::new(Map::read(br#"{"gameId":"crossroads","parts":[{"p":[0,-1,0],"s":[200,2,200]}],"spawns":[[0,0.04,0]]}"#).unwrap());
+        let mut session = GameSession::offline(map, "Offline physics test".into()).unwrap();
+        assert!(session.offline);
+        let now = Instant::now();
+        session.input.sample(crate::input::W, false, true, false);
+        for i in 0..120 {
+            session.advance(
+                STEP,
+                0.0,
+                false,
+                now + Duration::from_secs_f32(i as f32 * STEP),
+            );
+        }
+        assert!(session.physics.position().z < -30.0);
+        session.input.clear();
+        let at = session.physics.position();
+        for _ in 0..30 {
+            session.advance(STEP, 0.0, false, now);
+        }
+        assert!(session.physics.position().distance(at) < 0.01);
+    }
+}

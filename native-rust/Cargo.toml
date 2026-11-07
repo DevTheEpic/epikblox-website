@@ -1,0 +1,46 @@
+[package]
+name = "epikblox-native"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.88"
+build = "build.rs"
+
+[[bin]]
+name = "EpikBlox"
+path = "src/main.rs"
+
+[features]
+default = ["native"]
+native = ["dep:raylib-sys"]
+
+[dependencies]
+anyhow = "1.0"
+base64 = "0.22"
+crossbeam-channel = "0.5"
+glam = {version = "0.30", features = ["serde"]}
+rapier3d = {version = "=0.26.1", features = ["enhanced-determinism"]}
+raylib-sys = {version = "=6.0.0", optional = true, features = ["opengl_33", "SUPPORT_FILEFORMAT_JPG"]}
+reqwest = {version = "0.12", default-features = false, features = ["blocking", "json", "cookies", "rustls-tls-native-roots"]}
+serde = {version = "1", features = ["derive"]}
+serde_json = "1"
+sha2 = "0.10"
+url = "2"
+uuid = {version = "1", features = ["v4"]}
+zeroize = "1"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
