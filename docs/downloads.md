@@ -80,3 +80,18 @@ commit the new baseline and download page.
 The uninstaller removes packaged files, the saved login, browser cache, app
 registry entries and product shortcuts. It preserves unrelated files in the
 extraction folder. Windows can retain its own system records.
+
+## Native Windows 0.4.5
+
+The ZIP top level now contains only `EpikBlox.exe`, `Uninstall.exe` and
+`UserData/`. The static launcher starts `UserData/Runtime/EpikBlox.exe`; required
+DLLs, local website pages, assets and licenses remain inside Runtime. Remembered
+login and the browser profile live in `UserData/Profile`. The launcher imports
+the previous encrypted session once and never restores it again after logout.
+
+Confirmed guests go to `/signup` when opening protected app pages or after an
+idle session check. Login, recovery and policy pages remain accessible. API
+HTML errors retain their failed HTTP status and display a clear message rather
+than a JSON parser error. Outages preserve remembered login and do not become
+empty catalog/search/community success results. Data still requires a working
+account/API backend.
