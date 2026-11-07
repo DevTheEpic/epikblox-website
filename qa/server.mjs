@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {createRequire} from 'node:module';
 import {patchAvatarPreview75,patchCharacterClient75} from '../src/avatar-view75.js';
 import {handleGameOwner} from '../src/game-owner76.js';
 import {recentGameCards} from '../src/recent-games78.js';
@@ -11,7 +12,7 @@ import {socialPresentation} from '../src/social-presentation.js';
 import {transformNewPageHTML} from '../src/new-page-routing.js';
 import {memoryDB} from '../tests/helpers/memory-db.js';
 const root=process.cwd(),old=path.join(root,'qa/base');
-configureAvatarWebP(await WebAssembly.compile(await fs.readFile(path.join(root,'worker/4dc5c0acee09eed6aba45c06f037442c15773664-webp_dec.wasm'))));
+configureAvatarWebP(await WebAssembly.compile(await fs.readFile(createRequire(import.meta.url).resolve('@jsquash/webp/codec/dec/webp_dec.wasm'))));
 const user={_id:'qa',playerId:4,username:'Bustus',usernameKey:'bustus',data:{isBetaUser:true,isAlphaUser:true,ownedItems:['cone','cheez-hat','teapot-hat','2026-epikblox-visor'],equippedItems:['cone']}};
 const people=Array.from({length:8},(_,i)=>({player:{playerId:i+5,username:'Friend'+(i+1),bodyColors:{},equippedItems:[],face:'Smile'},state:i<2?'playing':i<5?'online':'offline',gameURL:i<2?'/play/test/':null,unreadCount:0}));
 const db=memoryDB({users:[user,...people.map(f=>({_id:String(f.player.playerId),...f.player,data:user.data}))],creations:[]});

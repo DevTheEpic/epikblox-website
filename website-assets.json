@@ -1,0 +1,24 @@
+{
+  "baseline": "release130-assets-manifest.json",
+  "baselineSha256": "f555a0e7039c70d3f47237edf8d11b8c4c75fc78399fec06e7e72b7d10937977",
+  "overrides": [
+    {
+      "path": "/new/fonts.css",
+      "source": "epikblox-blank/public/new/fonts.css"
+    }
+  ],
+  "config": {
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/*",
+      "!/native-desktop/*",
+      "!/native-preview/*",
+      "!/native/latest.json",
+      "!/download/releases/*",
+      "!/download/windows.json",
+      "!/download/latest.yml"
+    ],
+    "_headers": "/native-desktop/latest.json\n  Cache-Control: no-store\n  X-EpikBlox-Client-Release: 0.3.5\n/native-desktop/updates/latest.json\n  Cache-Control: no-store\n  X-EpikBlox-Client-Release: 0.3.5\n/native-preview/latest.json\n  Cache-Control: no-store\n/native/latest.json\n  Cache-Control: no-store\n/download/latest.yml\n  Cache-Control: no-store\n/download/windows.json\n  Cache-Control: no-store\n/native-desktop/chunks/*\n  Cache-Control: public, max-age=31536000, immutable\n/native-desktop/manifests/*\n  Cache-Control: public, max-age=31536000, immutable\n/native-desktop/files/*\n  Cache-Control: public, max-age=31536000, immutable\n/download/releases/*\n  Cache-Control: public, max-age=31536000, immutable\n"
+  }
+}

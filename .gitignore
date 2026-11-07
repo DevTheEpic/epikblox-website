@@ -6,3 +6,6 @@ atlas-credentials.env
 node_modules/
 dist/
 build/
+.site-build/
+.wrangler/
+desktop/engine/

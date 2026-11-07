@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
 import {JSDOM} from 'jsdom';
 import {decodePNG} from '../src/clothing-png.js';
 import {renderAvatarSVG} from '../src/avatar-svg.js';
@@ -14,7 +15,7 @@ test('16-bit grayscale PNG values retain their full range',async()=>{
  const image=await decodePNG(file('grayscale-16bit.png'));assert.deepEqual([...image.pixels],[0,0,0,255,128,128,128,255,255,255,255,255]);
 });
 test('previously failing Clockwork Headphones render in headshots and catalog thumbnails',async()=>{
- configureAvatarWebP(await WebAssembly.compile(fs.readFileSync(new URL('../worker/4dc5c0acee09eed6aba45c06f037442c15773664-webp_dec.wasm',import.meta.url))));
+ configureAvatarWebP(await WebAssembly.compile(fs.readFileSync(createRequire(import.meta.url).resolve('@jsquash/webp/codec/dec/webp_dec.wasm'))));
  const env={ASSETS:{fetch:async request=>new Response(file(new URL(request.url).pathname.split('/').pop()))}};
  const item={_id:'headphones',name:'Clockwork Headphones',kind:'accessory',attach:'head',fit:{position:[0,-.7,0],rotation:[0,0,0],scale:[1.1,1.1,1.1]},data:file('headphones.glb').toString('base64')};
  for(const options of [{headshot:true,raster:true},{catalog:'accessory',raster:true}]){const svg=await renderAvatarSVG({username:'Fixture',equippedItems:[item._id]},[item],env,options);assert.match(svg,/data:image\/png;base64,/);assert(!svg.includes('unavailable'));}
