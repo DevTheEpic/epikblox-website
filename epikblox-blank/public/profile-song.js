@@ -1,6 +1,7 @@
 const DISABLED_KEY = 'epikblox.profileSong.disabled';
 const VOLUME_KEY = 'epikblox.profileSong.volume';
 const STYLE_HREF = '/profile-song.css?v=1';
+const unlockEvents = ['pointerdown', 'mousedown', 'touchend', 'click', 'keydown'];
 
 const storage = {
   get(key) {
@@ -285,8 +286,7 @@ export function mountProfileSong({container, menu = null, song = null, canEdit =
 
   function stopPlayer() {
     if (unlock) {
-      document.removeEventListener('pointerdown', unlock, true);
-      document.removeEventListener('keydown', unlock, true);
+      unlockEvents.forEach(name => document.removeEventListener(name, unlock, true));
       unlock = null;
     }
     player?.destroy();
@@ -295,14 +295,14 @@ export function mountProfileSong({container, menu = null, song = null, canEdit =
 
   function armAutoplay() {
     if (unlock) return;
+    flash('Click anywhere on the page to start the song.');
     unlock = () => {
-      document.removeEventListener('pointerdown', unlock, true);
-      document.removeEventListener('keydown', unlock, true);
+      unlockEvents.forEach(name => document.removeEventListener(name, unlock, true));
       unlock = null;
+      status.textContent = '';
       if (player && !player.playing && !isProfileSongDisabled()) player.play().catch(() => {});
     };
-    document.addEventListener('pointerdown', unlock, true);
-    document.addEventListener('keydown', unlock, true);
+    unlockEvents.forEach(name => document.addEventListener(name, unlock, true));
   }
 
   function renderPlayer() {
@@ -355,7 +355,11 @@ export function mountProfileSong({container, menu = null, song = null, canEdit =
       storage.set(VOLUME_KEY, volume.value);
     };
 
-    player.play().catch(() => armAutoplay());
+    const tryAutoplay = () => {
+      if (player && !player.playing && !isProfileSongDisabled()) player.play().catch(() => armAutoplay());
+    };
+    player.audio.addEventListener('canplay', tryAutoplay, {once: true});
+    tryAutoplay();
   }
 
   function render() {
@@ -428,6 +432,7 @@ export function mountProfileSong({container, menu = null, song = null, canEdit =
     footer.append(saveButton, cancelButton);
     form.append(songLabel, times, length, actions, footer, message);
     body.append(form);
+    root.scrollIntoView?.({behavior: 'smooth', block: 'start'});
 
     let preview = null;
     let audioProbe = null;

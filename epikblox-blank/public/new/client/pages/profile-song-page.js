@@ -1,6 +1,6 @@
 // /pages/profile.js
 import { setupProfileDetails } from "/new/client/profile-details.js";
-import { mountProfileSong } from "/profile-song.js?v=2";
+import { mountProfileSong } from "/profile-song.js?v=3";
 import { dateText } from "/new/client/site.js?v=build-59";
 import { paintAvatar } from "/avatars.js?v=build-59";
 import { $, element, api } from "/new/client/pages/community.js";
