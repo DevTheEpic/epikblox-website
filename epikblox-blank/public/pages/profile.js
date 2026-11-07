@@ -1,4 +1,5 @@
 import {setupProfileDetails} from '/profile-details.js';
+import {mountProfileSong} from '/profile-song.js?v=1';
 import {dateText} from '/site.js?v=build-59';
 import {paintAvatar} from '/avatars.js?v=build-59';
 import {$,element,api} from '/pages/community.js';
@@ -8,7 +9,7 @@ const playerId=location.pathname.match(/^\/users\/([1-9][0-9]*)\/?$/)?.[1];
 async function load(){
   try{
     if(!playerId)throw new Error('Choose a player from the Members page to view their profile.');
-    const {player,gameplayStats}=await api('/api/users/'+playerId);
+    const {player,gameplayStats,profileSong,profileSongEditable}=await api('/api/users/'+playerId);
     renderProfileStats(document,gameplayStats);
     setupProfileDetails(player);
     document.title=player.username+' – EpikBlox';
@@ -31,6 +32,8 @@ async function load(){
     }
     $('no-badges').hidden=Boolean(badges.length);
     $('profile').hidden=false;$('profile-status').textContent='';
+    const slot=element('div');slot.id='profile-song-mount';const bioSection=document.querySelector('#about .profile-bio');if(bioSection)bioSection.after(slot);else $('profile').append(slot);
+    mountProfileSong({container:slot,menu:()=>document.querySelector('#profile .friend-options-items'),song:profileSong||null,canEdit:Boolean(profileSongEditable)});
     const button=$('add-friend'),session=await getSession();
     if(!session.loggedIn||Number(playerId)===session.playerId){button.hidden=true;return;}
     let friendship=await api('/api/friends?playerId='+playerId);

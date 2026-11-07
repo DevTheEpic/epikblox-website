@@ -1,0 +1,24 @@
+.profile-song { position: relative; margin: 0 0 20px; }
+.profile-song-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.profile-song-heading { margin: 0 0 8px; }
+.profile-song-menu-toggle { background: transparent; border: 0; color: inherit; font-size: 22px; line-height: 1; padding: 0 6px; cursor: pointer; }
+.profile-song-menu { position: absolute; top: 34px; right: 8px; z-index: 5; min-width: 200px; display: flex; flex-direction: column; background: #fff; color: #253447; border: 1px solid #013da4; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+.profile-song-menu[hidden] { display: none; }
+.profile-song-menu .profile-song-menu-item { display: block; width: 100%; text-align: left; background: #fff; color: inherit; border: 0; border-bottom: 1px solid #dfe6f2; padding: 9px 12px; font: inherit; cursor: pointer; }
+.profile-song-menu .profile-song-menu-item:last-child { border-bottom: 0; }
+.profile-song-menu .profile-song-menu-item:hover, .profile-song-menu .profile-song-menu-item:focus-visible { background: #e8effa; }
+.profile-song-body { display: grid; gap: 12px; }
+.profile-song-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.profile-song-title { font-size: 16px; }
+.profile-song-artist, .profile-song-range, .profile-song-length, .profile-song-status, .profile-song-empty { color: #5a6b82; font-size: 12px; margin: 0; }
+.profile-song-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.profile-song-toggle { min-width: 72px; }
+.profile-song-meter { flex: 1 1 160px; height: 8px; border-radius: 4px; background: #d5deec; overflow: hidden; }
+.profile-song-fill { height: 100%; width: 0; background: #254f83; }
+.profile-song-clock { font-variant-numeric: tabular-nums; font-size: 12px; min-width: 76px; }
+.profile-song-volume { width: 96px; }
+.profile-song-editor { display: grid; gap: 12px; }
+.profile-song-editor label { display: grid; gap: 4px; font-size: 12px; font-weight: bold; }
+.profile-song-select, .profile-song-time { font: inherit; padding: 6px 8px; max-width: 100%; }
+.profile-song-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.profile-song-actions { display: flex; flex-wrap: wrap; gap: 8px; }

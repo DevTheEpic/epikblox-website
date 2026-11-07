@@ -43,6 +43,7 @@ import {handleStatsEvents} from './game-stats.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations,handleSongs} from './create.js';
+import {handleProfileSong} from './profile-song.js';
 import {handleAdminCreations} from './creations-admin.js';
 import {canCreate} from '../epikblox-blank/public/creators.js';
 import {handleGameActivity} from './game-activity.js';
@@ -773,6 +774,10 @@ async function dispatch(request, env, context) {
 
       if (path.startsWith("/api/games/")) {
         return await handleGameRatings(request, env, getSignedInUser, useDatabase);
+      }
+
+      if (path.replace(/\/+$/, '') === "/api/profile-song") {
+        return await handleProfileSong(request, env, getSignedInUser, useDatabase);
       }
 
       if (path === "/api/members" || path.startsWith("/api/users/")) {

@@ -3,13 +3,14 @@ import {filteredForumText} from './forum-filter.js';
 import {botNamePattern} from './username-policy.js';
 import {materialFor} from '../epikblox-blank/public/avatar-materials.js';
 import {readPlayerStats} from './player-stats.js';
+import {canSetProfileSong, readProfileSong} from './profile-song.js';
 import {accountBadges} from './account-badges.js';
 import {ensureRegistrationPolicy,admitRegistration} from './registration-policy.js';
 
 const SEQUENCE='player-ids-v1';
 const transactionOptions={readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000};
 export const publicProjection={username:1,usernameKey:1,playerId:1,createdAt:1,
-  'data.ownedItems':1,'data.bio':1,'data.joinedAt':1,'data.bodyColors':1,'data.avatarMaterial':1,'data.isAlphaUser':1,'data.isBetaUser':1,'data.equippedItems':1,'data.face':1};
+  'data.ownedItems':1,'data.bio':1,'data.joinedAt':1,'data.bodyColors':1,'data.avatarMaterial':1,'data.isAlphaUser':1,'data.isBetaUser':1,'data.equippedItems':1,'data.face':1,'data.profileSong':1};
 
 export function publicPlayer(user) {
   const parts=['head','torso','leftarm','rightarm','leftleg','rightleg'];
@@ -90,7 +91,8 @@ export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
   if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
   const url=new URL(request.url);
   const match=url.pathname.match(/^\/api\/users\/([1-9][0-9]*)\/?$/);
-  if(match&&!await getSignedInUser(request,env))return reply({error:'Please log in.'},401);
+  const viewer=match?await getSignedInUser(request,env):null;
+  if(match&&!viewer)return reply({error:'Please log in.'},401);
   if(url.pathname!=='/api/members'&&(!match||!validId(match[1])))return reply({error:'Player not found.'},404);
   const search=(url.searchParams.get('q')||'').trim();
   const order=url.searchParams.get('sort')||'oldest';
@@ -106,8 +108,9 @@ export async function handlePlayers(request,env,getSignedInUser,useDatabase) {
     if(match) {
       const user=await users.findOne({...publicMemberFilter(),playerId:Number(match[1])},{projection:{...publicProjection,emailVerifiedAt:1}});
       if(!user)return reply({error:'Player not found.'},404);
-      const gameplayStats=await readPlayerStats(database,user);
-      return reply({player:{...publicPlayer(user),badges:accountBadges(user)},stats:{topics:0,replies:0},gameplayStats,recentTopics:[]});
+      const [gameplayStats,profileSong]=await Promise.all([readPlayerStats(database,user),readProfileSong(database,user)]);
+      const profileSongEditable=viewer.playerId===user.playerId&&canSetProfileSong(user.username);
+      return reply({player:{...publicPlayer(user),badges:accountBadges(user)},stats:{topics:0,replies:0},gameplayStats,profileSong,profileSongEditable,recentTopics:[]});
     }
     const filter={...publicMemberFilter(),...(search?{usernameKey:{$regex:'^'+search.toLowerCase()}}:{})};
     const pageFilter={...filter};
