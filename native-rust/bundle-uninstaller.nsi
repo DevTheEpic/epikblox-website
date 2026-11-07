@@ -2,6 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 Name "EpikBlox"
+UninstallCaption "Uninstall EpikBlox"
 OutFile "release\MakeUninstaller.exe"
 RequestExecutionLevel user
 SilentInstall silent

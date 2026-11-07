@@ -21,6 +21,10 @@ shutil.copytree(root/'assets',app/'assets')
 shutil.copytree(root/'ui',app/'ui')
 shutil.copy2(root/'THIRD-PARTY.txt',app/'THIRD-PARTY.txt')
 shutil.copytree(root/'licenses',app/'licenses')
+for dependency in ['three','html2canvas','jpeg-js','@jsquash/webp','@dimforge/rapier3d-compat']:
+ for notice in (root.parent/'node_modules'/dependency).glob('LICENSE*'):
+  if notice.is_file():shutil.copy2(notice,app/'licenses'/(dependency.replace('/','-')+'-'+notice.name+'.txt'))
+shutil.copy2(root.parent/'epikblox-blank/public/new/fonts/OFL.txt',app/'licenses/Source-Sans-Pro-OFL.txt')
 for name in ['LICENSE.txt','CREDITS.html']:
  if not (sdk/name).is_file():raise RuntimeError('CEF license notice is missing: '+name)
  shutil.copy2(sdk/name,app/'licenses'/('CEF-'+name))

@@ -69,9 +69,9 @@ class LocalRequests:public CefResourceRequestHandler {
  explicit LocalRequests(bool n):navigation(n){}
  CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request) override {
   auto url=request->GetURL().ToString(),method=request->GetMethod().ToString();if(!own(url,ui.origin)||(method!="GET"&&method!="HEAD"))return nullptr;
-  auto p=url.substr(ui.origin.size());p=p.substr(0,p.find_first_of("?#"));if(p.empty())p="/";if(!safePath(p)||p.rfind("/api/",0)==0)return nullptr;
+  auto p=url.substr(ui.origin.size());p=p.substr(0,p.find_first_of("?#"));if(p.empty())p="/";if(!safePath(p)||p=="/api"||p.rfind("/api/",0)==0)return nullptr;
   std::string key=p;
-  if(!ui.files.contains(key)&&navigation){
+  if(!ui.files.contains(key)&&(navigation||p.find('.')==std::string::npos)){
    auto canonical=p;if(canonical.rfind("/new/",0)==0)canonical=canonical.substr(4);if(canonical.size()>1&&canonical.back()=='/')canonical.pop_back();
    if(canonical=="/"||canonical=="/home"||canonical=="/new")key="/new/index.html";
    else if(std::regex_match(canonical,std::regex("/users/[0-9]+/inventory"))||canonical=="/inventory")key="/_native/inventory.html";
@@ -114,7 +114,7 @@ class PageClient:public CefClient,public CefLifeSpanHandler,public CefLoadHandle
  CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override {return this;}CefRefPtr<CefLoadHandler> GetLoadHandler() override {return this;}CefRefPtr<CefRequestHandler> GetRequestHandler() override {return this;}CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override {return this;}CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override {return this;}
  void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);}
  void OnBeforeClose(CefRefPtr<CefBrowser>) override {ui.observer=nullptr;ui.browser=nullptr;}
- bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString &url,const CefString&,WindowOpenDisposition,bool,const CefPopupFeatures&,CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,CefRefPtr<CefDictionaryValue>&,bool*) override {ui.navigate(url);return true;}
+ bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString &url,const CefString&,cef_window_open_disposition_t,bool,const CefPopupFeatures&,CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,CefRefPtr<CefDictionaryValue>&,bool*) override {ui.navigate(url);return true;}
  bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefRefPtr<CefRequest> request,bool,bool) override {
   auto url=request->GetURL().ToString();if(!frame->IsMain())return !own(url,ui.origin);
   if(ui.game(url)){ui.session({{"action","play"},{"url",url}});return true;}
@@ -150,7 +150,7 @@ extern "C" int ep_site_init(void *window,const char *folder,const char *origin,c
  CefMainArgs args(GetModuleHandleW(nullptr));if(!app)app=new PageApp();if(!CefInitialize(args,settings,app,nullptr)){ui.error("The bundled interface renderer could not start.");return 0;}ui.initialized=true;
  ui.cookies=CefCookieManager::GetGlobalManager(nullptr);
  std::string cookieHeader=initialCookie?initialCookie:"",name=ui.origin.rfind("http:",0)==0?"fixture":"__Host-epikblox_session",prefix=name+"=";auto start=cookieHeader.find(prefix);
- if(start!=std::string::npos){auto value=cookieHeader.substr(start+prefix.size());value=value.substr(0,value.find(';'));CefCookie cookie;CefString(&cookie.name)=name;CefString(&cookie.value)=value;CefURLParts parts;CefParseURL(ui.origin,parts);CefString(&cookie.domain)="";CefString(&cookie.path)="/";cookie.httponly=true;cookie.secure=ui.origin.rfind("https:",0)==0;cookie.same_site=CEF_COOKIE_SAME_SITE_LAX;cookie.has_expires=true;CefBaseTime expires=CefBaseTime::Now();expires.val+=400LL*86400*1000000;cookie.expires=expires;ui.cookies->SetCookie(ui.origin,cookie,nullptr);SecureZeroMemory(value.data(),value.size());}if(!cookieHeader.empty())SecureZeroMemory(cookieHeader.data(),cookieHeader.size());
+ if(start!=std::string::npos){auto value=cookieHeader.substr(start+prefix.size());value=value.substr(0,value.find(';'));CefCookie cookie;CefString(&cookie.name)=name;CefString(&cookie.value)=value;CefURLParts parts;CefParseURL(ui.origin,parts);CefString(&cookie.domain)="";CefString(&cookie.path)="/";cookie.httponly=true;cookie.secure=ui.origin.rfind("https:",0)==0;cookie.same_site=CEF_COOKIE_SAME_SITE_LAX_MODE;cookie.has_expires=true;CefBaseTime expires=CefBaseTime::Now();expires.val+=400LL*86400*1000000;cookie.expires=expires;ui.cookies->SetCookie(ui.origin,cookie,nullptr);SecureZeroMemory(value.data(),value.size());}if(!cookieHeader.empty())SecureZeroMemory(cookieHeader.data(),cookieHeader.size());
  SetWindowLongPtrW(ui.window,GWL_STYLE,GetWindowLongPtrW(ui.window,GWL_STYLE)|WS_CLIPCHILDREN);GetClientRect(ui.window,&ui.bounds);
  CefWindowInfo info;info.SetAsChild(ui.window,CefRect(0,0,ui.bounds.right,ui.bounds.bottom));info.runtime_style=CEF_RUNTIME_STYLE_ALLOY;CefBrowserSettings browserSettings;auto extra=CefDictionaryValue::Create();extra->SetString("origin",ui.origin);extra->SetString("script",ui.script);
  auto browser=CefBrowserHost::CreateBrowserSync(info,new PageClient(),ui.origin+"/home",browserSettings,extra,nullptr);if(!browser){ui.error("The bundled interface window could not start.");return 0;}return 1;

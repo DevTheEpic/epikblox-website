@@ -100,6 +100,7 @@ jobs:
           npm ci --prefix native-rust/asset-tools --ignore-scripts
           if ($LASTEXITCODE -ne 0) { throw 'Icon tools could not install' }
           node native-rust/prepare-assets.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Native game assets could not prepare' }
           python native-rust/prepare-site.py
           if ($LASTEXITCODE -ne 0) { throw 'Website renderer dependencies could not prepare' }
           node native-rust/prepare-ui.mjs
@@ -115,7 +116,7 @@ jobs:
         if: steps.native-reuse.outputs.unchanged != 'true'
         run: cargo build --locked --release --manifest-path native-rust/Cargo.toml
       - uses: actions/cache/save@v4
-        if: steps.native-cache.outputs.cache-hit != 'true' && steps.native-reuse.outputs.unchanged != 'true'
+        if: always() && steps.native-cache.outputs.cache-hit != 'true' && steps.native-reuse.outputs.unchanged != 'true'
         with:
           path: |
             ~/.cargo/registry

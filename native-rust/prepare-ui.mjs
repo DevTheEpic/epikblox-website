@@ -6,6 +6,8 @@ import {hash} from 'blake3-wasm';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const snapshot=JSON.parse(await fs.readFile(path.join(root,'ui-snapshot.json'),'utf8'));
 const entries=Object.entries(snapshot.files);
+async function removeStale(folder){let items;try{items=await fs.readdir(folder,{withFileTypes:true});}catch{return;}for(const item of items){const full=path.join(folder,item.name);if(item.isDirectory())await removeStale(full);else if(item.isFile()){const key='/'+path.relative(path.join(root,'ui'),full).split(path.sep).join('/');if(key!=='/manifest.json'&&!snapshot.files[key])await fs.unlink(full);}}}
+await removeStale(path.join(root,'ui'));
 let next=0,done=0;
 function digest(bytes,name){return hash(bytes.toString('base64')+path.extname(name).slice(1)).toString('hex').slice(0,32);}
 async function worker(){
