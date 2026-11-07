@@ -67,7 +67,7 @@ void ep_register_bundle(void){
  swprintf(marker,32768,L"%ls\\EpikBlox.ini",root);if(GetPrivateProfileIntW(L"EpikBlox",L"bundle",0,marker)!=1)return;
  swprintf(uninstall,32768,L"%ls\\Uninstall.exe",root);if(GetFileAttributesW(uninstall)==INVALID_FILE_ATTRIBUTES)return;
  DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",data,32768);if(!n||n>32000)return;wcscat_s(data,32768,L"\\EpikBloxClient");CreateDirectoryW(data,NULL);
- swprintf(source,32768,L"%ls\\EpikBloxClient.exe",root);swprintf(stable,32768,L"%ls\\EpikBloxClient.exe",data);if(_wcsicmp(source,stable))CopyFileW(source,stable,FALSE);
+ swprintf(source,32768,L"%ls\\assets\\launcher\\EpikBloxClient.exe",root);swprintf(stable,32768,L"%ls\\EpikBloxClient.exe",data);if(_wcsicmp(source,stable))CopyFileW(source,stable,FALSE);
  HKEY key;DWORD kind;const REGSAM access=KEY_SET_VALUE|KEY_WOW64_64KEY;
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\EpikBlox",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){RegSetValueExW(key,L"ClientPath",0,REG_SZ,(BYTE*)exe,(DWORD)((wcslen(exe)+1)*2));RegSetValueExW(key,L"BundleDirectory",0,REG_SZ,(BYTE*)root,(DWORD)((wcslen(root)+1)*2));RegCloseKey(key);}
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\epikblox",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){const WCHAR name[]=L"URL:EpikBlox Protocol";RegSetValueExW(key,NULL,0,REG_SZ,(BYTE*)name,sizeof(name));RegSetValueExW(key,L"URL Protocol",0,REG_SZ,(BYTE*)L"",2);RegCloseKey(key);}

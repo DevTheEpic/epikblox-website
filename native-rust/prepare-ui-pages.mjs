@@ -8,10 +8,13 @@ import{header124HTML}from'../src/header124.js';
 import{searchPageHTML125}from'../src/search-page125.js';
 import{renderBuildPage}from'../src/build-page.js';import{renderAdminPage}from'../src/admin-page.js';
 import{renderInventoryPage}from'../src/inventory.js';import{communityGamePage}from'../src/community-game-page.js';
-import{appealsPage}from'../src/appeals.js';
+import{appealsPage}from'../src/appeals.js';import{banPage}from'../src/moderation.js';
+import{handleAvatarView75}from'../src/avatar-view75.js';
 const root=path.dirname(fileURLToPath(import.meta.url)),dir=path.join(root,'ui'),origin='https://epikblox-website.justusguy421.workers.dev';
 const manifest=JSON.parse(await fs.readFile(path.join(dir,'manifest.json'))),navbar=await fs.readFile(path.join(dir,'new/navbar.html'),'utf8');
 const add=async(key,source)=>{await fs.mkdir(path.dirname(dir+key),{recursive:true});await fs.writeFile(dir+key,source);manifest.files[key]={type:key.endsWith('.js')?'text/javascript':key.endsWith('.css')?'text/css':'text/html'};};
+const avatarEnv={ASSETS:{async fetch(request){const key=new URL(request.url).pathname;return new Response(await fs.readFile(dir+key),{headers:{'Content-Type':'text/javascript'}});}}};
+for(const key of ['/avatar-preview.js','/pages/character.js','/new/client/pages/character.js'])if(manifest.files[key]){const response=await handleAvatarView75(new Request(origin+key),avatarEnv);if(response.headers.get('X-Epik-Avatar-View')!=='86')throw Error('Could not bundle the production avatar fixes: '+key);await add(key,await response.text());}
 function absoluteImports(source,key){const edits=[];for(const n of parse(source,{ecmaVersion:'latest',sourceType:'module'}).body){if(n.source&&typeof n.source.value==='string'&&n.source.value.startsWith('.')){const u=new URL(n.source.value,origin+key);edits.push({start:n.source.start,end:n.source.end,text:JSON.stringify(u.pathname+u.search)});}}for(const e of edits.reverse())source=source.slice(0,e.start)+e.text+source.slice(e.end);return source;}
 let hub=await fs.readFile(path.join(root,'../epikblox-blank/public/build/hub.js'),'utf8');
 const branch=parse(hub,{ecmaVersion:'latest',sourceType:'module'}).body.find(n=>n.type==='IfStatement'&&n.test.type==='Identifier'&&n.test.name==='id');
@@ -25,6 +28,9 @@ await add('/_native/inventory.html',renderInventoryPage());
 await add('/_native/build.html',renderBuildPage());
 await add('/_native/admin.html',renderAdminPage({username:''},{manageSignups:true}));
 await add('/_native/appeals.html',await appealsPage().text());
+let banned=await banPage({username:'',moderation:{ban:{reason:'',note:'',issuedAt:'1970-01-01',expiresAt:null}}}).text();
+banned=banned.replace('<main>','<p id="native-ban-status" role="status">Loading account status…</p><main style="display:none">').replace('</body>','<script type="module" src="/_native/banned-page.js"></script></body>');
+await add('/new/banned/index.html',banned);await add('/_native/banned-page.js',await fs.readFile(path.join(root,'src/banned-page.js'),'utf8'));
 let community=communityGamePage({name:'Loading game…',creator:'',ratingId:'',playURL:'/games',thumbnail:''},{app:true});
 community=community.replace(/<script\b[^>]*src="\/pages\/game\.js[^>]*><\/script>/,'<script type="module" src="/_native/community-page.js"></script>');
 await add('/_native/community.html',community);

@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 $root=Join-Path $env:RUNNER_TEMP 'EpikBloxUninstallCheck'
 Expand-Archive native-rust/release/Epikblox.zip $root -Force
-$bundle=Join-Path $root 'Epikblox'
+$bundle=$root
 Set-Content "$bundle/unrelated-user-file.txt" 'keep this'
 New-Item -ItemType Directory "$bundle/assets/user-files" -Force | Out-Null
 Set-Content "$bundle/assets/user-files/personal.txt" 'keep this too'

@@ -84,10 +84,10 @@ try{
     await fs.mkdir(output,{recursive:true});
     for(const resume of [false,true]){
       const args=['--service='+origin(),'--site-check='+output,'--data-dir='+path.join(output,'account-data'),...(resume?['--site-check-resume']:[])];
-      const diagnostic=path.join(output,'site-error.txt');const child=spawn(executable,args,{stdio:'inherit',env:{...process.env,EPIK_DIAGNOSTIC:diagnostic}});const limit=setTimeout(()=>child.kill('SIGTERM'),130000);const [code]=await once(child,'exit');clearTimeout(limit);if(code!==0){try{console.error(await fs.readFile(diagnostic,'utf8'));}catch{}}assert.equal(code,0,'Website/native player handoff failed');await delay(1200);
+      const diagnostic=path.join(output,'site-error.txt');const child=spawn(executable,args,{stdio:'inherit',env:{...process.env,EPIK_DIAGNOSTIC:diagnostic}});const limit=setTimeout(()=>child.kill('SIGTERM'),130000);const [code]=await once(child,'exit');clearTimeout(limit);if(code!==0){console.error('Interface requests:',JSON.stringify(calls));for(const file of [diagnostic,diagnostic+'.process.txt'])try{console.error(await fs.readFile(file,'utf8'));}catch{}}assert.equal(code,0,'Website/native player handoff failed');await delay(1200);
     }
     assert.equal(calls.filter(c=>c==='POST /login').length,1,'Restart prompted for sign-in again');
-    assert(calls.includes('POST /logout'));assert(calls.includes('POST /api/multiplayer-ticket'));assert(!calls.includes('POST /api/game-transport'),'Native gameplay used the Cloudflare relay');
+    assert(calls.includes('POST /logout'));assert(calls.filter(c=>c==='POST /api/multiplayer-ticket').length>=2,'External launch did not join through the running app');assert(!calls.includes('POST /api/game-transport'),'Native gameplay used the Cloudflare relay');
     assert(!calls.some(c=>/^GET \/play\//.test(c)),'The app loaded website gameplay instead of the native renderer');
     assert(!calls.some(c=>/^GET \/(?:home|login)(?:$|\?)/.test(c)||/^GET .*\.(?:html|js|css|woff2?)(?:$|\?)/.test(c)),'The bundled interface fetched website pages or scripts');
     for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png'])assert((await fs.stat(path.join(output,file))).size>1000);

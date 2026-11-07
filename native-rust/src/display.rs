@@ -659,6 +659,9 @@ impl App {
                     Launch::Build { game: None } => return Ok(json!({"navigate":"/build"})),
                 };
                 ensure!(!cookie.is_empty(), "Log in to join this game.");
+                self.game = None;
+                self.scene = None;
+                self.editor = None;
                 self.auth_epoch += 1;
                 self.api.browser_cookie(cookie)?;
                 self.pending = Some(request);

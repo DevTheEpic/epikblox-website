@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (window !== window.top || !window.epikNativeTransport) return;
+  if (window !== window.top || !window.epikNativeTransport || window.epikNativePlayer) return;
   const allowed = @@ORIGIN@@;
   if (location.origin !== allowed) return;
   const transport = window.epikNativeTransport, pending = new Map();
@@ -49,8 +49,9 @@
     if (syncing) return syncing;
     syncing = (async () => {
       const response = await fetch('/api/me', {credentials: 'same-origin', cache: 'no-store'});
-      if (!response.ok) throw Error('Could not verify your account. Reconnect and try again.');
       const me = await response.json();
+      if (response.status === 403 && me.banned) { await call('session', {loggedIn:false}); if (!/\/banned\/?$/.test(location.pathname)) location.replace('/banned'); return me; }
+      if (!response.ok) throw Error('Could not verify your account. Reconnect and try again.');
       if (me.loggedIn) {
         const saved = await fetch('/api/account/session/persist', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:'{}'});
         if (!saved.ok) throw Error((await saved.json()).error || 'Could not keep this device signed in.');
@@ -65,6 +66,7 @@
     launching = true;
     try {
       const me = await sync();
+      if (me.banned) { launching=false; location.assign('/banned'); return; }
       if (!me.loggedIn) { sessionStorage.setItem('epik.native.pending', url); location.assign('/login'); return; }
       sessionStorage.removeItem('epik.native.pending'); notice('Joining game…');
       const result = await call('play', {url});

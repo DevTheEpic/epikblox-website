@@ -10,6 +10,8 @@ pub(super) struct Check {
     captured: bool,
     diagnosed: bool,
     logged_out: bool,
+    relaunch: Option<std::process::Child>,
+    relaunch_epoch: u64,
 }
 impl Check {
     pub(super) fn new(output: PathBuf, resume: bool, origin: &str) -> Result<Self> {
@@ -27,6 +29,8 @@ impl Check {
             captured: false,
             diagnosed: false,
             logged_out: false,
+            relaunch: None,
+            relaunch_epoch: 0,
         })
     }
     pub(super) fn event(&mut self, event: &Value) -> Result<bool> {
@@ -65,6 +69,7 @@ impl Check {
         );
         match self.phase {
             0 if site.loaded => {
+                site.capture(&self.output.join("website-initial.png"));
                 if !self.resume {
                     site.execute("fetch('/login',{method:'POST',redirect:'manual',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=NativeUiFixture&password=fixture-only'}).then(()=>location.assign('/home'))");
                 }
@@ -76,6 +81,7 @@ impl Check {
                 && site.loaded
                 && self.phase_at.elapsed() > Duration::from_secs(2) =>
             {
+                self.captured = false;
                 site.execute("window.epikNativeTransport.postMessage({action:'diagnostic',native:document.documentElement.dataset.epikApp==='desktop',version:window.epikNativePlayer?.version,bundled:!!document.getElementById('HomeContainer'),href:location.href})");
                 site.capture(&self.output.join(if self.resume {
                     "website-restored.png"
@@ -104,6 +110,31 @@ impl Check {
                     );
                     if game.connected() && self.phase_at.elapsed() > Duration::from_secs(2) {
                         ensure!(app.scene.is_some(), "The native renderer did not start.");
+                        if self.relaunch.is_none() {
+                            self.relaunch_epoch = app.auth_epoch;
+                            self.relaunch = Some(
+                                std::process::Command::new(std::env::current_exe()?)
+                                    .arg(format!("--service={}", app.api.origin()))
+                                    .arg(format!(
+                                        "--data-dir={}",
+                                        app.session_file.parent().unwrap().display()
+                                    ))
+                                    .arg("epikblox://play/crossroads")
+                                    .spawn()?,
+                            );
+                            return Ok(false);
+                        }
+                        let finished = self.relaunch.as_mut().unwrap().try_wait()?;
+                        if let Some(code) = finished {
+                            ensure!(
+                                code.success(),
+                                "The second launch could not forward to the running app."
+                            );
+                        }
+                        if finished.is_none() || app.auth_epoch <= self.relaunch_epoch || app.busy {
+                            return Ok(false);
+                        }
+
                         unsafe {
                             ep_capture(
                                 c(self
@@ -119,7 +150,7 @@ impl Check {
                             "Website login was not saved for restart."
                         );
                         println!(
-                            "Website sign-in and Play joined the native renderer with a real multiplayer session."
+                            "Website sign-in and Play joined native multiplayer; an external protocol launch reused the running app window."
                         );
                         return Ok(true);
                     }
@@ -142,5 +173,16 @@ impl Check {
             _ => {}
         }
         Ok(false)
+    }
+}
+
+impl Drop for Check {
+    fn drop(&mut self) {
+        if let Some(child) = self.relaunch.as_mut() {
+            if child.try_wait().ok().flatten().is_none() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
     }
 }

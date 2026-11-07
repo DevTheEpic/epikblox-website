@@ -50,13 +50,15 @@ impl Site {
         );
         #[cfg(target_os = "windows")]
         unsafe {
-            let script = include_str!("site-bridge.js")
-                .replace("@@ORIGIN@@", &serde_json::to_string(origin)?)
-                .replace(
-                    "@@VERSION@@",
-                    &serde_json::to_string(env!("CARGO_PKG_VERSION"))?,
-                );
-            ep_site_init(
+            let script = (include_str!("site-transport.js").to_owned()
+                + "\n"
+                + include_str!("site-bridge.js"))
+            .replace("@@ORIGIN@@", &serde_json::to_string(origin)?)
+            .replace(
+                "@@VERSION@@",
+                &serde_json::to_string(env!("CARGO_PKG_VERSION"))?,
+            );
+            let state = ep_site_init(
                 ep_window_handle(),
                 c(dir.to_str().unwrap_or("")).as_ptr(),
                 c(origin).as_ptr(),
@@ -64,6 +66,9 @@ impl Site {
                 c(&script).as_ptr(),
                 c(cookie).as_ptr(),
             );
+            if state == 2 {
+                std::process::exit(0);
+            }
             raylib_sys::SetTargetFPS(30);
         }
         #[cfg(not(target_os = "windows"))]

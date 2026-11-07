@@ -30,7 +30,8 @@ for name in ['LICENSE.txt','CREDITS.html']:
  shutil.copy2(sdk/name,app/'licenses'/('CEF-'+name))
 (app/'EpikBlox.ini').write_text('[EpikBlox]\nbundle=1\nversion=0.4.4\n')
 subprocess.run(['rc','/nologo','/I'+str(root),'/fo'+str(out/'launcher.res'),str(root/'c/app.rc')],check=True)
-subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/launcher.c'),'/Fo'+str(out/'launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','advapi32.lib','/OUT:'+str(app/'EpikBloxClient.exe')],check=True)
+(app/'assets/launcher').mkdir(parents=True,exist_ok=True)
+subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/launcher.c'),'/Fo'+str(out/'launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','advapi32.lib','/OUT:'+str(app/'assets/launcher/EpikBloxClient.exe')],check=True)
 files=sorted(f for f in app.rglob('*') if f.is_file())
 lines=[]
 for file in files:
@@ -44,6 +45,6 @@ subprocess.run([str(out/'MakeUninstaller.exe'),'/S'],check=True)
 if (app/'Uninstall.exe').read_bytes()[:2]!=b'MZ':raise RuntimeError('Uninstaller could not be generated')
 with zipfile.ZipFile(out/'Epikblox.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9)as archive:
  for file in app.rglob('*'):
-  if file.is_file():archive.write(file,Path('Epikblox')/file.relative_to(app))
+  if file.is_file():archive.write(file,file.relative_to(app))
 (out/'SHA256SUMS.txt').write_text(hashlib.sha256((out/'Epikblox.zip').read_bytes()).hexdigest()+'  Epikblox.zip\n')
 print('Created Epikblox.zip with the native app, bundled pages, renderer DLLs and complete uninstaller.')
