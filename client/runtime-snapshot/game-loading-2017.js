@@ -11,8 +11,6 @@ if(panel&&!panel.querySelector('.loading-place-title')){
  image.src=community?'/api/community-games/'+community+'/thumbnail':'/assets/places/'+gameId+'.png';image.addEventListener('error',()=>image.hidden=true,{once:true});
  const owner=community&&document.body.dataset.creator?{creator:document.body.dataset.creator,creatorId:null}:fallbackGameOwner();
  const name=make('h2','loading-place-title',title),byline=make('p','loading-place-byline','By '+owner.creator);
- // The user requested removal of the Roblox loading logo. Progress text and
- // engine-owned loading events remain the visible loading indication.
  panel.prepend(image,name,byline);
  void resolveGameOwner(community?'community-'+community:gameId,owner).then(data=>{if(byline.isConnected)byline.textContent='By '+data.creator;});
 }

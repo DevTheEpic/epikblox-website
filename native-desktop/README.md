@@ -5,9 +5,8 @@ inside the same Win32/WebView2 window used for browsing the current website.
 Play, chat, inventory, menus, editor, and Leave stay in that window. Godot and
 the separate C++ gameplay executable are not bundled or launched.
 
-Gameplay now uses WebGL, JavaScript and WebAssembly inside WebView2, as explicitly
-authorized in the latest request. It is not a native C++ game renderer. Website
-pages retain the current real HTML/CSS. Packaged gameplay is served from installed
+Gameplay uses WebGL, JavaScript and WebAssembly inside WebView2. Website
+pages use HTML/CSS. Packaged gameplay is served from installed
 files under the same HTTPS origin, retaining normal authenticated cookies and API
 requests. Ordinary website gameplay stays disabled.
 
