@@ -19,7 +19,7 @@ export function positionBeside(physics,actor,distance=BESIDE_DISTANCE) {
   return floor?[x,p.y+3-floor.timeOfImpact+0.1,z]:[p.x,p.y+0.1,p.z];
 }
 
-export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>{}}) {
+export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>{},record=()=>{}}) {
   let output=send;
   const result=(admin,ok,message)=>output(admin.socket,{type:'admin',op:'result',ok,message});
   const find=id=>{
@@ -130,7 +130,10 @@ export function createAdminCommands({players,cooldownScales,send,isOpen,log=()=>
     output=reply;
     try {
       const detail=commands.get(data.op)(admin,data);
-      if(data.op!=='roster'&&detail)log('[admin] '+admin.name+' '+data.op+' '+detail);
+      if(data.op!=='roster'&&detail){
+        log('[admin] '+admin.name+' '+data.op+' '+detail);
+        try{record({adminId:admin.id,op:data.op,detail,gameId:admin.room.gameId||admin.room.id});}catch{}
+      }
     } catch {
       result(admin,false,'That command failed.');
     } finally {

@@ -3,6 +3,7 @@ import {communityRestriction} from './community-policy.js';
 import {isBotPolicyBanned,botNameBan,botNamePattern} from './username-policy.js';
 import {setNetworkBan} from './network-bans.js';
 import {ObjectId} from 'mongodb';
+import {ADMIN_AUDIT_ACTION} from './admin-audit.js';
 import {renderAdminPage} from './admin-page.js';
 import {signModerationRequest,verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 import {queueBanEmail,startAccountMailDelivery} from './account-notifications.js';
@@ -90,7 +91,7 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
         const [totalUsers,activeBans,actionsToday]=await Promise.all([
           db.collection('users').countDocuments({}),
           db.collection('users').countDocuments(activeBansFilter(now)),
-          permissions.includes('history')?db.collection('moderation_log').countDocuments({createdAt:{$gte:today}}):null
+          permissions.includes('history')?db.collection('moderation_log').countDocuments({createdAt:{$gte:today},action:{$ne:ADMIN_AUDIT_ACTION}}):null
         ]);
         return reply({totalUsers,activeBans,actionsToday,asOf:now});
       }
@@ -115,7 +116,12 @@ export async function handleAdmin(request,env,getSignedInUser,useDatabase,notify
         return reply({staff:staff.map(publicUser)});
       }
       if(url.pathname==='/api/admin/history'&&permissions.includes('history')) {
-        const records=await db.collection('moderation_log').find({},{projection:{actorName:1,targetName:1,action:1,reason:1,note:1,expiresAt:1,permissions:1,createdAt:1,_id:0}}).sort({createdAt:-1}).limit(50).toArray();
+        const projection={actorName:1,targetName:1,action:1,reason:1,note:1,expiresAt:1,permissions:1,createdAt:1,_id:0};
+        const [moderation,gameAdmin]=await Promise.all([
+          db.collection('moderation_log').find({action:{$ne:ADMIN_AUDIT_ACTION}},{projection}).sort({createdAt:-1}).limit(50).toArray(),
+          db.collection('moderation_log').find({action:ADMIN_AUDIT_ACTION},{projection}).sort({createdAt:-1}).limit(200).toArray()
+        ]);
+        const records=[...moderation,...gameAdmin].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
         return reply({records});
       }
       return reply({error:'Not found'},404);

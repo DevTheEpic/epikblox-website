@@ -40,6 +40,7 @@ import {handleFriends} from './friends.js';
 import {handlePlayerReports} from './player-reports.js';
 import {handleAccountStats} from './player-stats.js';
 import {handleStatsEvents} from './game-stats.js';
+import {handleAdminAuditEvents} from './admin-audit.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations,handleSongs} from './create.js';
@@ -719,6 +720,7 @@ async function dispatch(request, env, context) {
       if(path==='/api/games/ratings')return await handleRatingSummaries(request,env,useDatabase);
       if(path==='/api/internal/moderation')return await handleModerationStatus(request,env,useDatabase);
       if(path==='/api/internal/game-stats')return await handleStatsEvents(request,env,useDatabase);
+      if(path==='/api/internal/admin-audit')return await handleAdminAuditEvents(request,env,useDatabase);
       // Appeals must remain reachable while the account or network is banned.
       if(/^\/appeals(?:\/|\/index.html)?$/.test(path)&&request.method==='GET')return appealsPage();
       if(path==='/api/appeals')return await handleAppeals(request,env,getSignedInUser,useDatabase);

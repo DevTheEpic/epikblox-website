@@ -24,6 +24,7 @@ import {createFrameSync,PROFILE_VERSION} from './frame-sync.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
 import {createGameStats} from './game-stats.js';
+import {createAdminAudit} from './admin-audit.js';
 
 import {EventEmitter} from 'node:events';
 const WebSocket={OPEN:1};
@@ -34,6 +35,7 @@ if(!secret||secret.length<32) {
 
 const players=new Map();
 const gameStats=createGameStats({origin,secret});
+const adminAudit=createAdminAudit({origin,secret});
 const admission=createConnectionAdmission({players});
 const connectionClosures={};
 const usedTickets=new Map();
@@ -124,7 +126,8 @@ const adminCommand=createAdminCommands({
   cooldownScales,
   send,
   isOpen:player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil,
-  log:console.log
+  log:console.log,
+  record:event=>adminAudit.record(event)
 });
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
@@ -494,7 +497,7 @@ function dispose(){
  httpTransport.dispose();roomAdmission.close();activity.close();
  for(const socket of wss.clients)socket.close(1012,'Server restarting');
  for(const room of rooms.values())room.physics.dispose();rooms.clear();
- return gameStats.close();
+ return gameStats.close().then(()=>adminAudit.close());
 }
 return {handle,dispose,players,rooms,
  connect(socket,source='unknown'){
