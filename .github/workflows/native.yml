@@ -62,6 +62,15 @@ jobs:
         with: {node-version: '24.22.2', cache: npm}
       - uses: dtolnay/rust-toolchain@stable
       - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/cache/restore@v4
+        id: native-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native-rust/target
+          key: ${{ runner.os }}-native-${{ hashFiles('native-rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-native-${{ hashFiles('native-rust/Cargo.lock') }}-
       - name: Prepare assets
         shell: pwsh
         run: |
@@ -73,6 +82,14 @@ jobs:
         run: cargo test --release --locked --manifest-path native-rust/Cargo.toml
       - name: Build Windows client
         run: cargo build --locked --release --manifest-path native-rust/Cargo.toml
+      - uses: actions/cache/save@v4
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native-rust/target
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
       - name: Check cursor
         run: |
           $env:EPIK_DIAGNOSTIC=Join-Path $env:RUNNER_TEMP 'native-error.txt'

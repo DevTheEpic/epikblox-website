@@ -3,14 +3,14 @@ Unicode true
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 Name "EpikBlox"
-OutFile "release/EpikBlox-0.4.0-Setup.exe"
+OutFile "release\EpikBlox-0.4.0-Setup.exe"
 InstallDir "$LOCALAPPDATA\EpikBloxClient"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
 BrandingText "EpikBlox"
-!define MUI_ICON "../native-desktop/assets/source/icon.ico"
-!define MUI_UNICON "../native-desktop/assets/source/icon.ico"
+!define MUI_ICON "..\native-desktop\assets\source\icon.ico"
+!define MUI_UNICON "..\native-desktop\assets\source\icon.ico"
 !define MUI_WELCOMEPAGE_TEXT "Install EpikBlox.$\r$\n$\r$\nPlay EpikBlox with the native Windows client. Your account and saved games remain on EpikBlox."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -22,12 +22,12 @@ BrandingText "EpikBlox"
 !insertmacro MUI_LANGUAGE "English"
 Section
  SetOutPath "$INSTDIR\versions\0.4.0"
- File /r /x ".*" "release/portable/*"
+ File /r "release\portable\*"
  IfFileExists "$INSTDIR\versions\0.4.0\EpikBlox.exe" +3 0
   SetErrorLevel 1
   Abort "The app could not be installed. The previous app is unchanged."
  SetOutPath "$INSTDIR"
- File "release/EpikBloxClient.exe"
+ File "release\EpikBloxClient.exe"
  ClearErrors
  WriteINIStr "$INSTDIR\current.next.ini" "client" "version" "0.4.0"
  IfErrors activationFailed
