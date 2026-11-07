@@ -51,6 +51,8 @@ unsafe extern "C" {
     fn ep_cursor_test() -> i32;
     #[cfg(target_os = "windows")]
     fn ep_cursor_test_window() -> i32;
+    fn ep_style(style: i32);
+    fn ep_sky(eye: *const f32, target: *const f32, night: i32);
     fn ep_begin(color: u32);
     fn ep_end();
     fn ep_world(eye: *const f32, target: *const f32);
@@ -118,8 +120,14 @@ fn open(path: &str) {
     unsafe { ep_open(c(&format!("{}{path}", protocol::SITE)).as_ptr()) }
 }
 fn draw(mesh: i32, matrices: &[Mat4], color: u32) {
+    draw_style(mesh, matrices, color, if mesh == 1 { 1 } else { 0 });
+}
+fn draw_style(mesh: i32, matrices: &[Mat4], color: u32, style: i32) {
     if !matrices.is_empty() {
-        unsafe { ep_instances(mesh, matrices.as_ptr().cast(), matrices.len() as i32, color) }
+        unsafe {
+            ep_style(style);
+            ep_instances(mesh, matrices.as_ptr().cast(), matrices.len() as i32, color)
+        }
     }
 }
 struct Scene {
@@ -158,6 +166,23 @@ impl Scene {
                 for triangle in chunk {
                     let [a, b, c] = *triangle;
                     let normal = (b - a).cross(c - a).normalize_or_zero();
+                    let mid = (a + b + c) / 3.;
+                    let x = ((mid.x - t.origin[0]) / t.cell)
+                        .floor()
+                        .clamp(0., t.columns as f32 - 1.) as usize;
+                    let z = ((mid.z - t.origin[1]) / t.cell)
+                        .floor()
+                        .clamp(0., t.rows as f32 - 1.) as usize;
+                    let material = t
+                        .materials
+                        .get(z * t.columns + x)
+                        .map(String::as_str)
+                        .unwrap_or("grass");
+                    let weights = match material {
+                        "sand" => [0., 1., 0.],
+                        "rock" => [0., 0., 1.],
+                        _ => [1., 0., 0.],
+                    };
                     for p in [a, b, c] {
                         vertices.extend_from_slice(&[
                             p.x,
@@ -182,6 +207,8 @@ impl Scene {
                             0.,
                             0.,
                         ]);
+                        let count = vertices.len();
+                        vertices[count - 3..].copy_from_slice(&weights);
                     }
                 }
                 let mesh = unsafe { ep_mesh(vertices.as_ptr(), (vertices.len() / 21) as i32) };
@@ -248,7 +275,7 @@ impl Scene {
             draw(mesh, &matrices, color);
         }
         for (mesh, color) in &self.terrain {
-            draw(*mesh, &[Mat4::IDENTITY], *color);
+            draw_style(*mesh, &[Mat4::IDENTITY], *color, 2);
         }
         if let Some(t) = &game.physics.map.terrain {
             if let Some(y) = t.water_level {
@@ -837,6 +864,11 @@ impl App {
         };
         self.camera.place(game.physics.position(), safe);
         unsafe {
+            ep_sky(
+                self.camera.position.to_array().as_ptr(),
+                self.camera.target.to_array().as_ptr(),
+                (game.clock_hour < 6. || game.clock_hour > 19.) as i32,
+            );
             ep_world(
                 self.camera.position.to_array().as_ptr(),
                 self.camera.target.to_array().as_ptr(),

@@ -13,7 +13,7 @@ await fs.mkdir(path.join(out,'places'),{recursive:true});
 for(const id of Object.keys(GAMES))await fs.copyFile(path.join(root,'epikblox-blank/public/assets/places',id+'.png'),path.join(out,'places',id+'.png'));
 await fs.copyFile(path.join(root,'epikblox-blank/public/assets/branding/epikblox-monochrome-2015-o.png'),path.join(out,'logo.png'));
 
-for(const file of ['app-icon.png','icon.ico','day-sky.png','night-sky.png','surfaces.png'])await fs.copyFile(path.join(root,'native-desktop/assets/source',file),path.join(out,file));
+for(const file of ['app-icon.png','icon.ico','day-sky.png','night-sky.png','surfaces.png','grass.png','rock.png','sand.png'])await fs.copyFile(path.join(root,'native-desktop/assets/source',file),path.join(out,file));
 await fs.copyFile(path.join(root,'native-desktop/assets/source/fonts/Regular.ttf'),path.join(out,'font.ttf'));
 await fs.copyFile(path.join(root,'native-desktop/assets/source/fonts/OFL.txt'),path.join(out,'FONT-LICENSE.txt'));
 for(const script of ['prepare-avatar.py','prepare-tools.py']){const result=spawnSync(process.env.PYTHON||'python3',[path.join(root,'native-desktop',script),out],{stdio:'inherit'});if(result.status!==0)process.exit(result.status||1);}

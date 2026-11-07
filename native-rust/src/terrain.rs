@@ -101,7 +101,13 @@ pub fn generate(spec: &Value) -> Result<Terrain> {
             }
             h = h.min(bank);
             let edge = smooth(((x.abs().max(z.abs()) - 80.) / 100.).clamp(0., 1.));
-            heights[j * n + i] = ((h.clamp(-48., 104.) * edge / cell + 0.5).floor() * cell) as f32;
+            let value = h.clamp(-48., 104.) * edge / cell;
+            let rounded = (value + 0.5).floor();
+            heights[j * n + i] = (if rounded == 0. {
+                0f64.copysign(value)
+            } else {
+                rounded
+            } * cell) as f32;
         }
     }
     for j in 0..n {
