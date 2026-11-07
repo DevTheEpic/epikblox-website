@@ -1,5 +1,7 @@
-// Supported-client policy for the native C++ migration. Activated by the deployment binding.
+// Supported-client policy for the native C++ shell and Rust player.
 export function currentNativeClient117(agent='') {
+  const rust=/(?:^|\s)EpikbloxNativeRust\/(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z0-9.]+)?(?:\s|$)/.exec(agent);
+  if(rust){const parts=rust.slice(1,4).map(Number);if(parts.every(Number.isSafeInteger)&&(parts[0]>0||parts[1]>=4))return true;}
   const match=/(?:^|\s)EpikbloxNativeShell\/(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z0-9.]+)?(?:\s|$)/.exec(agent);
   if(!match)return false;
   const parts=match.slice(1,4).map(Number);
