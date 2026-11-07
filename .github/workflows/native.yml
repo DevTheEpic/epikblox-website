@@ -66,6 +66,8 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHON='python'
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Asset dependencies could not install' }
           node native-rust/prepare-assets.mjs
       - name: Test native core
         run: cargo test --release --locked --manifest-path native-rust/Cargo.toml

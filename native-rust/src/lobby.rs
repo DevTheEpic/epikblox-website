@@ -404,6 +404,8 @@ impl Lobby {
                                 self.commands.push(Command::RefreshUser);
                                 self.avatar_loaded = false;
                                 self.bio_loaded = false;
+                                let prefix = format!("inventory:{}:", id(&self.user));
+                                self.resources.retain(|key, _| !key.starts_with(&prefix));
                             }
                             Effect::ChatSent(other) => {
                                 self.chat_draft.zeroize();
@@ -427,19 +429,6 @@ impl Lobby {
                                 self.invalidate("security");
                             }
                             Effect::Discord => {
-                                if let Some(url) = v["url"].as_str() {
-                                    if let Ok(parsed) = url::Url::parse(url) {
-                                        if parsed.scheme() == "https"
-                                            && parsed.host_str() == Some("discord.com")
-                                            && parsed.path() == "/oauth2/authorize"
-                                        {
-                                            ui::open(url);
-                                            self.status =
-                                                "Finish linking Discord, then press Refresh."
-                                                    .into();
-                                        }
-                                    }
-                                }
                                 self.invalidate("discord");
                                 self.commands.push(Command::RefreshUser);
                             }
@@ -450,7 +439,32 @@ impl Lobby {
                 }
                 continue;
             }
+            if self
+                .resources
+                .get(&response.key)
+                .is_none_or(|resource| resource.generation != response.generation)
+            {
+                continue;
+            }
             let mut result = response.result;
+            if response.key.starts_with("inventory:") {
+                if let Some(base_key) = response.key.strip_suffix(":next") {
+                    if let Ok(value) = &result {
+                        if let Some(base) = self.resources.get_mut(base_key) {
+                            let mut all = rows(&base.value, "items");
+                            for item in rows(value, "items") {
+                                if !all.iter().any(|old| old["id"] == item["id"]) {
+                                    all.push(item);
+                                }
+                            }
+                            base.value["items"] = json!(all);
+                            base.value["nextCursor"] = value["nextCursor"].clone();
+                        }
+                        self.resources.remove(&response.key);
+                        continue;
+                    }
+                }
+            }
             if response.key.starts_with("older:") {
                 if let Ok(value) = &result {
                     let other = response.key.split(':').nth(1).unwrap_or("");
@@ -1813,14 +1827,16 @@ impl Lobby {
         }
         let by = y + 124. + items.len().div_ceil(cols) as f32 * (ch + 20.);
         if let Some(cursor) = data["nextCursor"].as_str() {
+            let next_key = format!("{key}:next");
+            let pending = self.resources.get(&next_key).is_some_and(|r| r.pending);
             if ui::outline(
                 760,
                 Rect::new(x, by, 180., 36.),
-                "Load more",
-                !self.action_busy,
+                if pending { "Loading…" } else { "Load more" },
+                !self.action_busy && !pending,
             ) {
-                let next_key = format!("{key}:next");
-                let next = self.data(
+                self.invalidate(&next_key);
+                self.fetch(
                     &next_key,
                     &format!(
                         "/api/inventory?playerId={person}&category={}&after={}",
@@ -1828,16 +1844,8 @@ impl Lobby {
                         encoded(cursor)
                     ),
                 );
-                if !next.is_null() {
-                    let mut all = items.clone();
-                    all.extend(rows(&next, "items"));
-                    if let Some(resource) = self.resources.get_mut(&key) {
-                        resource.value["items"] = json!(all);
-                        resource.value["nextCursor"] = next["nextCursor"].clone();
-                    }
-                    self.resources.remove(&next_key);
-                }
             }
+            self.resource_status(&next_key, Rect::new(x + 196., by, 110., 30.), t);
         }
         if items.is_empty() {
             ui::label(
@@ -1966,7 +1974,10 @@ impl Lobby {
                 }
             }
             let faces = self.data("faces", "/api/faces");
-            let mut list = vec![json!({"id":"Smile","name":"Smile"})];
+            let mut list = vec![
+                json!({"id":"Smile","name":"Smile"}),
+                json!({"id":"Frown","name":"Frown"}),
+            ];
             list.extend(rows(&faces, "faces"));
             ui::label(xx, y + 410., 21, ww, "Face", t.fg);
             for (i, face) in list.iter().take(18).enumerate() {
@@ -2335,13 +2346,14 @@ impl Lobby {
             }
             2 => {
                 let discord = self.data("discord", "/api/account/discord");
+                let linked = discord["discordLinked"] == true;
                 ui::label(x, yy, 25, fw, "Discord", t.fg);
                 ui::label(
                     x,
                     yy + 44.,
                     19,
                     fw,
-                    if discord["linked"] == true {
+                    if linked {
                         "Discord is linked to your EpikBlox account."
                     } else {
                         "Link your Discord account to play games."
@@ -2356,6 +2368,28 @@ impl Lobby {
                 ) {
                     self.invalidate("discord");
                     self.commands.push(Command::RefreshUser);
+                }
+                if !linked {
+                    ui::label(
+                        x,
+                        yy + 112.,
+                        18,
+                        fw,
+                        "Discord linking currently finishes on the EpikBlox account page in your browser. Sign in there with this account, link Discord, then return and press Refresh.",
+                        t.muted,
+                    );
+                    if ui::button(
+                        933,
+                        Rect::new(x, yy + 216., 260., 40.),
+                        "Open Discord settings",
+                        !self.action_busy,
+                    ) {
+                        ui::open(&format!("{}/account#discord-settings", protocol::SITE));
+                        self.status =
+                            "After linking Discord, return here and press Refresh.".into();
+                    }
+                    self.resource_status("discord", Rect::new(x, yy + 278., 110., 30.), t);
+                    return 480.;
                 }
                 ui::label(x, yy + 116., 18, fw, "Current EpikBlox password", t.fg);
                 ui::field(
@@ -2383,11 +2417,7 @@ impl Lobby {
                 if ui::button(
                     933,
                     Rect::new(x, yy + 302., 230., 40.),
-                    if discord["linked"] == true {
-                        "Disconnect Discord"
-                    } else {
-                        "Link Discord"
-                    },
+                    "Disconnect Discord",
                     !self.action_busy && !self.password.is_empty(),
                 ) {
                     let body = json!({"password":self.password,"code":self.factor});
@@ -2395,11 +2425,7 @@ impl Lobby {
                     self.factor.zeroize();
                     self.post(
                         "discord",
-                        if discord["linked"] == true {
-                            "/api/account/discord/unlink"
-                        } else {
-                            "/api/account/discord/start"
-                        },
+                        "/api/account/discord/unlink",
                         body,
                         &["discord"],
                         "Discord updated.",
@@ -3022,5 +3048,63 @@ impl Drop for Lobby {
         self.confirm_password.zeroize();
         self.secret.zeroize();
         self.recovery.iter_mut().for_each(Zeroize::zeroize);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pagination_appends_on_delivery_and_stale_responses_are_ignored() {
+        let dir = std::env::temp_dir().join(format!("epik-lobby-{}", uuid::Uuid::new_v4()));
+        let mut lobby = Lobby::new(Api::new().unwrap(), &dir, &dir, false);
+        let key = "inventory:900:all";
+        let next = format!("{key}:next");
+        lobby.resources.insert(
+            key.into(),
+            Resource {
+                value: json!({"items":[{"id":"first"},{"id":"second"}],"nextCursor":"second"}),
+                ..Resource::default()
+            },
+        );
+        lobby.resources.insert(
+            next.clone(),
+            Resource {
+                pending: true,
+                generation: 1,
+                ..Resource::default()
+            },
+        );
+        lobby
+            .tx
+            .send(Response {
+                epoch: lobby.epoch,
+                key: next.clone(),
+                generation: 0,
+                result: Ok(json!({"items":[{"id":"stale"}],"nextCursor":null})),
+                action: None,
+            })
+            .unwrap();
+        lobby.poll();
+        assert_eq!(rows(&lobby.resources[key].value, "items").len(), 2);
+        lobby
+            .tx
+            .send(Response {
+                epoch: lobby.epoch,
+                key: next.clone(),
+                generation: 1,
+                result: Ok(json!({"items":[{"id":"second"},{"id":"third"}],"nextCursor":null})),
+                action: None,
+            })
+            .unwrap();
+        lobby.poll();
+        let items = rows(&lobby.resources[key].value, "items");
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[2]["id"], "third");
+        assert!(lobby.resources[key].value["nextCursor"].is_null());
+        assert!(!lobby.resources.contains_key(&next));
+        drop(lobby);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

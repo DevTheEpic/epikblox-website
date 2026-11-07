@@ -106,10 +106,10 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<Appearance> 
     let profile = &v["profile"];
     let mut result = Appearance::default();
     let face = profile["face"].as_str().unwrap_or("Smile");
-    result.face = Some(if face == "Smile" {
-        assets.join("face.png")
+    result.face = if face == "Smile" {
+        Some(assets.join("face.png"))
     } else if face == "Frown" {
-        assets.join("frown.png")
+        Some(assets.join("frown.png"))
     } else {
         file(
             api,
@@ -119,8 +119,9 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<Appearance> 
                 url::form_urlencoded::byte_serialize(face.as_bytes()).collect::<String>()
             ),
             "png",
-        )?
-    });
+        )
+        .ok()
+    };
     for equipped in profile["equippedItems"]
         .as_array()
         .into_iter()
