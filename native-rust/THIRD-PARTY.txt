@@ -1,0 +1,11 @@
+EpikBlox native client
+
+Raylib 6.0 and raylib-sys 6.0: zlib/libpng license. Copyright Ramon Santamaria and raylib contributors; raylib-sys copyright Paul Clement and contributors. License notices accompany the C headers and source distributions.
+
+Rapier 0.26.1: Apache-2.0. Copyright Dimforge and contributors.
+
+Rook frame timing reference: Apache-2.0. Copyright The Rook Contributors. The adapted frame clock is identified in src/clock.rs; the original source and license remain in reference/rook.
+
+The font license is included in assets/FONT-LICENSE.txt. EpikBlox maps, avatar geometry and animation clips are exported from the existing project assets.
+
+Rust dependency versions and source checksums are recorded in Cargo.lock. The executable uses the Windows system TLS certificate roots and encrypts remembered account sessions with Windows DPAPI.

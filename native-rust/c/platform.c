@@ -1,0 +1,76 @@
+#include "platform.h"
+#include "raylib.h"
+#include "raymath.h"
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+#define MAX_MESHES 1024
+static Mesh meshes[MAX_MESHES]; static int mesh_count, edit_id;
+static Shader lit; static Material material; static Font font; static int font_owned;
+static int mouse_mode; static Vector2 anchor;
+static Color rgba(uint32_t c) {return (Color){c>>24,(c>>16)&255,(c>>8)&255,c&255};}
+static const char *vertex_shader = "#version 330\nin vec3 vertexPosition;in vec2 vertexTexCoord;in vec3 vertexNormal;in mat4 instanceTransform;uniform mat4 mvp;out vec2 uv;out vec3 normal;out vec3 world;void main(){vec4 p=instanceTransform*vec4(vertexPosition,1);world=p.xyz;uv=vertexTexCoord;normal=normalize(mat3(instanceTransform)*vertexNormal);gl_Position=mvp*p;}";
+static const char *fragment_shader = "#version 330\nin vec2 uv;in vec3 normal;in vec3 world;uniform sampler2D texture0;uniform vec4 colDiffuse;out vec4 finalColor;void main(){vec4 c=texture(texture0,uv)*colDiffuse;if(c.a<0.02)discard;float light=0.66+0.34*max(dot(normalize(normal),normalize(vec3(-0.4,0.85,0.3))),0.0);finalColor=vec4(c.rgb*light,c.a);}";
+static int store_mesh(Mesh mesh){if(mesh_count>=MAX_MESHES){UnloadMesh(mesh);return -1;}meshes[mesh_count]=mesh;return mesh_count++;}
+int ep_init(const char *assets,int width,int height,int hidden){
+ SetTraceLogLevel(LOG_WARNING);SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_MSAA_4X_HINT|(hidden?FLAG_WINDOW_HIDDEN:0));
+ InitWindow(width,height,"EpikBlox");if(!IsWindowReady())return 0;SetWindowMinSize(800,600);SetExitKey(KEY_NULL);SetTargetFPS(120);
+ char path[4096];snprintf(path,sizeof(path),"%s/app-icon.png",assets);if(FileExists(path)){Image icon=LoadImage(path);SetWindowIcon(icon);UnloadImage(icon);}
+ font=GetFontDefault();snprintf(path,sizeof(path),"%s/font.ttf",assets);if(FileExists(path)){font=LoadFontEx(path,40,NULL,0);font_owned=font.texture.id>0;SetTextureFilter(font.texture,TEXTURE_FILTER_BILINEAR);}
+ lit=LoadShaderFromMemory(vertex_shader,fragment_shader);lit.locs[SHADER_LOC_MATRIX_MODEL]=GetShaderLocationAttrib(lit,"instanceTransform");
+ material=LoadMaterialDefault();material.shader=lit;
+ store_mesh(GenMeshSphere(.5f,12,16));store_mesh(GenMeshCube(1,1,1));
+ Mesh cylinder=GenMeshCylinder(.5f,1,24);for(int i=0;i<cylinder.vertexCount;i++){float x=cylinder.vertices[i*3],y=cylinder.vertices[i*3+1]-.5f; cylinder.vertices[i*3]=y;cylinder.vertices[i*3+1]=-x;float nx=cylinder.normals[i*3],ny=cylinder.normals[i*3+1];cylinder.normals[i*3]=ny;cylinder.normals[i*3+1]=-nx;}
+ UpdateMeshBuffer(cylinder,0,cylinder.vertices,cylinder.vertexCount*3*sizeof(float),0);UpdateMeshBuffer(cylinder,2,cylinder.normals,cylinder.vertexCount*3*sizeof(float),0);store_mesh(cylinder);
+ cylinder=GenMeshCylinder(.5f,1,24);for(int i=0;i<cylinder.vertexCount;i++)cylinder.vertices[i*3+1]-=.5f;UpdateMeshBuffer(cylinder,0,cylinder.vertices,cylinder.vertexCount*3*sizeof(float),0);store_mesh(cylinder);
+#ifdef _WIN32
+ ep_win_init(GetWindowHandle());
+#endif
+ return 1;
+}
+void ep_reset_scene(void){for(int i=4;i<mesh_count;i++)UnloadMesh(meshes[i]);mesh_count=4;}
+void ep_close(void){ep_mouse_mode(0);
+#ifdef _WIN32
+ ep_win_close();
+#endif
+ for(int i=0;i<mesh_count;i++){UnloadMesh(meshes[i]);}mesh_count=0;UnloadMaterial(material);if(font_owned)UnloadFont(font);CloseWindow();}
+void ep_mouse_mode(int mode){
+#ifdef _WIN32
+ ep_win_mouse(mode);
+#else
+ if(mode!=mouse_mode){if(mode){anchor=GetMousePosition();if(mode==2)anchor=(Vector2){GetScreenWidth()/2,GetScreenHeight()/2};}else SetMousePosition((int)anchor.x,(int)anchor.y);}
+#endif
+ mouse_mode=mode;}
+void ep_poll(EpFrame *f){memset(f,0,sizeof(*f));f->dt=GetFrameTime();f->width=GetScreenWidth();f->height=GetScreenHeight();f->focused=IsWindowFocused()&&!IsWindowMinimized();f->close=WindowShouldClose();Vector2 m=GetMousePosition();f->mouse_x=m.x;f->mouse_y=m.y;f->wheel=GetMouseWheelMove();f->left=IsMouseButtonPressed(MOUSE_BUTTON_LEFT);f->right=IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+#ifdef _WIN32
+ ep_win_poll(&f->dx,&f->dy,f->focused,f->right);
+#else
+ if(mouse_mode){f->dx=m.x-anchor.x;f->dy=m.y-anchor.y;SetMousePosition((int)anchor.x,(int)anchor.y);}if(!f->focused||(mouse_mode==1&&!f->right))ep_mouse_mode(0);
+#endif
+ int move[]={KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_LEFT_CONTROL};for(int i=0;i<6;i++)if(IsKeyDown(move[i]))f->keys|=1u<<i;
+ int pressed[]={KEY_SPACE,KEY_ESCAPE,KEY_ENTER,KEY_TAB,KEY_SLASH,KEY_F10,KEY_F11,KEY_LEFT_SHIFT,KEY_R};for(int i=0;i<9;i++)if(IsKeyPressed(pressed[i]))f->pressed|=1u<<i;
+ for(int i=0;i<10;i++)if(IsKeyPressed(i==9?KEY_ZERO:KEY_ONE+i))f->pressed|=1u<<(10+i);
+}
+void ep_begin(uint32_t color){BeginDrawing();ClearBackground(rgba(color));}
+void ep_end(void){EndDrawing();}
+void ep_world(const float *eye,const float *target){Camera3D c={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=65,.projection=CAMERA_PERSPECTIVE};BeginMode3D(c);}
+void ep_world_end(void){EndMode3D();}
+int ep_mesh(const float *v,int count){if(count<3||count>60000||count%3)return -1;Mesh m={0};m.vertexCount=count;m.triangleCount=count/3;m.vertices=MemAlloc(count*3*sizeof(float));m.normals=MemAlloc(count*3*sizeof(float));m.texcoords=MemAlloc(count*2*sizeof(float));for(int i=0;i<count;i++){memcpy(m.vertices+i*3,v+i*21,12);memcpy(m.normals+i*3,v+i*21+3,12);memcpy(m.texcoords+i*2,v+i*21+6,8);}UploadMesh(&m,false);return store_mesh(m);}
+int ep_ept(const char *path){FILE *file=fopen(path,"rb");if(!file)return -1;unsigned char header[8];if(fread(header,1,8,file)!=8||memcmp(header,"EPT1",4)){fclose(file);return -1;}uint32_t n=header[4]|header[5]<<8|header[6]<<16|header[7]<<24;if(n>60000||n<3||n%3){fclose(file);return -1;}float *v=malloc(n*84);if(!v){fclose(file);return -1;}int result=-1;if(fread(v,84,n,file)==n)result=ep_mesh(v,n);free(v);fclose(file);return result;}
+void ep_instances(int mesh,const float *matrices,int count,uint32_t color){if(mesh<0||mesh>=mesh_count||count<1||count>30000)return;Matrix *m=MemAlloc(count*sizeof(Matrix));for(int i=0;i<count;i++){const float *p=matrices+i*16;m[i]=(Matrix){p[0],p[4],p[8],p[12],p[1],p[5],p[9],p[13],p[2],p[6],p[10],p[14],p[3],p[7],p[11],p[15]};}material.maps[MATERIAL_MAP_DIFFUSE].color=rgba(color);DrawMeshInstanced(meshes[mesh],material,m,count);MemFree(m);}
+void ep_sphere(const float *p,float r,uint32_t c){DrawSphere((Vector3){p[0],p[1],p[2]},r,rgba(c));}
+void ep_text(float x,float y,float size,const char *text,uint32_t color){DrawTextEx(font,text,(Vector2){x,y},size,1,rgba(color));}
+void ep_rect(float x,float y,float w,float h,uint32_t c){DrawRectangleRec((Rectangle){x,y,w,h},rgba(c));}
+int ep_button(int id,float x,float y,float w,float h,const char *text,int enabled){(void)id;Rectangle r={x,y,w,h};int hover=enabled&&CheckCollisionPointRec(GetMousePosition(),r);DrawRectangleRec(r,enabled?(hover?(Color){64,104,160,255}:(Color){42,78,126,255}):(Color){58,62,69,255});Vector2 size=MeasureTextEx(font,text,20,1);DrawTextEx(font,text,(Vector2){x+(w-size.x)/2,y+(h-size.y)/2},20,1,enabled?WHITE:GRAY);return hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);}
+int ep_textbox(int id,float x,float y,float w,float h,char *text,int capacity,int secret){Rectangle r={x,y,w,h};if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&CheckCollisionPointRec(GetMousePosition(),r))edit_id=id;int active=edit_id==id;int len=(int)strlen(text);if(active){int c;while((c=GetCharPressed())>0){if(c>=32&&c!=127){char bytes[5]={0};int n=0;const char *utf=CodepointToUTF8(c,&n);if(n>0&&len+n<capacity){memcpy(bytes,utf,n);memcpy(text+len,bytes,n);len+=n;text[len]=0;}}}if(IsKeyPressed(KEY_BACKSPACE)&&len){do{len--;}while(len>0&&((unsigned char)text[len]&0xc0)==0x80);text[len]=0;}}
+ DrawRectangleRec(r,(Color){24,28,35,255});DrawRectangleLinesEx(r,1,active?(Color){109,167,242,255}:(Color){86,95,110,255});char masked[513];const char *draw=text;if(secret){int n=len<512?len:512;memset(masked,'*',n);masked[n]=0;draw=masked;}BeginScissorMode((int)x+10,(int)y,(int)w-20,(int)h);DrawTextEx(font,draw,(Vector2){x+10,y+(h-21)/2},21,1,WHITE);EndScissorMode();return active;}
+void ep_focus(int id){edit_id=id;while(GetCharPressed()>0){}}
+void ep_fullscreen(void){if(IsWindowFullscreen()){ToggleFullscreen();SetWindowSize(1100,760);}else{int m=GetCurrentMonitor();SetWindowSize(GetMonitorWidth(m),GetMonitorHeight(m));ToggleFullscreen();}}
+void ep_capture(const char *path){TakeScreenshot(path);}
+void ep_open(const char *url){if(strncmp(url,"https://epikblox-website.justusguy421.workers.dev/",strlen("https://epikblox-website.justusguy421.workers.dev/"))==0)OpenURL(url);}
+#ifndef _WIN32
+int ep_cursor_test(void){return 1;}
+int ep_secret_save(const char *path,const unsigned char *data,int size){(void)path;(void)data;(void)size;return 0;}
+int ep_secret_load(const char *path,unsigned char *data,int capacity){(void)path;(void)data;(void)capacity;return 0;}
+#endif
