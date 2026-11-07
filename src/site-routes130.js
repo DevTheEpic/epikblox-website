@@ -13,6 +13,16 @@ export function cleanPageHTML130(html,origin){
  });
 }
 
+const mimeByExtension={js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',ico:'image/x-icon',wav:'audio/wav',mp3:'audio/mpeg',woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',otf:'font/otf',wasm:'application/wasm',glb:'model/gltf-binary'};
+
+export function repairContentType130(pathname,response){
+ if(response.status!==200)return null;
+ const current=(response.headers.get('Content-Type')||'').toLowerCase();
+ if(current&&!current.startsWith('application/octet-stream'))return null;
+ const extension=/\.([a-z0-9]+)$/i.exec(pathname)?.[1]?.toLowerCase();
+ return mimeByExtension[extension]||null;
+}
+
 export function cleanRoutes130(previous){
  return {...previous,async fetch(request,env,ctx){
   const url=new URL(request.url),canonical=canonicalPagePath130(url.pathname);
@@ -27,6 +37,12 @@ export function cleanRoutes130(previous){
    forwarded=new Request(target,new Request(request,{...(request.cf?{cf:request.cf}:{})}));
   }
   const response=await previous.fetch(forwarded,env,ctx);
+  const repairedType=repairContentType130(url.pathname,response);
+  if(repairedType){
+   const repairedHeaders=new Headers(response.headers);
+   repairedHeaders.set('Content-Type',repairedType);
+   return new Response(request.method==='HEAD'?null:response.body,{status:response.status,statusText:response.statusText,headers:repairedHeaders});
+  }
   const location=response.headers.get('Location'),isHTML=/\btext\/html\b/i.test(response.headers.get('Content-Type')||'');
   if(!location&&!isHTML)return response;
   const headers=new Headers(response.headers);
