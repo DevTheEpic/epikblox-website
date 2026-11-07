@@ -184,6 +184,22 @@ test('first-person camera unlocks on focus loss, and disposed cameras cannot gra
   } finally { h.close(); }
 });
 
+test('a late pointer-lock response cannot recapture an unfocused first-person window', () => {
+  const h = harness();
+  attachRightDrag100(h.canvas, h.camera, h.controls, {isFirstPerson: () => true});
+  try {
+    h.event(h.canvas, 'pointerdown', {button: 2, buttons: 2});
+    h.win.dispatchEvent(new h.win.Event('blur'));
+    h.lock();
+    assert.equal(h.doc.pointerLockElement, null);
+    const angle = h.angle();
+    h.event(h.win, 'mousemove', {movementX: 100}); assert.equal(h.angle(), angle);
+    h.win.dispatchEvent(new h.win.Event('focus'));
+    h.event(h.canvas, 'pointerdown', {button: 2, buttons: 2}); h.lock();
+    h.event(h.win, 'mousemove', {buttons: 2, movementX: 20}); assert(h.angle() < angle);
+  } finally { h.close(); }
+});
+
 test('arrow camera runs in the game frame and releases when a textbox takes focus', () => {
   const h = harness(); attachArrowCamera(h.camera, h.controls);
   const loop = createGameRenderLoop(h.renderer, {document: h.doc, window: h.win});

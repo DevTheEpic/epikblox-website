@@ -13,6 +13,7 @@ export function attachRightDrag100(canvas, camera, controls, {
   const capture = {capture: true};
   let held = false;
   let disposed = false;
+  let focused = page.hasFocus?.() !== false;
   let hadLock = false;
   let mouseId = null;
   let capturedId = null;
@@ -40,12 +41,12 @@ export function attachRightDrag100(canvas, camera, controls, {
   }
 
   function requestLock() {
-    if (disposed || page.hidden || page.pointerLockElement === canvas) return;
+    if (disposed || !focused || page.hidden || page.pointerLockElement === canvas) return;
     try { canvas.requestPointerLock?.()?.catch(() => {}); } catch {}
   }
 
   function begin(event) {
-    if (disposed || !controls.enabled || page.hidden) return;
+    if (disposed || !focused || !controls.enabled || page.hidden) return;
     event.stopImmediatePropagation();
     if (held) return;
     canvas.focus?.({preventScroll: true});
@@ -64,7 +65,7 @@ export function attachRightDrag100(canvas, camera, controls, {
   }
 
   function move(event) {
-    if (!controls.enabled || page.hidden || isTextEntry(page.activeElement)) {
+    if (!focused || !controls.enabled || page.hidden || isTextEntry(page.activeElement)) {
       stop({unlock: true});
       return;
     }
@@ -98,13 +99,14 @@ export function attachRightDrag100(canvas, camera, controls, {
     listen(surface, 'mouseup', event => { if (event.button === 2) stop(); }, capture),
     listen(surface, 'pointerup', event => { if (event.pointerType === 'mouse' && event.button === 2) stop(); }, capture),
     listen(surface, 'pointercancel', event => { if (event.pointerType === 'mouse' && event.pointerId === mouseId) stop(); }, capture),
-    listen(surface, 'blur', () => stop({unlock: true}), capture),
+    listen(surface, 'blur', () => { focused = false; stop({unlock: true}); }, capture),
+    listen(surface, 'focus', () => { focused = true; }, capture),
     listen(surface, 'focusin', event => { if (isTextEntry(event.target)) stop({unlock: true}); }, capture),
     listen(surface, 'keydown', event => { if (event.code === 'Escape') stop({unlock: true}); }, capture),
     listen(page, 'visibilitychange', () => { if (page.hidden) stop({unlock: true}); }),
     listen(page, 'pointerlockchange', () => {
       const locked = page.pointerLockElement === canvas;
-      if (disposed || page.hidden || (!held && !isFirstPerson())) {
+      if (disposed || !focused || page.hidden || isTextEntry(page.activeElement) || (!held && !isFirstPerson())) {
         if (locked) exitLock();
       } else if (hadLock && !locked) stop();
       hadLock = locked && held;
