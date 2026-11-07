@@ -110,6 +110,7 @@ pub struct Physics {
     parts: HashMap<usize, ColliderHandle>,
     original_parts: usize,
     proxies: HashMap<String, RigidBodyHandle>,
+    terrain_shape: Option<SharedShape>,
     ladders: Vec<Ladder>,
     pub gone: std::collections::HashSet<usize>,
     pub events: Vec<&'static str>,
@@ -117,6 +118,16 @@ pub struct Physics {
 
 impl Physics {
     pub fn new(map: Arc<Map>) -> Result<Self> {
+        Self::with_terrain(map, None)
+    }
+    pub fn rebuild(&self, map: Arc<Map>) -> Result<Self> {
+        let terrain = match (&self.map.terrain, &map.terrain) {
+            (Some(before), Some(after)) if Arc::ptr_eq(before, after) => self.terrain_shape.clone(),
+            _ => None,
+        };
+        Self::with_terrain(map, terrain)
+    }
+    fn with_terrain(map: Arc<Map>, terrain_shape: Option<SharedShape>) -> Result<Self> {
         map.validate()?;
         let mut bodies = RigidBodySet::new();
         let mut colliders = ColliderSet::new();
@@ -190,24 +201,30 @@ impl Physics {
             integration,
             parts: HashMap::new(),
             proxies: HashMap::new(),
+            terrain_shape,
             ladders,
             gone: Default::default(),
             events: vec![],
         };
         result.reset_parts()?;
         if let Some(terrain) = &result.map.terrain {
-            let triangles = terrain.triangles();
-            let mut points = Vec::with_capacity(triangles.len() * 3);
-            let mut indices = Vec::with_capacity(triangles.len());
-            for triangle in triangles {
-                let i = points.len() as u32;
-                for p in triangle {
-                    points.push(point![p.x, p.y, p.z]);
+            let shape = if let Some(shape) = &result.terrain_shape {
+                shape.clone()
+            } else {
+                let triangles = terrain.triangles();
+                let mut points = Vec::with_capacity(triangles.len() * 3);
+                let mut indices = Vec::with_capacity(triangles.len());
+                for triangle in triangles {
+                    let i = points.len() as u32;
+                    for p in triangle {
+                        points.push(point![p.x, p.y, p.z]);
+                    }
+                    indices.push([i, i + 1, i + 2]);
                 }
-                indices.push([i, i + 1, i + 2]);
-            }
-            let shape = SharedShape::trimesh(points, indices)
-                .map_err(|e| anyhow!("Terrain collider: {e:?}"))?;
+                SharedShape::trimesh(points, indices)
+                    .map_err(|e| anyhow!("Terrain collider: {e:?}"))?
+            };
+            result.terrain_shape = Some(shape.clone());
             result.colliders.insert(
                 ColliderBuilder::new(shape)
                     .friction(0.6)
@@ -1002,6 +1019,27 @@ use glam::Vec3Swizzles;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn brick_edits_reuse_terrain_collision_until_the_terrain_changes() {
+        let map = Map::read(br#"{"parts":[],"terrain":{"columns":1,"rows":1,"cell":8,"origin":[-4,-4],"heights":[0,0,0,0]}}"#).unwrap();
+        let before = Physics::new(Arc::new(map)).unwrap();
+        let mut changed = (*before.map).clone();
+        changed
+            .parts
+            .push(serde_json::from_value(serde_json::json!({"p":[0,4,0],"s":[4,1,4]})).unwrap());
+        let edited = before.rebuild(Arc::new(changed.clone())).unwrap();
+        assert_eq!(edited.parts.len(), 1);
+        assert!(Arc::ptr_eq(
+            &before.terrain_shape.as_ref().unwrap().0,
+            &edited.terrain_shape.as_ref().unwrap().0
+        ));
+        Arc::make_mut(changed.terrain.as_mut().unwrap()).heights[0] = 1.;
+        let terrain_edit = edited.rebuild(Arc::new(changed)).unwrap();
+        assert!(!Arc::ptr_eq(
+            &before.terrain_shape.as_ref().unwrap().0,
+            &terrain_edit.terrain_shape.as_ref().unwrap().0
+        ));
+    }
     fn map() -> Arc<Map> {
         Arc::new(
             Map::read(br#"{"parts":[{"p":[0,-1,0],"s":[200,2,200]}],"spawns":[[0,0.04,0]]}"#)

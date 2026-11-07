@@ -202,7 +202,7 @@ impl GameSession {
                     map.game_id = self.game.clone();
                     let position = self.physics.position();
                     let yaw = self.physics.actor.yaw;
-                    let mut physics = Physics::new(Arc::new(map))?;
+                    let mut physics = self.physics.rebuild(Arc::new(map))?;
                     physics.place(position, Quat::from_rotation_y(yaw));
                     for player in self.players.values() {
                         physics.proxy(
