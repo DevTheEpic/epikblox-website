@@ -21,7 +21,7 @@ glam = {version = "0.30", features = ["serde"]}
 rapier3d = {version = "=0.26.1", features = ["enhanced-determinism"]}
 raylib-sys = {version = "=6.0.0", optional = true, features = ["opengl_33", "SUPPORT_FILEFORMAT_JPG"]}
 reqwest = {version = "0.12", default-features = false, features = ["blocking", "json", "cookies", "rustls-tls-native-roots"]}
-serde = {version = "1", features = ["derive"]}
+serde = {version = "1", features = ["derive", "rc"]}
 serde_json = "1"
 sha2 = "0.10"
 url = "2"

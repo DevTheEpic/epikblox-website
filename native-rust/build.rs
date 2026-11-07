@@ -7,6 +7,9 @@ fn main() {
     let mut build = cc::Build::new();
     build
         .file("c/platform.c")
+        .file("c/ui.c")
+        .file("c/audio.c")
+        .file("c/avatar.c")
         .include("c")
         .include("vendor/raylib")
         .flag_if_supported("-std=c99")
@@ -19,6 +22,18 @@ fn main() {
         for lib in ["shell32", "ole32", "uuid", "propsys", "crypt32"] {
             println!("cargo:rustc-link-lib={lib}");
         }
+        let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
+        let resource =
+            std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("app.res");
+        let result = std::process::Command::new("rc.exe")
+            .arg("/nologo")
+            .arg(format!("/I{}", root.display()))
+            .arg(format!("/fo{}", resource.display()))
+            .arg(root.join("c/app.rc"))
+            .status()
+            .expect("Windows resource compiler is missing");
+        assert!(result.success(), "Windows app resources could not compile");
+        println!("cargo:rustc-link-arg-bin=EpikBlox={}", resource.display());
     }
     build.compile("epik_platform");
 }

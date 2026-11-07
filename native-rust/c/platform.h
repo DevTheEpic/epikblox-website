@@ -1,6 +1,14 @@
 #ifndef EPIK_PLATFORM_H
 #define EPIK_PLATFORM_H
 #include <stdint.h>
+void ep_ui_init(const void *font);
+void ep_ui_close(void);
+void ep_ui_begin(void);
+void ep_audio_init(const char *assets);
+void ep_audio_close(void);
+void ep_audio_stop(void);
+void ep_avatar_init(const char *assets);
+void ep_avatar_close(void);
 typedef struct { float dt, mouse_x, mouse_y, dx, dy, wheel; int width,height,focused,close; uint32_t keys,pressed; int left,right; } EpFrame;
 int ep_init(const char *assets, int width, int height, int hidden);
 void ep_close(void);
@@ -20,12 +28,13 @@ void ep_rect(float x,float y,float w,float h,uint32_t color);
 int ep_button(int id,float x,float y,float w,float h,const char *text,int enabled);
 int ep_textbox(int id,float x,float y,float w,float h,char *text,int capacity,int secret);
 void ep_focus(int id);
-void ep_fullscreen(void);
+int ep_fullscreen(void);
 void ep_capture(const char *path);
 void ep_open(const char *url);
 int ep_secret_save(const char *path,const unsigned char *data,int size);
 int ep_secret_load(const char *path,unsigned char *data,int capacity);
 #ifdef _WIN32
+void ep_win_prepare(void);
 void ep_win_init(void *window);
 void ep_win_close(void);
 void ep_win_poll(float *dx,float *dy,int focused,int right);

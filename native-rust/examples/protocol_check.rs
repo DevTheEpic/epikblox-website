@@ -87,5 +87,59 @@ fn main() -> Result<()> {
     println!(
         "Two native clients joined the authoritative server; movement, remote players, equipment and chat passed."
     );
+    drop(a);
+    drop(b);
+    let id = "12345678-1234-4234-9234-123456789012";
+    let request = || GameRequest {
+        game: format!("build:{id}"),
+        server: None,
+    };
+    let mut a = GameSession::new(prepare_game(&api, request(), &assets)?)?;
+    let mut b = GameSession::new(prepare_game(&api2, request(), &assets)?)?;
+    let start = Instant::now();
+    let mut saved = false;
+    while start.elapsed() < Duration::from_secs(10) {
+        let now = Instant::now();
+        a.poll(now);
+        b.poll(now);
+        ensure!(
+            a.failure.is_none() && b.failure.is_none(),
+            "Build connection failed: {:?} {:?}",
+            a.failure,
+            b.failure
+        );
+        if a.connected() && b.connected() && !saved {
+            let part = serde_json::json!({"id":"native-brick","name":"Native Brick","p":[0,2,8],"s":[4,4,2],"q":[0,0,0,1],"shape":1,"color":"#0d69ac","surface":"studs","locked":false});
+            let result=api.json(reqwest::Method::POST,&format!("/api/build/games/{id}/edits"),Some(&serde_json::json!({"operationId":"native-check","edits":[{"id":"native-brick","before":null,"after":part}]})))?;
+            ensure!(
+                result["world"]["parts"]
+                    .as_array()
+                    .is_some_and(|p| p.len() == 2),
+                "Native edit did not save"
+            );
+            saved = true;
+        }
+        if a.connected() {
+            a.advance(1. / 60., 0., false, now);
+        }
+        if b.connected() {
+            b.advance(1. / 60., 0., false, now);
+        }
+        std::thread::sleep(Duration::from_secs_f64(1. / 60.));
+        if saved && a.physics.map.parts.len() == 2 && b.physics.map.parts.len() == 2 {
+            break;
+        }
+    }
+    ensure!(
+        saved && a.connected() && b.connected(),
+        "Both native editors must join the real Build room"
+    );
+    ensure!(
+        a.physics.map.parts.len() == 2 && b.physics.map.parts.len() == 2,
+        "Saved edits did not reach both native physics worlds"
+    );
+    println!(
+        "Two native editors joined the real Build room; saved changes reached both clients and collision maps."
+    );
     Ok(())
 }

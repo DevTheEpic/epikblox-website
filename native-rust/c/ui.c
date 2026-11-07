@@ -1,0 +1,152 @@
+#include "platform.h"
+#include "raylib.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define IMAGE_CACHE 128
+#define FIELD_COUNT 64
+static Font ui_font;
+static int dark, enabled = 1, edit_id, caret, select_at;
+static int fields[FIELD_COUNT], last_fields[FIELD_COUNT], field_count, last_count;
+static Rectangle clip;
+static int clipping;
+typedef struct { Texture2D texture; char path[4096]; int round; unsigned long used; } Picture;
+static Picture pictures[IMAGE_CACHE];
+static unsigned long picture_tick;
+
+static Color color(unsigned int c) { return (Color){c >> 24, (c >> 16) & 255, (c >> 8) & 255, c & 255}; }
+static Color foreground(void) { return dark ? (Color){245,245,245,255} : (Color){25,25,25,255}; }
+static Color background(void) { return dark ? (Color){16,16,16,255} : WHITE; }
+static Color border(void) { return dark ? (Color){59,59,59,255} : (Color){211,211,211,255}; }
+static int hit(Rectangle r) { Vector2 m=GetMousePosition(); return enabled && IsWindowFocused() && CheckCollisionPointRec(m,r) && (!clipping || CheckCollisionPointRec(m,clip)); }
+static int previous_cp(const char *s,int n) { if(n>0) { n--; while(n>0 && ((unsigned char)s[n]&0xc0)==0x80)n--; } return n; }
+static int next_cp(const char *s,int n,int length) { if(n<length) { n++; while(n<length && ((unsigned char)s[n]&0xc0)==0x80)n++; } return n; }
+static void scissor(void) { if(clipping)BeginScissorMode((int)clip.x,(int)clip.y,(int)clip.width,(int)clip.height); else EndScissorMode(); }
+
+void ep_ui_init(const void *font) { ui_font=*(const Font *)font; enabled=1; clipping=0; edit_id=caret=select_at=0; }
+void ep_ui_close(void) { for(int i=0;i<IMAGE_CACHE;i++){if(pictures[i].texture.id)UnloadTexture(pictures[i].texture);memset(&pictures[i],0,sizeof(Picture));} }
+void ep_ui_theme(int value) { dark=value; }
+void ep_ui_input(int value) { enabled=value; }
+void ep_ui_begin(void) {
+    last_count=field_count;memcpy(last_fields,fields,(size_t)field_count*sizeof(int));field_count=0;
+    if(IsKeyPressed(KEY_TAB) && last_count){int current=-1;for(int i=0;i<last_count;i++)if(last_fields[i]==edit_id)current=i;int direction=(IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT))?-1:1;edit_id=last_fields[(current+direction+last_count)%last_count];caret=select_at=0x7fffffff;}
+}
+void ep_ui_clip(float x,float y,float w,float h) { clip=(Rectangle){x,y,w,h};clipping=1;scissor(); }
+void ep_ui_unclip(void) { clipping=0;EndScissorMode(); }
+void ep_ui_suspend(void) {EndScissorMode();}
+void ep_ui_resume(void) {scissor();}
+void ep_focus(int id) { edit_id=id;caret=select_at=0x7fffffff;while(GetCharPressed()>0){} }
+float ep_measure(float size,const char *s) { return MeasureTextEx(ui_font,s,size,0).x; }
+int ep_hit(float x,float y,float w,float h) { return hit((Rectangle){x,y,w,h}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT); }
+
+void ep_label(float x,float y,float size,float width,const char *s,unsigned int tint) {
+    if(width<=0)return;
+    char line[2048];size_t n=strlen(s),start=0;int row=0;
+    while(start<n && row<64){size_t end=start,last_space=start;int new_line=0;
+        while(end<n && end-start<sizeof(line)-5){if(s[end]=='\n'){new_line=1;break;}size_t next=(size_t)next_cp(s,(int)end,(int)n);memcpy(line,s+start,next-start);line[next-start]=0;if(ep_measure(size,line)>width)break;if(s[end]==' ')last_space=end;end=next;}
+        if(end<n&&!new_line&&last_space>start)end=last_space;
+        if(end==start && !new_line)end=(size_t)next_cp(s,(int)start,(int)n);
+        memcpy(line,s+start,end-start);line[end-start]=0;DrawTextEx(ui_font,line,(Vector2){x,y+(float)row*(size+4)},size,0,color(tint));row++;start=end+(new_line?1:0);while(start<n&&s[start]==' ')start++;
+    }
+}
+
+static void centered(Rectangle r,const char *s,float size,Color tint) {
+    Vector2 v=MeasureTextEx(ui_font,s,size,0);
+    DrawTextEx(ui_font,s,(Vector2){r.x+(r.width-v.x)/2,r.y+(r.height-v.y)/2},size,0,tint);
+}
+int ep_button(int id,float x,float y,float w,float h,const char *s,int active) {
+    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r);
+    Color bg=active?(dark?WHITE:(Color){17,17,17,255}):(dark?(Color){52,52,52,255}:(Color){224,224,224,255});
+    if(hover)bg=dark?(Color){215,215,215,255}:(Color){50,50,50,255};
+    DrawRectangleRec(r,bg);centered(r,s,18,active?(dark?BLACK:WHITE):(Color){130,130,130,255});
+    return hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+int ep_outline(int id,float x,float y,float w,float h,const char *s,int active) {
+    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r);
+    DrawRectangleRec(r,hover?(dark?(Color){40,40,40,255}:(Color){240,240,240,255}):background());DrawRectangleLinesEx(r,1,border());centered(r,s,18,active?foreground():(Color){130,130,130,255});return hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+int ep_link(int id,float x,float y,float w,float h,const char *s) {
+    (void)id;Rectangle r={x,y,w,h};int hover=hit(r);
+    if(hover)DrawRectangleRec(r,dark?(Color){38,38,38,255}:(Color){238,238,238,255});
+    centered(r,s,18,foreground());return hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
+static void erase_selection(char *s,int *length) {
+    if(caret==select_at)return;int a=caret<select_at?caret:select_at,b=caret>select_at?caret:select_at;
+    memmove(s+a,s+b,(size_t)(*length-b+1));*length-=b-a;caret=select_at=a;
+}
+static void insert(char *s,int *length,int capacity,const char *bytes,int n) {
+    erase_selection(s,length);if(n<=0||*length+n>=capacity)return;
+    memmove(s+caret+n,s+caret,(size_t)(*length-caret+1));memcpy(s+caret,bytes,(size_t)n);*length+=n;caret+=n;select_at=caret;
+}
+int ep_textbox(int id,float x,float y,float w,float h,char *s,int capacity,int flags) {
+    Rectangle r={x,y,w,h};int length=(int)strlen(s);int secret=flags&1,multiline=flags&2;
+    if(enabled&&field_count<FIELD_COUNT)fields[field_count++]=id;
+    if(hit(r)&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){if(edit_id!=id){edit_id=id;caret=select_at=length;}else{caret=length;select_at=caret;}}
+    int active=edit_id==id && enabled && IsWindowFocused();
+    if(active){if(caret>length)caret=length;if(select_at>length)select_at=length;
+        int ctrl=IsKeyDown(KEY_LEFT_CONTROL)||IsKeyDown(KEY_RIGHT_CONTROL),shift=IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);
+        if(ctrl&&IsKeyPressed(KEY_A)){select_at=0;caret=length;}
+        if(ctrl&&!secret&&(IsKeyPressed(KEY_C)||IsKeyPressed(KEY_X))&&caret!=select_at){int a=caret<select_at?caret:select_at,b=caret>select_at?caret:select_at;char copy[4096];int n=b-a;if(n>4095)n=4095;memcpy(copy,s+a,(size_t)n);copy[n]=0;SetClipboardText(copy);if(IsKeyPressed(KEY_X))erase_selection(s,&length);}
+        if(ctrl&&IsKeyPressed(KEY_V)){const char *v=GetClipboardText();if(v){int n=(int)strlen(v);if(n>8192)n=8192;for(int p=0;p<n;){int next=next_cp(v,p,n);unsigned char first=(unsigned char)v[p];if(first>=32||(multiline&&first=='\n'))insert(s,&length,capacity,v+p,next-p);p=next;}}}
+        if(IsKeyPressed(KEY_LEFT)||IsKeyPressedRepeat(KEY_LEFT)){caret=previous_cp(s,caret);if(!shift)select_at=caret;}
+        if(IsKeyPressed(KEY_RIGHT)||IsKeyPressedRepeat(KEY_RIGHT)){caret=next_cp(s,caret,length);if(!shift)select_at=caret;}
+        if(IsKeyPressed(KEY_HOME)){caret=0;if(!shift)select_at=caret;}
+        if(IsKeyPressed(KEY_END)){caret=length;if(!shift)select_at=caret;}
+        if(IsKeyPressed(KEY_BACKSPACE)||IsKeyPressedRepeat(KEY_BACKSPACE)){if(caret!=select_at)erase_selection(s,&length);else if(caret){select_at=previous_cp(s,caret);erase_selection(s,&length);}}
+        if(IsKeyPressed(KEY_DELETE)||IsKeyPressedRepeat(KEY_DELETE)){if(caret!=select_at)erase_selection(s,&length);else if(caret<length){select_at=next_cp(s,caret,length);erase_selection(s,&length);}}
+        if(multiline&&IsKeyPressed(KEY_ENTER))insert(s,&length,capacity,"\n",1);
+        int cp;while((cp=GetCharPressed())>0){if(cp>=32&&cp!=127&&!ctrl){int n=0;const char *utf=CodepointToUTF8(cp,&n);insert(s,&length,capacity,utf,n);}}
+    }
+    DrawRectangleRec(r,background());DrawRectangleLinesEx(r,1,active?foreground():border());
+    char display[4096];const char *draw=s;int caret_position=caret;
+    if(secret){int p=0,count=0,at=0;while(p<length&&count<4095){if(p<caret)at++;p=next_cp(s,p,length);display[count++]='*';}display[count]=0;draw=display;caret_position=at;}
+    Rectangle inner={x+10,y+4,w-20,h-8};if(clipping){float right=fminf(inner.x+inner.width,clip.x+clip.width),bottom=fminf(inner.y+inner.height,clip.y+clip.height);inner.x=fmaxf(inner.x,clip.x);inner.y=fmaxf(inner.y,clip.y);inner.width=fmaxf(0,right-inner.x);inner.height=fmaxf(0,bottom-inner.y);}
+    BeginScissorMode((int)inner.x,(int)inner.y,(int)inner.width,(int)inner.height);
+    if(multiline){ep_label(x+10,y+8,18,w-20,draw,dark?0xf5f5f5ff:0x191919ff);}else{
+        char prefix[4096];int n=caret_position;if(n<0)n=0;if(n>(int)strlen(draw))n=(int)strlen(draw);if(n>4095)n=4095;memcpy(prefix,draw,(size_t)n);prefix[n]=0;float before=ep_measure(19,prefix),offset=active?fmaxf(0,before-w+26):0;
+        if(active&&select_at!=caret){char selected[4096];int low=caret<select_at?caret:select_at,high=caret>select_at?caret:select_at;if(secret){low=0;high=(int)strlen(draw);}if(high>4095)high=4095;if(low>high)low=high;memcpy(selected,draw,(size_t)low);selected[low]=0;float left=ep_measure(19,selected);memcpy(selected,draw,(size_t)high);selected[high]=0;float right=ep_measure(19,selected);DrawRectangleRec((Rectangle){x+10+left-offset,y+7,right-left,h-14},dark?(Color){70,70,70,255}:(Color){200,220,240,255});}
+        DrawTextEx(ui_font,draw,(Vector2){x+10-offset,y+(h-19)/2},19,0,foreground());
+        if(active&&fmod(GetTime(),1.0)<0.6)DrawRectangleRec((Rectangle){x+10+before-offset,y+8,1,h-16},foreground());
+    }
+    scissor();return active;
+}
+
+void ep_picture(const char *path,float x,float y,float w,float h,unsigned int tint,int round) {
+    if(clipping && (x+w<=clip.x || x>=clip.x+clip.width || y+h<=clip.y || y>=clip.y+clip.height))return;
+    if(!FileExists(path))return;
+    int logo=strstr(path,"logo.png")!=NULL;if(logo)round=dark?2:0;
+    int index=-1;unsigned long oldest=~0ul;
+    for(int i=0;i<IMAGE_CACHE;i++){if(pictures[i].round==round&&!strcmp(path,pictures[i].path)){index=i;break;}}
+    if(index<0){for(int i=0;i<IMAGE_CACHE;i++)if(pictures[i].used<oldest){oldest=pictures[i].used;index=i;}
+        Picture *p=&pictures[index];if(p->texture.id)UnloadTexture(p->texture);memset(p,0,sizeof(*p));p->round=round;snprintf(p->path,sizeof(p->path),"%s",path);
+        Image image=LoadImage(path);if(image.data){if(image.width<1||image.height<1||image.width>4096||image.height>4096){UnloadImage(image);return;}ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            if(logo && image.width>512)ImageResize(&image,512,(int)(image.height*(512.0/image.width)));
+            unsigned char *pixels=image.data;
+            if(round||logo)for(int row=0;row<image.height;row++)for(int col=0;col<image.width;col++){unsigned char *pixel=pixels+((size_t)row*image.width+col)*4;if(logo&&dark){pixel[0]=255-pixel[0];pixel[1]=255-pixel[1];pixel[2]=255-pixel[2];}if(round==1){float dx=((float)col+.5f)/image.width*2-1,dy=((float)row+.5f)/image.height*2-1;float edge=(1-sqrtf(dx*dx+dy*dy))*fminf(image.width,image.height)/2;pixel[3]=(unsigned char)(pixel[3]*fminf(1,fmaxf(0,edge)));}}
+            p->texture=LoadTextureFromImage(image);UnloadImage(image);if(p->texture.id)SetTextureFilter(p->texture,TEXTURE_FILTER_BILINEAR);
+        }
+    }
+    Picture *p=&pictures[index];p->used=++picture_tick;if(p->texture.id)DrawTexturePro(p->texture,(Rectangle){0,0,(float)p->texture.width,(float)p->texture.height},(Rectangle){x,y,w,h},(Vector2){0,0},0,color(tint));
+}
+void ep_image(const char *path,float x,float y,float w,float h,unsigned int tint) { ep_picture(path,x,y,w,h,tint,0); }
+void ep_circle(float x,float y,float radius,unsigned int tint) { DrawCircleV((Vector2){x,y},radius,color(tint)); }
+void ep_icon(int kind,float x,float y,float size,unsigned int tint) {
+    Color c=color(tint);float s=size/24;
+    if(kind==0){for(int i=0;i<3;i++)DrawLineEx((Vector2){x+3*s,y+(6+i*6)*s},(Vector2){x+21*s,y+(6+i*6)*s},1.6f*s,c);}
+    else if(kind==1){DrawLineEx((Vector2){x+3*s,y+12*s},(Vector2){x+12*s,y+3*s},2*s,c);DrawLineEx((Vector2){x+12*s,y+3*s},(Vector2){x+21*s,y+12*s},2*s,c);DrawRectangleLinesEx((Rectangle){x+6*s,y+11*s,12*s,11*s},1.5f*s,c);}
+    else if(kind==2){DrawCircleLines((int)(x+12*s),(int)(y+7*s),4*s,c);DrawRectangleRoundedLinesEx((Rectangle){x+5*s,y+14*s,14*s,9*s},.6f,8,1.5f*s,c);}
+    else if(kind==3){DrawCircleLines((int)(x+12*s),(int)(y+12*s),7*s,c);DrawCircleLines((int)(x+12*s),(int)(y+12*s),2.5f*s,c);for(int i=0;i<8;i++){float a=(float)i*PI/4;DrawLineEx((Vector2){x+(12+8*cosf(a))*s,y+(12+8*sinf(a))*s},(Vector2){x+(12+11*cosf(a))*s,y+(12+11*sinf(a))*s},2*s,c);}}
+    else if(kind==4){DrawRectangleLinesEx((Rectangle){x+8*s,y+7*s,8*s,10*s},1.3f*s,c);DrawCircleLines((int)(x+12*s),(int)(y+3*s),3*s,c);DrawLineEx((Vector2){x+8*s,y+8*s},(Vector2){x+4*s,y+15*s},2*s,c);DrawLineEx((Vector2){x+16*s,y+8*s},(Vector2){x+20*s,y+15*s},2*s,c);DrawLineEx((Vector2){x+10*s,y+17*s},(Vector2){x+9*s,y+24*s},2*s,c);DrawLineEx((Vector2){x+14*s,y+17*s},(Vector2){x+15*s,y+24*s},2*s,c);}
+    else if(kind==5){DrawRectangleLinesEx((Rectangle){x+4*s,y+7*s,16*s,15*s},1.5f*s,c);DrawRectangleLinesEx((Rectangle){x+8*s,y+2*s,8*s,6*s},1.5f*s,c);}
+    else if(kind==6){ep_icon(2,x,y,size*.8f,tint);ep_icon(2,x+9*s,y+5*s,size*.7f,tint);}
+    else if(kind==7){DrawRectangleLinesEx((Rectangle){x+3*s,y+4*s,18*s,14*s},1.5f*s,c);DrawTriangleLines((Vector2){x+6*s,y+18*s},(Vector2){x+6*s,y+23*s},(Vector2){x+12*s,y+18*s},c);}
+    else if(kind==8){DrawCircleV((Vector2){x+12*s,y+12*s},5*s,c);for(int i=0;i<8;i++){float a=(float)i*PI/4;DrawLineEx((Vector2){x+(12+8*cosf(a))*s,y+(12+8*sinf(a))*s},(Vector2){x+(12+11*cosf(a))*s,y+(12+11*sinf(a))*s},1.4f*s,c);}}
+    else if(kind==9){DrawCircleV((Vector2){x+12*s,y+12*s},9*s,c);DrawCircleV((Vector2){x+16*s,y+8*s},8*s,background());}
+    else if(kind==10){DrawCircleLines((int)(x+10*s),(int)(y+10*s),6*s,c);DrawLineEx((Vector2){x+15*s,y+15*s},(Vector2){x+22*s,y+22*s},2*s,c);}
+    else if(kind==11){DrawRectangleRounded((Rectangle){x+2*s,y+6*s,20*s,12*s},.6f,8,c);DrawLineEx((Vector2){x+6*s,y+12*s},(Vector2){x+12*s,y+12*s},2*s,background());DrawLineEx((Vector2){x+9*s,y+9*s},(Vector2){x+9*s,y+15*s},2*s,background());DrawCircleV((Vector2){x+17*s,y+12*s},1.4f*s,background());}
+    else if(kind==12){DrawLineEx((Vector2){x+16*s,y+5*s},(Vector2){x+8*s,y+12*s},2*s,c);DrawLineEx((Vector2){x+8*s,y+12*s},(Vector2){x+16*s,y+19*s},2*s,c);}
+    else if(kind==13){for(int i=0;i<3;i++)DrawCircleV((Vector2){x+(5+i*7)*s,y+12*s},1.7f*s,c);}
+}

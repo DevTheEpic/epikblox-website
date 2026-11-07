@@ -59,6 +59,8 @@ pub struct GameSession {
     pub chat: VecDeque<ChatLine>,
     pub part_updates: BTreeMap<usize, PartUpdate>,
     pub world_reset: bool,
+    pub render_rebuild: bool,
+    build_revision: u64,
     pub projectiles: Vec<Value>,
     pub effects: Vec<Value>,
     pub dropped: Vec<Value>,
@@ -81,7 +83,13 @@ pub struct GameSession {
 
 impl GameSession {
     pub fn new(prepared: PreparedGame) -> Result<Self> {
+        let revision = prepared
+            .build
+            .as_ref()
+            .and_then(|v| v["revision"].as_u64())
+            .unwrap_or(0);
         let mut session = Self::base(prepared.map, prepared.game, prepared.name, prepared.tools)?;
+        session.build_revision = revision;
         session.transport = Some(prepared.transport);
         Ok(session)
     }
@@ -102,6 +110,8 @@ impl GameSession {
             chat: VecDeque::new(),
             part_updates: BTreeMap::new(),
             world_reset: false,
+            render_rebuild: false,
+            build_revision: 0,
             projectiles: vec![],
             effects: vec![],
             dropped: vec![],
@@ -182,6 +192,40 @@ impl GameSession {
     pub fn receive(&mut self, value: Value, now: Instant) -> Result<()> {
         self.last_packet = now;
         match value.get("type").and_then(Value::as_str).unwrap_or("") {
+            "build" if self.game.starts_with("build:") => {
+                let revision = value["revision"]
+                    .as_u64()
+                    .ok_or_else(|| anyhow!("Missing Build revision."))?;
+                if revision > self.build_revision {
+                    let mut map =
+                        crate::service::map_from_build_reusing(&value["world"], &self.physics.map)?;
+                    map.game_id = self.game.clone();
+                    let position = self.physics.position();
+                    let yaw = self.physics.actor.yaw;
+                    let mut physics = Physics::new(Arc::new(map))?;
+                    physics.place(position, Quat::from_rotation_y(yaw));
+                    for player in self.players.values() {
+                        physics.proxy(
+                            &player.player.id,
+                            player.player.p,
+                            player.player.q,
+                            player.player.dead,
+                        );
+                    }
+                    self.physics = physics;
+                    self.build_revision = revision;
+                    self.render_rebuild = true;
+                    self.part_updates.clear();
+                    self.history.clear();
+                    self.outgoing.clear();
+                    self.accumulator = 0.;
+                    self.input.clear();
+                    self.epoch = None;
+                    if let Some(name) = value["name"].as_str() {
+                        self.name = name.chars().take(60).collect();
+                    }
+                }
+            }
             "welcome" => {
                 ensure!(
                     !self.joined && value["version"] == VERSION && value["gameId"] == self.game,
@@ -266,6 +310,9 @@ impl GameSession {
                 }
             }
             "combat" | "sound" => {
+                if value["type"] == "sound" && self.id.as_deref() == value["id"].as_str() {
+                    return Ok(());
+                }
                 if self.effects.len() < 64 {
                     self.effects.push(value);
                 }
@@ -420,6 +467,11 @@ impl GameSession {
             self.sequence += 1;
             let input = self.input.frame(self.sequence, camera_yaw, face_camera);
             self.physics.step(input);
+            for name in &self.physics.events {
+                if self.effects.len() < 64 && matches!(*name, "jump" | "fall") {
+                    self.effects.push(json!({"type":"sound","id":self.id,"name":name,"p":self.physics.position().to_array()}));
+                }
+            }
             if !self.offline {
                 self.history.insert(input.n, self.physics.position());
                 self.outgoing.push(input);
@@ -484,6 +536,13 @@ impl GameSession {
             .map(|(_, slot)| slot)
             .unwrap_or_else(|| self.my_player.as_ref().map(|p| p.equipped).unwrap_or(0))
     }
+    pub fn player_position(&self, id: &str) -> Option<Vec3> {
+        if self.id.as_deref() == Some(id) {
+            Some(self.physics.position())
+        } else {
+            self.players.get(id).map(|p| Vec3::from(p.player.p))
+        }
+    }
     pub fn equip(&mut self, slot: u32) -> Result<()> {
         if self.offline {
             if let Some(p) = &mut self.my_player {
@@ -528,6 +587,38 @@ impl GameSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn build_updates_replace_collision_and_ignore_older_revisions() {
+        let map = Arc::new(
+            Map::read(br#"{"parts":[{"p":[0,-1,0],"s":[200,2,200]}],"spawns":[[0,0.04,0]]}"#)
+                .unwrap(),
+        );
+        let mut session = GameSession::offline(map, "Build check".into()).unwrap();
+        session.game = "build:12345678-1234-1234-1234-123456789012".into();
+        let world = json!({"version":1,"spawn":[0,0.04,0],"parts":[{"id":"baseplate","p":[0,-1,0],"s":[200,2,200]},{"id":"wall","p":[0,5,8],"s":[10,10,1]}]});
+        session
+            .receive(
+                json!({"type":"build","revision":2,"name":"Shared Map","world":world}),
+                Instant::now(),
+            )
+            .unwrap();
+        assert!(session.render_rebuild);
+        assert_eq!(session.physics.map.parts.len(), 2);
+        assert!(
+            session
+                .physics
+                .camera(Vec3::new(0., 5., 0.), Vec3::new(0., 5., 20.))
+                .z
+                < 8.
+        );
+        session
+            .receive(
+                json!({"type":"build","revision":1,"world":{}}),
+                Instant::now(),
+            )
+            .unwrap();
+        assert_eq!(session.physics.map.parts.len(), 2);
+    }
     #[test]
     fn live_part_changes_are_bounded_and_reset_with_the_epoch() {
         let map=Arc::new(Map::read(br#"{"gameId":"crossroads","parts":[{"p":[0,-1,0],"s":[200,2,200]}],"spawns":[[0,0.04,0]]}"#).unwrap());

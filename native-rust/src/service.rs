@@ -191,6 +191,50 @@ impl Api {
         );
         Ok(())
     }
+    pub fn signup(&self, name: &str, password: &str) -> Result<Value> {
+        ensure!(
+            (3..=20).contains(&name.len())
+                && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'),
+            "Use 3–20 letters, numbers or underscores for your name."
+        );
+        ensure!(
+            (8..=128).contains(&password.len()),
+            "Use a password of 8–128 characters."
+        );
+        let response = self
+            .client
+            .post(self.url("/signup")?)
+            .header("Origin", self.origin.origin().ascii_serialization())
+            .header("Accept", "application/json")
+            .form(&[("characterName", name), ("password", password)])
+            .send()?;
+        let status = response.status().as_u16();
+        let redirect = response
+            .headers()
+            .get(LOCATION)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_owned();
+        let data = read_bounded(response, 512 * 1024)?;
+        if !(200..400).contains(&status) {
+            let v = serde_json::from_slice(&data).unwrap_or(Value::Null);
+            bail!("{}", error_message(status, &v));
+        }
+        ensure!(
+            !redirect.contains("name_taken"),
+            "That name is already taken."
+        );
+        ensure!(
+            !redirect.contains("error="),
+            "The name or password was not accepted."
+        );
+        let user = self.json(Method::GET, "/api/me", None)?;
+        ensure!(
+            user["loggedIn"] == true,
+            "Your account could not finish signing up."
+        );
+        Ok(user)
+    }
     pub fn cookie(&self) -> Option<String> {
         self.cookies
             .cookies(&self.origin)
@@ -423,6 +467,7 @@ pub struct PreparedGame {
     pub name: String,
     pub tools: Vec<u32>,
     pub transport: Transport,
+    pub build: Option<Value>,
 }
 
 pub fn prepare_game(
@@ -433,7 +478,16 @@ pub fn prepare_game(
     let mut game = target.game;
     let mut name = game.clone();
     let mut tools = vec![1, 2, 3, 4];
-    let mut map = if game.starts_with("community:") {
+    let mut build = None;
+    let mut map = if let Some(id) = game.strip_prefix("build:") {
+        ensure!(crate::protocol::uuid(id), "Invalid private game.");
+        let document = api.json(Method::GET, &format!("/api/build/games/{id}"), None)?;
+        let map = map_from_build(&document["world"])?;
+        name = document["name"].as_str().unwrap_or("Build").into();
+        tools.clear();
+        build = Some(document);
+        map
+    } else if game.starts_with("community:") {
         let id = game.split(':').nth(1).unwrap_or("").to_owned();
         ensure!(
             id.bytes().all(|c| c.is_ascii_digit()) && !id.is_empty(),
@@ -509,6 +563,7 @@ pub fn prepare_game(
         name,
         tools,
         transport,
+        build,
     })
 }
 
@@ -518,9 +573,29 @@ pub fn map_from_build(world: &Value) -> Result<Map> {
         if let Some(spawn) = object.get("spawn").cloned() {
             object.insert("spawns".into(), json!([spawn]));
         }
+        if let Some(spec) = object.remove("terrain") {
+            object.insert("terrainSpec".into(), spec);
+        }
+        object.insert("version".into(), json!(3));
     }
     let map = Map::read(&serde_json::to_vec(&value)?)?;
     Ok(map)
+}
+pub fn map_from_build_reusing(world: &Value, previous: &Map) -> Result<Map> {
+    if previous.terrain.is_some() && previous.extra.get("terrainSpec") == world.get("terrain") {
+        let mut bricks = world.clone();
+        if let Some(object) = bricks.as_object_mut() {
+            object.remove("terrain");
+        }
+        let mut map = map_from_build(&bricks)?;
+        map.terrain = previous.terrain.clone();
+        map.extra
+            .insert("terrainSpec".into(), world["terrain"].clone());
+        map.validate()?;
+        Ok(map)
+    } else {
+        map_from_build(world)
+    }
 }
 
 #[cfg(test)]
