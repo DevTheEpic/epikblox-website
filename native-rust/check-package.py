@@ -18,5 +18,7 @@ with zipfile.ZipFile(file) as archive:
  for name,item in ui['files'].items():
   data=archive.read('ui'+name);assert len(data)==item['size'] and hashlib.sha256(data).hexdigest()==item['sha256'],'Bundled UI mismatch: '+name
  assert 'Recent Games' in archive.read('ui/new/index.html').decode()
+ download=archive.read('ui/new/download/index.html').decode()
+ assert 'data-epik-bundle' in download and 'download="Epikblox.zip"' in download and 'Portable ZIP' not in download,'The bundled download page is outdated'
  assert b'WebView2' not in archive.read('THIRD-PARTY.txt')
  print(f'ZIP verified: x64 native gameplay, {len(ui["files"])} local website resources, bundled Chromium DLLs and Uninstall.exe.')

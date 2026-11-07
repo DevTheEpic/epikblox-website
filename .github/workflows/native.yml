@@ -138,13 +138,13 @@ jobs:
         run: |
           choco install nsis -y --no-progress
           python native-rust/package.py
-          if ($LASTEXITCODE -ne 0) { throw 'Portable build failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP build failed' }
           python native-rust/check-package.py
-          if ($LASTEXITCODE -ne 0) { throw 'Portable verification failed' }
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ZIP verification failed' }
       - name: Check website and native gameplay handoff
         run: |
           # The hosted runner has no OpenGL driver. These DLLs are test dependencies,
-          # copied only after the installer and portable archive have been produced.
+          # copied only after the release ZIP has been produced.
           $mesaArchive=Join-Path $env:RUNNER_TEMP 'mesa3d.7z'
           $mesaFolder=Join-Path $env:RUNNER_TEMP 'mesa3d'
           # The 26.2.6 MSVC package has a documented software-OpenGL regression.

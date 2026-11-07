@@ -10,6 +10,7 @@ import{renderBuildPage}from'../src/build-page.js';import{renderAdminPage}from'..
 import{renderInventoryPage}from'../src/inventory.js';import{communityGamePage}from'../src/community-game-page.js';
 import{appealsPage}from'../src/appeals.js';import{banPage}from'../src/moderation.js';
 import{handleAvatarView75}from'../src/avatar-view75.js';
+import{bundleDownloadPage}from'../src/bundle-download-page.js';
 const root=path.dirname(fileURLToPath(import.meta.url)),dir=path.join(root,'ui'),origin='https://epikblox-website.justusguy421.workers.dev';
 const manifest=JSON.parse(await fs.readFile(path.join(dir,'manifest.json'))),navbar=await fs.readFile(path.join(dir,'new/navbar.html'),'utf8');
 const add=async(key,source)=>{await fs.mkdir(path.dirname(dir+key),{recursive:true});await fs.writeFile(dir+key,source);manifest.files[key]={type:key.endsWith('.js')?'text/javascript':key.endsWith('.css')?'text/css':'text/html'};};
@@ -24,6 +25,8 @@ hub=hub.replace(/import\s*\{createBuildLoading\}[^;]+;/,'');
 await add('/new/build/hub.js',absoluteImports(hub,'/build/hub.js'));
 await add('/new/checkout/index.html',await fs.readFile(path.join(root,'../epikblox-blank/public/new/checkout/index.html'),'utf8'));
 await add('/download/download.css',await fs.readFile(path.join(root,'../epikblox-blank/public/download/download.css'),'utf8'));
+await add('/new/download/index.html',bundleDownloadPage(await fs.readFile(dir+'/new/download/index.html','utf8')));
+await add('/download/bundle-download.js',await fs.readFile(path.join(root,'../epikblox-blank/public/download/bundle-download.js'),'utf8'));
 await add('/_native/inventory.html',renderInventoryPage());
 await add('/_native/build.html',renderBuildPage());
 await add('/_native/admin.html',renderAdminPage({username:''},{manageSignups:true}));

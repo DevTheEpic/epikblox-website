@@ -41,6 +41,7 @@ pub struct Site {
     pub error: String,
     visible: bool,
     pub loaded: bool,
+    pub page: String,
 }
 impl Site {
     pub fn new(dir: &Path, origin: &str, cookie: &str) -> Result<Self> {
@@ -82,6 +83,7 @@ impl Site {
             error: String::new(),
             visible: true,
             loaded: false,
+            page: String::new(),
         })
     }
     pub fn tick(&mut self) -> Vec<Value> {
@@ -100,8 +102,10 @@ impl Site {
                 }
                 if let Ok(value) = serde_json::from_slice::<Value>(&bytes[..n as usize]) {
                     match value["kind"].as_str() {
+                        Some("loading") => self.loaded = false,
                         Some("loaded") => {
                             self.loaded = true;
+                            self.page = value["path"].as_str().unwrap_or("").to_owned();
                             self.error.clear();
                         }
                         Some("error") => {

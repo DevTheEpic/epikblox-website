@@ -26,3 +26,5 @@ test('logout is sent to the native host and images cannot be dragged',async()=>{
 test('account bans clear native authentication and never launch a game',async()=>{const f=fixture(origin+'/banned',true,true);try{await settle();f.w.document.getElementById('play').click();await settle();assert(f.sent.some(m=>m.action==='session'&&m.loggedIn===false));assert(!f.sent.some(m=>m.action==='play'));}finally{f.close();}});
 
 test('renderer reconfiguration does not duplicate sign-in or Play listeners',async()=>{const f=fixture();try{await settle();f.w.eval(source);f.w.document.getElementById('play').click();await settle();assert.equal(f.sent.filter(m=>m.action==='play').length,1);}finally{f.close();}});
+
+test('the website can subscribe to native fullscreen changes and unsubscribe',async()=>{const f=fixture();try{const seen=[],stop=f.w.epikFullscreen.subscribe(value=>seen.push(value));f.w.dispatchEvent(new f.w.MessageEvent('epik-native-reply',{data:{kind:'fullscreen',fullscreen:true}}));stop();f.w.dispatchEvent(new f.w.MessageEvent('epik-native-reply',{data:{kind:'fullscreen',fullscreen:false}}));assert.deepEqual(seen,[true]);}finally{f.close();}});

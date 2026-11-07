@@ -60,15 +60,16 @@ impl Check {
     pub(super) fn tick(&mut self, app: &mut App, site: &crate::site::Site) -> Result<bool> {
         ensure!(
             self.started.elapsed() < Duration::from_secs(100),
-            "Website check timed out at phase {}, account={}, busy={}, renderer={}, error={}",
+            "Website check timed out at phase {}, account={}, busy={}, renderer={}, page={}, error={}",
             self.phase,
             app.user["loggedIn"],
             app.busy,
             site.loaded,
+            site.page,
             site.error
         );
         match self.phase {
-            0 if site.loaded => {
+            0 if site.loaded && site.page == if self.resume { "/home" } else { "/login" } => {
                 site.capture(&self.output.join("website-initial.png"));
                 if !self.resume {
                     site.execute("fetch('/login',{method:'POST',redirect:'manual',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=NativeUiFixture&password=fixture-only'}).then(()=>location.assign('/home'))");
@@ -79,6 +80,7 @@ impl Check {
             1 if app.user["loggedIn"] == true
                 && !app.busy
                 && site.loaded
+                && site.page == "/home"
                 && self.phase_at.elapsed() > Duration::from_secs(2) =>
             {
                 self.captured = false;

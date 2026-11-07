@@ -3,7 +3,7 @@
   if (window !== window.top || !window.epikNativeTransport || window.epikNativePlayer) return;
   const allowed = @@ORIGIN@@;
   if (location.origin !== allowed) return;
-  const transport = window.epikNativeTransport, pending = new Map();
+  const transport = window.epikNativeTransport, pending = new Map(), fullscreenListeners = new Set();
   let sequence = Date.now() * 1000, syncing = null, launching = false, loggingOut = false;
   function call(action, extra = {}) {
     return new Promise((resolve, reject) => {
@@ -34,7 +34,7 @@
       m.ok ? request.resolve(m.value) : request.reject(Error(m.error || 'The player could not complete that action.'));
     } else if (m.kind === 'error') { launching = false; notice(m.message, true); }
     else if (m.kind === 'game') { launching = false; notice(m.active ? '' : ''); }
-    else if (m.kind === 'fullscreen') { notice(m.fullscreen ? 'Press F11 to exit fullscreen' : ''); setTimeout(() => notice(''), 4000); }
+    else if (m.kind === 'fullscreen') { for(const listener of fullscreenListeners)listener(!!m.fullscreen); if(!window.epikDisplayShortcuts129){notice(m.fullscreen ? 'Press F11 to exit fullscreen' : '');setTimeout(() => notice(''),4000);} }
   });
   function playable(value) {
     try {
@@ -89,6 +89,7 @@
   }, true);
   document.addEventListener('dragstart', event => { if (event.target.closest?.('img,picture,svg') || event.target.closest?.('a')?.querySelector('img,picture,svg')) event.preventDefault(); }, true);
   window.epikFullscreen = Object.freeze({
+    subscribe:listener => { if(typeof listener!=='function')throw TypeError('A fullscreen listener is required.');fullscreenListeners.add(listener);return()=>fullscreenListeners.delete(listener); },
     state:() => call('fullscreen-state').then(r => r.fullscreen),
     toggle:() => call('fullscreen').then(r => r.fullscreen),
     set:value => call('fullscreen-set', {fullscreen:!!value}).then(r => r.fullscreen)
