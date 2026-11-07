@@ -9,6 +9,10 @@ const out=path.resolve(process.argv[2]||path.join(root,'native-rust/assets'));aw
 for(const [id,game]of Object.entries(GAMES)){const file=path.join(root,'multiplayer-server',id==='crossroads'?'map.json':`maps/${id}.json`);const raw=JSON.parse(await fs.readFile(file));const map=expandTerrainMap({...raw,gameId:id});await fs.writeFile(path.join(out,'maps',`${id}.json`),JSON.stringify(map,(_,v)=>ArrayBuffer.isView(v)?Array.from(v):v));}
 await fs.copyFile(path.join(root,'native-desktop/assets/source/private-lab.json'),path.join(out,'maps/private-lab.json'));
 await fs.writeFile(path.join(out,'games.json'),JSON.stringify(GAMES));
+await fs.mkdir(path.join(out,'places'),{recursive:true});
+for(const id of Object.keys(GAMES))await fs.copyFile(path.join(root,'epikblox-blank/public/assets/places',id+'.png'),path.join(out,'places',id+'.png'));
+await fs.copyFile(path.join(root,'epikblox-blank/public/assets/branding/epikblox-monochrome-2015-o.png'),path.join(out,'logo.png'));
+
 for(const file of ['app-icon.png','icon.ico','day-sky.png','night-sky.png','surfaces.png'])await fs.copyFile(path.join(root,'native-desktop/assets/source',file),path.join(out,file));
 await fs.copyFile(path.join(root,'native-desktop/assets/source/fonts/Regular.ttf'),path.join(out,'font.ttf'));
 await fs.copyFile(path.join(root,'native-desktop/assets/source/fonts/OFL.txt'),path.join(out,'FONT-LICENSE.txt'));

@@ -10,6 +10,7 @@ static void unlock_mouse(void){ClipCursor(NULL);mode=0;raw_x=raw_y=0;absolute_va
 static void clip_anchor(void){POINT p=anchor;if(mode==2){RECT client;GetClientRect(hwnd,&client);p.x=(client.left+client.right)/2;p.y=(client.top+client.bottom)/2;ClientToScreen(hwnd,&p);anchor=p;}RECT bounds={p.x,p.y,p.x+1,p.y+1};ClipCursor(&bounds);}
 static LRESULT CALLBACK ep_window(HWND window,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_KILLFOCUS||(msg==WM_ACTIVATEAPP&&!w)||(msg==WM_SIZE&&w==SIZE_MINIMIZED)||msg==WM_DESTROY){inhibit=1;unlock_mouse();}
+ if((msg==WM_MOVE||msg==WM_SIZE)&&mode){inhibit=1;unlock_mouse();}
  if(msg==WM_RBUTTONUP&&mode==1)unlock_mouse();
  if(msg==WM_INPUT&&mode&&GetForegroundWindow()==window){RAWINPUT raw;UINT size=sizeof(raw);if(GetRawInputData((HRAWINPUT)l,RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER))!=UINT_MAX&&raw.header.dwType==RIM_TYPEMOUSE){RAWMOUSE *m=&raw.data.mouse;if(m->usFlags&MOUSE_MOVE_ABSOLUTE){if(absolute_valid){int width=GetSystemMetrics((m->usFlags&MOUSE_VIRTUAL_DESKTOP)?SM_CXVIRTUALSCREEN:SM_CXSCREEN);int height=GetSystemMetrics((m->usFlags&MOUSE_VIRTUAL_DESKTOP)?SM_CYVIRTUALSCREEN:SM_CYSCREEN);raw_x+=(m->lLastX-absolute_x)*(float)width/65535;raw_y+=(m->lLastY-absolute_y)*(float)height/65535;}absolute_x=m->lLastX;absolute_y=m->lLastY;absolute_valid=1;}else{raw_x+=m->lLastX;raw_y+=m->lLastY;absolute_valid=0;}}}
  return CallWindowProcW(previous,window,msg,w,l);
@@ -18,6 +19,20 @@ void ep_win_init(void *window){hwnd=(HWND)window;SetCurrentProcessExplicitAppUse
 void ep_win_mouse(int desired){if(!desired||GetForegroundWindow()!=hwnd){if(mode)unlock_mouse();return;}if(mode==desired||inhibit)return;raw_x=raw_y=0;absolute_valid=0;GetCursorPos(&anchor);mode=desired;clip_anchor();}
 void ep_win_poll(float *x,float *y,int focused,int right){if(!right)inhibit=0;if(!focused){inhibit=1;unlock_mouse();}else if(mode==1&&!right)unlock_mouse();if(mode==2)clip_anchor();*x=raw_x;*y=raw_y;raw_x=raw_y=0;}
 void ep_win_close(void){unlock_mouse();if(hwnd&&previous)SetWindowLongPtrW(hwnd,GWLP_WNDPROC,(LONG_PTR)previous);RAWINPUTDEVICE device={1,2,RIDEV_REMOVE,NULL};RegisterRawInputDevices(&device,1,sizeof(device));hwnd=NULL;previous=NULL;}
-int ep_cursor_test(void){CURSORINFO info={sizeof(info)};RECT before,locked,after;GetClipCursor(&before);SetForegroundWindow(hwnd);ep_win_mouse(1);GetCursorInfo(&info);GetClipCursor(&locked);int ok=mode==1&&(info.flags&CURSOR_SHOWING)&&locked.right-locked.left==1&&locked.bottom-locked.top==1;raw_x=12;raw_y=-4;float x,y;ep_win_poll(&x,&y,1,1);ok=ok&&x==12&&y==-4;ep_win_poll(&x,&y,0,0);GetClipCursor(&after);return ok&&mode==0&&x==0&&y==0&&EqualRect(&before,&after);}
+int ep_cursor_test(void){
+ RECT before,locked,after,client;GetClipCursor(&before);SetForegroundWindow(hwnd);GetClientRect(hwnd,&client);POINT center={(client.right-client.left)/2,(client.bottom-client.top)/2};ClientToScreen(hwnd,&center);SetCursorPos(center.x,center.y);
+ for(int i=0;i<100;i++){CURSORINFO info={sizeof(info)};float x,y;ep_win_poll(&x,&y,1,0);ep_win_mouse(1);GetCursorInfo(&info);GetClipCursor(&locked);if(mode!=1||!(info.flags&CURSOR_SHOWING)||locked.right-locked.left!=1||locked.bottom-locked.top!=1)return 0;
+ raw_x=12;raw_y=-4;ep_win_poll(&x,&y,1,1);if(x!=12||y!=-4)return 0;ep_win_poll(&x,&y,1,1);if(x!=0||y!=0)return 0;
+ ep_win_poll(&x,&y,0,1);GetClipCursor(&after);if(mode||x||y||!EqualRect(&before,&after))return 0;ep_win_mouse(1);if(mode)return 0;
+ ep_win_poll(&x,&y,1,0);ep_win_mouse(1);GetCursorInfo(&info);if(!(info.flags&CURSOR_SHOWING))return 0;ep_win_poll(&x,&y,1,0);GetClipCursor(&after);if(mode||!EqualRect(&before,&after))return 0;
+ }return 1;
+}
 int ep_secret_save(const char *path,const unsigned char *data,int size){if(size<1||size>4096)return 0;DATA_BLOB in={(DWORD)size,(BYTE*)data},out={0};if(!CryptProtectData(&in,L"EpikBlox session",NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;FILE *f=fopen(path,"wb");int ok=0;if(f){ok=fwrite(out.pbData,1,out.cbData,f)==out.cbData;if(fclose(f))ok=0;}SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);return ok;}
 int ep_secret_load(const char *path,unsigned char *data,int capacity){FILE *f=fopen(path,"rb");if(!f)return 0;BYTE buffer[8192];size_t n=fread(buffer,1,sizeof(buffer),f);int extra=fgetc(f);fclose(f);if(!n||extra!=EOF)return 0;DATA_BLOB in={(DWORD)n,buffer},out={0};if(!CryptUnprotectData(&in,NULL,NULL,NULL,NULL,CRYPTPROTECT_UI_FORBIDDEN,&out))return 0;int result=0;if(out.cbData<(DWORD)capacity){memcpy(data,out.pbData,out.cbData);data[out.cbData]=0;result=(int)out.cbData;}SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);SecureZeroMemory(buffer,sizeof(buffer));return result;}
+int ep_cursor_test_window(void){
+ HINSTANCE instance=GetModuleHandleW(NULL);WNDCLASSW klass={0};klass.lpfnWndProc=DefWindowProcW;klass.hInstance=instance;klass.hCursor=LoadCursorW(NULL,IDC_ARROW);klass.lpszClassName=L"EpikBloxCursorCheck";RegisterClassW(&klass);
+ HWND window=CreateWindowExW(0,klass.lpszClassName,L"EpikBlox cursor check",WS_OVERLAPPEDWINDOW|WS_VISIBLE,40,40,500,350,NULL,NULL,instance,NULL);if(!window)return -100;
+ ep_win_init(window);SetForegroundWindow(window);SetFocus(window);SetCursor(LoadCursorW(NULL,IDC_ARROW));for(int i=0;i<20;i++){MSG msg;while(PeekMessageW(&msg,NULL,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}Sleep(10);}
+ int result=ep_cursor_test();ep_win_close();DestroyWindow(window);UnregisterClassW(klass.lpszClassName,instance);return result;
+}
+void ep_failure(const char *message){WCHAR wide[4096];if(MultiByteToWideChar(CP_UTF8,0,message,-1,wide,4096)>0)MessageBoxW(NULL,wide,L"EpikBlox",MB_OK|MB_ICONERROR);}

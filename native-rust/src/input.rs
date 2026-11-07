@@ -23,23 +23,42 @@ pub struct InputFrame {
 }
 
 #[derive(Default)]
-pub struct InputState { keys: u32, jump: bool }
+pub struct InputState {
+    keys: u32,
+    jump: bool,
+}
 
 impl InputState {
     pub fn sample(&mut self, keys: u32, jump_pressed: bool, focused: bool, blocked: bool) {
-        if !focused || blocked { self.clear(); return; }
+        if !focused || blocked {
+            self.clear();
+            return;
+        }
         self.keys = keys;
         self.jump |= jump_pressed;
     }
-    pub fn clear(&mut self) { self.keys = 0; self.jump = false; }
+    pub fn clear(&mut self) {
+        self.keys = 0;
+        self.jump = false;
+    }
     pub fn frame(&mut self, n: u64, yaw: f32, face_camera: bool) -> InputFrame {
         let across = (self.keys & D != 0) as u8 as f32 - (self.keys & A != 0) as u8 as f32;
         let ahead = (self.keys & W != 0) as u8 as f32 - (self.keys & S != 0) as u8 as f32;
-        let v = Vec2::new(across * yaw.cos() + ahead * yaw.sin(), across * yaw.sin() - ahead * yaw.cos()).clamp_length_max(1.0);
+        let v = Vec2::new(
+            across * yaw.cos() + ahead * yaw.sin(),
+            across * yaw.sin() - ahead * yaw.cos(),
+        )
+        .clamp_length_max(1.0);
         let jump = std::mem::take(&mut self.jump);
-        InputFrame {n, x: v.x, z: v.y, j: jump,
+        InputFrame {
+            n,
+            x: v.x,
+            z: v.y,
+            j: jump,
             look_yaw: face_camera.then(|| yaw.sin().atan2(-yaw.cos())),
-            u: self.keys & UP != 0, d: self.keys & DOWN != 0}
+            u: self.keys & UP != 0,
+            d: self.keys & DOWN != 0,
+        }
     }
 }
 
@@ -48,11 +67,14 @@ mod tests {
     use super::*;
     #[test]
     fn diagonal_speed_jump_edge_and_focus_release() {
-        let mut s = InputState::default(); s.sample(W | D, true, true, false);
+        let mut s = InputState::default();
+        s.sample(W | D, true, true, false);
         let a = s.frame(1, 0.0, false);
-        assert!((a.x.hypot(a.z) - 1.0).abs() < 1e-6); assert!(a.j);
+        assert!((a.x.hypot(a.z) - 1.0).abs() < 1e-6);
+        assert!(a.j);
         assert!(!s.frame(2, 0.0, false).j);
         s.sample(W, false, false, false);
-        let a = s.frame(3, 0.0, false); assert_eq!((a.x, a.z), (0.0, 0.0));
+        let a = s.frame(3, 0.0, false);
+        assert_eq!((a.x, a.z), (0.0, 0.0));
     }
 }
