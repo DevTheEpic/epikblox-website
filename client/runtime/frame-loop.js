@@ -16,7 +16,6 @@ export function createGameRenderLoop(renderer, {
   let callback = null;
   let lastFrame = null;
   let due = null;
-  let timeline = null;
   let failures = 0;
   let detach = [];
   let active = false;
@@ -46,10 +45,9 @@ export function createGameRenderLoop(renderer, {
     const dt = clock.step(measured);
     stats.droppedSeconds += Math.max(0, measured - clock.maxDelta);
     stats.delta = dt;
-    timeline = timeline === null ? now : timeline + dt * 1000;
     try {
       for (const tick of session.beforeFrame) tick(dt);
-      callback(timeline, dt);
+      callback(now, dt);
       stats.frames++;
       failures = 0;
     } catch (error) {
@@ -82,7 +80,6 @@ export function createGameRenderLoop(renderer, {
       if (active) stop();
       active = true;
       callback = next;
-      timeline = null;
       failures = 0;
       detach = [
         listen(page, 'visibilitychange', visibility),

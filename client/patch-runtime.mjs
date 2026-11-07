@@ -54,6 +54,19 @@ export function patchRuntime(source) {
       text: 'function ' + node.id.name + '(...args){return __clientRuntime.attachRightDrag100(...args)}'});
   } else throw new Error('Client drag import changed.');
 
+  const frames = [];
+  walk(ast, node => {
+    if (node.type === 'FunctionDeclaration' && !node.async &&
+        ['bufferedAmount', '.samples', 'lookYaw'].every(marker => source.slice(node.start, node.end).includes(marker))) frames.push(node);
+  });
+  if (frames.length !== 1) throw new Error('Client simulation frame changed.');
+  const frame = frames[0], delta = frame.body.body[0]?.declarations?.[0];
+  if (frame.params.length !== 1 || !delta?.init || !source.slice(delta.init.start, delta.init.end).includes('Math.min'))
+    throw new Error('Client simulation delta changed.');
+  edits.push({start: frame.params[0].end, end: frame.params[0].end, text: ',__frameDelta'});
+  edits.push({start: delta.init.start, end: delta.init.end,
+    text: '(Number.isFinite(__frameDelta)?__frameDelta:' + source.slice(delta.init.start, delta.init.end) + ')'});
+
   let cleanup = 0;
   for (const entry of ast.body.filter(node => node.type === 'FunctionDeclaration' && node.async)) {
     const canvases = [];

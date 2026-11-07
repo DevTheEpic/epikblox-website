@@ -82,18 +82,21 @@ test('frame pacing has the same simulation time on 30, 60, 144 and 240 Hz displa
 });
 
 test('a hidden game resumes without catching up minutes of old input', () => {
-  const h = harness(), times = [], keys = new Set();
+  const h = harness(), times = [], deltas = [], keys = new Set();
   const loop = createGameRenderLoop(h.renderer, {document: h.doc, window: h.win});
   attachMovementInput({target: h.win, canvas: h.canvas, keys});
   try {
-    loop.start(now => times.push(now));
+    loop.start((now, dt) => { times.push(now); deltas.push(dt); });
     h.renderer.frame(1000); h.renderer.frame(1017); h.key('keydown', 'KeyW');
     assert(keys.has('KeyW')); h.hide(true);
     assert.equal(h.renderer.frame, null); assert.equal(keys.size, 0);
     h.hide(false); h.renderer.frame(61000); h.renderer.frame(61017);
-    assert(times.at(-1) - times[0] < 35);
+    assert.equal(times.at(-2), 61000);
+    assert.equal(deltas.at(-2), 0);
+    assert(deltas.reduce((a, b) => a + b, 0) < 0.035);
     h.renderer.frame(71017); assert(loop.stats.droppedSeconds > 9);
-    assert(times.at(-1) - times.at(-2) <= 100.001);
+    assert.equal(times.at(-1), 71017);
+    assert.equal(deltas.at(-1), 0.1);
   } finally { loop.stop(); h.close(); }
 });
 
@@ -217,6 +220,7 @@ test('both game and editor replace the active controls and release them on rende
     assert.equal(patchRuntime(output), output);
     for (const name of ['attachMovementInput', 'createGameRenderLoop', 'attachArrowCamera', 'attachCameraZoom', 'releaseRuntime'])
       assert(output.includes('__clientRuntime.' + name), name);
+    assert(output.includes('Number.isFinite(__frameDelta)?__frameDelta:'));
     assert.throws(() => patchRuntime(source.replace('onTextFocus', 'unknownInput')), /boundary changed/);
   }
 });
