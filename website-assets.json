@@ -15,12 +15,8 @@
       "source": "epikblox-blank/public/profile-song.css"
     },
     {
-      "path": "/new/client/pages/profile.js",
-      "source": "epikblox-blank/public/new/client/pages/profile.js"
-    },
-    {
-      "path": "/pages/profile.js",
-      "source": "epikblox-blank/public/pages/profile.js"
+      "path": "/new/client/pages/profile-song-page.js",
+      "source": "epikblox-blank/public/new/client/pages/profile-song-page.js"
     }
   ],
   "config": {

@@ -7,7 +7,7 @@ export function cleanPageHTML130(html,origin){
    const attr=/^<form/i.test(tag)?'action':'href';
    return tag.replace(new RegExp('(\\s'+attr+'\\s*=\\s*)(["\'])([\\s\\S]*?)\\2','i'),(all,prefix,q,url)=>prefix+q+pageURL130(url,origin)+q);
   }
-  if(/^<script\b/i.test(tag))return tag.replace(/(\bsrc\s*=\s*)(["'])\/new\/navigation-context\.js(?:\?[^"']*)?\2/i,'$1$2/site-navigation130.js$2').replace(/(\bsrc\s*=\s*["']\/new\/client\/pages\/profile\.js)\?v=[^"']*/i,'$1?v=profile-song-3');
+  if(/^<script\b/i.test(tag))return tag.replace(/(\bsrc\s*=\s*)(["'])\/new\/navigation-context\.js(?:\?[^"']*)?\2/i,'$1$2/site-navigation130.js$2').replace(/(\bsrc\s*=\s*)(["'])\/new\/client\/pages\/profile\.js(?:\?[^"']*)?\2/i,'$1$2/new/client/pages/profile-song-page.js$2');
   if(/^<link\b/i.test(tag)&&/\brel=["']canonical["']/i.test(tag))return tag.replace(/(\bhref\s*=\s*)(["'])(.*?)\2/i,(all,prefix,q,url)=>prefix+q+pageURL130(url,origin)+q);
   return tag;
  });
