@@ -191,7 +191,7 @@ extern "C" int ep_site_init(void *window,const char *folder,const char *origin,c
  ui.cookies=CefCookieManager::GetGlobalManager(nullptr);
  SetWindowLongPtrW(ui.window,GWL_STYLE,GetWindowLongPtrW(ui.window,GWL_STYLE)|WS_CLIPCHILDREN);GetClientRect(ui.window,&ui.bounds);
  CefWindowInfo info;info.SetAsChild(ui.window,CefRect(0,0,ui.bounds.right,ui.bounds.bottom));info.runtime_style=CEF_RUNTIME_STYLE_ALLOY;CefBrowserSettings browserSettings;auto extra=CefDictionaryValue::Create();extra->SetString("origin",ui.origin);extra->SetString("script",ui.script);
- auto browser=CefBrowserHost::CreateBrowserSync(info,new PageClient(),ui.origin+(initialCookie&&*initialCookie?"/home":"/login"),browserSettings,extra,nullptr);if(!browser){ui.error("The bundled interface window could not start.");return 0;}return 1;
+ auto browser=CefBrowserHost::CreateBrowserSync(info,new PageClient(),ui.origin+(initialCookie&&*initialCookie?"/home":"/signup"),browserSettings,extra,nullptr);if(!browser){ui.error("The bundled interface window could not start.");return 0;}return 1;
 }
 void Interface::installCookie(){
  std::string name=origin.rfind("http:",0)==0?"fixture":"__Host-epikblox_session",prefix=name+"=";auto start=initialCookie.find(prefix);

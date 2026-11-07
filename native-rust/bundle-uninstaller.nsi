@@ -17,7 +17,7 @@ Section
  WriteUninstaller "$EXEDIR\bundle\Uninstall.exe"
 SectionEnd
 Function un.onInit
- ReadINIStr $0 "$INSTDIR\EpikBlox.ini" "EpikBlox" "bundle"
+ ReadINIStr $0 "$INSTDIR\UserData\Runtime\EpikBlox.ini" "EpikBlox" "bundle"
  ${If} $0 != "1"
   MessageBox MB_OK|MB_ICONSTOP "EpikBlox's bundle marker is missing. Extract Uninstall.exe beside the app before running it."
   SetErrorLevel 2
@@ -35,6 +35,10 @@ Section "Uninstall"
  FileOpen $0 "$INSTDIR\EpikBlox.exe" a
  IfErrors running
  FileClose $0
+ ClearErrors
+ FileOpen $0 "$INSTDIR\UserData\Runtime\EpikBlox.exe" a
+ IfErrors running
+ FileClose $0
  Goto cleanup
  running:
  IfSilent failed
@@ -43,6 +47,7 @@ Section "Uninstall"
  SetErrorLevel 3
  Abort
  cleanup:
+ RMDir /r "$INSTDIR\UserData\Profile"
  !include "release\uninstall-files.nsh"
  ; Only the product-owned data location is recursive. Bundle files above are
  ; individually removed, preserving anything else in the extraction folder.

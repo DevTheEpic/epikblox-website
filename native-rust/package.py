@@ -2,9 +2,12 @@ from pathlib import Path
 import shutil, subprocess, hashlib, json, zipfile, os
 root=Path(__file__).resolve().parent
 out=root/'release';out.mkdir(exist_ok=True)
-app=out/'bundle'
-if app.exists():shutil.rmtree(app)
-app.mkdir()
+bundle=out/'bundle'
+if bundle.exists():shutil.rmtree(bundle)
+bundle.mkdir()
+app=bundle/'UserData/Runtime'
+app.mkdir(parents=True)
+(bundle/'UserData/Profile').mkdir()
 shutil.copy2(root/'target/release/EpikBlox.exe',app/'EpikBlox.exe')
 sdk=Path((root/'site-tools/cef-root.txt').read_text().strip())
 for file in (sdk/'Release').iterdir():
@@ -28,23 +31,25 @@ shutil.copy2(root.parent/'epikblox-blank/public/new/fonts/OFL.txt',app/'licenses
 for name in ['LICENSE.txt','CREDITS.html']:
  if not (sdk/name).is_file():raise RuntimeError('CEF license notice is missing: '+name)
  shutil.copy2(sdk/name,app/'licenses'/('CEF-'+name))
-(app/'EpikBlox.ini').write_text('[EpikBlox]\nbundle=1\nversion=0.4.4\n')
+(app/'EpikBlox.ini').write_text('[EpikBlox]\nbundle=1\nversion=0.4.5\n')
 subprocess.run(['rc','/nologo','/I'+str(root),'/fo'+str(out/'launcher.res'),str(root/'c/app.rc')],check=True)
 (app/'assets/launcher').mkdir(parents=True,exist_ok=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/launcher.c'),'/Fo'+str(out/'launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','advapi32.lib','/OUT:'+str(app/'assets/launcher/EpikBloxClient.exe')],check=True)
-files=sorted(f for f in app.rglob('*') if f.is_file())
+subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/bundle-launcher.c'),'/Fo'+str(out/'bundle-launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(bundle/'EpikBlox.exe')],check=True)
+files=sorted(f for f in bundle.rglob('*') if f.is_file())
 lines=[]
 for file in files:
- rel=str(file.relative_to(app));assert not any(c in rel for c in ['$', '"', '\n'])
+ rel=str(file.relative_to(bundle));assert not any(c in rel for c in ['$', '"', '\n'])
  lines.append(' Delete "$INSTDIR\\'+rel+'"')
-for folder in sorted([p for p in app.rglob('*') if p.is_dir()],key=lambda p:len(p.parts),reverse=True):lines.append(' RMDir "$INSTDIR\\'+str(folder.relative_to(app))+'"')
+for folder in sorted([p for p in bundle.rglob('*') if p.is_dir()],key=lambda p:len(p.parts),reverse=True):lines.append(' RMDir "$INSTDIR\\'+str(folder.relative_to(bundle))+'"')
 (out/'uninstall-files.nsh').write_text('\n'.join(lines)+'\n')
 nsis=shutil.which('makensis') or str(Path(os.environ.get('ProgramFiles(x86)','C:/Program Files (x86)'))/'NSIS/makensis.exe')
 subprocess.run([nsis,str(root/'bundle-uninstaller.nsi')],check=True)
 subprocess.run([str(out/'MakeUninstaller.exe'),'/S'],check=True)
-if (app/'Uninstall.exe').read_bytes()[:2]!=b'MZ':raise RuntimeError('Uninstaller could not be generated')
+if (bundle/'Uninstall.exe').read_bytes()[:2]!=b'MZ':raise RuntimeError('Uninstaller could not be generated')
 with zipfile.ZipFile(out/'Epikblox.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9)as archive:
- for file in app.rglob('*'):
-  if file.is_file():archive.write(file,file.relative_to(app))
+ archive.write(bundle/'UserData/Profile','UserData/Profile/')
+ for file in bundle.rglob('*'):
+  if file.is_file():archive.write(file,file.relative_to(bundle))
 (out/'SHA256SUMS.txt').write_text(hashlib.sha256((out/'Epikblox.zip').read_bytes()).hexdigest()+'  Epikblox.zip\n')
-print('Created Epikblox.zip with the native app, bundled pages, renderer DLLs and complete uninstaller.')
+print('Created Epikblox.zip with only EpikBlox.exe, Uninstall.exe and UserData at its top level.')

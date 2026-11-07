@@ -69,7 +69,7 @@ impl Check {
             site.error
         );
         match self.phase {
-            0 if site.loaded && site.page == if self.resume { "/home" } else { "/login" } => {
+            0 if site.loaded && site.page == if self.resume { "/home" } else { "/signup" } => {
                 site.capture(&self.output.join("website-initial.png"));
                 if !self.resume {
                     site.execute("fetch('/login',{method:'POST',redirect:'manual',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=NativeUiFixture&password=fixture-only'}).then(()=>location.assign('/home'))");

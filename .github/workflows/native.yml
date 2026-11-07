@@ -152,7 +152,7 @@ jobs:
           if ((Get-FileHash $mesaArchive -Algorithm SHA256).Hash.ToLower() -ne 'da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388') { throw 'Test graphics driver checksum mismatch' }
           & 7z x $mesaArchive "-o$mesaFolder" -y
           if ($LASTEXITCODE -ne 0) { throw 'Test graphics driver extraction failed' }
-          Copy-Item "$mesaFolder/x64/*.dll" native-rust/release/bundle/
+          Copy-Item "$mesaFolder/x64/*.dll" native-rust/release/bundle/UserData/Runtime/
           $env:GALLIUM_DRIVER='llvmpipe'
           $env:LIBGL_ALWAYS_SOFTWARE='1'
           $env:EPIK_NO_AUDIO='1'

@@ -7,18 +7,24 @@ with zipfile.ZipFile(file) as archive:
   p=PurePosixPath(name);assert not p.is_absolute() and '..' not in p.parts,'Unsafe ZIP path'
   assert not any(n.lower().startswith('node_modules') for n in p.parts),'Unexpected Node runtime'
  assert not any('webview2' in n.lower() for n in names),'WebView2 is still bundled'
- for name in ['EpikBlox.exe','Uninstall.exe','libcef.dll','assets/launcher/EpikBloxClient.exe']:
+ assert {name.split('/')[0] for name in names}=={'EpikBlox.exe','Uninstall.exe','UserData'},'Unexpected files at the ZIP top level'
+ assert 'UserData/Profile/' in names,'Profile folder is missing'
+ prefix='UserData/Runtime/'
+ assert prefix+'opengl32.dll' not in names,'Test graphics drivers were bundled'
+ for name in ['EpikBlox.exe','Uninstall.exe',prefix+'EpikBlox.exe',prefix+'libcef.dll',prefix+'assets/launcher/EpikBloxClient.exe']:
   assert archive.read(name)[:2]==b'MZ',name+' is missing'
- exe=archive.read('EpikBlox.exe');offset=struct.unpack_from('<I',exe,0x3c)[0];assert struct.unpack_from('<H',exe,offset+4)[0]==0x8664,'App is not x64'
- game=json.loads(archive.read('assets/manifest.json'))
+ for name in ['EpikBlox.exe',prefix+'EpikBlox.exe']:
+  exe=archive.read(name);offset=struct.unpack_from('<I',exe,0x3c)[0];assert struct.unpack_from('<H',exe,offset+4)[0]==0x8664,'App is not x64: '+name
+ game=json.loads(archive.read(prefix+'assets/manifest.json'))
  for item in game['files']:
-  data=archive.read('assets/'+item['path']);assert len(data)==item['size'] and hashlib.sha256(data).hexdigest()==item['sha256'],'Native game asset mismatch: '+item['path']
- ui=json.loads(archive.read('ui/manifest.json'))
- assert ui['version']=='0.4.4'
+  data=archive.read(prefix+'assets/'+item['path']);assert len(data)==item['size'] and hashlib.sha256(data).hexdigest()==item['sha256'],'Native game asset mismatch: '+item['path']
+ ui=json.loads(archive.read(prefix+'ui/manifest.json'))
+ assert ui['version']=='0.4.5'
  for name,item in ui['files'].items():
-  data=archive.read('ui'+name);assert len(data)==item['size'] and hashlib.sha256(data).hexdigest()==item['sha256'],'Bundled UI mismatch: '+name
- assert 'Recent Games' in archive.read('ui/new/index.html').decode()
- download=archive.read('ui/new/download/index.html').decode()
+  data=archive.read(prefix+'ui'+name);assert len(data)==item['size'] and hashlib.sha256(data).hexdigest()==item['sha256'],'Bundled UI mismatch: '+name
+ assert 'Recent Games' in archive.read(prefix+'ui/new/index.html').decode()
+ download=archive.read(prefix+'ui/new/download/index.html').decode()
  assert 'data-epik-bundle' in download and 'download="Epikblox.zip"' in download and 'Portable ZIP' not in download,'The bundled download page is outdated'
- assert b'WebView2' not in archive.read('THIRD-PARTY.txt')
- print(f'ZIP verified: x64 native gameplay, {len(ui["files"])} local website resources, bundled Chromium DLLs and Uninstall.exe.')
+ assert b'WebView2' not in archive.read(prefix+'THIRD-PARTY.txt')
+ assert 'version=0.4.5' in archive.read(prefix+'EpikBlox.ini').decode()
+ print(f'ZIP verified: three top-level entries, x64 native gameplay, {len(ui["files"])} local website resources and the required runtime inside UserData.')

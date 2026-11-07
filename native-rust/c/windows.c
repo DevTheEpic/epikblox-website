@@ -60,21 +60,24 @@ int ep_pick_file(char *output,int capacity){
 }
 
 
-/* The extracted app keeps the same taskbar launcher and account-data location. */
+/* Keep taskbar pins stable while the runtime lives inside UserData. */
 void ep_register_bundle(void){
- WCHAR exe[32768],root[32768],marker[32768],uninstall[32768],data[32768],source[32768],stable[32768],command[32768];
+ WCHAR exe[32768],root[32768],runtime[32768],marker[32768],uninstall[32768],data[32768],source[32768],stable[32768],command[32768];
  if(!GetModuleFileNameW(NULL,exe,32768))return;wcscpy_s(root,32768,exe);WCHAR *last=wcsrchr(root,L'\\');if(!last)return;*last=0;
  swprintf(marker,32768,L"%ls\\EpikBlox.ini",root);if(GetPrivateProfileIntW(L"EpikBlox",L"bundle",0,marker)!=1)return;
+ wcscpy_s(runtime,32768,root);
+ last=wcsrchr(root,L'\\');if(!last||_wcsicmp(last+1,L"Runtime"))return;*last=0;last=wcsrchr(root,L'\\');if(!last||_wcsicmp(last+1,L"UserData"))return;*last=0;
+ swprintf(exe,32768,L"%ls\\EpikBlox.exe",root);
  swprintf(uninstall,32768,L"%ls\\Uninstall.exe",root);if(GetFileAttributesW(uninstall)==INVALID_FILE_ATTRIBUTES)return;
  DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",data,32768);if(!n||n>32000)return;wcscat_s(data,32768,L"\\EpikBloxClient");CreateDirectoryW(data,NULL);
- swprintf(source,32768,L"%ls\\assets\\launcher\\EpikBloxClient.exe",root);swprintf(stable,32768,L"%ls\\EpikBloxClient.exe",data);if(_wcsicmp(source,stable))CopyFileW(source,stable,FALSE);
+ swprintf(source,32768,L"%ls\\assets\\launcher\\EpikBloxClient.exe",runtime);swprintf(stable,32768,L"%ls\\EpikBloxClient.exe",data);if(_wcsicmp(source,stable))CopyFileW(source,stable,FALSE);
  HKEY key;DWORD kind;const REGSAM access=KEY_SET_VALUE|KEY_WOW64_64KEY;
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\EpikBlox",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){RegSetValueExW(key,L"ClientPath",0,REG_SZ,(BYTE*)exe,(DWORD)((wcslen(exe)+1)*2));RegSetValueExW(key,L"BundleDirectory",0,REG_SZ,(BYTE*)root,(DWORD)((wcslen(root)+1)*2));RegCloseKey(key);}
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\epikblox",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){const WCHAR name[]=L"URL:EpikBlox Protocol";RegSetValueExW(key,NULL,0,REG_SZ,(BYTE*)name,sizeof(name));RegSetValueExW(key,L"URL Protocol",0,REG_SZ,(BYTE*)L"",2);RegCloseKey(key);}
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\epikblox\\shell\\open\\command",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){swprintf(command,32768,L"\"%ls\" \"%%1\"",stable);RegSetValueExW(key,NULL,0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegCloseKey(key);}
  RegDeleteKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",KEY_WOW64_32KEY,0);
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){
-  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.4";DWORD one=1;
+  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.5";DWORD one=1;
   RegSetValueExW(key,L"DisplayName",0,REG_SZ,(BYTE*)name,sizeof(name));RegSetValueExW(key,L"DisplayVersion",0,REG_SZ,(BYTE*)version,sizeof(version));RegSetValueExW(key,L"InstallLocation",0,REG_SZ,(BYTE*)root,(DWORD)((wcslen(root)+1)*2));
   swprintf(command,32768,L"\"%ls\"",uninstall);RegSetValueExW(key,L"UninstallString",0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegSetValueExW(key,L"DisplayIcon",0,REG_SZ,(BYTE*)exe,(DWORD)((wcslen(exe)+1)*2));RegSetValueExW(key,L"NoModify",0,REG_DWORD,(BYTE*)&one,4);RegSetValueExW(key,L"NoRepair",0,REG_DWORD,(BYTE*)&one,4);RegCloseKey(key);
  }
