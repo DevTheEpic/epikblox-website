@@ -1461,10 +1461,10 @@ body.new-search-page #SearchContainer :is(a,button,input):focus-visible{outline:
       <section class="download-platform" aria-labelledby="windows-title">
         <img class="platform-logo" src="/download/page-assets/0.4.3/download/windows.svg" width="100" height="100" alt="Windows">
         <h2 id="windows-title">Download Epikblox for Windows</h2>
-        <a class="download-button" href="/download/EpikBlox-0.4.3-Setup.exe" download="EpikBlox-0.4.3-Setup.exe" aria-label="Download Epikblox for Windows">
+        <a class="download-button" href="/download/Epikblox.zip" download="Epikblox.zip" data-epik-bundle aria-label="Download Epikblox for Windows">
           <span>Download</span>
         </a>
-        <p class="platform-note">Windows 10/11 64-bit · Version 0.4.3</p><p class="platform-note"><a href="/download/EpikBlox-0.4.3-Portable.zip">Portable ZIP</a> · <a href="/download/EpikBlox-0.4.3-SHA256SUMS.txt">SHA-256 checksums</a></p>
+        <p class="platform-note">Windows 10/11 64-bit · Epikblox.zip</p><p class="platform-note">Extract the ZIP, then open EpikBlox.exe. Uninstall.exe removes the app and its local data.</p><p class="platform-note" id="windows-download-status" role="status" aria-live="polite"></p>
       </section>
       <section class="download-platform" aria-labelledby="android-title">
         <img class="platform-logo" src="/download/page-assets/0.4.3/download/android.svg" width="100" height="100" alt="Android">
@@ -1580,5 +1580,5 @@ const doc=document; function installLogoFilter(){
   const matrix=doc.createElementNS(svg.namespaceURI,'feColorMatrix');matrix.setAttribute('type','matrix');matrix.setAttribute('values','1 0 0 0 0  0 0.84 0 0 0  0 0 0.05 0 0  0 0 0 1 0');filter.append(matrix);defs.append(filter);svg.append(defs);doc.body.append(svg);
  }
  installLogoFilter();
-installNavigation(document.getElementById('site-header'));document.querySelectorAll('[data-year]').forEach(e=>e.textContent=new Date().getFullYear());</script></body>
+installNavigation(document.getElementById('site-header'));document.querySelectorAll('[data-year]').forEach(e=>e.textContent=new Date().getFullYear());</script><script type="module" src="/download/bundle-download.js"></script></body>
 </html>

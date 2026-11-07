@@ -62,3 +62,21 @@ Prepare the verified files with `node scripts/prepare-native042-release.mjs FILE
 after placing the previous Windows manifest/feed alongside the three release files.
 Upload the staged content before committing the new asset baseline. Binaries stay
 out of git. The website's normal asset build preserves the uploaded release.
+
+## Native Windows 0.4.4
+
+The Windows button downloads one file named `Epikblox.zip`, containing the native
+player, bundled CEF/Chromium, local website pages and `Uninstall.exe`. Extract all
+files before opening `EpikBlox.exe`. There is no separate Portable ZIP option.
+The embedded UI and public page use the same download controls.
+
+The normal browser download assembles verified, immutable static chunks without
+calling the account Worker. `/download/Epikblox.zip` provides a streamed fallback.
+`/download/bundle.json` records the ZIP and chunk hashes; old installer update
+feeds remain pinned to their matching EXEs. Stage the verified ZIP with
+`node scripts/prepare-native-bundle.mjs 0.4.4 FILE_DIR`, upload its assets, then
+commit the new baseline and download page.
+
+The uninstaller removes packaged files, the saved login, browser cache, app
+registry entries and product shortcuts. It preserves unrelated files in the
+extraction folder. Windows can retain its own system records.
