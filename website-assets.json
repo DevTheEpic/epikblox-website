@@ -1,6 +1,6 @@
 {
   "baseline": "release-native042-assets-manifest.json",
-  "baselineSha256": "d2863b74670c480cc181366048c19e2df6d99c081b9afeed47a5cab0d537f945",
+  "baselineSha256": "97aee4d5094a56a83ee8f6e932800a3bf19257d74c72142a402cba66f36a2a9c",
   "overrides": [
     {
       "path": "/new/fonts.css",

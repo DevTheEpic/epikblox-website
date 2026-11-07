@@ -55,7 +55,7 @@ function alias(value,base='/'){
  manifest[target]={...manifest[key]};changed[target]=manifest[target];aliases.set(target,key);
  return target+url.search+url.hash;
 }
-const styles=['/epikfont.css','/responsive.css','/site.css','/download/download.css','/shared-footer.css','/new/fonts.css','/new/site-2016.css','/new/site-2016-nav.css'];
+const styles=['/epikfont.css','/responsive.css','/site.css','/download/download.css','/shared-footer.css','/new/fonts.css','/new/site-2016.css','/new/site-2016-nav.css','/social.css','/community-ui.css','/site-controls.css','/theme-toggle.css','/rating-colors.css','/site-icons.css','/policy.css','/search115.css','/new/header124.css','/new/search125.css'];
 let css='';
 for(const file of styles){
  let text=await read('epikblox-blank/public'+file);
@@ -70,8 +70,13 @@ html=html.replace('href="/download/Epikblox.exe"',`href="${installerURL}"`).repl
 html=html.replace('Windows 64-bit · Automatic updates',`Windows 10/11 64-bit · Version ${version}</p><p class="platform-note"><a href="${portableURL}">Portable ZIP</a> · <a href="${sumsURL}">SHA-256 checksums</a>`);
 html=html.replace(/<a class="download-button" href="\/download\/Epikblox\.apk"[^>]*>[\s\S]*?<\/a>/,'<button class="download-button" type="button" disabled aria-label="Android download unavailable"><span>Unavailable</span></button>').replace('Android 9 or newer · Online app','Android download unavailable');
 const theme=await read('epikblox-blank/public/new/theme.js'),navigation=(await read('epikblox-blank/public/new/site-navigation.js')).replace('export function installNavigation','function installNavigation');
-if(/<\/script/i.test(theme+navigation)||/<\/style/i.test(css))throw Error('Unsafe inline resource terminator.');
-html=html.replace('</head>',`<style>${css}</style><script>${theme}</script></head>`).replace('</body>',`<script>${navigation}\ninstallNavigation(document.getElementById('site-header'));document.querySelectorAll('[data-year]').forEach(e=>e.textContent=new Date().getFullYear());</script></body>`);
+const social=await read('epikblox-blank/public/social.js');
+const logoStart=social.indexOf(' function installLogoFilter(){'),logoEnd=social.indexOf(' installLogoFilter();',logoStart);
+if(logoStart<0||logoEnd<0)throw Error('The shared logo filter was not found.');
+const logo='const doc=document;'+social.slice(logoStart,logoEnd+' installLogoFilter();'.length);
+if(/<\/script/i.test(theme+navigation+logo)||/<\/style/i.test(css))throw Error('Unsafe inline resource terminator.');
+html=html.replace(/(<form\b[^>]*id="navbar-universal-search"[^>]*action=")[^"]*/, '$1/search');
+html=html.replace('</head>',`<style>${css}</style><script>${theme}</script></head>`).replace('</body>',`<script>${navigation}\n${logo}\ninstallNavigation(document.getElementById('site-header'));document.querySelectorAll('[data-year]').forEach(e=>e.textContent=new Date().getFullYear());</script></body>`);
 await fs.writeFile(path.resolve('epikblox-blank/public/download/index.html'),html);
 await asset('/download/index.html',html);
 settings.overrides=settings.overrides.filter(entry=>entry.path!=='/download/index.html');
