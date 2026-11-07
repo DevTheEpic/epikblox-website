@@ -23,9 +23,11 @@ class Document(HTMLParser):
     def handle_data(self, value):
         if self.depth and not self.skip: self.parts.append(value)
 
-for name in ('terms', 'privacy'):
+pages = {'terms':'terms','privacy':'privacy','news':'BrickNews','parents':'parents','downloads':'download'}
+pages.update({'parents-'+name:'parents/'+name for name in ('guide','safety','faqs','membership','learning','community')})
+for name, source in pages.items():
     parser = Document()
-    parser.feed((root / 'epikblox-blank/public' / name / 'index.html').read_text(encoding='utf8'))
+    parser.feed((root / 'epikblox-blank/public' / source / 'index.html').read_text(encoding='utf8'))
     paragraphs = [re.sub(r'\s+', ' ', p).strip() for p in ''.join(parser.parts).split('\n\n') if p.strip()]
     if not paragraphs: raise RuntimeError('Missing legal page: ' + name)
     (out / (name + '.txt')).write_text('\n\n'.join(paragraphs), encoding='utf8')

@@ -3,6 +3,7 @@
 #include <wincrypt.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <commdlg.h>
 #include <stdio.h>
 #include "platform.h"
 static int inhibit;static HWND hwnd;static WNDPROC previous;static int mode;static POINT anchor;static float raw_x,raw_y;static int absolute_valid;static LONG absolute_x,absolute_y;
@@ -38,3 +39,8 @@ int ep_cursor_test_window(void){
  int result=ep_cursor_test();ep_win_close();DestroyWindow(window);UnregisterClassW(klass.lpszClassName,instance);return result;
 }
 void ep_failure(const char *message){WCHAR wide[4096];if(MultiByteToWideChar(CP_UTF8,0,message,-1,wide,4096)>0)MessageBoxW(NULL,wide,L"EpikBlox",MB_OK|MB_ICONERROR);}
+int ep_pick_file(char *output,int capacity){
+ WCHAR file[32768]={0};OPENFILENAMEW dialog={0};dialog.lStructSize=sizeof(dialog);dialog.hwndOwner=hwnd;dialog.lpstrFile=file;dialog.nMaxFile=32768;
+ dialog.lpstrFilter=L"Supported files\0*.png;*.webp;*.glb;*.mp3\0All files\0*.*\0\0";dialog.Flags=OFN_EXPLORER|OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
+ return GetOpenFileNameW(&dialog)&&WideCharToMultiByte(CP_UTF8,0,file,-1,output,capacity,NULL,NULL)>0;
+}

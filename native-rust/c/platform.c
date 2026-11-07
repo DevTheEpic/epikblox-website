@@ -22,7 +22,7 @@ int ep_init(const char *assets,int width,int height,int hidden){
  InitWindow(width,height,"EpikBlox");if(!IsWindowReady())return 0;SetWindowMinSize(800,600);SetExitKey(KEY_NULL);SetTargetFPS(120);
  char path[4096];snprintf(path,sizeof(path),"%s/app-icon.png",assets);if(FileExists(path)){Image icon=LoadImage(path);SetWindowIcon(icon);UnloadImage(icon);}
  font=GetFontDefault();snprintf(path,sizeof(path),"%s/font.ttf",assets);if(FileExists(path)){int points[1100],count=0;for(int cp=32;cp<592;cp++)points[count++]=cp;for(int cp=0x370;cp<0x500;cp++)points[count++]=cp;for(int cp=0x2010;cp<=0x2026;cp++)points[count++]=cp;font=LoadFontEx(path,40,points,count);font_owned=font.texture.id>0;SetTextureFilter(font.texture,TEXTURE_FILTER_BILINEAR);}
- ep_ui_init(&font);
+ ep_ui_init(&font);ep_ui_assets(assets);
  lit=LoadShaderFromMemory(vertex_shader,fragment_shader);lit.locs[SHADER_LOC_MATRIX_MODEL]=GetShaderLocationAttrib(lit,"instanceTransform");
  if(lit.locs[SHADER_LOC_MATRIX_MODEL]<0){CloseWindow();return 0;}
  material=LoadMaterialDefault();material.shader=lit;
@@ -79,6 +79,7 @@ int ep_thumbnail(unsigned char *bytes,int capacity){Image image=LoadImageFromScr
 void ep_selected(const float *p,const float *s){DrawCubeWiresV((Vector3){p[0],p[1],p[2]},(Vector3){s[0]+.04f,s[1]+.04f,s[2]+.04f},(Color){255,218,68,255});}
 void ep_open(const char *url){if(strncmp(url,"https://epikblox-website.justusguy421.workers.dev/",strlen("https://epikblox-website.justusguy421.workers.dev/"))==0||strncmp(url,"https://discord.com/oauth2/authorize?",strlen("https://discord.com/oauth2/authorize?"))==0)OpenURL(url);}
 #ifndef _WIN32
+int ep_pick_file(char *output,int capacity){(void)output;(void)capacity;return 0;}
 int ep_cursor_test(void){return 1;}
 int ep_secret_save(const char *path,const unsigned char *data,int size){(void)path;(void)data;(void)size;return 0;}
 int ep_secret_load(const char *path,unsigned char *data,int capacity){(void)path;(void)data;(void)capacity;return 0;}

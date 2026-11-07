@@ -1,8 +1,8 @@
 #include <windows.h>
 1 ICON "assets/icon.ico"
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,4,0,0
- PRODUCTVERSION 0,4,0,0
+ FILEVERSION 0,4,1,0
+ PRODUCTVERSION 0,4,1,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -15,11 +15,11 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "EpikBlox\0"
    VALUE "FileDescription", "EpikBlox\0"
-   VALUE "FileVersion", "0.4.0\0"
+   VALUE "FileVersion", "0.4.1\0"
    VALUE "InternalName", "EpikBlox\0"
    VALUE "OriginalFilename", "EpikBlox.exe\0"
    VALUE "ProductName", "EpikBlox\0"
-   VALUE "ProductVersion", "0.4.0\0"
+   VALUE "ProductVersion", "0.4.1\0"
   END
  END
  BLOCK "VarFileInfo"

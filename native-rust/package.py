@@ -18,7 +18,7 @@ subprocess.run(['rc','/nologo','/I'+str(root),'/fo'+str(out/'launcher.res'),str(
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/launcher.c'),'/Fo'+str(out/'launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(out/'EpikBloxClient.exe')],check=True)
 for file in app.rglob('*'):
  if file.suffix.lower() in {'.js','.html','.wasm'} or 'webview' in file.name.lower():raise RuntimeError('Unexpected browser asset: '+str(file))
-with zipfile.ZipFile(out/'EpikBlox-0.4.0-Portable.zip','w',zipfile.ZIP_DEFLATED)as archive:
+with zipfile.ZipFile(out/'EpikBlox-0.4.1-Portable.zip','w',zipfile.ZIP_DEFLATED)as archive:
  for file in app.rglob('*'):
   if file.is_file():archive.write(file,Path('EpikBlox')/file.relative_to(app))
 (out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n'for f in sorted(out.glob('*.zip'))))

@@ -4,3 +4,4 @@ release/
 
 __pycache__/
 *.pyc
+asset-tools/node_modules/

@@ -8,6 +8,7 @@ extern Mesh *ep_mesh_data(int id);
 extern void ep_skin_draw(int mesh,const float *matrix,unsigned int tint,int part,int flags,Texture2D face,Texture2D top,Texture2D bottom,Texture2D tshirt);
 extern void ep_ui_suspend(void);
 extern void ep_ui_resume(void);
+extern float ep_ui_pixel_scale(void);
 static struct {char path[4096];Texture2D texture;unsigned long used;int clean;} textures[64];
 static struct {char path[4096];Model model;unsigned long used;} models[48];
 static unsigned long tick;
@@ -43,7 +44,7 @@ int ep_avatar_bounds(int mesh,float *low,float *high){Mesh *m=ep_mesh_data(mesh)
 int ep_model_bounds(const char *path,float *low,float *high){Model *m=model(path);if(!m)return 0;BoundingBox b=GetModelBoundingBox(*m);memcpy(low,&b.min,12);memcpy(high,&b.max,12);return 1;}
 void ep_attachment(const char *path,const float *p){Model *m=model(path);if(!m)return;Matrix before=m->transform;Matrix transform={p[0],p[4],p[8],p[12],p[1],p[5],p[9],p[13],p[2],p[6],p[10],p[14],p[3],p[7],p[11],p[15]};m->transform=MatrixMultiply(before,transform);DrawModel(*m,(Vector3){0,0,0},1,WHITE);m->transform=before;}
 void ep_preview_begin(float w,float h,const float *eye,const float *target,unsigned int color){
-    ep_ui_suspend();int width=(int)w,height=(int)h;if(!preview.id||preview.texture.width!=width||preview.texture.height!=height){if(preview.id)UnloadRenderTexture(preview);preview=LoadRenderTexture(width,height);}
+    float scale=ep_ui_pixel_scale();ep_ui_suspend();int width=(int)ceilf(w*scale),height=(int)ceilf(h*scale);if(!preview.id||preview.texture.width!=width||preview.texture.height!=height){if(preview.id)UnloadRenderTexture(preview);preview=LoadRenderTexture(width,height);}
     BeginTextureMode(preview);ClearBackground((Color){color>>24,(color>>16)&255,(color>>8)&255,color&255});Camera3D camera={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=45,.projection=CAMERA_PERSPECTIVE};BeginMode3D(camera);
 }
 void ep_preview_end(float x,float y,float w,float h){EndMode3D();EndTextureMode();ep_ui_resume();DrawTexturePro(preview.texture,(Rectangle){0,0,(float)preview.texture.width,-(float)preview.texture.height},(Rectangle){x,y,w,h},(Vector2){0,0},0,WHITE);}

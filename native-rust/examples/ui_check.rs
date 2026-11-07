@@ -19,6 +19,7 @@ fn main() -> anyhow::Result<()> {
         fn ep_close();
         fn ep_world(eye: *const f32, target: *const f32);
         fn ep_world_end();
+        fn ep_sky(eye: *const f32, target: *const f32, night: i32);
         fn ep_instances(mesh: i32, matrices: *const f32, count: i32, color: u32);
     }
     fn c(s: &str) -> CString {
@@ -43,10 +44,21 @@ fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&out)?;
     let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
     epikblox_native::assets::verify(&assets)?;
+    let scale = std::env::var("EPIK_UI_SCALE")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+        .unwrap_or(1.);
     let api = Api::at(origin)?;
     let mut user = api.login("NativeUiFixture", "fixture-only", "")?;
     ensure!(
-        unsafe { ep_init(c(assets.to_str().unwrap()).as_ptr(), 1280, 900, 0) } == 1,
+        unsafe {
+            ep_init(
+                c(assets.to_str().unwrap()).as_ptr(),
+                (1280. * scale) as i32,
+                (900. * scale) as i32,
+                0,
+            )
+        } == 1,
         "Could not open UI test window"
     );
     struct Window;
@@ -74,7 +86,7 @@ fn main() -> anyhow::Result<()> {
                 name: Option<&str>|
      -> anyhow::Result<Vec<Command>> {
         if let Some((x, y)) = click {
-            event(7, x, y);
+            event(7, (x as f32 * scale) as i32, (y as f32 * scale) as i32);
             event(6, 0, 0);
         }
         let mut frame = Frame::default();
@@ -109,10 +121,18 @@ fn main() -> anyhow::Result<()> {
         Page::Chat(901),
         Page::Bobux,
         Page::Legal(true),
+        Page::Info("news".into()),
+        Page::Info("parents".into()),
+        Page::Info("downloads".into()),
+        Page::Create,
+        Page::Admin,
     ]
     .into_iter()
     .enumerate()
     {
+        if std::env::var_os("EPIK_UI_QUICK").is_some() && ![0, 3, 6].contains(&index) {
+            continue;
+        }
         lobby.sync_user(&user);
         lobby.navigate(page);
         for _ in 0..180 {
@@ -129,6 +149,167 @@ fn main() -> anyhow::Result<()> {
             Some(&format!("native-page-{index:02}.png")),
         )?;
     }
+    fn check_join(
+        api: &Api,
+        target: epikblox_native::service::GameRequest,
+        assets: &std::path::Path,
+        out: &std::path::Path,
+    ) -> anyhow::Result<()> {
+        use epikblox_native::{
+            camera::Camera, display::Scene, service::prepare_game, session::GameSession,
+        };
+        use std::time::{Duration, Instant};
+        let prepared = prepare_game(api, target, assets)?;
+        let mut game = GameSession::new(prepared)?;
+        let mut scene = Scene::load(assets, &game.physics.map, api.clone())?;
+        let mut camera = Camera::default();
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(3) {
+            let mut frame = Frame::default();
+            unsafe {
+                ep_poll(&mut frame);
+                ep_begin(0xffffffff);
+            }
+            let now = Instant::now();
+            game.poll(now);
+            ensure!(
+                game.failure.is_none(),
+                "Native UI join failed: {:?}",
+                game.failure
+            );
+            let (head, wanted) = camera.desired(game.physics.position());
+            let safe = game.physics.camera(head, wanted);
+            camera.place(game.physics.position(), safe);
+            unsafe {
+                ep_sky(
+                    camera.position.to_array().as_ptr(),
+                    camera.target.to_array().as_ptr(),
+                    0,
+                );
+                ep_world(
+                    camera.position.to_array().as_ptr(),
+                    camera.target.to_array().as_ptr(),
+                );
+            }
+            scene.render(&mut game, &camera, now, frame.dt);
+            unsafe {
+                ep_world_end();
+                ep_end();
+            }
+        }
+        ensure!(
+            game.connected(),
+            "The native Play action never received a welcome from the real game server."
+        );
+        unsafe {
+            ep_capture(c(out.to_str().unwrap()).as_ptr());
+        }
+        Ok(())
+    }
+    lobby.navigate(Page::Home);
+    for _ in 0..30 {
+        draw(&mut lobby, &mut user, None, None)?;
+    }
+    // Use the native chat dock and input field against the existing chat handler.
+    draw(&mut lobby, &mut user, Some((1100, 883)), None)?;
+    draw(&mut lobby, &mut user, None, None)?;
+    draw(&mut lobby, &mut user, Some((1010, 520)), None)?;
+    for _ in 0..30 {
+        draw(&mut lobby, &mut user, None, None)?;
+    }
+    draw(&mut lobby, &mut user, Some((1010, 823)), None)?;
+    draw(&mut lobby, &mut user, None, None)?;
+    unsafe {
+        raylib_sys::SetClipboardText(c("Native dock hi").as_ptr());
+    }
+    event(2, 341, 0);
+    event(2, 86, 0);
+    draw(&mut lobby, &mut user, None, None)?;
+    event(1, 86, 0);
+    event(1, 341, 0);
+    draw(&mut lobby, &mut user, None, None)?;
+    draw(&mut lobby, &mut user, Some((1220, 823)), None)?;
+    for _ in 0..80 {
+        draw(&mut lobby, &mut user, None, None)?;
+    }
+    draw(&mut lobby, &mut user, None, Some("native-chat-dock.png"))?;
+    let chat = api.json(reqwest::Method::GET, "/api/chat?playerId=901", None)?;
+    ensure!(
+        chat["messages"]
+            .as_array()
+            .is_some_and(|m| m.iter().any(|m| m["text"] == "Native dock hi")),
+        "Native dock did not send the composed message"
+    );
+    draw(&mut lobby, &mut user, Some((1238, 464)), None)?;
+    draw(&mut lobby, &mut user, None, None)?;
+    // The header search uses the same native text controls.
+    draw(&mut lobby, &mut user, Some((800, 28)), None)?;
+    draw(&mut lobby, &mut user, None, None)?;
+    unsafe {
+        raylib_sys::SetClipboardText(c("cross").as_ptr());
+    }
+    event(2, 341, 0);
+    event(2, 86, 0);
+    draw(&mut lobby, &mut user, None, None)?;
+    event(1, 86, 0);
+    event(1, 341, 0);
+    draw(&mut lobby, &mut user, None, None)?;
+    event(2, 257, 0);
+    draw(&mut lobby, &mut user, None, None)?;
+    event(1, 257, 0);
+    for _ in 0..60 {
+        draw(&mut lobby, &mut user, None, None)?;
+    }
+    draw(&mut lobby, &mut user, None, Some("native-search.png"))?;
+    lobby.navigate(Page::Home);
+    for _ in 0..10 {
+        draw(&mut lobby, &mut user, None, None)?;
+    }
+    let command = draw(&mut lobby, &mut user, Some((332, 805)), None)?
+        .into_iter()
+        .find_map(|c| {
+            if let Command::Play(target) = c {
+                Some(target)
+            } else {
+                None
+            }
+        })
+        .ok_or_else(|| anyhow::anyhow!("Recent Games Play did not start a game"))?;
+    ensure!(
+        command.game == "crossroads",
+        "Recent Games selected the wrong game"
+    );
+    check_join(&api, command, &assets, &out.join("native-joined-game.png"))?;
+    lobby.navigate(Page::Game("community-1001".into()));
+    for _ in 0..180 {
+        draw(&mut lobby, &mut user, None, None)?;
+    }
+    let command = draw(&mut lobby, &mut user, Some((1010, 252)), None)?
+        .into_iter()
+        .find_map(|c| {
+            if let Command::Play(target) = c {
+                Some(target)
+            } else {
+                None
+            }
+        })
+        .ok_or_else(|| anyhow::anyhow!("Community Play did not start a game"))?;
+    ensure!(
+        command.game == "community:1001:1",
+        "Community game revision was not resolved"
+    );
+    check_join(
+        &api,
+        command,
+        &assets,
+        &out.join("native-joined-community.png"),
+    )?;
+    println!(
+        "Recent Games and community Play buttons joined and rendered real multiplayer sessions."
+    );
+    println!(
+        "Native chat dock sent a real private message and the header search rendered results."
+    );
     lobby.navigate(Page::Catalog);
     for _ in 0..10 {
         draw(&mut lobby, &mut user, None, None)?;
@@ -174,7 +355,7 @@ fn main() -> anyhow::Result<()> {
                         click: Option<(i32, i32)>|
      -> anyhow::Result<()> {
         if let Some((x, y)) = click {
-            event(7, x, y);
+            event(7, (x as f32 * scale) as i32, (y as f32 * scale) as i32);
             event(6, 0, 0);
         }
         let mut frame = Frame::default();

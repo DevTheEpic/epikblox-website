@@ -252,12 +252,13 @@ impl Editor {
         }
     }
     pub fn world_click(&mut self, f: &Frame, camera: &Camera, map: &Map) {
+        let scale = ui::display_scale();
         if self.tool == 0
             || self.busy
             || self.typing
             || f.left == 0
-            || f.my < 104.
-            || f.mx > f.width as f32 - 276.
+            || f.my < 104. * scale
+            || f.mx > f.width as f32 - 276. * scale
         {
             return;
         }
@@ -304,6 +305,8 @@ impl Editor {
             .position(|p| p.extra.get("id").and_then(Value::as_str) == Some(selected))
     }
     pub fn draw(&mut self, f: &Frame, dark: bool) -> bool {
+        let logical = ui::begin(f);
+        let f = &logical;
         self.poll();
         let t = Theme::new(dark);
         ui::theme(dark);
@@ -551,6 +554,7 @@ impl Editor {
                 0xc4281cff
             },
         );
+        ui::end();
         self.tool != 0 || self.typing
     }
     fn publish(&mut self) {

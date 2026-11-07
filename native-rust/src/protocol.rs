@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use url::Url;
 
 pub const SITE: &str = "https://epikblox-website.justusguy421.workers.dev";
-pub const AGENT: &str = "EpikbloxApp/Desktop/1.290.11430 EpikbloxNativeRust/0.4.0";
+pub const AGENT: &str = "EpikbloxApp/Desktop/1.290.11430 EpikbloxNativeRust/0.4.1";
 pub const VERSION: u32 = 13;
 pub const BUILT_INS: [&str; 8] = [
     "crossroads",
@@ -44,6 +44,16 @@ pub fn game_id(value: &str) -> bool {
             let parts: Vec<_> = v.split(':').collect();
             (parts.len() == 1 || parts.len() == 2) && parts.iter().all(|v| numeric(v))
         })
+}
+pub fn canonical_game_id(value: &str) -> Option<String> {
+    if game_id(value) {
+        return Some(value.into());
+    }
+    if value == "test" {
+        return Some("crossroads".into());
+    }
+    let place = value.strip_prefix("community-").unwrap_or(value);
+    numeric(place).then(|| format!("community:{place}"))
 }
 
 pub fn parse_launch(text: &str) -> Result<Launch> {
@@ -183,6 +193,26 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recent_games_resolve_without_waiting_for_the_catalog() {
+        for (input, expected) in [
+            ("community-1001", "community:1001"),
+            ("1001", "community:1001"),
+            ("community:1001:7", "community:1001:7"),
+            ("crossroads", "crossroads"),
+            ("test", "crossroads"),
+        ] {
+            assert_eq!(canonical_game_id(input).as_deref(), Some(expected));
+        }
+        for input in [
+            "community-../1",
+            "community-0",
+            "unknown",
+            "https://other.example",
+        ] {
+            assert_eq!(canonical_game_id(input), None);
+        }
+    }
     #[test]
     fn protocol_urls_keep_only_game_and_server_identity() {
         assert_eq!(

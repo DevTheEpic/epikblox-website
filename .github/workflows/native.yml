@@ -24,6 +24,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y cmake libclang-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libasound2-dev libudev-dev xvfb
           npm ci
+          npm ci --prefix native-rust/asset-tools --ignore-scripts
       - name: Prepare assets
         run: node native-rust/prepare-assets.mjs
       - name: Test native core
@@ -42,13 +43,16 @@ jobs:
           xvfb-run -a native-rust/target/release/EpikBlox --offline=crossroads --frames=120 --capture="$RUNNER_TEMP/native-crossroads.png"
       - name: Check native pages and editor
         env: {LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
-        run: xvfb-run -a node native-rust/check-ui.mjs native-rust/target/release/examples/ui_check "$RUNNER_TEMP/native-ui"
+        run: |
+          xvfb-run -a node native-rust/check-ui.mjs native-rust/target/release/examples/ui_check "$RUNNER_TEMP/native-ui"
+          EPIK_UI_SCALE=1.25 xvfb-run -a -s '-screen 0 1800x1300x24' node native-rust/check-ui.mjs native-rust/target/release/examples/ui_check "$RUNNER_TEMP/native-ui-dpi"
       - uses: actions/upload-artifact@v4
         with:
           name: Native screenshots
           path: |
             ${{ runner.temp }}/native-*.png
             ${{ runner.temp }}/native-ui/native-*.png
+            ${{ runner.temp }}/native-ui-dpi/native-*.png
           if-no-files-found: error
   windows:
     runs-on: windows-latest
@@ -70,13 +74,17 @@ jobs:
             ~/.cargo/git
             native-rust/target
           key: ${{ runner.os }}-native-${{ hashFiles('native-rust/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-native-${{ hashFiles('native-rust/Cargo.lock') }}-
+          restore-keys: |
+            ${{ runner.os }}-native-${{ hashFiles('native-rust/Cargo.lock') }}-
+            ${{ runner.os }}-native-
       - name: Prepare assets
         shell: pwsh
         run: |
           $env:PYTHON='python'
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'Asset dependencies could not install' }
+          npm ci --prefix native-rust/asset-tools --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Icon tools could not install' }
           node native-rust/prepare-assets.mjs
       - name: Test native core
         run: cargo test --release --locked --manifest-path native-rust/Cargo.toml
@@ -105,19 +113,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Portable verification failed' }
           & 'C:\Program Files (x86)\NSIS\makensis.exe' native-rust/setup.nsi
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
-          $file='native-rust/release/EpikBlox-0.4.0-Setup.exe'
+          $file='native-rust/release/EpikBlox-0.4.1-Setup.exe'
           $hash=(Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
-          Add-Content native-rust/release/SHA256SUMS.txt "$hash  EpikBlox-0.4.0-Setup.exe"
+          Add-Content native-rust/release/SHA256SUMS.txt "$hash  EpikBlox-0.4.1-Setup.exe"
       - name: Check Windows installation
         run: |
           $install=Join-Path $env:RUNNER_TEMP 'EpikBloxInstall'
           New-Item -ItemType Directory -Path "$install/UserData" -Force | Out-Null
           Set-Content "$install/UserData/keep.txt" 'native-install-check'
-          $p=Start-Process native-rust/release/EpikBlox-0.4.0-Setup.exe -ArgumentList "/S /NOAUTORUN=1 /D=$install" -Wait -PassThru
+          $p=Start-Process native-rust/release/EpikBlox-0.4.1-Setup.exe -ArgumentList "/S /NOAUTORUN=1 /D=$install" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Installer could not finish' }
           if ((Get-Content "$install/UserData/keep.txt").Trim() -ne 'native-install-check') { throw 'UserData was changed' }
-          if (-not (Select-String -Path "$install/current.ini" -Pattern 'version=0.4.0' -SimpleMatch)) { throw 'Version was not activated' }
-          $exe="$install/versions/0.4.0/EpikBlox.exe"
+          if (-not (Select-String -Path "$install/current.ini" -Pattern 'version=0.4.1' -SimpleMatch)) { throw 'Version was not activated' }
+          $exe="$install/versions/0.4.1/EpikBlox.exe"
           if ((Get-Item $exe).VersionInfo.ProductName -ne 'EpikBlox') { throw 'Windows app identity is missing' }
           $imports=& dumpbin /DEPENDENTS $exe
           if ($LASTEXITCODE -ne 0 -or $imports -match 'WebView2|node\.dll|libcef|electron|chrome') { throw 'Unexpected executable dependency' }
@@ -127,8 +135,8 @@ jobs:
         with:
           name: Epikblox Native Windows
           path: |
-            native-rust/release/EpikBlox-0.4.0-Setup.exe
-            native-rust/release/EpikBlox-0.4.0-Portable.zip
+            native-rust/release/EpikBlox-0.4.1-Setup.exe
+            native-rust/release/EpikBlox-0.4.1-Portable.zip
             native-rust/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30

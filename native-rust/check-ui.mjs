@@ -5,6 +5,12 @@ import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
+import {handleMultiplayerTicket} from '../src/multiplayer.js';
+import {handleGameTransport} from '../src/game-transport.js';
+import {handleCommunityGames} from '../src/community-games.js';
+import {verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
 import {memoryDB} from '../tests/helpers/memory-db.js';
 import {handleFriends} from '../src/friends.js';
 import {handleCatalog} from '../src/catalog.js';
@@ -22,7 +28,8 @@ const user={_id:'native-ui',playerId:900,username:'NativeUiFixture',usernameKey:
 const other={_id:'native-friend',playerId:901,username:'NativeFriend',usernameKey:'nativefriend',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{},equippedItems:[]}};
 const buildId='22345678-1234-4234-9234-123456789012';
 const buildWorld={version:1,spawn:[0,.04,0],parts:[{id:'baseplate',name:'Baseplate',p:[0,-.5,0],q:[0,0,0,1],s:[128,1,128],shape:1,color:'#73777c',surface:'studs',locked:true},{id:'ui-brick',name:'Brick',p:[0,2,0],q:[0,0,0,1],s:[4,4,2],shape:1,color:'#0d69ac',surface:'studs',locked:false}]};
-const db=memoryDB({users:[user,other],counters:[{_id:'build-collaboration-indexes-v2',ready:true}],privateBuildGames:[{_id:'900:'+buildId,id:buildId,owner:900,creator:user.username,name:'Native UI Map',revision:1,world:buildWorld}],friendships:[{_id:'900:901',members:[900,901],status:'accepted',sender:900,recipient:901}],chatMessages:[],chatThreads:[],chatBlocks:[]});
+const db=memoryDB({users:[user,other],counters:[{_id:'build-collaboration-indexes-v2',ready:true},{_id:'published-place-ids-v1',ready:true,value:1001}],publishedGames:[{_id:buildId,id:buildId,placeId:1001,owner:900,creator:user.username,name:'Native Community Fixture',revision:1,world:buildWorld}],privateBuildGames:[{_id:'900:'+buildId,id:buildId,owner:900,creator:user.username,name:'Native UI Map',revision:1,world:buildWorld}],friendships:[{_id:'900:901',members:[900,901],status:'accepted',sender:900,recipient:901}],chatMessages:[],chatThreads:[],chatBlocks:[]});
+let backend;const secret=randomBytes(40).toString('hex');
 const database=(_env,fn)=>fn(db);const calls=[];const origin=()=>`http://127.0.0.1:${server.address().port}`;const fresh=()=>db.rows.users.find(p=>p.playerId===900);
 const assets={async fetch(request){const pathname=new URL(request.url).pathname;for(const folder of ['epikblox-blank/public','client/runtime-snapshot','dist','qa/base']){try{const bytes=await fs.readFile(path.join(root,folder,pathname));return new Response(bytes,{headers:{'Content-Type':pathname.endsWith('.png')?'image/png':pathname.endsWith('.webp')?'image/webp':'application/octet-stream'}});}catch{}}return new Response(null,{status:404});}};
 const server=http.createServer(async(req,res)=>{try{
@@ -31,7 +38,10 @@ const server=http.createServer(async(req,res)=>{try{
   const signed=req.headers.cookie?.includes('fixture=native-ui');const getUser=async()=>signed?fresh():null;
   const request=new Request(url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body}: {})});
   if(p==='/login'){const form=new URLSearchParams(body);assert.equal(form.get('identifier'),'NativeUiFixture');assert.equal(form.get('password'),'fixture-only');response=new Response(null,{status:303,headers:{Location:'/home','Set-Cookie':'fixture=native-ui; HttpOnly; Path=/'}});}
-  else if(p==='/api/me')response=Response.json(signed?{loggedIn:true,username:user.username,playerId:900,canBuild:false,community:{accepted:true,discordLinked:true},data:fresh().data}:{loggedIn:false});
+  else if(p==='/api/internal/moderation'){assert.ok(await verifyModerationRequest(secret,body,new Headers(req.headers),'status'));response=Response.json({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))});}
+  else if(p==='/api/multiplayer-ticket')response=await handleMultiplayerTicket(request,{MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},getUser,database);
+  else if(p==='/api/game-transport')response=await handleGameTransport(request,{MULTIPLAYER_URL:'wss://epikblox-website.onrender.com'},(_url,options)=>fetch(backend+'/api/game-transport',options));
+  else if(p==='/api/me')response=Response.json(signed?{loggedIn:true,username:user.username,playerId:900,canBuild:false,canCreate:true,admin:true,community:{accepted:true,discordLinked:true},data:fresh().data}:{loggedIn:false});
   else if(p==='/api/friends')response=await handleFriends(request,{},getUser,database);
   else if(['/api/catalog','/api/catalog/buy','/api/avatar/equip'].includes(p))response=await handleCatalog(request,{},getUser,database);
   else if(p==='/api/inventory')response=await handleInventory(request,{},getUser,database);
@@ -39,7 +49,12 @@ const server=http.createServer(async(req,res)=>{try{
   else if(p==='/api/presence')response=await handlePresence(request,{},getUser,database);
   else if(p.startsWith('/api/build/'))response=await handleBuild(request,{},getUser,database);
   else if(p==='/api/social'||p.startsWith('/api/chat'))response=await handlePrivateChat(request,{},getUser,database);
-  else if(p==='/api/catalog/creations'||p==='/api/community-games')response=Response.json({items:[],games:[]});
+  else if(p.startsWith('/api/community-games'))response=await handleCommunityGames(request,{ASSETS:assets},database);
+  else if(p==='/api/search')response=Response.json({q:url.searchParams.get('q'),players:[{playerId:901,username:other.username,friends:1}],games:[{key:'crossroads',name:'Crossroads',visits:1}],playersTotal:1,gamesTotal:1,playersPage:1,gamesPage:1});
+  else if(p==='/api/create/items')response=Response.json({items:[]});
+  else if(p==='/api/admin/me')response=Response.json({username:user.username,owner:true,permissions:['ban','unban','kick','history','faces','creations']});
+  else if(p==='/api/admin/summary')response=Response.json({totalUsers:2,activeBans:0,actionsToday:0});
+  else if(p==='/api/catalog/creations')response=Response.json({items:[]});
   else if(p==='/api/faces')response=Response.json({faces:[]});
   else if(p.startsWith('/api/users/'))response=Response.json({player:{playerId:900,username:user.username,...fresh().data,badges:[{name:'Beta Tester'}]},gameplayStats:{friends:1,plays:0,kos:0,wipeouts:0}});
   else if(p==='/api/games/recent')response=Response.json({games:['crossroads','doomspire','fencing','terrian-test','moon-falling'].map(id=>({id,gameId:id,name:id,thumbnail:`/assets/places/${id}.png`}))});
@@ -54,8 +69,12 @@ const server=http.createServer(async(req,res)=>{try{
   res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));
 }catch(error){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error(error);}});
 server.listen(0,'127.0.0.1');await once(server,'listening');
+const reserve=http.createServer();reserve.listen(0,'127.0.0.1');await once(reserve,'listening');const port=reserve.address().port;await new Promise(resolve=>reserve.close(resolve));backend='http://127.0.0.1:'+port;
+const game=spawn(process.execPath,['server.js'],{cwd:path.join(root,'multiplayer-server'),env:{...process.env,PORT:String(port),MULTIPLAYER_SECRET:secret,WEBSITE_ORIGIN:origin()+'/',PUBLIC_ORIGIN:'https://epikblox-website.onrender.com',MONGODB_URI:''},stdio:['ignore','pipe','pipe']});let logs='';game.stdout.on('data',c=>logs+=c);game.stderr.on('data',c=>logs+=c);
 try{
+  for(let attempt=0;!logs.includes('is ready');attempt++){assert.ok(attempt<150,'Game server did not start: '+logs);await delay(100);}
+
   const executable=process.argv[2];const output=process.argv[3];assert.ok(executable&&output,'Pass the UI-check executable and screenshot folder.');
   const process_=spawn(executable,[origin(),output],{stdio:'inherit'});const timeout=setTimeout(()=>process_.kill('SIGTERM'),240000);const [code]=await once(process_,'exit');clearTimeout(timeout);assert.equal(code,0,'Native UI checks failed');
-  assert.ok(calls.includes('POST /api/catalog/buy'));assert.ok(calls.includes('GET /api/friends'));assert.ok(calls.includes('GET /api/social'));assert.ok(calls.includes('GET /api/inventory'));assert.ok(calls.includes('GET /api/chat'));console.log('Native UI used the existing friends, catalog, inventory and chat handlers.');
-}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+  assert.ok(calls.includes('POST /api/catalog/buy'));assert.ok(calls.includes('GET /api/friends'));assert.ok(calls.includes('GET /api/social'));assert.ok(calls.includes('GET /api/inventory'));assert.ok(calls.includes('GET /api/chat'));assert.ok(calls.includes('POST /api/chat/send'));assert.ok(calls.includes('GET /api/search'));console.log('Native UI used the existing friends, catalog, inventory and chat handlers and invoked header search.');
+}finally{game.kill();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

@@ -3,7 +3,7 @@ import hashlib
 import json
 import zipfile
 
-file = Path(__file__).resolve().parent / 'release/EpikBlox-0.4.0-Portable.zip'
+file = Path(__file__).resolve().parent / 'release/EpikBlox-0.4.1-Portable.zip'
 with zipfile.ZipFile(file) as archive:
     names = set(archive.namelist())
     for name in names:

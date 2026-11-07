@@ -2,6 +2,10 @@
 #define EPIK_PLATFORM_H
 #include <stdint.h>
 void ep_ui_init(const void *font);
+void ep_ui_assets(const char *assets);
+float ep_ui_start(void);
+void ep_ui_finish(void);
+float ep_ui_pixel_scale(void);
 void ep_ui_close(void);
 void ep_ui_begin(void);
 void ep_audio_init(const char *assets);

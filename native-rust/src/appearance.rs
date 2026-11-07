@@ -82,7 +82,10 @@ fn file(api: &Api, dir: &Path, url: &str, extension: &str) -> Result<PathBuf> {
     if path.is_file() {
         return Ok(path);
     }
-    let bytes = api.bytes(url, 8 * 1024 * 1024)?;
+    let mut bytes = api.bytes(url, 8 * 1024 * 1024)?;
+    if extension == "png" {
+        bytes = crate::images::normalize_png(bytes)?;
+    }
     ensure!(
         if extension == "glb" {
             valid_glb(&bytes)

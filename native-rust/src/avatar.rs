@@ -203,6 +203,8 @@ impl Avatars {
     }
 }
 pub struct Preview {
+    pub draft: Option<Appearance>,
+    pub face_override: Option<PathBuf>,
     avatars: Option<Avatars>,
     yaw: f32,
     pitch: f32,
@@ -214,6 +216,8 @@ pub struct Preview {
 impl Default for Preview {
     fn default() -> Self {
         Self {
+            draft: None,
+            face_override: None,
             avatars: None,
             yaw: 0.4,
             pitch: 0.08,
@@ -259,16 +263,20 @@ impl Preview {
             self.distance = (self.distance * (-f.wheel * 0.1).exp()).clamp(6., 20.);
         }
         let name = user["username"].as_str().unwrap_or("");
-        let mut appearance = appearances.get(
-            name,
-            &format!("{revision}:{}", user["data"]["equippedItems"]),
-        );
+        let mut appearance = self.draft.clone().unwrap_or_else(|| {
+            appearances.get(
+                name,
+                &format!("{revision}:{}", user["data"]["equippedItems"]),
+            )
+        });
         if matches!(face, "Smile" | "Frown") {
             appearance.face = Some(assets.join(if face == "Frown" {
                 "frown.png"
             } else {
                 "face.png"
             }));
+        } else if let Some(path) = &self.face_override {
+            appearance.face = Some(path.clone());
         }
         let mut player: Player = serde_json::from_value(
             json!({"id":"avatar-preview","name":name,"p":[0.,0.,0.],"q":[0.,0.,0.,1.],"state":"Idle","colors":colors}),

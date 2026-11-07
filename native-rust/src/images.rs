@@ -31,6 +31,21 @@ fn png(bytes: &[u8]) -> bool {
     let h = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
     (1..=2048).contains(&w) && (1..=2048).contains(&h)
 }
+pub(crate) fn normalize_png(bytes: Vec<u8>) -> anyhow::Result<Vec<u8>> {
+    if png(&bytes) {
+        return Ok(bytes);
+    }
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(2048);
+    limits.max_image_height = Some(2048);
+    limits.max_alloc = Some(64 * 1024 * 1024);
+    reader.limits(limits);
+    let decoded = reader.decode()?;
+    let mut output = std::io::Cursor::new(Vec::new());
+    decoded.write_to(&mut output, image::ImageFormat::Png)?;
+    Ok(output.into_inner())
+}
 impl Images {
     pub fn new(api: Api, dir: PathBuf) -> Self {
         let _ = std::fs::create_dir_all(&dir);
@@ -61,7 +76,7 @@ impl Images {
                     let ready = api
                         .bytes(&job.path, 8 * 1024 * 1024)
                         .ok()
-                        .filter(|b| png(b))
+                        .and_then(|b| normalize_png(b).ok())
                         .and_then(|bytes| {
                             let temporary = job.file.with_extension("tmp");
                             std::fs::write(&temporary, bytes).ok()?;
@@ -164,5 +179,18 @@ mod tests {
         p[20..24].copy_from_slice(&65536u32.to_be_bytes());
         assert!(!png(&p));
         assert!(!png(b"<svg></svg>"));
+    }
+    #[test]
+    fn webp_faces_are_cached_as_png_without_stretching() {
+        let source = image::DynamicImage::new_rgba8(12, 7);
+        let mut webp = std::io::Cursor::new(Vec::new());
+        source
+            .write_to(&mut webp, image::ImageFormat::WebP)
+            .unwrap();
+        let normalized = normalize_png(webp.into_inner()).unwrap();
+        let decoded = image::load_from_memory(&normalized).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (12, 7));
+        assert!(png(&normalized));
+        assert!(normalize_png(b"<svg></svg>".to_vec()).is_err());
     }
 }

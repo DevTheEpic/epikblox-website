@@ -263,6 +263,29 @@ impl Api {
         );
         read_bounded(response, limit)
     }
+    pub fn upload(&self, path: &str, content_type: &str, bytes: Vec<u8>) -> Result<Value> {
+        ensure!(
+            !bytes.is_empty() && bytes.len() <= 10 * 1024 * 1024,
+            "The file is empty or too large."
+        );
+        let response = self
+            .client
+            .post(self.url(path)?)
+            .header("Origin", self.origin.origin().ascii_serialization())
+            .header(CONTENT_TYPE, content_type)
+            .header("Accept", "application/json")
+            .timeout(Duration::from_secs(60))
+            .body(bytes)
+            .send()?;
+        let status = response.status().as_u16();
+        let data: Value = serde_json::from_slice(&read_bounded(response, 512 * 1024)?)?;
+        ensure!(
+            (200..300).contains(&status),
+            "{}",
+            error_message(status, &data)
+        );
+        Ok(data)
+    }
     fn relay(&self, encoded: &str, session: Option<&str>) -> Result<Value> {
         ensure!(encoded.len() <= 32768, "Game message is too large.");
         let mut request = self
@@ -475,7 +498,11 @@ pub fn prepare_game(
     target: GameRequest,
     assets: &std::path::Path,
 ) -> Result<PreparedGame> {
-    let mut game = target.game;
+    let mut game = if target.game.starts_with("build:") {
+        target.game
+    } else {
+        crate::protocol::canonical_game_id(&target.game).ok_or_else(|| anyhow!("Unknown game."))?
+    };
     let mut name = game.clone();
     let mut tools = vec![1, 2, 3, 4];
     let mut build = None;

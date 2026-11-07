@@ -15,6 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 use zeroize::{Zeroize, Zeroizing};
+mod extras;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -33,6 +34,10 @@ pub enum Page {
     Bobux,
     Build,
     Legal(bool),
+    Info(String),
+    Search,
+    Create,
+    Admin,
 }
 
 pub enum Command {
@@ -78,6 +83,7 @@ enum Effect {
     SecuritySetup,
     SecurityCodes,
     Discord,
+    DraftLoaded,
 }
 struct Action {
     refresh: Vec<String>,
@@ -92,6 +98,7 @@ struct Response {
     action: Option<Action>,
 }
 struct Confirm {
+    method: Method,
     title: String,
     message: String,
     path: String,
@@ -155,6 +162,15 @@ pub struct Lobby {
     policy_agree: bool,
     game_filter: String,
     assets: PathBuf,
+    play_busy: bool,
+    sidebar_scroll: f32,
+    bobux_menu: bool,
+    form: BTreeMap<String, String>,
+    search_players_page: u32,
+    search_games_page: u32,
+    chat_dock: bool,
+    chat_dock_person: u64,
+    chat_dock_scroll: f32,
 }
 fn string<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
@@ -170,6 +186,18 @@ fn encoded(s: &str) -> String {
 }
 fn id(v: &Value) -> u64 {
     v["playerId"].as_u64().unwrap_or(0)
+}
+fn canonical_game_key(v: &Value) -> String {
+    for field in ["gameId", "ratingId", "id", "placeId"] {
+        let value = v[field]
+            .as_str()
+            .map(str::to_owned)
+            .or_else(|| v[field].as_u64().map(|v| v.to_string()));
+        if let Some(key) = value.and_then(|v| protocol::canonical_game_id(&v)) {
+            return key;
+        }
+    }
+    String::new()
 }
 
 impl Lobby {
@@ -237,12 +265,33 @@ impl Lobby {
             policy_agree: false,
             game_filter: String::new(),
             assets: assets.into(),
+            play_busy: false,
+            sidebar_scroll: 0.,
+            bobux_menu: false,
+            form: BTreeMap::new(),
+            search_players_page: 1,
+            search_games_page: 1,
+            chat_dock: false,
+            chat_dock_person: 0,
+            chat_dock_scroll: 0.,
         }
     }
     pub fn sync_user(&mut self, user: &Value) {
+        if ["bodyColors", "face", "equippedItems"]
+            .iter()
+            .any(|field| self.user["data"][*field] != user["data"][*field])
+        {
+            self.avatar_loaded = false;
+        }
+        if self.user["data"]["bio"] != user["data"]["bio"] {
+            self.bio_loaded = false;
+        }
         if self.user["username"] != user["username"] {
             self.epoch += 1;
             self.resources.clear();
+            self.form.clear();
+            self.chat_dock = false;
+            self.chat_dock_person = 0;
             self.back.clear();
             self.forward.clear();
             self.page = Page::Home;
@@ -338,6 +387,18 @@ impl Lobby {
         message: &str,
         effect: Effect,
     ) {
+        self.mutate(Method::POST, key, path, body, refresh, message, effect);
+    }
+    fn mutate(
+        &mut self,
+        method: Method,
+        key: &str,
+        path: &str,
+        body: Value,
+        refresh: &[&str],
+        message: &str,
+        effect: Effect,
+    ) {
         if self.action_busy {
             return;
         }
@@ -357,7 +418,7 @@ impl Lobby {
         std::thread::spawn(move || {
             let mut body = body;
             let result = api
-                .json(Method::POST, &path, Some(&body))
+                .json(method, &path, Some(&body))
                 .map_err(|e| e.to_string());
             if let Some(obj) = body.as_object_mut() {
                 for field in ["password", "twoFactorCode", "code"] {
@@ -431,6 +492,12 @@ impl Lobby {
                             Effect::Discord => {
                                 self.invalidate("discord");
                                 self.commands.push(Command::RefreshUser);
+                            }
+                            Effect::DraftLoaded => {
+                                if let Some(file) = v["file"].as_str() {
+                                    self.form.insert("create.path".into(), file.into());
+                                    self.form.remove("create.validated");
+                                }
                             }
                             Effect::None => {}
                         }
@@ -553,12 +620,12 @@ impl Lobby {
     fn game_image(&mut self, game: &Value, r: Rect) {
         let id = string(game, "gameId");
         if protocol::BUILT_INS.contains(&id) {
-            ui::image(&Images::local(&self.assets, id), r, 0xffffffff, false);
+            ui::cover(&Images::local(&self.assets, id), r, 0xffffffff);
         } else if let Some(file) = self
             .images
             .get(string(game, "thumbnail"), &game["revision"].to_string())
         {
-            ui::image(&file, r, 0xffffffff, false);
+            ui::cover(&file, r, 0xffffffff);
         }
     }
     fn card(&mut self, game: &Value, r: Rect, t: Theme) -> bool {
@@ -574,13 +641,26 @@ impl Lobby {
         );
         ui::label(
             r.x + 8.,
-            r.y + r.h - 28.,
+            r.y + r.h - 64.,
             15,
             r.w - 16.,
             &format!("By {}", string(game, "creator")),
             t.muted,
         );
-        ui::hit(r)
+        if ui::button(
+            610,
+            Rect::new(r.x + 8., r.y + r.h - 38., r.w - 16., 30.),
+            "Play",
+            !self.play_busy,
+        ) {
+            let game = canonical_game_key(game);
+            if !game.is_empty() {
+                self.commands
+                    .push(Command::Play(GameRequest { game, server: None }));
+            }
+            return false;
+        }
+        ui::hit(Rect::new(r.x, r.y, r.w, r.h - 42.))
     }
     pub fn draw(
         &mut self,
@@ -592,6 +672,13 @@ impl Lobby {
     ) -> Vec<Command> {
         self.sync_user(user);
         self.poll();
+        self.heartbeat(playing);
+        if playing {
+            return std::mem::take(&mut self.commands);
+        }
+        let logical = ui::begin(f);
+        let f = &logical;
+        self.play_busy = busy;
         self.frame = Frame {
             dt: f.dt,
             mx: f.mx,
@@ -613,28 +700,13 @@ impl Lobby {
         let logged = self.user["loggedIn"] == true;
         let w = f.width as f32;
         let h = f.height as f32;
-        if logged && self.presence_at.elapsed() > Duration::from_secs(30) {
-            self.presence_at = Instant::now();
-            let api = self.api.clone();
-            let client = self.client_id.clone();
-            std::thread::spawn(move || {
-                let _ = api.json(
-                    Method::POST,
-                    "/api/presence",
-                    Some(&json!({"clientId":client,"playing":playing})),
-                );
-            });
-        }
-        if playing {
-            return std::mem::take(&mut self.commands);
-        }
         if logged && self.social_at.elapsed() > Duration::from_secs(15) {
             self.social_at = Instant::now();
             self.invalidate("social");
         }
-        let side = if logged && self.drawer { 172. } else { 0. };
+        let side = if logged && self.drawer { 175. } else { 0. };
         let available = w - side - 48.;
-        let content_width = available.min(1000.);
+        let content_width = available.min(970.);
         let x = side + (w - side - content_width) / 2.;
         let top = 82.;
         let bottom = h - 40.;
@@ -647,13 +719,17 @@ impl Lobby {
                 400.,
             )
             .contains(f.mx, f.my);
-        if f.mx >= side && f.my >= 56. && self.confirmation.is_none() && !over_preview {
+        let over_chat = logged
+            && self.chat_dock
+            && Rect::new(w - 384., h - 456., 368., 420.).contains(f.mx, f.my);
+        if f.mx >= side && f.my >= 56. && self.confirmation.is_none() && !over_preview && !over_chat
+        {
             self.scroll = (self.scroll - f.wheel * 44.)
                 .clamp(0., (self.body_height - (bottom - top)).max(0.));
         }
         ui::fill(Rect::new(0., 0., w, h), t.bg);
         ui::clip(Rect::new(side, 56., w - side, h - 96.));
-        ui::input(self.confirmation.is_none());
+        ui::input(self.confirmation.is_none() && !over_chat);
         let y = top - self.scroll;
         self.body_height =
             if !logged && !matches!(self.page, Page::Signup | Page::Forgot | Page::Legal(_)) {
@@ -676,6 +752,10 @@ impl Lobby {
                     Page::Bobux => self.bobux(x, y, content_width, t),
                     Page::Build => self.builds(x, y, content_width, t),
                     Page::Legal(terms) => self.legal(terms, x, y, content_width, t),
+                    Page::Info(name) => self.info(&name, x, y, content_width, t),
+                    Page::Search => self.search_results(x, y, content_width, t),
+                    Page::Create => self.create_page(x, y, content_width, t),
+                    Page::Admin => self.admin_page(x, y, content_width, t),
                 }
             };
         ui::unclip();
@@ -705,7 +785,7 @@ impl Lobby {
             side + 20.,
             h - 29.,
             17,
-            w - side - 40.,
+            w - side - 320.,
             message,
             if !self.error.is_empty() || !app_error.is_empty() {
                 0xc4281cff
@@ -713,6 +793,9 @@ impl Lobby {
                 t.muted
             },
         );
+        if logged {
+            self.chat_panel(f, t);
+        }
         ui::input(true);
         if let Some(confirm) = self.confirmation.take() {
             ui::fill(Rect::new(0., 0., w, h), 0x00000099);
@@ -741,7 +824,8 @@ impl Lobby {
             ) || f.pressed & (1 << 1) != 0;
             if accept {
                 let refresh: Vec<_> = confirm.refresh.iter().map(String::as_str).collect();
-                self.post(
+                self.mutate(
+                    confirm.method,
                     "confirmed",
                     &confirm.path,
                     confirm.body,
@@ -753,23 +837,52 @@ impl Lobby {
                 self.confirmation = Some(confirm);
             }
         }
+        ui::end();
         std::mem::take(&mut self.commands)
+    }
+    fn heartbeat(&mut self, playing: bool) {
+        if self.user["loggedIn"] == true && self.presence_at.elapsed() > Duration::from_secs(30) {
+            self.presence_at = Instant::now();
+            let api = self.api.clone();
+            let client = self.client_id.clone();
+            std::thread::spawn(move || {
+                let _ = api.json(
+                    Method::POST,
+                    "/api/presence",
+                    Some(&json!({"clientId":client,"playing":playing})),
+                );
+            });
+        }
     }
     fn header(&mut self, f: &Frame, t: Theme, logged: bool) {
         let w = f.width as f32;
-        ui::fill(Rect::new(0., 0., w, 56.), t.bg);
-        ui::fill(Rect::new(0., 55., w, 1.), t.line);
-        if ui::link(1, Rect::new(8., 8., 40., 40.), "") {
+        let bar = if self.dark { 0x202329ff } else { 0x0074bdff };
+        ui::fill(Rect::new(0., 0., w, 56.), bar);
+        let nav = |r: Rect, label: &str| {
+            if r.contains(f.mx, f.my) {
+                ui::fill(r, 0x005e9cff);
+            }
+            ui::label(
+                r.x + (r.w - ui::measure(18, label)) / 2.,
+                r.y + (r.h - 18.) / 2. - 1.,
+                18,
+                r.w,
+                label,
+                0xffffffff,
+            );
+            ui::hit(r)
+        };
+        if nav(Rect::new(8., 8., 34., 40.), "") {
             self.drawer = !self.drawer;
         }
-        ui::icon(0, Rect::new(17., 17., 23., 23.), t.fg);
+        ui::icon(0, Rect::new(16., 17., 22., 22.), 0xffffffff);
         ui::image(
             &self.assets.join("logo.png"),
-            Rect::new(60., 13., 118., 30.),
+            Rect::new(60., 10., 118., 36.),
             0xffffffff,
             false,
         );
-        if ui::hit(Rect::new(56., 0., 126., 55.)) {
+        if ui::hit(Rect::new(54., 0., 130., 56.)) {
             self.navigate(Page::Home);
         }
         for (i, (name, page)) in [
@@ -780,66 +893,85 @@ impl Lobby {
         .into_iter()
         .enumerate()
         {
-            if ui::link(
-                10 + i as i32,
-                Rect::new(190. + i as f32 * 80., 0., 80., 55.),
-                name,
-            ) {
+            let r = Rect::new(190. + i as f32 * 80., 0., 80., 56.);
+            if i == 2 {
+                ui::icon(19, Rect::new(r.x + 3., 16., 24., 24.), 0xffffffff);
+            }
+            let label_rect = if i == 2 {
+                Rect::new(r.x + 23., r.y, r.w - 23., r.h)
+            } else {
+                r
+            };
+            if nav(label_rect, name) {
                 self.navigate(page);
             }
         }
-        let search_width = (w - 650.).max(85.);
-        let active = ui::field(
-            20,
-            Rect::new(442., 14., search_width, 28.),
-            &mut self.search,
-            0,
-            120,
-        );
+        let sw = (w - 602.).max(75.);
+        let active = ui::field(20, Rect::new(446., 14., sw, 28.), &mut self.search, 0, 120);
         if self.search.is_empty() {
-            ui::label(453., 18., 17, search_width - 15., "Search", t.muted);
+            ui::label(455., 18., 17, sw - 20., "Search", t.muted);
         }
         if active && f.pressed & (1 << 2) != 0 {
             self.query = self.search.trim().to_owned();
-            self.navigate(Page::Games);
+            self.search_players_page = 1;
+            self.search_games_page = 1;
+            self.navigate(Page::Search);
         }
-        if ui::link(
-            23,
-            Rect::new(w - 194., 4., 144., 46.),
-            if logged {
-                string(&self.user, "username")
-            } else {
-                "Log in"
-            },
-        ) {
-            if logged {
-                self.navigate(Page::Profile(id(&self.user)));
-            } else {
-                self.navigate(Page::Home);
+        if logged {
+            let amount = self.user["data"]["bobux"].as_u64();
+            let balance = amount.map(|n| n.to_string()).unwrap_or_else(|| "—".into());
+            if nav(Rect::new(w - 126., 5., 74., 46.), "") {
+                self.bobux_menu = !self.bobux_menu;
             }
+            ui::icon(19, Rect::new(w - 121., 17., 23., 23.), 0xffffffff);
+            ui::label(w - 91., 20., 16, 38., &balance, 0xffffffff);
+        } else if nav(Rect::new(w - 126., 5., 74., 46.), "Log in") {
+            self.navigate(Page::Home);
         }
-        if ui::link(24, Rect::new(w - 46., 8., 38., 38.), "") {
+        if nav(Rect::new(w - 45., 8., 37., 38.), "") {
             self.dark = !self.dark;
             let _ = std::fs::write(&self.settings_file, json!({"dark":self.dark}).to_string());
         }
         ui::icon(
             if self.dark { 8 } else { 9 },
-            Rect::new(w - 39., 15., 23., 23.),
-            t.fg,
+            Rect::new(w - 37., 17., 22., 22.),
+            0xffffffff,
         );
+        if self.bobux_menu {
+            let r = Rect::new(w - 244., 61., 220., 124.);
+            ui::panel(r, t);
+            ui::label(
+                r.x + 14.,
+                r.y + 14.,
+                18,
+                r.w - 28.,
+                &format!("{} Bobux", self.user["data"]["bobux"].as_u64().unwrap_or(0)),
+                t.fg,
+            );
+            if ui::link(25, Rect::new(r.x + 8., r.y + 47., 204., 30.), "Bobux") {
+                self.bobux_menu = false;
+                self.navigate(Page::Bobux);
+            }
+            if ui::link(
+                26,
+                Rect::new(r.x + 8., r.y + 81., 204., 30.),
+                "Purchase terms",
+            ) {
+                self.bobux_menu = false;
+                self.navigate(Page::Legal(true));
+            }
+            if f.left != 0 && !r.contains(f.mx, f.my) && f.my > 56. {
+                self.bobux_menu = false;
+            }
+        }
     }
     fn sidebar(&mut self, f: &Frame, t: Theme) {
         let h = f.height as f32;
-        ui::fill(Rect::new(0., 56., 172., h - 56.), t.panel);
-        ui::fill(Rect::new(171., 56., 1., h - 56.), t.line);
+        ui::fill(Rect::new(0., 56., 175., h - 56.), t.panel);
+        ui::fill(Rect::new(174., 56., 1., h - 56.), t.line);
         ui::label(12., 70., 18, 148., string(&self.user, "username"), t.fg);
         ui::fill(Rect::new(0., 104., 172., 1.), t.line);
         let me = id(&self.user);
-        let social = self.data("social", "/api/social");
-        let unread: u64 = rows(&social, "friends")
-            .iter()
-            .filter_map(|p| p["unreadCount"].as_u64())
-            .sum();
         let mut links = vec![
             (1, "Home", Page::Home),
             (2, "Profile", Page::Profile(me)),
@@ -847,37 +979,47 @@ impl Lobby {
             (4, "Avatar", Page::Avatar),
             (5, "Inventory", Page::Inventory(me)),
             (6, "Friends", Page::Friends),
-            (7, "Chat", Page::Chat(0)),
+            (15, "BrickNews", Page::Info("news".into())),
+            (2, "Parents", Page::Info("parents".into())),
+            (16, "Downloads", Page::Info("downloads".into())),
+            (5, "Build", Page::Build),
         ];
-        links.push((5, "Build", Page::Build));
+        if self.user["canCreate"] == true {
+            links.push((17, "Create", Page::Create));
+        }
+        if self.user["admin"] == true {
+            links.push((18, "Admin", Page::Admin));
+        }
+        let visible = (h - 182.).max(100.);
+        let total = links.len() as f32 * 44.;
+        if f.mx < 175. && f.my > 106. && f.my < h - 70. {
+            self.sidebar_scroll =
+                (self.sidebar_scroll - f.wheel * 44.).clamp(0., (total - visible).max(0.));
+        }
+        ui::clip(Rect::new(0., 106., 175., visible));
         for (i, (icon, name, page)) in links.into_iter().enumerate() {
-            let r = Rect::new(8., 114. + i as f32 * 44., 156., 40.);
-            if self.page == page {
+            let r = Rect::new(8., 114. + i as f32 * 44. - self.sidebar_scroll, 159., 40.);
+            let selected = self.page == page
+                || matches!((&self.page,&page),(Page::Info(a),Page::Info(b)) if a.starts_with("parents")&&b=="parents");
+            if selected {
                 ui::fill(r, t.hover);
             }
             if ui::link(40 + i as i32, r, "") {
                 self.navigate(page);
             }
-            ui::icon(icon, Rect::new(15., r.y + 9., 23., 23.), t.fg);
-            ui::label(48., r.y + 10., 19, 110., name, t.fg);
-            if name == "Chat" && unread > 0 {
-                ui::circle(146., r.y + 20., 10., 0xd62828ff);
-                ui::label(
-                    140.,
-                    r.y + 12.,
-                    14,
-                    20.,
-                    &unread.min(99).to_string(),
-                    0xffffffff,
-                );
+            ui::icon(icon, Rect::new(12., r.y + 6., 28., 28.), t.fg);
+            ui::label(49., r.y + 10., 19, 111., name, t.fg);
+            if i == 7 {
+                ui::fill(Rect::new(10., r.y - 5., 155., 1.), t.line);
             }
         }
-        if ui::link(59, Rect::new(8., h - 90., 156., 40.), "Log out") {
+        ui::unclip();
+        if ui::link(59, Rect::new(8., h - 90., 159., 40.), "Log out") {
             self.commands.push(Command::Logout);
         }
     }
     fn home(&mut self, x: f32, y: f32, w: f32, t: Theme) -> f32 {
-        self.portrait(&self.self_player(), Rect::new(x, y, 140., 140.), false);
+        self.portrait(&self.self_player(), Rect::new(x, y, 150., 150.), false);
         ui::label(
             x + 166.,
             y + 35.,
@@ -896,7 +1038,7 @@ impl Lobby {
         );
         let friends = rows(&self.data("social", "/api/social"), "friends");
         ui::label(x, y + 164., 27, w - 150., "Friends", t.fg);
-        if ui::outline(
+        if ui::button(
             100,
             Rect::new(x + w - 100., y + 164., 100., 30.),
             "See All",
@@ -904,7 +1046,7 @@ impl Lobby {
         ) {
             self.navigate(Page::Friends);
         }
-        ui::panel(Rect::new(x, y + 205., w, 166.), t);
+        ui::panel(Rect::new(x, y + 205., w, 190.), Theme { panel: t.bg, ..t });
         if friends.is_empty() {
             ui::label(
                 x + 20.,
@@ -919,7 +1061,7 @@ impl Lobby {
             let step = (w - 24.) / 8.;
             for (i, row) in friends.iter().take(8).enumerate() {
                 let player = &row["player"];
-                let size = (step - 12.).min(96.);
+                let size = (step - 12.).min(100.);
                 let xx = x + 12. + i as f32 * step + (step - size) / 2.;
                 self.portrait(player, Rect::new(xx, y + 225., size, size), false);
                 self.presence(
@@ -931,17 +1073,17 @@ impl Lobby {
                 let name = string(player, "username");
                 let label_x =
                     x + 12. + i as f32 * step + (step - ui::measure(16, name)).max(0.) / 2.;
-                ui::label(label_x, y + 327., 16, step - 5., name, t.fg);
+                ui::label(label_x, y + 339., 16, step - 5., name, t.fg);
                 if ui::hit(Rect::new(xx, y + 221., size, 132.)) {
                     self.navigate(Page::Profile(id(player)));
                 }
             }
         }
         let recent = rows(&self.data("recent", "/api/games/recent"), "games");
-        ui::label(x, y + 394., 27, w - 130., "Recent Games", t.fg);
-        if ui::outline(
+        ui::label(x, y + 418., 27, w - 130., "Recent Games", t.fg);
+        if ui::button(
             101,
-            Rect::new(x + w - 100., y + 394., 100., 30.),
+            Rect::new(x + w - 100., y + 418., 100., 30.),
             "See All",
             true,
         ) {
@@ -949,8 +1091,8 @@ impl Lobby {
         }
         let games = self.game_list();
         let cw = (w - 4. * 16.) / 5.;
-        let ch = cw + 84.;
-        let recent_y = y + 440.;
+        let ch = cw + 112.;
+        let recent_y = y + 454.;
         if recent.is_empty() {
             ui::label(
                 x,
@@ -965,12 +1107,17 @@ impl Lobby {
             for (i, g) in recent.iter().take(5).enumerate() {
                 let mut card = g.clone();
                 let key = string(g, "id");
-                card["gameId"] = games
-                    .iter()
-                    .find(|r| string(r, "ratingId") == key)
-                    .map(|r| r["gameId"].clone())
-                    .unwrap_or(g["id"].clone());
-                card["creator"] = json!("Bustus");
+                let definition = games.iter().find(|r| string(r, "ratingId") == key);
+                card["gameId"] = json!(canonical_game_key(g));
+                card["creator"] = definition.map(|g| g["creator"].clone()).unwrap_or_else(|| {
+                    json!(
+                        if protocol::BUILT_INS.contains(&canonical_game_key(g).as_str()) {
+                            "Bustus"
+                        } else {
+                            ""
+                        }
+                    )
+                });
                 if self.card(
                     &card,
                     Rect::new(x + i as f32 * (cw + 16.), recent_y, cw, ch),
@@ -984,7 +1131,7 @@ impl Lobby {
         ui::label(x, more_y, 27, w, "More Games", t.fg);
         let cols = ((w + 16.) / 190.).floor().max(1.) as usize;
         let cw = (w - (cols - 1) as f32 * 16.) / cols as f32;
-        let ch = cw + 84.;
+        let ch = cw + 112.;
         for (i, g) in games.iter().take(cols * 2).enumerate() {
             if self.card(
                 g,
@@ -1033,7 +1180,7 @@ impl Lobby {
             .collect();
         let cols = ((w + 16.) / 195.).floor().max(1.) as usize;
         let cw = (w - (cols - 1) as f32 * 16.) / cols as f32;
-        let ch = cw + 84.;
+        let ch = cw + 112.;
         for (i, g) in games.iter().enumerate() {
             if self.card(
                 g,
@@ -1064,6 +1211,15 @@ impl Lobby {
         105. + games.len().div_ceil(cols) as f32 * (ch + 20.)
     }
     fn game_detail(&mut self, key: &str, x: f32, y: f32, w: f32, t: Theme, busy: bool) -> f32 {
+        let canonical = protocol::canonical_game_id(key).unwrap_or_default();
+        let key = canonical.as_str();
+        if key.is_empty() {
+            ui::label(x, y, 28, w, "This game is unavailable.", t.fg);
+            if ui::button(119, Rect::new(x, y + 56., 180., 38.), "Browse games", true) {
+                self.navigate(Page::Games);
+            }
+            return 200.;
+        }
         let games = self.game_list();
         let found = games
             .iter()
@@ -1081,6 +1237,11 @@ impl Lobby {
         let game = found.unwrap_or(&extra).clone();
         if game.is_null() {
             ui::label(x, y, 28, w, "Loading game…", t.fg);
+            self.resource_status(
+                &format!("game:{}", key.split(':').nth(1).unwrap_or("")),
+                Rect::new(x, y + 58., 120., 38.),
+                t,
+            );
             return 440.;
         }
         let game_id = string(&game, "gameId").to_owned();
@@ -1413,6 +1574,7 @@ impl Lobby {
             }
             if ui::link(603, Rect::new(xx + 4., yy + 84., 170., 36.), "") {
                 self.confirmation = Some(Confirm {
+                    method: Method::POST,
                     title: "Remove friend?".into(),
                     message: format!("Remove {} from your friends?", string(&p, "username")),
                     path: "/api/friends".into(),
@@ -1572,7 +1734,7 @@ impl Lobby {
                     .unwrap_or("Badge");
                 ui::outline(
                     630 + i as i32,
-                    Rect::new(x + i as f32 * 170., y + 584., 156., 40.),
+                    Rect::new(x + i as f32 * 170., y + 584., 159., 40.),
                     label,
                     false,
                 );
@@ -1720,6 +1882,7 @@ impl Lobby {
                     );
                 } else {
                     self.confirmation = Some(Confirm {
+                        method: Method::POST,
                         title: if price == 0 { "Get Item" } else { "Buy Item" }.into(),
                         message: format!(
                             "Get {} for {}?",
@@ -1861,6 +2024,7 @@ impl Lobby {
         by - y + 100.
     }
     fn avatar(&mut self, x: f32, y: f32, w: f32, t: Theme) -> f32 {
+        self.preview.draft = None;
         ui::label(x, y, 32, w, "Avatar", t.fg);
         let preview = Rect::new(x, y + 60., (w * 0.38).min(340.), 400.);
         ui::panel(preview, t);
@@ -1884,6 +2048,14 @@ impl Lobby {
             self.face = self.user["data"]["face"].as_str().unwrap_or("Smile").into();
             self.avatar_loaded = true;
         }
+        self.preview.face_override = if matches!(self.face.as_str(), "Smile" | "Frown") {
+            None
+        } else {
+            self.images.get(
+                &format!("/api/faces/{}/image", encoded(&self.face)),
+                &self.revision.to_string(),
+            )
+        };
         let view = Rect::new(
             preview.x + 1.,
             preview.y + 1.,
@@ -2589,7 +2761,8 @@ impl Lobby {
         let mut newest = 0;
         for message in &messages {
             let own = message["senderId"] == me;
-            let r = Rect::new(x + if own { w * 0.15 } else { 0. }, cy, w * 0.85, 74.);
+            let height = ui::text_height(18., w * 0.85 - 24., string(message, "text")) + 44.;
+            let r = Rect::new(x + if own { w * 0.15 } else { 0. }, cy, w * 0.85, height);
             ui::panel(r, t);
             ui::label(
                 r.x + 12.,
@@ -2611,9 +2784,7 @@ impl Lobby {
                 string(message, "text"),
                 t.fg,
             );
-            let text_lines =
-                ((ui::measure(18, string(message, "text")) / (r.w - 24.)).ceil() as usize).max(1);
-            cy += 64. + text_lines as f32 * 22.;
+            cy += height + 12.;
             newest = newest.max(message["sequence"].as_u64().unwrap_or(0));
         }
         if newest > self.chat_sequence && !self.action_busy {
@@ -2660,6 +2831,7 @@ impl Lobby {
             !self.action_busy,
         ) {
             self.confirmation = Some(Confirm {
+                method: Method::POST,
                 title: "Chat block setting".into(),
                 message: format!("Change your chat block setting for {name}?"),
                 path: "/api/chat/block".into(),

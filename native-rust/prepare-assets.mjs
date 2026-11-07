@@ -12,6 +12,11 @@ await fs.writeFile(path.join(out,'games.json'),JSON.stringify(GAMES));
 await fs.mkdir(path.join(out,'places'),{recursive:true});
 for(const id of Object.keys(GAMES))await fs.copyFile(path.join(root,'epikblox-blank/public/assets/places',id+'.png'),path.join(out,'places',id+'.png'));
 await fs.copyFile(path.join(root,'epikblox-blank/public/assets/branding/epikblox-monochrome-2015-o.png'),path.join(out,'logo.png'));
+const {Resvg}=await import('./asset-tools/node_modules/@resvg/resvg-js/index.js');
+for(const [name,file]of [['navigation','new/images/Shared/navigation_02012016.svg'],['currency','new/images/epik-currency.svg']]){
+ const svg=await fs.readFile(path.join(root,'epikblox-blank/public',file));
+ await fs.writeFile(path.join(out,name+'.png'),new Resvg(svg,{fitTo:{mode:'zoom',value:3}}).render().asPng());
+}
 
 for(const file of ['app-icon.png','icon.ico','day-sky.png','night-sky.png','surfaces.png','grass.png','rock.png','sand.png'])await fs.copyFile(path.join(root,'native-desktop/assets/source',file),path.join(out,file));
 await fs.copyFile(path.join(root,'native-desktop/assets/source/fonts/Regular.ttf'),path.join(out,'font.ttf'));
@@ -34,5 +39,5 @@ const pages=spawnSync(process.env.PYTHON||'python3',[path.join(root,'native-rust
 const {TOOL_GRIPS}=await import('../multiplayer-server/weapon-grips.js');await fs.writeFile(path.join(out,'grips.json'),JSON.stringify(TOOL_GRIPS));
 const {createHash}=await import('node:crypto');const files=[];
 async function list(folder){for(const entry of await fs.readdir(folder,{withFileTypes:true})){const file=path.join(folder,entry.name);if(entry.isDirectory())await list(file);else if(entry.name!=='manifest.json'){const bytes=await fs.readFile(file);files.push({path:path.relative(out,file).split(path.sep).join('/'),size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});}}}
-await list(out);files.sort((a,b)=>a.path.localeCompare(b.path));await fs.writeFile(path.join(out,'manifest.json'),JSON.stringify({version:'0.4.0',files}));
+await list(out);files.sort((a,b)=>a.path.localeCompare(b.path));await fs.writeFile(path.join(out,'manifest.json'),JSON.stringify({version:'0.4.1',files}));
 console.log(`Prepared native assets in ${out}`);

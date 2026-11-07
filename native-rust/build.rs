@@ -19,7 +19,7 @@ fn main() {
             .file("c/windows.c")
             .define("UNICODE", None)
             .define("_UNICODE", None);
-        for lib in ["shell32", "ole32", "uuid", "propsys", "crypt32"] {
+        for lib in ["shell32", "ole32", "uuid", "propsys", "crypt32", "comdlg32"] {
             println!("cargo:rustc-link-lib={lib}");
         }
         let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());

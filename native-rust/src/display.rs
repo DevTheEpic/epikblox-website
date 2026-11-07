@@ -1,6 +1,6 @@
 use crate::editor::Editor;
 use crate::lobby::{Command, Lobby};
-use crate::ui::Frame;
+use crate::ui::{self, Frame};
 use crate::{
     appearance::Appearances,
     avatar::Avatars,
@@ -112,7 +112,7 @@ fn draw_style(mesh: i32, matrices: &[Mat4], color: u32, style: i32) {
         }
     }
 }
-struct Scene {
+pub struct Scene {
     avatars: Avatars,
     appearances: Appearances,
     terrain: Vec<(i32, u32)>,
@@ -121,7 +121,7 @@ struct Scene {
     terrain_spec: Value,
 }
 impl Scene {
-    fn load(assets: &Path, map: &Map, api: Api) -> Result<Self> {
+    pub fn load(assets: &Path, map: &Map, api: Api) -> Result<Self> {
         unsafe {
             ep_reset_scene();
         }
@@ -212,7 +212,7 @@ impl Scene {
             terrain_spec: map.extra.get("terrainSpec").cloned().unwrap_or(Value::Null),
         })
     }
-    fn render(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, dt: f32) {
+    pub fn render(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, dt: f32) {
         let changes = &game.part_updates;
         let mut batches = BTreeMap::<(i32, u32), Vec<Mat4>>::new();
         for (i, part) in game.physics.map.parts.iter().enumerate() {
@@ -326,7 +326,7 @@ impl Scene {
 }
 enum Reply {
     User(u64, Result<Value, String>),
-    Game(Result<PreparedGame, String>),
+    Game(u64, Result<PreparedGame, String>),
     SignedOut(u64, Result<(), String>),
 }
 fn worker<T: Send + 'static>(
@@ -361,6 +361,7 @@ struct App {
     editor: Option<Editor>,
     pending_build: bool,
     auth_epoch: u64,
+    last_game: Option<GameRequest>,
 }
 impl App {
     fn new(api: Api, launch: Option<Launch>, assets: &Path) -> Result<Self> {
@@ -418,6 +419,7 @@ impl App {
             editor: None,
             pending_build: matches!(launch, Some(Launch::Build { game: None })),
             auth_epoch: 0,
+            last_game: None,
         };
         let api = app.api.clone();
         worker(
@@ -431,20 +433,24 @@ impl App {
         Ok(app)
     }
     fn join(&mut self, target: GameRequest, assets: &Path) {
+        self.last_game = Some(target.clone());
         self.busy = true;
         self.error.clear();
         let api = self.api.clone();
         let assets = assets.to_owned();
+        let epoch = self.auth_epoch;
         worker(
             self.tx.clone(),
             move || prepare_game(&api, target, &assets),
-            Reply::Game,
+            move |result| Reply::Game(epoch, result),
         );
     }
     fn replies(&mut self, assets: &Path) {
         while let Ok(reply) = self.rx.try_recv() {
             match &reply {
-                Reply::User(epoch, _) | Reply::SignedOut(epoch, _) if *epoch != self.auth_epoch => {
+                Reply::User(epoch, _) | Reply::SignedOut(epoch, _) | Reply::Game(epoch, _)
+                    if *epoch != self.auth_epoch =>
+                {
                     continue;
                 }
                 _ => {}
@@ -475,7 +481,7 @@ impl App {
                         }
                     }
                 }
-                Reply::Game(Ok(prepared)) => {
+                Reply::Game(_, Ok(prepared)) => {
                     self.editor = prepared
                         .build
                         .clone()
@@ -502,7 +508,7 @@ impl App {
                     self.scene = None;
                     let _ = std::fs::remove_file(&self.session_file);
                 }
-                Reply::User(_, Err(e)) | Reply::Game(Err(e)) | Reply::SignedOut(_, Err(e)) => {
+                Reply::User(_, Err(e)) | Reply::Game(_, Err(e)) | Reply::SignedOut(_, Err(e)) => {
                     self.error = e
                 }
             }
@@ -616,7 +622,8 @@ impl App {
             self.camera.shift_lock = !self.camera.shift_lock;
         }
         let editor_typing = self.editor.as_ref().is_some_and(|e| e.typing);
-        let blocked = self.menu || self.chat_open || f.focused == 0 || editor_typing;
+        let joining = self.game.as_ref().is_some_and(|g| !g.connected());
+        let blocked = self.menu || self.chat_open || f.focused == 0 || editor_typing || joining;
         let mode = if blocked {
             0
         } else if self.camera.first_person() || self.camera.shift_lock {
@@ -632,7 +639,11 @@ impl App {
         if mode != 0 {
             self.camera.turn(f.dx, f.dy, 1.);
         }
-        if !blocked && !(self.editor.is_some() && (f.mx >= f.width as f32 - 276. || f.my <= 96.)) {
+        let ui_scale = ui::display_scale();
+        if !blocked
+            && !(self.editor.is_some()
+                && (f.mx >= f.width as f32 - 276. * ui_scale || f.my <= 96. * ui_scale))
+        {
             self.camera.zoom(f.wheel);
         }
         let game = self.game.as_mut().unwrap();
@@ -762,11 +773,11 @@ impl App {
             }
             let hotbar_width = game.tools.len().min(10) as f32 * 70.;
             let over_gui = self.gui
-                && (f.my < 48.
-                    || (f.mx < 410. && f.my < 280.)
-                    || (f.my > h - 86.
-                        && f.mx > (w - hotbar_width) / 2.
-                        && f.mx < (w + hotbar_width) / 2.));
+                && (f.my < 48. * ui_scale
+                    || (f.mx < 410. * ui_scale && f.my < 280. * ui_scale)
+                    || (f.my > h - 86. * ui_scale
+                        && f.mx > (w - hotbar_width * ui_scale) / 2.
+                        && f.mx < (w + hotbar_width * ui_scale) / 2.));
             if f.left != 0 && !over_gui && self.editor.is_none() {
                 let aim = self.camera.aim(f.mx, f.my, w, h, mode != 0);
                 let op = if game.equipped() == 12 { "cola" } else { "use" };
@@ -774,6 +785,9 @@ impl App {
             }
         }
         if self.gui {
+            let logical = ui::begin(f);
+            let w = logical.width as f32;
+            let h = logical.height as f32;
             rect(0., 0., w, 48., 0x19212cdd);
             text(20., 13., 21., &game.name, 0xffffffff);
             if button(250, w - 118., 8., 100., 32., "Menu", true) {
@@ -869,6 +883,7 @@ impl App {
             if !self.error.is_empty() {
                 text(20., h - 108., 18., &self.error, 0xffbabaff);
             }
+            ui::end();
         }
         if !self.menu && self.gui {
             if let Some(editor) = self.editor.as_mut() {
@@ -877,6 +892,9 @@ impl App {
             }
         }
         if self.menu {
+            let logical = ui::begin(f);
+            let w = logical.width as f32;
+            let h = logical.height as f32;
             rect(0., 0., w, h, 0x00000099);
             let x = (w - 340.) / 2.;
             let y = (h - 300.) / 2.;
@@ -907,6 +925,61 @@ impl App {
                 self.menu = false;
                 unsafe {
                     ep_mouse_mode(0);
+                }
+            }
+            ui::end();
+        }
+        if !self.menu && self.game.as_ref().is_some_and(|g| !g.connected()) {
+            unsafe {
+                ep_mouse_mode(0);
+            }
+            let game = self.game.as_ref().unwrap();
+            let failed = game.failure.is_some();
+            let message = game.failure.as_deref().unwrap_or(&game.status).to_owned();
+            let name = game.name.clone();
+            let logical = ui::begin(f);
+            let w = logical.width as f32;
+            let h = logical.height as f32;
+            let theme = ui::Theme::new(self.lobby.dark);
+            ui::fill(ui::Rect::new(0., 0., w, h), 0x00000077);
+            let r = ui::Rect::new((w - 520.) / 2., (h - 260.) / 2., 520., 260.);
+            ui::panel(r, theme);
+            ui::label(
+                r.x + 24.,
+                r.y + 24.,
+                27,
+                r.w - 48.,
+                &if failed {
+                    "Could not join game".into()
+                } else {
+                    format!("Joining {name}")
+                },
+                theme.fg,
+            );
+            ui::label(r.x + 24., r.y + 78., 19, r.w - 48., &message, theme.muted);
+            let leave = ui::outline(
+                410,
+                ui::Rect::new(r.x + 24., r.y + 196., 210., 38.),
+                "Back to games",
+                true,
+            );
+            let retry = failed
+                && ui::button(
+                    411,
+                    ui::Rect::new(r.x + 258., r.y + 196., 238., 38.),
+                    "Retry",
+                    !self.busy,
+                );
+            ui::end();
+            if leave || retry {
+                self.game = None;
+                self.scene = None;
+                self.editor = None;
+                self.error.clear();
+                if retry {
+                    if let Some(target) = self.last_game.clone() {
+                        self.join(target, assets);
+                    }
                 }
             }
         }

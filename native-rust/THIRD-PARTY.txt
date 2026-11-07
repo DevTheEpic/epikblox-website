@@ -9,3 +9,5 @@ Rook frame timing reference: Apache-2.0. Copyright The Rook Contributors. The ad
 The font license is included in assets/FONT-LICENSE.txt. EpikBlox maps, avatar geometry and animation clips are exported from the existing project assets.
 
 Rust dependency versions and source checksums are recorded in Cargo.lock. The executable uses the Windows system TLS certificate roots and encrypts remembered account sessions with Windows DPAPI.
+
+Image decoding uses image 0.25.8 and image-webp 0.2.4 (MIT or Apache-2.0), png, flate2, fdeflate, crc32fast, adler2, byteorder-lite, quick-error and miniz_oxide (MIT), moxcms and pxfm (BSD-3-Clause), simd-adler32 (MIT) and zlib-rs (zlib). Their full license notices, including copyright attributions, are included in licenses/ with the exact dependency versions.

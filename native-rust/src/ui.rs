@@ -1,11 +1,11 @@
 use std::{
     ffi::{CString, c_char},
-    path::Path,
+    path::{Path, PathBuf},
 };
 use zeroize::{Zeroize, Zeroizing};
 
 #[repr(C)]
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 pub struct Frame {
     pub dt: f32,
     pub mx: f32,
@@ -23,9 +23,13 @@ pub struct Frame {
     pub right: i32,
 }
 unsafe extern "C" {
+    fn ep_ui_start() -> f32;
+    fn ep_ui_scale_value() -> f32;
+    fn ep_ui_finish();
     fn ep_label(x: f32, y: f32, size: f32, width: f32, label: *const c_char, color: u32);
     fn ep_rect(x: f32, y: f32, w: f32, h: f32, color: u32);
     fn ep_measure(size: f32, label: *const c_char) -> f32;
+    fn ep_text_height(size: f32, width: f32, label: *const c_char) -> f32;
     fn ep_ui_theme(dark: i32);
     fn ep_ui_input(enabled: i32);
     fn ep_ui_clip(x: f32, y: f32, w: f32, h: f32);
@@ -65,6 +69,7 @@ unsafe extern "C" {
     fn ep_circle(x: f32, y: f32, r: f32, color: u32);
     fn ep_icon(kind: i32, x: f32, y: f32, size: f32, color: u32);
     fn ep_open(url: *const c_char);
+    fn ep_pick_file(output: *mut c_char, capacity: i32) -> i32;
 }
 fn c(value: &str) -> CString {
     CString::new(value.replace('\0', "")).unwrap()
@@ -97,8 +102,8 @@ impl Theme {
     pub fn new(dark: bool) -> Self {
         if dark {
             Self {
-                bg: 0x000000ff,
-                panel: 0x101010ff,
+                bg: 0x15171bff,
+                panel: 0x202329ff,
                 fg: 0xf5f5f5ff,
                 muted: 0xaaaaaaff,
                 line: 0x3b3b3bff,
@@ -106,15 +111,33 @@ impl Theme {
             }
         } else {
             Self {
-                bg: 0xffffffff,
+                bg: 0xf0f3f7ff,
                 panel: 0xffffffff,
-                fg: 0x191919ff,
-                muted: 0x666666ff,
-                line: 0xd3d3d3ff,
-                hover: 0xf0f0f0ff,
+                fg: 0x222222ff,
+                muted: 0x687b8fff,
+                line: 0xcbd6e2ff,
+                hover: 0xeaf1f7ff,
             }
         }
     }
+}
+pub fn begin(frame: &Frame) -> Frame {
+    let scale = unsafe { ep_ui_start() };
+    Frame {
+        width: (frame.width as f32 / scale).round() as i32,
+        height: (frame.height as f32 / scale).round() as i32,
+        mx: frame.mx / scale,
+        my: frame.my / scale,
+        dx: frame.dx / scale,
+        dy: frame.dy / scale,
+        ..*frame
+    }
+}
+pub fn display_scale() -> f32 {
+    unsafe { ep_ui_scale_value() }
+}
+pub fn end() {
+    unsafe { ep_ui_finish() }
 }
 pub fn theme(dark: bool) {
     unsafe { ep_ui_theme(dark as i32) }
@@ -143,6 +166,22 @@ pub fn label(x: f32, y: f32, size: impl Into<f64>, width: f32, s: &str, color: u
 }
 pub fn measure(size: impl Into<f64>, s: &str) -> f32 {
     unsafe { ep_measure(size.into() as f32, c(s).as_ptr()) }
+}
+pub fn text_height(size: f32, width: f32, text: &str) -> f32 {
+    thread_local! {static HEIGHTS:std::cell::RefCell<std::collections::HashMap<(u32,u32,String),f32>>=Default::default();}
+    HEIGHTS.with(|heights| {
+        let mut cache = heights.borrow_mut();
+        let key = (size.to_bits(), width.to_bits(), text.to_owned());
+        if let Some(height) = cache.get(&key) {
+            return *height;
+        }
+        let height = unsafe { ep_text_height(size, width, c(text).as_ptr()) };
+        if cache.len() > 1024 {
+            cache.clear();
+        }
+        cache.insert(key, height);
+        height
+    })
 }
 pub fn hit(r: Rect) -> bool {
     unsafe { ep_hit(r.x, r.y, r.w, r.h) != 0 }
@@ -186,6 +225,11 @@ pub fn image(path: &Path, r: Rect, tint: u32, round: bool) {
         unsafe { ep_picture(c(s).as_ptr(), r.x, r.y, r.w, r.h, tint, round as i32) }
     }
 }
+pub fn cover(path: &Path, r: Rect, tint: u32) {
+    if let Some(s) = path.to_str() {
+        unsafe { ep_picture(c(s).as_ptr(), r.x, r.y, r.w, r.h, tint, 4) }
+    }
+}
 pub fn circle(x: f32, y: f32, r: f32, color: u32) {
     unsafe { ep_circle(x, y, r, color) }
 }
@@ -194,4 +238,14 @@ pub fn icon(kind: i32, r: Rect, color: u32) {
 }
 pub fn open(url: &str) {
     unsafe { ep_open(c(url).as_ptr()) }
+}
+pub fn pick_file() -> Option<PathBuf> {
+    let mut bytes = vec![0u8; 131072];
+    if unsafe { ep_pick_file(bytes.as_mut_ptr().cast(), bytes.len() as i32) } == 0 {
+        return None;
+    }
+    let length = bytes.iter().position(|b| *b == 0)?;
+    Some(PathBuf::from(
+        String::from_utf8(bytes[..length].to_vec()).ok()?,
+    ))
 }
