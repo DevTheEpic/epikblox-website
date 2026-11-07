@@ -5,7 +5,7 @@
   if (location.origin !== allowed) return;
   const transport = window.epikNativeTransport, pending = new Map(), fullscreenListeners = new Set();
   let sequence = Date.now() * 1000, syncing = null, launching = false, loggingOut = false;
-  let signedIn = null, persisted = false, lastChecked = 0, watch = null, gameActive = false;
+  let signedIn = null, persisted = false, lastChecked = 0, watch = null, gameActive = false, checkingNavigation = false;
   const publicPages = new Set(['/signup','/login','/forgot','/reset','/reset-password','/verify-email','/appeals','/terms','/privacy','/parents','/about','/banned']);
   const pagePath = value => (value.replace(/^\/new(?=\/|$)/,'').replace(/\/+$/,'') || '/').replace(/\/index\.html$/,'') || '/';
   const publicPage = value => publicPages.has(pagePath(value));
@@ -108,11 +108,26 @@
       if (result.navigate) location.assign(result.navigate);
     } catch (error) { launching = false; notice(error.message, true); }
   }
+  async function navigateWhenAuthenticated(url) {
+    if (checkingNavigation) return;
+    checkingNavigation = true;
+    try {
+      const me = await sync();
+      if (me.banned) return;
+      if (!me.loggedIn) { if(playable(url.href))sessionStorage.setItem('epik.native.pending',url.href);location.assign('/signup');return; }
+      if (playable(url.href)) await launch(url.href); else location.assign(url.href);
+    } catch (error) { notice(error.message,true); }
+    finally { checkingNavigation = false; }
+  }
   document.addEventListener('click', event => {
     const a = event.target.closest?.('a[href]');
     if (!a || event.button > 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const url = new URL(a.href, location.href);
-    if (signedIn === false && url.origin === allowed && !url.pathname.startsWith('/api/') && !publicPage(url.pathname)) {
+    const protectedLink = url.origin === allowed && !url.pathname.startsWith('/api/') && !publicPage(url.pathname);
+    if (signedIn === null && protectedLink) {
+      event.preventDefault();event.stopImmediatePropagation();navigateWhenAuthenticated(url);return;
+    }
+    if (signedIn === false && protectedLink) {
       event.preventDefault();event.stopImmediatePropagation();if(playable(a.href))sessionStorage.setItem('epik.native.pending',a.href);location.assign('/signup');return;
     }
     if (!playable(a.href)) return;

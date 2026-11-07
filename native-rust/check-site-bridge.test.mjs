@@ -5,14 +5,14 @@ import {JSDOM,VirtualConsole} from 'jsdom';
 const origin='https://epikblox-website.justusguy421.workers.dev';
 const version=/^version\s*=\s*"([^"]+)"/m.exec(readFileSync(new URL('Cargo.toml',import.meta.url),'utf8'))[1];
 const source=(readFileSync(new URL('src/site-transport.js',import.meta.url),'utf8')+'\n'+readFileSync(new URL('src/site-bridge.js',import.meta.url),'utf8')).replace('@@ORIGIN@@',JSON.stringify(origin)).replace('@@VERSION@@',JSON.stringify(version));
-function fixture(url=origin+'/home',signed=true,banned=false){
+function fixture(url=origin+'/home',signed=true,banned=false,initialBackend=null){
  const dom=new JSDOM('<html><body><main><h1>Website</h1><a id="play" href="/play/community/42/?serverId=12345678-1234-4234-9234-123456789012">Play</a><form action="/logout" method="post"><button>Log out</button></form><img src="/avatar.png"></main></body></html>',{url,runScripts:'outside-only',virtualConsole:new VirtualConsole()});
  const w=dom.window,sent=[],requests=[],navigations=[],intervals=new Map();let address=new URL(url),clock=Date.now(),nextInterval=0;
  const location={get origin(){return address.origin},get href(){return address.href},get pathname(){return address.pathname},assign(value){navigations.push({kind:'assign',url:value});address=new URL(value,address)},replace(value){navigations.push({kind:'replace',url:value});address=new URL(value,address)}};
  w.Response=Response;w.Headers=Headers;Object.defineProperty(w.document,'hidden',{value:false,configurable:true});w.Date.now=()=>clock;
  w.setInterval=(fn,ms)=>{const id=++nextInterval;intervals.set(id,{fn,ms});return id;};w.clearInterval=id=>intervals.delete(id);
  w.__epikSend=raw=>{const m=JSON.parse(raw);sent.push(m);queueMicrotask(()=>w.dispatchEvent(new w.MessageEvent('epik-native-reply',{data:{kind:'response',id:m.id,ok:true,value:{saved:true,started:true}}})));};
- let backend=async path=>new Response(JSON.stringify(String(path).includes('/api/me')?banned?{banned:true}:{loggedIn:signed}:{saved:true}),{status:banned?403:200,headers:{'Content-Type':'application/json'}});
+ let backend=initialBackend||(async path=>new Response(JSON.stringify(String(path).includes('/api/me')?banned?{banned:true}:{loggedIn:signed}:{saved:true}),{status:banned?403:200,headers:{'Content-Type':'application/json'}}));
  w.fetch=(...args)=>{requests.push(args[0]);return backend(...args);};
  const inject=()=>w.Function('location',source)(location);inject();
  return {w,sent,requests,navigations,intervals,inject,location,setSigned:value=>{signed=value},setBackend:value=>{backend=value},tick:async()=>{clock+=60000;for(const {fn}of intervals.values())fn();await settle();},close:()=>w.close()};
@@ -50,3 +50,12 @@ test('malformed account JSON is an outage rather than a confirmed sign-out',asyn
 test('idle refreshes do not repeat the session-persistence POST',async()=>{const f=fixture();try{await settle();await f.tick();await f.tick();assert.equal(f.requests.filter(p=>p==='/api/account/session/persist').length,1);assert.equal(f.requests.filter(p=>p==='/api/me').length,3);}finally{f.close();}});
 
 test('the API error adapter preserves binary avatars, normal pages and external responses',async()=>{const f=fixture();try{await settle();f.setBackend(async()=>new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/png'}}));assert.deepEqual([...new Uint8Array(await(await f.w.fetch('/api/avatar-image')).arrayBuffer())],[1,2,3]);f.setBackend(async()=>new Response('<!doctype html>',{status:404,headers:{'Content-Type':'text/html'}}));assert.equal(await(await f.w.fetch('/signup')).text(),'<!doctype html>');assert.equal(await(await f.w.fetch('https://external.test/api/page')).text(),'<!doctype html>');const api=await f.w.fetch(new f.w.URL('/api/catalog',origin));assert.equal(api.status,404);assert.equal(api.headers.get('Content-Type'),'application/json; charset=utf-8');}finally{f.close();}});
+
+test('unknown authentication during a quota outage cannot navigate from signup into protected pages',async()=>{
+ const unavailable=async()=>new Response('<!doctype html><title>Cloudflare limit</title>',{status:429,headers:{'Content-Type':'text/html'}});
+ const f=fixture(origin+'/signup',false,false,unavailable);try{await settle();const link=f.w.document.createElement('a');link.href='/catalog';f.w.document.body.append(link);const click=new f.w.MouseEvent('click',{bubbles:true,cancelable:true,button:0});assert.equal(link.dispatchEvent(click),false);await settle();assert.equal(f.location.pathname,'/signup');assert.equal(f.navigations.length,0);assert(!f.sent.some(m=>m.action==='session'&&m.loggedIn===false));assert.match(f.w.document.getElementById('epik-native-player-status').textContent,/rate limited/);}finally{f.close();}
+});
+
+test('unknown protected navigation waits for the existing account check before proceeding',async()=>{
+ let resolve;const pending=new Promise(done=>{resolve=done});const f=fixture(origin+'/signup',true,false,async path=>String(path)==='/api/me'?pending:new Response('{"saved":true}',{headers:{'Content-Type':'application/json'}}));try{await settle();const link=f.w.document.createElement('a');link.href='/catalog';f.w.document.body.append(link);link.click();assert.equal(f.navigations.length,0);assert.equal(f.requests.filter(p=>p==='/api/me').length,1);resolve(new Response('{"loggedIn":true}',{headers:{'Content-Type':'application/json'}}));await settle();assert.deepEqual(f.navigations,[{kind:'assign',url:origin+'/catalog'}]);assert(f.sent.some(m=>m.action==='session'&&m.loggedIn===true));}finally{f.close();}
+});
