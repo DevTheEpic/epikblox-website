@@ -2094,14 +2094,14 @@ pub fn run() -> Result<()> {
                     site.reply(message["id"].as_u64().unwrap_or(0), result);
                 }
             }
-            site.show(app.game.is_none());
+            site.show(app.game.is_none() && !site.native_lobby);
             if app.join_progress != sent_progress {
                 sent_progress = app.join_progress;
                 if let Some(message) = sent_progress {
                     site.post(json!({"kind":"progress","message":message}));
                 }
             }
-            if !app.error.is_empty() {
+            if !site.native_lobby && !app.error.is_empty() {
                 site.post(json!({"kind":"error","message":app.error}));
                 app.error.clear();
             }
@@ -2162,14 +2162,14 @@ pub fn run() -> Result<()> {
                 ep_audio_idle();
                 ep_mouse_mode(0);
             }
-            if let Some(site) = &website {
+            if let Some(site) = website.as_ref().filter(|s| !s.native_lobby) {
                 app.lobby.tick(&app.user, false);
                 site.panel(&frame);
             } else {
                 app.lobby(&frame, &assets);
             }
         }
-        if let Some(message) = app.join_progress.filter(|_| website.is_none() || app.game.is_some()) {
+        if let Some(message) = app.join_progress.filter(|_| website.as_ref().is_none_or(|s| s.native_lobby) || app.game.is_some()) {
             text(20., frame.height as f32 - 70., 18., message, 0x0074bdff);
         }
         if app.toast_until.is_some_and(|t| now < t) {

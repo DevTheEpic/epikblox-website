@@ -31,6 +31,9 @@ studio=app/'UserData/EpikBloxStudio.exe'
 res=staging/'studio.res'
 subprocess.run(['rc','/nologo','/dEPIK_STUDIO','/I'+str(native),'/fo'+str(res),str(native/'c/app.rc')],cwd=native,check=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE','/DEPIK_D3D12','/DEPIK_STUDIO',str(native/'c/bundle-launcher.c'),str(res),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(studio)],cwd=staging,check=True)
+player_res=staging/'player.res'
+subprocess.run(['rc','/nologo','/I'+str(native),'/fo'+str(player_res),str(native/'c/app.rc')],cwd=native,check=True)
+subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE','/DEPIK_D3D12',str(native/'c/bundle-launcher.c'),str(player_res),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(app/'EpikBlox.exe')],cwd=staging,check=True)
 stable=runtime/'assets/launcher/EpikBloxClient.exe'
 resource=staging/'stable.res'
 subprocess.run(['rc','/nologo','/I'+str(native),'/fo'+str(resource),str(native/'c/app.rc')],cwd=native,check=True)

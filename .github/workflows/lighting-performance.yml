@@ -1,7 +1,7 @@
 name: Compare Windows rendering performance
 on:
   push:
-    branches: ['work/lighting-render-performance']
+    branches: ['work/lighting-render-performance','release/epikblox-windows']
 permissions:
   contents: read
   actions: read

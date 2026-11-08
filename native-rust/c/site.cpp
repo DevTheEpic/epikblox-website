@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <atomic>
+#include <algorithm>
+#include <vector>
 #include <chrono>
 #include <cstring>
 #include <cstdio>
@@ -30,6 +32,7 @@
 #include "include/cef_v8.h"
 #include "include/cef_task.h"
 #include "include/cef_devtools_message_observer.h"
+#include "include/cef_image.h"
 #include "../../native-desktop/vendor/json.hpp"
 using json=nlohmann::json;
 namespace fs=std::filesystem;
@@ -51,7 +54,8 @@ struct Interface {
  CefRefPtr<CefBrowser> browser;CefRefPtr<CefFrame> frame;CefRefPtr<CefCookieManager> cookies;CefRefPtr<CefRegistration> observer;
  std::mutex mutex;std::deque<std::string> events;std::atomic<bool> alive{false},loggingOut{false};
  std::atomic<bool> captureNextJoin{false};std::atomic<unsigned> generation{0};
- bool initialized=false,visible=true,firstPaint=false;int state=0;RECT bounds{};
+ bool initialized=false,visible=true,firstPaint=false,paintVerified=false;
+ int state=0,paintRequest=0; ULONGLONG nextPaintProbe=0; RECT bounds{};
  std::map<int,fs::path> captures;int captureId=100;std::vector<std::string> pendingLaunches;
  void event(const json &j){std::lock_guard<std::mutex> lock(mutex);if(alive&&events.size()<64)events.push_back(j.dump());}
  void error(const char *message){state=-1;event({{"kind","error"},{"message",message}});}
@@ -132,6 +136,14 @@ class NativeBinding:public CefV8Handler {
 class PageApp:public CefApp,public CefRenderProcessHandler,public CefBrowserProcessHandler {
  std::map<int,std::pair<std::string,std::string>> pages;
  public:
+ void OnBeforeCommandLineProcessing(const CefString &processType,CefRefPtr<CefCommandLine> command) override {
+  // CEF is embedded beside a separate Mesa/D3D12 game renderer. Give the
+  // website a software compositor so its GPU child cannot strand a white HWND.
+  if(processType.empty()){
+   command->AppendSwitch("disable-gpu");
+   command->AppendSwitch("disable-gpu-compositing");
+  }
+ }
  CefRefPtr<CefRenderProcessHandler> GetRenderProcessHandler() override {return this;}
  CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override {return this;}
  bool OnAlreadyRunningAppRelaunch(CefRefPtr<CefCommandLine> command,const CefString&) override {
@@ -216,6 +228,38 @@ class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandl
  bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent &event,CefEventHandle,bool*) override {if(event.windows_key_code!=VK_F11||event.modifiers&(EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN|EVENTFLAG_SHIFT_DOWN))return false;if(event.type==KEYEVENT_RAWKEYDOWN&&!(event.modifiers&EVENTFLAG_IS_REPEAT))ui.event({{"kind","request"},{"message",{{"action","fullscreen"}}}});return true;}
  void OnBeforeContextMenu(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefContextMenuParams>,CefRefPtr<CefMenuModel> model) override {model->Clear();}
  void OnDevToolsMethodResult(CefRefPtr<CefBrowser>,int id,bool success,const void *data,size_t size) override {
+  if(id==ui.paintRequest && id>0){
+   ui.paintRequest=0;
+   try {
+    if(success && size<16*1024*1024){
+     auto out=json::parse((const char*)data,(const char*)data+size);
+     auto png=CefBase64Decode(out.at("data").get<std::string>());
+     if(png && png->GetSize()<8*1024*1024){
+      std::vector<unsigned char> bytes(png->GetSize());png->GetData(bytes.data(),bytes.size(),0);
+      auto image=CefImage::CreateImage();int width=0,height=0;
+      if(image->AddPNG(1.0f,bytes.data(),bytes.size())){
+       auto bitmap=image->GetAsBitmap(1.0f,CEF_COLOR_TYPE_RGBA_8888,CEF_ALPHA_TYPE_OPAQUE,width,height);
+       if(bitmap && width>16 && height>16 && bitmap->GetSize()<=32*1024*1024){
+        bytes.resize(bitmap->GetSize());bitmap->GetData(bytes.data(),bytes.size(),0);
+        int lo=255,hi=0,distinct=0,base=-1;
+        for(int y=height/12;y<height*11/12;y+=std::max(1,height/48)){
+         for(int x=width/16;x<width*15/16;x+=std::max(1,width/72)){
+          size_t i=(size_t(y)*width+x)*4;
+          if(i+2>=bytes.size())continue;
+          int level=(int(bytes[i])*3+int(bytes[i+1])*6+int(bytes[i+2]))/10;
+          if(base<0)base=level;
+          lo=std::min(lo,level);hi=std::max(hi,level);
+          if(std::abs(level-base)>20)distinct++;
+         }
+        }
+        if(hi-lo>28 && distinct>=14){ui.paintVerified=true;ui.event({{"kind","lobby-painted"}});}
+       }
+      }
+     }
+    }
+   }catch(...){}
+   return;
+  }
   auto it=ui.captures.find(id);if(it==ui.captures.end())return;bool saved=false;
   try{if(success){auto result=json::parse((const char*)data,(const char*)data+size);auto bytes=CefBase64Decode(result.at("data").get<std::string>());if(bytes){std::vector<char> buffer(bytes->GetSize());bytes->GetData(buffer.data(),buffer.size(),0);std::ofstream out(it->second,std::ios::binary);out.write(buffer.data(),buffer.size());saved=out.good();}}}catch(...){}
   ui.captures.erase(it);ui.event({{"kind","capture"},{"ok",saved}});
@@ -240,6 +284,13 @@ void Interface::installCookie(){
  if(start!=std::string::npos){auto value=initialCookie.substr(start+prefix.size());value=value.substr(0,value.find(';'));CefCookie cookie;CefString(&cookie.name)=name;CefString(&cookie.value)=value;CefString(&cookie.domain)="";CefString(&cookie.path)="/";cookie.httponly=true;cookie.secure=origin.rfind("https:",0)==0;cookie.same_site=CEF_COOKIE_SAME_SITE_LAX_MODE;cookie.has_expires=true;CefBaseTime expires=CefBaseTime::Now();expires.val+=400LL*86400*1000000;cookie.expires=expires;cookies->SetCookie(origin,cookie,nullptr);SecureZeroMemory(value.data(),value.size());}if(!initialCookie.empty())SecureZeroMemory(initialCookie.data(),initialCookie.size());initialCookie.clear();
 }
 extern "C" void ep_site_tick(){if(!ui.initialized)return;CefDoMessageLoopWork();if(!ui.browser)return;if(!ui.pendingLaunches.empty()){auto url=ui.pendingLaunches.back();ui.pendingLaunches.clear();ui.session({{"action","play"},{"url",url}});}RECT next;GetClientRect(ui.window,&next);if(!EqualRect(&next,&ui.bounds)){ui.bounds=next;SetWindowPos(ui.browser->GetHost()->GetWindowHandle(),nullptr,0,0,next.right,next.bottom,SWP_NOZORDER|SWP_NOACTIVATE);ui.browser->GetHost()->NotifyMoveOrResizeStarted();}}
+extern "C" void ep_site_probe_paint(){
+ if(!ui.browser||!ui.visible||ui.paintVerified||ui.paintRequest||ui.state!=1)return;
+ const auto now=GetTickCount64();if(now<ui.nextPaintProbe)return;ui.nextPaintProbe=now+750;
+ auto params=CefDictionaryValue::Create();params->SetString("format","png");
+ const int id=ui.browser->GetHost()->ExecuteDevToolsMethod(0,"Page.captureScreenshot",params);
+ if(id>0)ui.paintRequest=id;
+}
 extern "C" int ep_site_take_capture_next_join(){return ui.captureNextJoin.exchange(false) ? 1 : 0;}
 extern "C" int ep_site_state(){return ui.state;}
 extern "C" void ep_site_show(int visible) {
