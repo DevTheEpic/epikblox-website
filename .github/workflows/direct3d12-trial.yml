@@ -1,0 +1,80 @@
+name: Direct3D 12 Player and Studio trial
+on:
+  push:
+    branches: ['diagnostics/direct3d12-player-studio']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    env:
+      EPIK_EXPECTED_ENGINE_SHA256: eb55c60a972153eb4c75ca6b14220d0d64126c7c9a48614d07ab5c3867b79df2
+      EPIK_TESTED_COMMIT: 8ba285551054265b726487f37a21136e951e63b7
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.2', cache: npm}
+      - uses: ilammy/msvc-dev-cmd@v1
+        with: {arch: x64}
+      - uses: actions/download-artifact@v4
+        with:
+          name: EpikBlox Crossroads Frame Capture
+          run-id: 42458719861
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Build app-local Direct3D 12 delivery
+        run: |
+          $archive=Join-Path $env:RUNNER_TEMP 'mesa.7z'
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.2.6/mesa3d-26.2.6-release-mingw.7z' -OutFile $archive
+          python native-rust/package-direct3d12.py candidate/EpikBlox-Crossroads-Frame-Capture.zip $archive trial payload/overlay
+          if ($LASTEXITCODE) { throw 'Private package preparation failed' }
+          if ((Get-FileHash trial/UserData/Runtime/EpikBlox.exe).Hash -ne $env:EPIK_EXPECTED_ENGINE_SHA256) { throw 'Unexpected engine executable' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EpikBlox Direct3D 12 runtime
+          path: payload
+          if-no-files-found: error
+      - name: Prepare pinned wardrobe and isolated local service
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { throw 'Could not install test dependencies' }
+          npm ci --prefix multiplayer-server
+          if ($LASTEXITCODE) { throw 'Could not install local game server' }
+          node native-rust/check-avatar-fixture.mjs --pinned "$env:RUNNER_TEMP/wardrobe" trial/UserData/Runtime/assets
+          if ($LASTEXITCODE) { throw 'Pinned wardrobe verification failed' }
+      - name: Check actual Direct3D 12 frames and both gameplay entry points
+        env:
+          GALLIUM_DRIVER: d3d12
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          EPIK_NO_AUDIO: '1'
+          EPIK_SOAK_REQUIRE_DIAGNOSTICS: '1'
+          EPIK_SOAK_CASES: full
+          EPIK_SOAK_FULL_SECONDS: '35'
+        run: |
+          $rt=(Resolve-Path trial/UserData/Runtime).Path
+          $out="$env:RUNNER_TEMP/d3d12-results"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $failures=@()
+          node native-rust/check-paired-window.mjs "$rt/EpikBlox.exe" "$out/paired" $env:EPIK_TESTED_COMMIT --crossroads
+          if ($LASTEXITCODE) { $failures+='visible Crossroads test' }
+          else {
+            $proof=Get-Content -Raw "$out/paired/paired-verification.json" | ConvertFrom-Json
+            if (!$proof.visibleVerified -or $proof.build.opengl_renderer -notmatch 'D3D12') { $failures+='expected Direct3D 12 composition' }
+          }
+          $env:EPIK_SOAK_WORLD_FILE="$rt/assets/maps/terrian-test.json"
+          foreach($role in 'player','studio'){
+            node native-rust/check-studio-game.mjs --avatar-soak "$rt/EpikBlox.exe" "$out/$role" "$env:RUNNER_TEMP/wardrobe" $role
+            if ($LASTEXITCODE) { $failures+=$role }
+            $logs=Get-ChildItem "$out/$role" -Filter '*.log' -ErrorAction SilentlyContinue
+            if (!$logs -or !(Select-String -LiteralPath $logs.FullName -Pattern '"renderer":"D3D12' -Quiet)) { $failures+="unverified Direct3D 12 in $role" }
+          }
+          if ($failures.Count) { throw ($failures -join ', ') }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Direct3D 12 test evidence
+          path: ${{ runner.temp }}/d3d12-results
+          if-no-files-found: warn

@@ -18,12 +18,14 @@ const root = fileURLToPath(new URL('../',import.meta.url));
 const soak=process.argv[2]==='--avatar-soak';
 const worldFile=soak && process.env.EPIK_SOAK_WORLD_FILE;
 const worldBytes=await readFile(worldFile || new URL('../studio/templates/join-beacon.json',import.meta.url));
-// Only the archived public client projection of place 7 revision 1250 is accepted as an override.
+// Overrides must be a known archived scene or the bundled Terrain Test.
 // The hash covers geometry, spawn and terrain only. Authoring data never enters the fixture.
 const worldHash=createHash('sha256').update(worldBytes).digest('hex');
-if(worldFile)assert.equal(worldHash,'d782fc64db2a611c5f6a67a4718238912614b0cf21ffcae050d25a3b8799bf73','Unexpected public map fixture');
+const buildTestHash='d782fc64db2a611c5f6a67a4718238912614b0cf21ffcae050d25a3b8799bf73';
+const terrainTestHash='74f319adfc893642105c0651e414aefaf5be5842e2ec85b77070e481b9773515';
+if(worldFile)assert([buildTestHash,terrainTestHash].includes(worldHash),'Unexpected map fixture');
 const template=JSON.parse(worldBytes);
-if(worldFile)template.name='Epik Build Test';
+if(worldHash===buildTestHash)template.name='Epik Build Test';
 const thumbnail = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAvMB9UHSTzUAAAAASUVORK5CYII=';
 const creator = 'kaynem12', visitor = 'StudioGuest';
 const users = [creator,visitor].map((username,i)=>({_id:String(900+i),playerId:900+i,username,data:{},policyAcceptance:{version:'2026-10-12'}}));
