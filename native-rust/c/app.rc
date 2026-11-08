@@ -15,11 +15,11 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "EpikBlox\0"
    VALUE "FileDescription", "EpikBlox\0"
-   VALUE "FileVersion", "0.4.6\0"
+   VALUE "FileVersion", "0.4.7\0"
    VALUE "InternalName", "EpikBlox\0"
    VALUE "OriginalFilename", "EpikBlox.exe\0"
    VALUE "ProductName", "EpikBlox\0"
-   VALUE "ProductVersion", "0.4.6\0"
+   VALUE "ProductVersion", "0.4.7\0"
   END
  END
  BLOCK "VarFileInfo"

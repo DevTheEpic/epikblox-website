@@ -1,6 +1,6 @@
 //! Game traffic goes directly to Render. Account cookies never enter this client.
 use crate::{
-    protocol::{AGENT, SITE, VERSION},
+    protocol::{ACCOUNT_SERVICE, AGENT, SITE, VERSION},
     service::{Api, error_message, read_bounded},
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -57,7 +57,7 @@ impl Endpoint {
             );
         } else {
             ensure!(
-                origin == SITE
+                (origin == ACCOUNT_SERVICE || origin == SITE)
                     && websocket.scheme() == "wss"
                     && websocket.host_str() == Some("epikblox-website.onrender.com")
                     && websocket.port_or_known_default() == Some(443),
@@ -394,6 +394,7 @@ mod tests {
     #[test]
     fn production_games_require_the_trusted_tls_server() {
         let value = Endpoint::new(SITE, "wss://epikblox-website.onrender.com/").unwrap();
+        assert!(Endpoint::new(ACCOUNT_SERVICE, "wss://epikblox-website.onrender.com/").is_ok());
         assert_eq!(
             value.https.as_str(),
             "https://epikblox-website.onrender.com/api/game-transport"

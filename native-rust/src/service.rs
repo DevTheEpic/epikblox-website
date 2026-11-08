@@ -1,6 +1,6 @@
 use crate::{
     map::Map,
-    protocol::{AGENT, SITE},
+    protocol::{ACCOUNT_SERVICE, AGENT},
 };
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use reqwest::{
@@ -36,7 +36,7 @@ pub struct Reply {
 
 impl Api {
     pub fn new() -> Result<Self> {
-        Self::at(SITE)
+        Self::at(ACCOUNT_SERVICE)
     }
     pub fn at(origin: &str) -> Result<Self> {
         let origin = Url::parse(origin)?;
@@ -44,14 +44,16 @@ impl Api {
             .host_str()
             .is_some_and(|h| h == "127.0.0.1" || h == "localhost" || h == "[::1]");
         ensure!(
-            origin.origin().ascii_serialization() == SITE || local && origin.scheme() == "http",
+            origin.origin().ascii_serialization() == ACCOUNT_SERVICE
+                || local && origin.scheme() == "http",
             "Untrusted account service."
         );
         ensure!(
             origin.username().is_empty()
                 && origin.password().is_none()
                 && origin.path() == "/"
-                && origin.query().is_none(),
+                && origin.query().is_none()
+                && origin.fragment().is_none(),
             "Invalid account service."
         );
         let cookies = Arc::new(Jar::default());
@@ -554,6 +556,11 @@ mod tests {
     #[test]
     fn account_requests_cannot_escape_to_another_origin() {
         let api = Api::new().unwrap();
+        assert_eq!(api.origin(), ACCOUNT_SERVICE);
+        assert_eq!(
+            api.url("/api/catalog").unwrap().as_str(),
+            format!("{ACCOUNT_SERVICE}/api/catalog")
+        );
         for path in [
             "//attacker.invalid/x",
             "https://other.invalid",
@@ -563,6 +570,9 @@ mod tests {
             assert!(api.url(path).is_err());
         }
         assert!(Api::at("https://other.invalid").is_err());
+        assert!(Api::at(crate::protocol::SITE).is_err());
+        assert!(Api::at("https://epikblox-website.onrender.com.evil.invalid").is_err());
+        assert!(Api::at(&format!("{ACCOUNT_SERVICE}/#fragment")).is_err());
         assert!(Api::at("http://127.0.0.1:4000").is_ok());
     }
 }

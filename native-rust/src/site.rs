@@ -46,7 +46,7 @@ pub struct Site {
 impl Site {
     pub fn new(dir: &Path, origin: &str, cookie: &str) -> Result<Self> {
         ensure!(
-            origin == protocol::SITE || local_origin(origin),
+            origin == protocol::ACCOUNT_SERVICE || local_origin(origin),
             "Untrusted website origin."
         );
         #[cfg(target_os = "windows")]
@@ -55,6 +55,7 @@ impl Site {
                 + "\n"
                 + include_str!("site-bridge.js"))
             .replace("@@ORIGIN@@", &serde_json::to_string(origin)?)
+            .replace("@@PUBLIC_ORIGIN@@", &serde_json::to_string(protocol::SITE)?)
             .replace(
                 "@@VERSION@@",
                 &serde_json::to_string(env!("CARGO_PKG_VERSION"))?,
@@ -226,10 +227,11 @@ pub fn launch(value: &str, origin: &str) -> Result<Launch> {
     }
     let mut url = url::Url::parse(value)?;
     ensure!(
-        url.origin().ascii_serialization() == origin,
+        url.origin().ascii_serialization() == origin
+            || url.origin().ascii_serialization() == protocol::SITE,
         "Untrusted game address."
     );
-    if local_origin(origin) {
+    if local_origin(origin) || origin == protocol::ACCOUNT_SERVICE {
         let official = url::Url::parse(protocol::SITE)?;
         url.set_scheme(official.scheme()).unwrap();
         url.set_host(official.host_str())?;
@@ -246,6 +248,23 @@ mod tests {
             matches!(launch(&format!("{}/play/crossroads/",protocol::SITE),protocol::SITE),Ok(Launch::Play{game,..}) if game=="crossroads")
         );
         assert!(launch("https://other.example/play/crossroads/", protocol::SITE).is_err());
+        assert!(
+            matches!(launch(&format!("{}/play/crossroads/",protocol::ACCOUNT_SERVICE),protocol::ACCOUNT_SERVICE),Ok(Launch::Play{game,..}) if game=="crossroads")
+        );
+        assert!(matches!(
+            launch(
+                &format!("{}/play/crossroads/", protocol::SITE),
+                protocol::ACCOUNT_SERVICE
+            ),
+            Ok(Launch::Play { .. })
+        ));
+        assert!(
+            launch(
+                "https://epikblox-website.onrender.com.evil.invalid/play/crossroads/",
+                protocol::ACCOUNT_SERVICE
+            )
+            .is_err()
+        );
         assert!(matches!(
             launch(
                 "http://127.0.0.1:2020/play/crossroads/",

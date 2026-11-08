@@ -1,4 +1,5 @@
 import {createAvatarImages} from './avatar-images.js';
+import {createSiteAPI} from './site-api.js';
 import {buildWorldToMap} from '../src/build-model.js';
 import {expandTerrainMap} from '../epikblox-blank/public/procedural-terrain.js';
 import {createBuildRoomSync,replaceBuildPhysics} from './build-rooms.js';
@@ -34,14 +35,21 @@ import {createAdminAudit} from './admin-audit.js';
 const secret=process.env.MULTIPLAYER_SECRET;
 const origin=new URL(process.env.WEBSITE_ORIGIN||
   'https://epikblox-website.justusguy421.workers.dev').origin;
+// Account requests and server-side game metadata go directly to this service.
+// WEBSITE_ORIGIN remains allowed for existing website game clients.
+const apiOrigin=new URL(process.env.API_ORIGIN||process.env.RENDER_EXTERNAL_URL||origin).origin;
+const allowedOrigins=[...new Set([origin,apiOrigin])];
+const siteAPI=createSiteAPI({origin:apiOrigin});
+// Preserve legacy game-service callbacks until the direct database is configured.
+const dataOrigin=siteAPI.configured?apiOrigin:origin;
 
 if(!secret||secret.length<32) {
   throw new Error('Set MULTIPLAYER_SECRET to at least 32 characters.');
 }
 
 const players=new Map();
-const gameStats=createGameStats({origin,secret});
-const adminAudit=createAdminAudit({origin,secret});
+const gameStats=createGameStats({origin:dataOrigin,secret});
+const adminAudit=createAdminAudit({origin:dataOrigin,secret});
 const admission=createConnectionAdmission({players});
 const connectionClosures={};
 const usedTickets=new Map();
@@ -82,7 +90,7 @@ async function getRoom(id,identity){
  const match=/^community:([1-9][0-9]{0,14}):([1-9][0-9]{0,14})$/.exec(id);
  if(!match||rooms.size+roomLoads.size>=72)throw Error('Game unavailable');
  const pending=(async()=>{
-  const response=await fetch(`${origin}/api/community-games/${match[1]}`,{signal:AbortSignal.timeout(12000),redirect:'error'});
+  const response=await fetch(`${dataOrigin}/api/community-games/${match[1]}`,{signal:AbortSignal.timeout(12000),redirect:'error'});
   if(!response.ok)throw Error('Game unavailable');
   const data=await response.json();
   if(data.gameId!==id)throw Error('Game version changed');
@@ -98,7 +106,7 @@ const roomAdmission=createRoomAdmission({rooms,players,createRoom,send});
 const removeBuildPlayer=player=>{
  frameSync.detach(player,player.socket);players.delete(player.id);player.room.players.delete(player.id);player.room.physics.remove(player.id);player.room.broadcast({type:'leave',id:player.id});player.socket.close(4004,'Editing access removed');
 };
-const buildRooms=createBuildRoomSync({origin,secret,rooms,createRoom,replaceRoom:(room,state)=>replaceBuildPhysics(room,R,Physics,state),removePlayer:removeBuildPlayer});
+const buildRooms=createBuildRoomSync({origin:dataOrigin,secret,rooms,createRoom,replaceRoom:(room,state)=>replaceBuildPhysics(room,R,Physics,state),removePlayer:removeBuildPlayer});
 
 function publicPlayer(player) {
   return {
@@ -120,7 +128,7 @@ function publicPlayer(player) {
 
 const frameSync=createFrameSync({send});
 const activity=createPlayerActivity({gameIds:[...rooms.keys()],players,isOpen:socket=>socket.readyState===WebSocket.OPEN});
-const moderation=createModerationGate({origin,secret,players,onPause(player,paused){
+const moderation=createModerationGate({origin:dataOrigin,secret,players,onPause(player,paused){
   player.queue=[];player.held={x:0,z:0,j:false};player.consumedFrame=null;
   player.actor.proxy=paused;player.actor.revision++;
   player.room.physics.input(player.actor,player.held);
@@ -142,8 +150,8 @@ const adminCommand=createAdminCommands({
 });
 const isOpen=player=>player.socket.readyState===WebSocket.OPEN&&!player.disconnectedUntil;
 const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
-const httpTransport=createHTTPTransport({origin,verifyJoin:(data,repeat)=>verify(data.token,false,false,repeat),connect:socket=>wss.emit('connection',socket,false),capacity:identity=>admission.capacity(identity?.id)});
-const avatarImages=createAvatarImages({origin});
+const httpTransport=createHTTPTransport({origin,allowedOrigins,verifyJoin:(data,repeat)=>verify(data.token,false,false,repeat),connect:socket=>wss.emit('connection',socket,false),capacity:identity=>admission.capacity(identity?.id)});
+const avatarImages=createAvatarImages({origin:dataOrigin});
 const server=http.createServer(async(request,response)=>{
   if(request.url?.startsWith('/avatar-image?'))return avatarImages(request,response);
   if(request.url==='/api/game-transport')return httpTransport.handle(request,response);
@@ -163,8 +171,9 @@ const server=http.createServer(async(request,response)=>{
     }catch{response.writeHead(403);response.end();}
     return;
   }
+  if(await siteAPI.handle(request,response))return;
   const healthy=request.url==='/health';
-  // The Cloudflare site owns accounts and pages; Render owns the live world.
+  // The public website remains the destination for ordinary browser navigation.
   if(!healthy&&['GET','HEAD'].includes(request.method)&&!request.url.startsWith('/api/')) {
     const target=new URL(origin);
     let requested;
@@ -191,7 +200,8 @@ const server=http.createServer(async(request,response)=>{
           tools:TOOL_GRIPS.length,
           portable:1,
           buildMultiplayer:1,
-          accounts:'cloudflare',
+          accounts:siteAPI.configured?'mongodb':'unconfigured',
+          accountAPI:apiOrigin,
           website:origin,
           map:'Crossroads',
           games:activity.snapshot().games,
@@ -223,7 +233,7 @@ server.on('upgrade',(request,socket,head)=>{
   let identity;
   if(ticket){try{identity=verify(ticket,portable,false);}catch{socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}}
   const source=request.socket.remoteAddress||'unknown';
-  if((request.headers.origin!==origin&&!portable)||
+  if((!allowedOrigins.includes(request.headers.origin)&&!portable)||
      request.url!=='/'||
      !admission.canAccept(source,identity?.id)) {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
@@ -544,7 +554,7 @@ process.on('SIGTERM',()=>{
     socket.close(1012,'Server restarting');
   }
 
-  Promise.all([gameStats.close(),adminAudit.close()]).finally(()=>server.close(()=>process.exit(0)));
+  Promise.all([gameStats.close(),adminAudit.close(),siteAPI.close()]).finally(()=>server.close(()=>process.exit(0)));
 });
 
 server.listen(

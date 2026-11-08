@@ -14,6 +14,12 @@ async function deriveNetworkKey(request,env){
   const pseudoIPv4=connecting&&/^\d+\.\d+\.\d+\.\d+$/.test(connecting)&&Number(connecting.split('.')[0])>=240;
   const raw=pseudoIPv4?request.headers.get('CF-Connecting-IPv6'):connecting;
   if(!raw||['2a06:98c0::103','2a06:98c0:3600::103'].includes(raw))return null;
+  return networkKeyForAddress(raw,env);
+}
+// Callers outside Workers must establish the address from their trusted edge,
+// never from an arbitrary client-supplied network-key or forwarding header.
+export async function networkKeyForAddress(raw,env){
+  if(typeof raw!=='string'||!raw)return null;
   let ip;
   try{
     if(raw.includes(':')){

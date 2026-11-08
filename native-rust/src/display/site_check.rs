@@ -72,8 +72,17 @@ impl Check {
             0 if site.loaded && site.page == if self.resume { "/home" } else { "/signup" } => {
                 site.capture(&self.output.join("website-initial.png"));
                 if !self.resume {
-                    site.execute("fetch('/login',{method:'POST',redirect:'manual',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=NativeUiFixture&password=fixture-only'}).then(()=>location.assign('/home'))");
+                    site.execute("const loginLink=document.createElement('a');loginLink.href='https://epikblox-website.justusguy421.workers.dev/login';loginLink.textContent='Log in';document.body.append(loginLink);loginLink.click()");
+                    self.phase = 5;
+                } else {
+                    self.phase = 1;
                 }
+                self.phase_at = Instant::now();
+            }
+            5 if site.loaded && site.page == "/login" => {
+                // Submit a real browser form and follow the server redirect.
+                // The old fetch-only check missed login escaping into a browser.
+                site.execute("const login=document.createElement('form');login.method='post';login.action='https://epikblox-website.justusguy421.workers.dev/login';for(const [name,value]of Object.entries({identifier:'NativeUiFixture',password:'fixture-only'})){const input=document.createElement('input');input.name=name;input.value=value;login.append(input);}document.body.append(login);login.requestSubmit()");
                 self.phase = 1;
                 self.phase_at = Instant::now();
             }

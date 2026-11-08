@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "node install-account-dependencies.mjs",
     "test": "node --test",
     "start": "node server.js"
   },

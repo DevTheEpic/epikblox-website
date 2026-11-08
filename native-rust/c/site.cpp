@@ -35,6 +35,12 @@ using json=nlohmann::json;
 namespace fs=std::filesystem;
 static std::wstring wide(const std::string &s){int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),(int)s.size(),nullptr,0);std::wstring out(n,0);if(n)MultiByteToWideChar(CP_UTF8,0,s.data(),(int)s.size(),out.data(),n);return out;}
 static bool own(const std::string &url,const std::string &origin){return url==origin||url.rfind(origin+"/",0)==0;}
+static std::string localURL(const std::string &url,const std::string &origin){
+ // Published pages can contain absolute public-site links. Keep their requests
+ // and redirects on the app's direct account origin, including POST bodies.
+ static const std::string publicSite="https://epikblox-website.justusguy421.workers.dev";
+ return own(url,publicSite)?origin+url.substr(publicSite.size()):url;
+}
 static std::string read(const fs::path &file){std::ifstream f(file,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{});}
 static void diag(const std::string &stage){const char *file=std::getenv("EPIK_DIAGNOSTIC");if(file){std::ofstream out(fs::path(wide(file+std::string(".process.txt"))),std::ios::app);out<<GetCurrentProcessId()<<" "<<stage<<"\n";}}
 static bool safePath(const std::string &p){if(p.empty()||p[0]!='/'||p.find('\0')!=std::string::npos||p.find_first_of("\\%\r\n")!=std::string::npos)return false;for(const auto &part:fs::path(p.substr(1)))if(part==L".."||part==L".")return false;return true;}
@@ -49,11 +55,11 @@ struct Interface {
  void event(const json &j){std::lock_guard<std::mutex> lock(mutex);if(alive&&events.size()<64)events.push_back(j.dump());}
  void error(const char *message){state=-1;event({{"kind","error"},{"message",message}});}
  void clearSaved(){DeleteFileW((data/L"native-session.bin").c_str());}
- void clearCookie(){if(cookies){cookies->DeleteCookies(origin,origin.rfind("http:",0)==0?"fixture":"__Host-epikblox_session",nullptr);cookies->FlushStore(nullptr);}clearSaved();}
- bool game(const std::string &url){if(url.rfind("epikblox://",0)==0)return true;if(!own(url,origin))return false;auto p=url.substr(origin.size());return p.rfind("/play/",0)==0||p.rfind("/new/play/",0)==0||((p.rfind("/build?",0)==0||p.rfind("/new/build?",0)==0)&&p.find("game=")!=std::string::npos);}
+ void clearCookie(){if(cookies){cookies->DeleteCookies(origin,origin.rfind("http:",0)==0?"fixture":"__Host-epikblox_session",nullptr);cookies->DeleteCookies("https://epikblox-website.justusguy421.workers.dev","__Host-epikblox_session",nullptr);cookies->FlushStore(nullptr);}clearSaved();}
+ bool game(const std::string &value){auto url=localURL(value,origin);if(url.rfind("epikblox://",0)==0)return true;if(!own(url,origin))return false;auto p=url.substr(origin.size());return p.rfind("/play/",0)==0||p.rfind("/new/play/",0)==0||((p.rfind("/build?",0)==0||p.rfind("/new/build?",0)==0)&&p.find("game=")!=std::string::npos);}
  void session(const json &message);
  void installCookie();
- void navigate(const std::string &url){if(game(url)){session({{"action","play"},{"url",url}});return;}if(own(url,origin)){if(browser)browser->GetMainFrame()->LoadURL(url);}else if(url.rfind("https://",0)==0||url.rfind("http://",0)==0)ShellExecuteW(window,L"open",wide(url).c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
+ void navigate(const std::string &value){auto url=localURL(value,origin);if(game(url)){session({{"action","play"},{"url",url}});return;}if(own(url,origin)){if(browser)browser->GetMainFrame()->LoadURL(url);}else if(url.rfind("https://",0)==0||url.rfind("http://",0)==0)ShellExecuteW(window,L"open",wide(url).c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
  void execute(const std::string &code){diag(CefCurrentlyOn(TID_UI)?"host-execute-ui":"host-execute-other");onUI([this,code]{if(!alive||!frame||!frame->IsValid()){diag("host-execute-no-frame");return;}if(!own(frame->GetURL(),origin)){diag("host-execute-untrusted");return;}auto m=CefProcessMessage::Create("epik-execute");m->GetArgumentList()->SetString(0,code);frame->SendProcessMessage(PID_RENDERER,m);diag("host-execute-sent");});}
 } ui;
 class CookieVisitor:public CefCookieVisitor {
@@ -79,6 +85,10 @@ class LocalRequests:public CefResourceRequestHandler {
  bool navigation;
  public:
  explicit LocalRequests(bool n):navigation(n){}
+ ReturnValue OnBeforeResourceLoad(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request,CefRefPtr<CefCallback>) override {
+  auto url=request->GetURL().ToString(),mapped=localURL(url,ui.origin);if(mapped!=url)request->SetURL(mapped);return RV_CONTINUE;
+ }
+ void OnResourceRedirect(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest>,CefRefPtr<CefResponse>,CefString &url) override {url=localURL(url.ToString(),ui.origin);}
  CefRefPtr<CefResourceHandler> GetResourceHandler(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request) override {
   auto url=request->GetURL().ToString(),method=request->GetMethod().ToString();if(!own(url,ui.origin)||(method!="GET"&&method!="HEAD"))return nullptr;
   auto p=url.substr(ui.origin.size());p=p.substr(0,p.find_first_of("?#"));if(p.empty())p="/";p=CefURIDecode(p,true,UU_SPACES).ToString();if(!safePath(p)||p=="/api"||p.rfind("/api/",0)==0)return nullptr;
@@ -152,13 +162,13 @@ class PageClient:public CefClient,public CefLifeSpanHandler,public CefLoadHandle
  void OnBeforeClose(CefRefPtr<CefBrowser>) override {diag("browser-closing");ui.observer=nullptr;ui.frame=nullptr;ui.browser=nullptr;}
  bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString &url,const CefString&,cef_window_open_disposition_t,bool,const CefPopupFeatures&,CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,CefRefPtr<CefDictionaryValue>&,bool*) override {ui.navigate(url);return true;}
  bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefRefPtr<CefRequest> request,bool,bool) override {
-  auto url=request->GetURL().ToString();if(!frame->IsMain())return !(own(url,ui.origin)||url.rfind("https://",0)==0||url=="about:blank"||url=="about:srcdoc");
+  auto url=localURL(request->GetURL().ToString(),ui.origin);if(!frame->IsMain())return !(own(url,ui.origin)||url.rfind("https://",0)==0||url=="about:blank"||url=="about:srcdoc");
   if(ui.game(url)){ui.session({{"action","play"},{"url",url}});return true;}
   if(own(url,ui.origin)&&url.find("/api/account/discord/browser")!=std::string::npos){ShellExecuteW(ui.window,L"open",wide(ui.origin+"/account?discord=browser#discord-settings").c_str(),nullptr,nullptr,SW_SHOWNORMAL);return true;}
   if(!own(url,ui.origin)){ui.navigate(url);return true;}ui.generation++;ui.loggingOut=false;return false;
  }
  CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request,bool navigation,bool,const CefString&,bool &disable) override {
-  if(!own(request->GetURL(),ui.origin))return nullptr;disable=false;return new LocalRequests(navigation);
+  if(!own(localURL(request->GetURL().ToString(),ui.origin),ui.origin))return nullptr;disable=false;return new LocalRequests(navigation);
  }
  void OnLoadEnd(CefRefPtr<CefBrowser> browser,CefRefPtr<CefFrame> frame,int status) override {if(frame->IsMain()&&ui.alive){ui.browser=browser;ui.frame=frame;diag("main-frame-loaded");config(frame);ui.state=1;auto url=frame->GetURL().ToString(),path=own(url,ui.origin)?url.substr(ui.origin.size()):std::string();path=path.substr(0,path.find_first_of("?#"));ui.event({{"kind","loaded"},{"bundled",true},{"status",status},{"path",path}});}}
  void OnLoadError(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,ErrorCode code,const CefString&,const CefString&) override {if(frame->IsMain()&&code!=ERR_ABORTED)ui.error("The local interface could not load. Press Retry.");}

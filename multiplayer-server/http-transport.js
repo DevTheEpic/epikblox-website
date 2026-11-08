@@ -2,7 +2,7 @@ import {EventEmitter} from 'node:events';
 import {randomBytes,createHash} from 'node:crypto';
 import {mergeWorld} from './world-delivery.js';
 
-export function createHTTPTransport({origin,verifyJoin,connect,capacity=()=>true,now=Date.now}){
+export function createHTTPTransport({origin,allowedOrigins=[origin],verifyJoin,connect,capacity=()=>true,now=Date.now}){
  const sessions=new Map(),joins=new Map();
  class Socket extends EventEmitter{
   constructor(){super();this.transport='http';this.readyState=1;this.bufferedAmount=0;this.out=[];this.last=now();this.sequence=0;this.cached=null;}
@@ -22,7 +22,7 @@ export function createHTTPTransport({origin,verifyJoin,connect,capacity=()=>true
  function collect(socket){const messages=socket.out.splice(0);socket.bufferedAmount=0;return {messages,...(socket.closed?{closed:socket.closed}:{})};}
  async function handle(request,response){
   const reply=(body,status=200)=>{response.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});response.end(JSON.stringify(body));};
-  if(request.method!=='POST'||request.headers.origin!==origin||request.headers['content-type']?.split(';')[0]!=='application/json'){reply({error:'Forbidden'},403);return;}
+  if(request.method!=='POST'||!allowedOrigins.includes(request.headers.origin)||request.headers['content-type']?.split(';')[0]!=='application/json'){reply({error:'Forbidden'},403);return;}
   let data;try{let text='';for await(const chunk of request){text+=chunk;if(Buffer.byteLength(text)>32768)throw Error();}data=JSON.parse(text);}catch{reply({error:'Invalid request'},400);return;}
   if(data?.join){
    const joinKey=createHash('sha256').update(JSON.stringify(data.join)).digest('hex'),previous=joins.get(joinKey);

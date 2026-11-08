@@ -28,7 +28,7 @@ jobs:
       - name: Prepare assets
         run: node native-rust/prepare-assets.mjs
       - name: Check persistent sessions
-        run: node --test tests/persistent-session.test.js tests/native-ticket-policy.test.js native-desktop/tests/retirement.test.mjs native-rust/check-site-bridge.test.mjs
+        run: node --test tests/persistent-session.test.js tests/native-ticket-policy.test.js native-desktop/tests/retirement.test.mjs native-rust/check-site-bridge.test.mjs multiplayer-server/site-api.test.js
       - name: Test native core
         run: cargo test --release --locked --manifest-path native-rust/Cargo.toml
       - name: Check terrain parity

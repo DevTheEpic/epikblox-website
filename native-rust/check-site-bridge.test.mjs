@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM,VirtualConsole} from 'jsdom';
-const origin='https://epikblox-website.justusguy421.workers.dev';
+const origin='https://epikblox-website.onrender.com',publicOrigin='https://epikblox-website.justusguy421.workers.dev';
 const version=/^version\s*=\s*"([^"]+)"/m.exec(readFileSync(new URL('Cargo.toml',import.meta.url),'utf8'))[1];
-const source=(readFileSync(new URL('src/site-transport.js',import.meta.url),'utf8')+'\n'+readFileSync(new URL('src/site-bridge.js',import.meta.url),'utf8')).replace('@@ORIGIN@@',JSON.stringify(origin)).replace('@@VERSION@@',JSON.stringify(version));
+const source=(readFileSync(new URL('src/site-transport.js',import.meta.url),'utf8')+'\n'+readFileSync(new URL('src/site-bridge.js',import.meta.url),'utf8')).replace('@@ORIGIN@@',JSON.stringify(origin)).replace('@@PUBLIC_ORIGIN@@',JSON.stringify(publicOrigin)).replace('@@VERSION@@',JSON.stringify(version));
 function fixture(url=origin+'/home',signed=true,banned=false,initialBackend=null){
  const dom=new JSDOM('<html><body><main><h1>Website</h1><a id="play" href="/play/community/42/?serverId=12345678-1234-4234-9234-123456789012">Play</a><form action="/logout" method="post"><button>Log out</button></form><img src="/avatar.png"></main></body></html>',{url,runScripts:'outside-only',virtualConsole:new VirtualConsole()});
  const w=dom.window,sent=[],requests=[],navigations=[],intervals=new Map();let address=new URL(url),clock=Date.now(),nextInterval=0;
  const location={get origin(){return address.origin},get href(){return address.href},get pathname(){return address.pathname},assign(value){navigations.push({kind:'assign',url:value});address=new URL(value,address)},replace(value){navigations.push({kind:'replace',url:value});address=new URL(value,address)}};
- w.Response=Response;w.Headers=Headers;Object.defineProperty(w.document,'hidden',{value:false,configurable:true});w.Date.now=()=>clock;
+ w.Request=Request;w.Response=Response;w.Headers=Headers;Object.defineProperty(w.document,'hidden',{value:false,configurable:true});w.Date.now=()=>clock;
  w.setInterval=(fn,ms)=>{const id=++nextInterval;intervals.set(id,{fn,ms});return id;};w.clearInterval=id=>intervals.delete(id);
  w.__epikSend=raw=>{const m=JSON.parse(raw);sent.push(m);queueMicrotask(()=>w.dispatchEvent(new w.MessageEvent('epik-native-reply',{data:{kind:'response',id:m.id,ok:true,value:{saved:true,started:true}}})));};
  let backend=initialBackend||(async path=>new Response(JSON.stringify(String(path).includes('/api/me')?banned?{banned:true}:{loggedIn:signed}:{saved:true}),{status:banned?403:200,headers:{'Content-Type':'application/json'}}));
@@ -58,4 +58,16 @@ test('unknown authentication during a quota outage cannot navigate from signup i
 
 test('unknown protected navigation waits for the existing account check before proceeding',async()=>{
  let resolve;const pending=new Promise(done=>{resolve=done});const f=fixture(origin+'/signup',true,false,async path=>String(path)==='/api/me'?pending:new Response('{"saved":true}',{headers:{'Content-Type':'application/json'}}));try{await settle();const link=f.w.document.createElement('a');link.href='/catalog';f.w.document.body.append(link);link.click();assert.equal(f.navigations.length,0);assert.equal(f.requests.filter(p=>p==='/api/me').length,1);resolve(new Response('{"loggedIn":true}',{headers:{'Content-Type':'application/json'}}));await settle();assert.deepEqual(f.navigations,[{kind:'assign',url:origin+'/catalog'}]);assert(f.sent.some(m=>m.action==='session'&&m.loggedIn===true));}finally{f.close();}
+});
+
+test('absolute public-site login forms remain inside the app without losing their fields',async()=>{
+ const f=fixture(origin+'/login',false);try{await settle();const form=f.w.document.createElement('form');form.method='post';form.action=publicOrigin+'/login';const input=f.w.document.createElement('input');input.name='password';input.value='fixture-only';form.append(input);f.w.document.body.append(form);const event=new f.w.Event('submit',{bubbles:true,cancelable:true});assert.equal(form.dispatchEvent(event),true);assert.equal(form.action,origin+'/login');assert.equal(form.method,'post');assert.equal(new f.w.FormData(form).get('password'),'fixture-only');assert.equal(f.navigations.length,0);}finally{f.close();}
+});
+
+test('legacy absolute API requests go directly to Render with their method and body intact',async()=>{
+ const f=fixture(origin+'/login',false);try{await settle();let received;f.setBackend(async(input,options)=>{received={input,options};return new Response('{"saved":true}',{headers:{'Content-Type':'application/json'}});});await f.w.fetch(publicOrigin+'/api/catalog');assert.equal(received.input,origin+'/api/catalog');const request=new Request(publicOrigin+'/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'identifier=fixture&password=fixture-only'});await f.w.fetch(request);assert.equal(received.input.url,origin+'/login');assert.equal(received.input.method,'POST');assert.equal(await received.input.text(),'identifier=fixture&password=fixture-only');await f.w.fetch('https://external.test/api/catalog');assert.equal(received.input,'https://external.test/api/catalog');}finally{f.close();}
+});
+
+test('public-site game links launch native gameplay and public login links stay internal',async()=>{
+ const f=fixture();try{await settle();const play=f.w.document.getElementById('play');play.href=publicOrigin+'/play/crossroads/';play.click();await settle();assert.equal(f.sent.find(m=>m.action==='play')?.url,origin+'/play/crossroads/');const login=f.w.document.createElement('a');login.href=publicOrigin+'/login';f.w.document.body.append(login);const event=new f.w.MouseEvent('click',{bubbles:true,cancelable:true,button:0});assert.equal(login.dispatchEvent(event),true);assert.equal(login.href,origin+'/login');}finally{f.close();}
 });

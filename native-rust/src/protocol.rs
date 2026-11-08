@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, HashSet};
 use url::Url;
 
 pub const SITE: &str = "https://epikblox-website.justusguy421.workers.dev";
+/// Account and database requests use Render directly; SITE remains the public link origin.
+pub const ACCOUNT_SERVICE: &str = "https://epikblox-website.onrender.com";
 pub const AGENT: &str = concat!(
     "EpikbloxApp/Desktop/1.290.11430 EpikbloxNativeRust/",
     env!("CARGO_PKG_VERSION")

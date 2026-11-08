@@ -2,7 +2,13 @@
   'use strict';
   if (window !== window.top || !window.epikNativeTransport || window.epikNativePlayer) return;
   const allowed = @@ORIGIN@@;
+  const publicOrigin = @@PUBLIC_ORIGIN@@;
   if (location.origin !== allowed) return;
+  function appURL(value) {
+    const url = new URL(value, location.href);
+    if (url.origin === publicOrigin) return new URL(url.pathname + url.search + url.hash, allowed);
+    return url;
+  }
   const transport = window.epikNativeTransport, pending = new Map(), fullscreenListeners = new Set();
   let sequence = Date.now() * 1000, syncing = null, launching = false, loggingOut = false;
   let signedIn = null, persisted = false, lastChecked = 0, watch = null, gameActive = false, checkingNavigation = false;
@@ -21,8 +27,13 @@
   // the failure status. A failed request never becomes an empty success result.
   const fetchOnline = window.fetch.bind(window);
   window.fetch = async (input, options) => {
+    let url;try {
+      const original = new URL(typeof input === 'string' ? input : input?.url || input?.href || String(input), location.href);
+      url = appURL(original.href);
+      if (url.href !== original.href) input = input instanceof Request ? new Request(url.href,input) : url.href;
+    } catch {}
     const response = await fetchOnline(input, options);
-    let url;try { url = new URL(typeof input === 'string' ? input : input?.url || input?.href || String(input), location.href); } catch { return response; }
+    if (!url) return response;
     const type = response.headers?.get('Content-Type');
     if (url.origin !== allowed || !url.pathname.startsWith('/api/') || !type || /(?:\/|\+)json\b/i.test(type) || [204,205,304].includes(response.status)) return response;
     if (response.ok && !/text\/html/i.test(type)) return response;
@@ -68,7 +79,7 @@
   });
   function playable(value) {
     try {
-      const u = new URL(value, location.href);
+      const u = appURL(value);
       if (u.protocol === 'epikblox:') return ['play', 'build'].includes(u.hostname);
       if (u.origin !== allowed) return false;
       const p = u.pathname.replace(/^\/new(?=\/)/, '');
@@ -122,7 +133,8 @@
   document.addEventListener('click', event => {
     const a = event.target.closest?.('a[href]');
     if (!a || event.button > 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    const url = new URL(a.href, location.href);
+    const url = appURL(a.href);
+    if (url.href !== a.href && url.origin === allowed) a.href = url.href;
     const protectedLink = url.origin === allowed && !url.pathname.startsWith('/api/') && !publicPage(url.pathname);
     if (signedIn === null && protectedLink) {
       event.preventDefault();event.stopImmediatePropagation();navigateWhenAuthenticated(url);return;
@@ -136,7 +148,8 @@
   document.addEventListener('submit', event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
-    const url = new URL(form.action, location.href);
+    const url = appURL(form.action);
+    if (url.origin === allowed && url.href !== form.action) form.action = url.href;
     if (url.origin !== allowed || !/^\/(?:new\/)?logout\/?$/.test(url.pathname)) return;
     event.preventDefault(); event.stopImmediatePropagation();
     loggingOut = true;

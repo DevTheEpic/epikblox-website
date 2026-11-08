@@ -31,7 +31,7 @@ shutil.copy2(root.parent/'epikblox-blank/public/new/fonts/OFL.txt',app/'licenses
 for name in ['LICENSE.txt','CREDITS.html']:
  if not (sdk/name).is_file():raise RuntimeError('CEF license notice is missing: '+name)
  shutil.copy2(sdk/name,app/'licenses'/('CEF-'+name))
-(app/'EpikBlox.ini').write_text('[EpikBlox]\nbundle=1\nversion=0.4.6\n')
+(app/'EpikBlox.ini').write_text('[EpikBlox]\nbundle=1\nversion=0.4.7\n')
 subprocess.run(['rc','/nologo','/I'+str(root),'/fo'+str(out/'launcher.res'),str(root/'c/app.rc')],check=True)
 (app/'assets/launcher').mkdir(parents=True,exist_ok=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/launcher.c'),'/Fo'+str(out/'launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','advapi32.lib','/OUT:'+str(app/'assets/launcher/EpikBloxClient.exe')],check=True)
