@@ -30,20 +30,20 @@ function changed(a,b) {
 }
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 
-export async function runAvatarSoak({origin,binary,out,mode,outfit,creator,draft,publication,events,resume,replicated,colors}) {
+export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator,draft,publication,events,requests,resume,replicated,colors}) {
     assert(['studio','player','both'].includes(mode));
     const modes=mode==='both'?['studio','player']:[mode];
     await mkdir(out,{recursive:true});
     const scratch=await mkdtemp(join(tmpdir(),'epik-avatar-'));
     const results=[];
-    const final={mode,cases:results,assetHashes:outfit.summary,unresolvedEquipped:outfit.unknown};
+    const final={mode,world,cases:results,assetHashes:outfit.summary,unresolvedEquipped:outfit.unknown};
     const flush=()=>writeFile(join(out,'soak-'+mode+'.json'),JSON.stringify(final,null,2));
     const controlSeconds=Number(process.env.EPIK_SOAK_CONTROL_SECONDS||8);
     const fullSeconds=Number(process.env.EPIK_SOAK_FULL_SECONDS||185);
     assert(fullSeconds>=3 && fullSeconds<=900 && controlSeconds>=2 && controlSeconds<=90);
     const labels=process.env.EPIK_SOAK_CASES?.split(',')||[...outfit.cases.keys(),'full-rejoin'];
     for(const label of labels)assert(label==='full-rejoin'||outfit.cases.has(label),'Unknown control '+label);
-    let child,childError,logs='',wnd,cwd,activeProfile,activeName;
+    let child,childError,logs='',wnd,cwd,activeProfile,activeName,lastFrame;
     function alive(){
         if(childError) throw childError;
         assert(child && child.exitCode===null && child.signalCode===null,'Window process exited: '+child?.exitCode+' '+logs);
@@ -65,6 +65,7 @@ export async function runAvatarSoak({origin,binary,out,mode,outfit,creator,draft
             try {const b=await readFile(p);await sharp(b,{failOn:'truncated'}).raw().toBuffer();bytes=b;await rm(p);return true;}
             catch{return false;}
         },'No new complete native framebuffer '+name);
+        lastFrame=bytes;
         if(save)await writeFile(join(out,name+'.png'),bytes);
         return bytes;
     }
@@ -75,6 +76,19 @@ export async function runAvatarSoak({origin,binary,out,mode,outfit,creator,draft
         // Service desktops can expose an entirely black DC. Report that as an
         // unobservable front buffer. The F12 rendering assertion stays active.
         return pixels.some(v=>v>12)?pixels:null;
+    }
+    async function playButton(bytes){
+        // Home's enabled Play triangle is drawn in native client coordinates.
+        // Seeing the draft response alone does not prove the editor is on screen.
+        const {data,info} = await sharp(bytes).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
+        let count=0,minX=info.width,minY=info.height,maxX=0,maxY=0;
+        for(let y=8;y<Math.min(info.height*.16,180);y++)for(let x=Math.floor(info.width*.12);x<info.width*.8;x++){
+            const i=(y*info.width+x)*info.channels;
+            if(Math.abs(data[i]-66)>15||Math.abs(data[i+1]-163)>15||Math.abs(data[i+2]-86)>15)continue;
+            minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);count++;
+        }
+        if(count<15||maxX-minX>70||maxY-minY>80)return null;
+        return [(minX+maxX)/2/info.width,(minY+maxY)/2/info.height];
     }
     async function collectDiagnostics(sample) {
         if(!activeProfile)return;
@@ -125,7 +139,7 @@ export async function runAvatarSoak({origin,binary,out,mode,outfit,creator,draft
             const profile=join(scratch,kind+'-'+control);
             await mkdir(profile,{recursive:true});activeProfile=profile;activeName=name;
             cwd=await mkdtemp(join(scratch,'window-'));
-            childError=null;logs='';
+            childError=null;logs='';lastFrame=null;
             const isStudio=kind==='studio';
             const address=isStudio?'epikblox://build?game='+draft.id:'epikblox://play?game=community:'+publication.placeId+':'+publication.revision;
             resume();
@@ -137,9 +151,18 @@ export async function runAvatarSoak({origin,binary,out,mode,outfit,creator,draft
             wnd=(isStudio?'EpikBlox Studio':'EpikBlox')+'#'+child.pid;
             if(isStudio){
                 await wait(()=>events.slice(cursor).some(e=>e.key==='GET /api/build/games/'+draft.id),'Editor draft unavailable');
-                await frame(name+'-editor',false);
-                await ui('key','F5',.18);
-                await wait(()=>events.slice(cursor).some(e=>e.key==='POST /api/build/internal/preview'),'No preview service join');
+                const sequence=requests.at(-1)?.seq||0;let lastClick=0;
+                const preview=()=>requests.find(q=>q.seq>sequence&&q.method==='POST'&&/^\/api\/build\/(?:v[0-9]+\/)?games\/:id\/preview$/.test(q.path));
+                await wait(async()=>{
+                    if(preview())return true;
+                    if(Date.now()-lastClick<900)return false;
+                    const screen=await frame(name+'-editor-ready');
+                    const point=await playButton(screen);
+                    if(point && !preview()){await ui('point',...point);lastClick=Date.now();}
+                    return !!preview();
+                },'Editor did not submit Play from the visible Home ribbon');
+                await wait(()=>{const status=preview()?.status;if(status>=400)throw Error('Studio preview creation HTTP '+status);return status>=200;},'Preview creation response never arrived');
+                await wait(()=>events.slice(cursor).some(e=>e.key==='POST /api/build/internal/preview'),'Preview created but its private game server was not reached');
             } else await wait(()=>events.slice(cursor).some(e=>e.key.endsWith(' /api/multiplayer-ticket')),'No new signed ticket for published place');
             let pendingAssetPixelChange;
             if(label==='delayed-accessory'){
@@ -231,5 +254,9 @@ export async function runAvatarSoak({origin,binary,out,mode,outfit,creator,draft
             console.log(JSON.stringify({mode:kind,variant:label,seconds:sample.playSeconds,frames:sample.frames,minPixelChange:Math.min(...sample.pixelChanges),windowEvents:sample.windowEvents}));
             await flush();
         }
-    }catch(e){final.error=e.message;await flush();throw e;}finally{await collectDiagnostics();await stop();await rm(scratch,{recursive:true,force:true});}
+    }catch(e){
+        final.error=e.message;final.lastRequests=requests.slice(-24);
+        if(lastFrame)await writeFile(join(out,'last-'+(activeName||mode)+'-frame.png'),lastFrame);
+        await flush();throw e;
+    }finally{await collectDiagnostics();await stop();await rm(scratch,{recursive:true,force:true});}
 }

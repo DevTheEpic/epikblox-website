@@ -1,3 +1,4 @@
+#include "input_edges.h"
 #include "platform.h"
 #include "ep_diagnostics.h"
 #include "world_water.h"
@@ -140,7 +141,7 @@ int ep_init(const char *assets,int width,int height,int hidden,int studio){
  ep_win_prepare(studio);
 #endif
  SetTraceLogLevel(LOG_WARNING);SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_WINDOW_HIGHDPI|FLAG_MSAA_4X_HINT|(hidden?FLAG_WINDOW_HIDDEN:0));
- InitWindow(width,height,studio ? "EpikBlox Studio" : "EpikBlox");if(!IsWindowReady())return 0;ep_render_probe_init();SetWindowMinSize(800,600);SetExitKey(KEY_NULL);SetTargetFPS(120);
+ InitWindow(width,height,studio ? "EpikBlox Studio" : "EpikBlox");if(!IsWindowReady())return 0;ep_input_edges_init();ep_render_probe_init();SetWindowMinSize(800,600);SetExitKey(KEY_NULL);SetTargetFPS(120);
  char path[4096];snprintf(path,sizeof(path),"%s/%s",assets,studio ? "studio/Tool.png" : "app-icon.png");if(FileExists(path)){Image icon=LoadImage(path);SetWindowIcon(icon);UnloadImage(icon);}
  font=GetFontDefault();snprintf(path,sizeof(path),"%s/font.ttf",assets);if(FileExists(path)){int points[1100],count=0;for(int cp=32;cp<592;cp++)points[count++]=cp;for(int cp=0x370;cp<0x500;cp++)points[count++]=cp;for(int cp=0x2010;cp<=0x2026;cp++)points[count++]=cp;font=LoadFontEx(path,40,points,count);font_owned=font.texture.id>0;SetTextureFilter(font.texture,TEXTURE_FILTER_BILINEAR);}
  ep_ui_init(&font);ep_ui_assets(assets);
@@ -200,6 +201,7 @@ if(sky_uniforms.forward<0){TraceLog(LOG_ERROR,"Native sky shader failed to compi
 unsigned int ep_scene_epoch(void){return scene_epoch;}
 void ep_reset_scene(void){ep_water_reset();night_amount=-1.0f;scene_epoch++;for(int i=4;i<mesh_count;i++)UnloadMesh(meshes[i]);mesh_count=4;}
 void ep_close(void){
+ ep_input_edges_close();
  // Context loss is fatal to this process. Avoid deleting EpikBlox GPU names
  // through a different context; the operating system reclaims them on exit.
  if (!ep_render_ready()) {
@@ -225,20 +227,20 @@ void ep_mouse_mode(int mode){
  if(mode!=mouse_mode){if(mode){anchor=GetMousePosition();if(mode==2)anchor=(Vector2){GetScreenWidth()/2,GetScreenHeight()/2};}else SetMousePosition((int)anchor.x,(int)anchor.y);}
 #endif
  mouse_mode=mode;}
-void ep_poll(EpFrame *f){memset(f,0,sizeof(*f));f->dt=GetFrameTime();f->width=GetScreenWidth();f->height=GetScreenHeight();f->focused=IsWindowFocused()&&!IsWindowMinimized();f->close=WindowShouldClose();ep_diag_window(IsWindowMinimized(),f->focused,f->width,f->height);Vector2 m=GetMousePosition();f->mouse_x=m.x;f->mouse_y=m.y;f->wheel=GetMouseWheelMove();f->left=IsMouseButtonPressed(MOUSE_BUTTON_LEFT);f->right=IsMouseButtonDown(MOUSE_BUTTON_RIGHT);ep_ui_begin();
+void ep_poll(EpFrame *f){memset(f,0,sizeof(*f));f->dt=GetFrameTime();f->width=GetScreenWidth();f->height=GetScreenHeight();f->focused=IsWindowFocused()&&!IsWindowMinimized();f->close=WindowShouldClose();ep_diag_window(IsWindowMinimized(),f->focused,f->width,f->height);ep_input_edges_poll(f->focused);Vector2 point=ep_pointer_position();f->mouse_x=point.x;f->mouse_y=point.y;f->wheel=GetMouseWheelMove();f->left=ep_mouse_pressed(MOUSE_BUTTON_LEFT);f->right=IsMouseButtonDown(MOUSE_BUTTON_RIGHT);ep_ui_begin();
 #ifdef _WIN32
  ep_win_poll(&f->dx,&f->dy,f->focused,f->right);
 #else
- if(mouse_mode){f->dx=m.x-anchor.x;f->dy=m.y-anchor.y;SetMousePosition((int)anchor.x,(int)anchor.y);}if(!f->focused||(mouse_mode==1&&!f->right))ep_mouse_mode(0);
+ if(mouse_mode){Vector2 m=GetMousePosition();f->dx=m.x-anchor.x;f->dy=m.y-anchor.y;SetMousePosition((int)anchor.x,(int)anchor.y);}if(!f->focused||(mouse_mode==1&&!f->right))ep_mouse_mode(0);
 #endif
  int move[]={KEY_W,KEY_S,KEY_A,KEY_D,KEY_SPACE,KEY_LEFT_CONTROL,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN};for(int i=0;i<10;i++)if(IsKeyDown(move[i]))f->keys|=1u<<i;
- int pressed[]={KEY_SPACE,KEY_ESCAPE,KEY_ENTER,KEY_TAB,KEY_SLASH,KEY_F10,KEY_F11,KEY_LEFT_SHIFT,KEY_R};for(int i=0;i<9;i++)if(IsKeyPressed(pressed[i]))f->pressed|=1u<<i;
+ int pressed[]={KEY_SPACE,KEY_ESCAPE,KEY_ENTER,KEY_TAB,KEY_SLASH,KEY_F10,KEY_F11,KEY_LEFT_SHIFT,KEY_R};for(int i=0;i<9;i++)if(ep_key_pressed(pressed[i]))f->pressed|=1u<<i;
  if(IsMouseButtonDown(MOUSE_BUTTON_LEFT)) f->keys|=1u<<10;
- if(IsKeyDown(KEY_LEFT_CONTROL)||IsKeyDown(KEY_RIGHT_CONTROL))for(int i=0;i<4;++i){if(IsKeyPressed(KEY_ONE+i)) f->pressed|=1u<<(24+i);}
- if(IsKeyPressed(KEY_F5)) f->pressed |= 1u << ((IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT))?23:22);
- if(IsKeyPressed(KEY_I))f->pressed|=1u<<20;
- if(IsKeyPressed(KEY_O))f->pressed|=1u<<21;
- for(int i=0;i<10;i++)if(IsKeyPressed(i==9?KEY_ZERO:KEY_ONE+i))f->pressed|=1u<<(10+i);
+ for(int i=0;i<4;++i){if(ep_key_chord(KEY_ONE+i,EP_MOD_CONTROL)) f->pressed|=1u<<(24+i);}
+ if(ep_key_pressed(KEY_F5)) f->pressed |= 1u << ((ep_key_mods(KEY_F5)&EP_MOD_SHIFT)?23:22);
+ if(ep_key_pressed(KEY_I))f->pressed|=1u<<20;
+ if(ep_key_pressed(KEY_O))f->pressed|=1u<<21;
+ for(int i=0;i<10;i++)if(ep_key_pressed(i==9?KEY_ZERO:KEY_ONE+i))f->pressed|=1u<<(10+i);
 }
 void ep_begin(uint32_t color){
     ep_render_probe_begin();

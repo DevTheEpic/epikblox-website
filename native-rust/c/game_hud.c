@@ -1,5 +1,6 @@
 // Native presentation of game-ui-2017.js, game-ui-2017.css and core-ui-2017-port.js.
 // UI coordinates are logical pixels, as in the original browser layout.
+#include "input_edges.h"
 #include "platform.h"
 #include "raylib.h"
 #include <math.h>
@@ -229,8 +230,8 @@ int ep_hud_menu(float width,float height,const HudPlayer *roster,int count,int j
     }
     if(status && *status) ep_label(x+12,footer-33,15,w-24,status,0xffffffff);
     float cell=w/3;
-    if ((button(x,footer,cell-3,46,"R   Reset Character",0) || (page!=REPORT && IsKeyPressed(KEY_R))) && joined) page=CONFIRM_RESET;
-    if (button(x+cell,footer,cell-3,46,"L   Leave Game",0) || (page!=REPORT && IsKeyPressed(KEY_L))) page=CONFIRM_LEAVE;
+    if ((button(x,footer,cell-3,46,"R   Reset Character",0) || (page!=REPORT && ep_key_pressed(KEY_R))) && joined) page=CONFIRM_RESET;
+    if (button(x+cell,footer,cell-3,46,"L   Leave Game",0) || (page!=REPORT && ep_key_pressed(KEY_L))) page=CONFIRM_LEAVE;
     if (button(x+2*cell,footer,cell,46,"Esc   Resume Game",0)) return 1;
     return 0;
 }

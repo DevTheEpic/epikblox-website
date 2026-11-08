@@ -513,11 +513,16 @@ impl Editor {
     pub fn report(&mut self, message: String) {
         self.error = message;
     }
+    fn confirmation_open(&self) -> bool {
+        self.close_confirm || self.publish_confirm || self.terrain_confirm
+    }
     pub fn frame(&mut self, f: &Frame) {
+        if self.confirmation_open() || self.recovery_pending() || self.explorer.menu.is_some() {
+            self.rotating = false;
+            return;
+        }
         let scale = ui::display_scale();
-        let viewport = self.workspace.dock.inside_view(f, scale)
-            && !self.recovery_pending()
-            && self.explorer.menu.is_none();
+        let viewport = self.workspace.dock.inside_view(f, scale);
         if viewport && (f.left != 0 || f.right != 0) {
             ui::focus(0);
             self.typing = false;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
 import http from 'node:http';
@@ -15,7 +15,15 @@ import {verifyModerationRequest} from '../multiplayer-server/moderation-auth.js'
 import {memoryDB} from '../tests/helpers/memory-db.js';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
-const template = JSON.parse(await readFile(new URL('../studio/templates/join-beacon.json',import.meta.url)));
+const soak=process.argv[2]==='--avatar-soak';
+const worldFile=soak && process.env.EPIK_SOAK_WORLD_FILE;
+const worldBytes=await readFile(worldFile || new URL('../studio/templates/join-beacon.json',import.meta.url));
+// Only the archived public client projection of place 7 revision 1250 is accepted as an override.
+// The hash covers geometry, spawn and terrain only. Authoring data never enters the fixture.
+const worldHash=createHash('sha256').update(worldBytes).digest('hex');
+if(worldFile)assert.equal(worldHash,'d782fc64db2a611c5f6a67a4718238912614b0cf21ffcae050d25a3b8799bf73','Unexpected public map fixture');
+const template=JSON.parse(worldBytes);
+if(worldFile)template.name='Epik Build Test';
 const thumbnail = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAvMB9UHSTzUAAAAASUVORK5CYII=';
 const creator = 'kaynem12', visitor = 'StudioGuest';
 const users = [creator,visitor].map((username,i)=>({_id:String(900+i),playerId:900+i,username,data:{},policyAcceptance:{version:'2026-10-12'}}));
@@ -25,11 +33,12 @@ const secret = randomBytes(40).toString('hex');
 const sessions = new Map();
 const ticketIds = new Set();
 const roomStarts = [];
-const soak=process.argv[2]==='--avatar-soak';
 const graphics=soak || process.argv[2]==='--gui';
 const outfit=soak?await (await import('./check-avatar-fixture.mjs')).avatarFixture(resolve(process.argv[5])):null;
 assert(process.argv.length === (soak?7:graphics?5:process.argv[2]?3:2), 'Usage: node check-studio-game.mjs [studio_peer | --gui EpikBlox output-directory | --avatar-soak EpikBlox output-directory fixture-directory studio/player/both]');
 const events=[];
+const requests=[];
+let requestSequence=0;
 let resumeCookie;
 let roomPort;
 let game;
@@ -40,11 +49,17 @@ const database = (_env,run)=>run(db);
 const env = {MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/',MULTIPLAYER_SECRET:secret};
 const peers = new Set();
 const service = http.createServer(async (req,res)=>{
+    let audit;
     try {
         let body='';
         for await (const chunk of req) {body+=chunk;assert(body.length<1600000);}
         const request = new Request(origin+req.url,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body})});
         const path = new URL(request.url).pathname;
+        if(soak){
+            // Route templates only. Never include a cookie, query, ticket or response body.
+            audit={seq:++requestSequence,method:req.method,path:path.replace(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi,':id'),status:0};
+            requests.push(audit);if(requests.length>96)requests.shift();
+        }
         const resumed=path==='/api/me'&&!req.headers.cookie&&resumeCookie;
         if(resumed)resumeCookie=null;
         const user = sessions.get(/(?:^|;\s*)fixture=([\da-f]+)/.exec(req.headers.cookie||resumed||'')?.[1]);
@@ -74,11 +89,12 @@ const service = http.createServer(async (req,res)=>{
         } else if(path==='/api/internal/moderation' && await verifyModerationRequest(secret,body,request.headers,'status')) {
             result=Response.json({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))});
         } else result=Response.json({error:'Unknown fixture route'},{status:404});
+        if(audit)audit.status=result.status;
         if(resumed) result.headers.set('Set-Cookie',resumed+'; HttpOnly; Path=/');
         const bytes=Buffer.from(await result.arrayBuffer());
         if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:/^(PUT|GET) \/api\/build\/(?:v2\/)?games\/[\da-f-]+$/.test(key)||key.endsWith('/publish')?JSON.parse(bytes):null});}
         res.writeHead(result.status,Object.fromEntries(result.headers));res.end(bytes);
-    } catch(error) {res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error('Fixture error',req.method,req.url,error);}
+    } catch(error) {if(audit)audit.status=500;res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error('Fixture error',req.method,req.url,error);}
 });
 let origin;
 const listen=async server=>{server.listen(0,'127.0.0.1');await once(server,'listening');return server.address().port;};
@@ -146,7 +162,7 @@ try {
         const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});
         // Publish also persists the exact same draft used by Studio's Play button.
         const read=await request('/api/build/games/'+draft.id,'GET',editor);assert.deepEqual(read.world.parts.map(p=>p.id),template.parts.map(p=>p.id));
-        await runAvatarSoak({origin,binary:resolve(process.argv[3]),out:resolve(process.argv[4]),mode:process.argv[6],outfit,creator,draft,publication,events,
+        await runAvatarSoak({origin,binary:resolve(process.argv[3]),out:resolve(process.argv[4]),mode:process.argv[6],world:{name:template.name,sha256:worldHash,parts:template.parts.length},outfit,creator,draft,publication,events,requests,
             resume(){resumeCookie=editor;},replicated:()=>replicatedPlayers,
             async colors(value){users[0].data.bodyColors=value;await db.collection('users').updateOne({_id:users[0]._id},{$set:{'data.bodyColors':value}});}});
     }else if(graphics){
