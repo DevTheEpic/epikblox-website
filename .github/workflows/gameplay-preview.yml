@@ -71,6 +71,8 @@ jobs:
           if($LASTEXITCODE){throw 'Image comparisons unavailable'}
           python native-rust/check-lighting-pixels.py $out.FullName
           if($LASTEXITCODE){throw 'Shadow comparisons failed'}
+      - name: Launch both generations from the same Windows shortcut
+        run: ./native-rust/check-updated-shortcut.ps1 staging/native-rust/release/bundle
       - name: Exercise the Player lobby and Crossroads
         if: ${{ !cancelled() && hashFiles('preview/manifest.json') != '' }}
         env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
@@ -91,7 +93,8 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           GALLIUM_DRIVER: d3d12
           EPIK_SOAK_CASES: full
-          EPIK_SOAK_FULL_SECONDS: '40'
+          EPIK_SOAK_FULL_SECONDS: '180'
+          EPIK_TEST_LIGHTS: '1'
         run: |
           $rt=(Resolve-Path staging/native-rust/release/bundle/UserData/Runtime).Path
           $out="$env:RUNNER_TEMP/d3d12-results"

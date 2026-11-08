@@ -10,6 +10,7 @@ void ep_light_set_quality(int value);
 void ep_light_profile(const char *folder);
 int ep_light_begin(const EpPlaceLight *lights,int count,const float *eye,const float *forward);
 void ep_light_tile(int index);
+bool ep_shadow_bounds(BoundingBox box);
 void ep_light_finish(void);
 void ep_light_close(void);
 Material *ep_light_depth_material(int single);

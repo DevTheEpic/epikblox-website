@@ -28,8 +28,8 @@ void ep_avatar(int mesh,const float *matrix,unsigned int tint,int part,const cha
 }
 int ep_avatar_bounds(int mesh,float *low,float *high){Mesh *m=ep_mesh_data(mesh);if(!m)return 0;BoundingBox b=GetMeshBoundingBox(*m);memcpy(low,&b.min,12);memcpy(high,&b.max,12);return 1;}
 int ep_model_bounds(const char *path,float *low,float *high){return ep_avatar_cached_bounds(path,low,high);}
-extern void ep_draw_lit_attachment(Model *model);
-void ep_attachment(const char *path,const float *p){uint64_t key;Model *m=ep_avatar_cached_model(path,&key);if(!m)return;Matrix before=m->transform;Matrix transform={p[0],p[4],p[8],p[12],p[1],p[5],p[9],p[13],p[2],p[6],p[10],p[14],p[3],p[7],p[11],p[15]};m->transform=MatrixMultiply(before,transform);ep_diag_drawing_asset(key);ep_draw_lit_attachment(m);ep_diag_drawing_asset(0);m->transform=before;}
+extern void ep_draw_lit_attachment(Model *model,uint64_t serial);
+void ep_attachment(const char *path,const float *p){uint64_t key,serial;Model *m=ep_avatar_cached_model(path,&key,&serial);if(!m)return;Matrix before=m->transform;Matrix transform={p[0],p[4],p[8],p[12],p[1],p[5],p[9],p[13],p[2],p[6],p[10],p[14],p[3],p[7],p[11],p[15]};m->transform=MatrixMultiply(before,transform);ep_diag_drawing_asset(key);ep_draw_lit_attachment(m,serial);ep_diag_drawing_asset(0);m->transform=before;}
 void ep_preview_begin(float w,float h,const float *eye,const float *target,unsigned int color){
     extern void ep_preview_light(const float *eye);ep_preview_light(eye);float scale=ep_ui_pixel_scale();ep_ui_suspend();int width=(int)ceilf(w*scale),height=(int)ceilf(h*scale);if(!preview.id||preview.texture.width!=width||preview.texture.height!=height){if(preview.id)UnloadRenderTexture(preview);preview=LoadRenderTexture(width,height);}
     BeginTextureMode(preview);ClearBackground((Color){color>>24,(color>>16)&255,(color>>8)&255,color&255});Camera3D camera={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=45,.projection=CAMERA_PERSPECTIVE};BeginMode3D(camera);

@@ -30,6 +30,10 @@ studio=app/'UserData/EpikBloxStudio.exe'
 res=staging/'studio.res'
 subprocess.run(['rc','/nologo','/dEPIK_STUDIO','/I'+str(native),'/fo'+str(res),str(native/'c/app.rc')],cwd=native,check=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE','/DEPIK_D3D12','/DEPIK_STUDIO',str(native/'c/bundle-launcher.c'),str(res),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(studio)],cwd=staging,check=True)
+stable=runtime/'assets/launcher/EpikBloxClient.exe'
+resource=staging/'stable.res'
+subprocess.run(['rc','/nologo','/I'+str(native),'/fo'+str(resource),str(native/'c/app.rc')],cwd=native,check=True)
+subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(native/'c/launcher.c'),str(resource),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','advapi32.lib','shell32.lib','user32.lib','/OUT:'+str(stable)],cwd=staging,check=True)
 subprocess.run([sys.executable,str(native/'pack-interface.py'),str(runtime/'ui')],check=True)
 script=staging/'native-rust/bundle-uninstaller.nsi'
 shutil.copyfile(native/script.name,script)

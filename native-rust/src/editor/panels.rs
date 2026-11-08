@@ -53,6 +53,7 @@ pub(super) enum Command {
     Toolbox,
     Output,
     SwitchDock,
+    Graphics,
 }
 impl Command {
     pub(super) fn label(self) -> &'static str {
@@ -96,6 +97,7 @@ impl Command {
             Toolbox => "Toolbox",
             Output => "Output",
             SwitchDock => "Dock side",
+            Graphics => crate::display::lighting::quality_name(),
         }
     }
     fn icon(self) -> i32 {
@@ -130,7 +132,7 @@ impl Command {
             Explorer => 12,
             Properties => 13,
             Close => 14,
-            Toolbox => 6,
+            Toolbox | Graphics => 6,
             Output => 11,
             SwitchDock => 12,
         }
@@ -281,7 +283,7 @@ impl Editor {
             Tab::View => &[
                 (
                     "Windows",
-                    &[Explorer, Properties, Toolbox, Output, SwitchDock],
+                    &[Explorer, Properties, Toolbox, Output, SwitchDock, Graphics],
                 ),
                 ("Camera", &[Focus]),
             ],
@@ -540,6 +542,7 @@ impl Editor {
             Publish => self.publish_confirm = true,
             Terrain => self.terrain_confirm = true,
             Sample => self.sample(),
+            Graphics => crate::display::lighting::cycle_quality(),
             Tools => {self.workspace.dock.explorer=true;self.explorer.tools_open=!self.explorer.tools_open;self.explorer.collapsed.remove("$toolLibrary");},
             Toolbox => self.workspace.dock.toolbox = !self.workspace.dock.toolbox,
             Output => self.workspace.dock.output = !self.workspace.dock.output,

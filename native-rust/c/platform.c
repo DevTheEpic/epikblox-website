@@ -21,7 +21,7 @@ static Shader lit,sky_shader;static Texture2D sky_day,sky_night;static int rende
 static Texture2D sun_mask,moon_disc;
 static struct { int eye, sun, daylight, underwater, waterFog, waterFogRange, style, singleDraw, bodyMin, bodySize, bodyPart, apparel; } world_uniforms;
 static struct { int forward, right, up, screen, sun, nightAmount, underwater, waterFog, nightSky, sunMask, moonDisc; } sky_uniforms;
-static int caster_loc, caster_count_loc;
+
 static float night_amount = -1.0f;
 void ep_reset_sky_adaptation(void){night_amount=-1.f;}
 static int mouse_mode; static Vector2 anchor;
@@ -78,18 +78,7 @@ static const char *fragment_shader =
     "uniform float daylight;\n"
     "uniform vec3 eye,sun,waterFog;\n"
     "uniform vec2 waterFogRange;\n"
-    "uniform vec3 casterFeet[8]; uniform int casterCount;\n"
 #include "place_lighting.glsl.inc"
-    "float characterShadow(vec3 p,vec3 light){\n"
-    "    float shade=0.;\n"
-    "    for(int i=0;i<casterCount;i++){\n"
-    "        vec3 d=casterFeet[i]+vec3(0.,2.5,0.)-p;\n"
-    "        if(dot(d,d)>256. || dot(d,light)<=0.)continue;\n"
-    "        vec3 radii=vec3(1.18,2.45,.92); vec3 l=light/radii; vec3 v=d/radii;\n"
-    "        float t=clamp(dot(v,l)/dot(l,l),0.,16.);\n"
-    "        shade=max(shade,(1.-smoothstep(.7,1.2,length(v-t*l)))*(1.-smoothstep(8.,16.,t)));\n"
-    "    } return shade;\n"
-    "}\n"
     "out vec4 finalColor;\n"
     "vec4 cloth(sampler2D tex,vec3 p,vec3 n){vec3 a=abs(n);int face=0;vec2 uv=p.xy+.5;if(a.z>=a.x&&a.z>=a.y){if(n.z<0.){face=1;uv.x=.5-p.x;}}else if(a.x>=a.y){if(n.x<0.){face=2;uv.x=p.z+.5;}else{face=3;uv.x=.5-p.z;}}else if(n.y>0.){face=4;uv.y=.5-p.z;}else{face=5;uv.y=p.z+.5;}vec4 r;if(bodyPart==1){vec4 rs[6]=vec4[6](vec4(231,74,128,128),vec4(427,74,128,128),vec4(165,74,64,128),vec4(361,74,64,128),vec4(231,8,128,64),vec4(231,204,128,64));r=rs[face];}else if(bodyPart==2||bodyPart==4){vec4 rs[6]=vec4[6](vec4(217,355,64,128),vec4(85,355,64,128),vec4(151,355,64,128),vec4(19,355,64,128),vec4(217,289,64,64),vec4(217,485,64,64));r=rs[face];}else{vec4 rs[6]=vec4[6](vec4(308,355,64,128),vec4(440,355,64,128),vec4(506,355,64,128),vec4(374,355,64,128),vec4(308,289,64,64),vec4(308,485,64,64));r=rs[face];}vec2 footprint=max(abs(dFdx(p.xy)),abs(dFdy(p.xy)));float lod=clamp(log2(max(1.,max(footprint.x*r.z,footprint.y*r.w))),0.,3.);float inset=1.5+exp2(lod);uv=clamp(uv,0.,1.);return textureLod(tex,(r.xy+inset+vec2(uv.x,1.-uv.y)*(r.zw-2.*inset))/vec2(585.,559.),lod);}\n"
     "\n"
@@ -172,7 +161,7 @@ int ep_init(const char *assets,int width,int height,int hidden,int studio){
  world_uniforms.waterFog=GetShaderLocation(lit,"waterFog");
  world_uniforms.waterFogRange=GetShaderLocation(lit,"waterFogRange");
  world_uniforms.style=GetShaderLocation(lit,"style");
- caster_loc=GetShaderLocation(lit,"casterFeet[0]");caster_count_loc=GetShaderLocation(lit,"casterCount");
+
  world_uniforms.singleDraw=GetShaderLocation(lit,"singleDraw");
  world_uniforms.bodyMin=GetShaderLocation(lit,"bodyMin");
  world_uniforms.bodySize=GetShaderLocation(lit,"bodySize");
@@ -219,7 +208,8 @@ if(sky_uniforms.forward<0){TraceLog(LOG_ERROR,"Native sky shader failed to compi
  ep_audio_init(assets);ep_avatar_init(assets);return 1;
 }
 unsigned int ep_scene_epoch(void){return scene_epoch;}
-void ep_reset_scene(void){ep_water_reset();night_amount=-1.0f;scene_epoch++;for(int i=4;i<mesh_count;i++)UnloadMesh(meshes[i]);mesh_count=4;}
+void ep_shadow_poses_begin(void);void ep_shadow_poses_end(void);
+void ep_reset_scene(void){ep_shadow_poses_begin();ep_shadow_poses_end();ep_water_reset();night_amount=-1.0f;scene_epoch++;for(int i=4;i<mesh_count;i++)UnloadMesh(meshes[i]);mesh_count=4;}
 void ep_close(void){
  ep_pair_gl_close();
  ep_input_edges_close();
@@ -317,7 +307,7 @@ void ep_instances(int mesh,const float *matrices,int count,uint32_t color) {
     if (!matrices || mesh<0 || mesh>=mesh_count || count<1 || count>30000) return;
     int single_draw=(count==1);
     Material *pass=ep_light_depth_material(single_draw);
-    if(!pass && render_style==2 && !ep_terrain_visible(mesh_bounds[mesh]))return;
+    if(render_style==2 && !(pass?ep_shadow_bounds(mesh_bounds[mesh]):ep_terrain_visible(mesh_bounds[mesh])))return;
     if(!pass){ep_light_bind(&material);pass=&material;
     SetShaderValue(lit,world_uniforms.singleDraw,&single_draw,SHADER_UNIFORM_INT);
     SetShaderValue(lit,world_uniforms.style,&render_style,SHADER_UNIFORM_INT);
@@ -378,11 +368,25 @@ int ep_secret_save(const char *path,const unsigned char *data,int size){(void)pa
 int ep_secret_load(const char *path,unsigned char *data,int capacity){(void)path;(void)data;(void)capacity;return 0;}
 #endif
 void ep_style(int style){render_style=style;}
-void ep_character_casters(const float *feet,int count) {
-    SetShaderValue(lit,caster_count_loc,&count,SHADER_UNIFORM_INT);
-    if(count)SetShaderValueV(lit,caster_loc,feet,SHADER_UNIFORM_VEC3,count);
+static struct {uint64_t serial;Matrix transform;} attachment_poses[256];
+static int pose_count,collect_poses;
+extern Model *ep_avatar_resident_model(uint64_t serial);
+void ep_shadow_poses_begin(void){pose_count=0;collect_poses=1;}
+void ep_shadow_poses_end(void){collect_poses=0;}
+void ep_shadow_attachments(void){
+    Material *pass=ep_light_depth_material(1);
+    if(!pass)return;
+    for(int i=0;i<pose_count;i++){
+        Model *model=ep_avatar_resident_model(attachment_poses[i].serial);
+        if(!model)continue;
+        for(int j=0;j<model->meshCount;j++)
+            DrawMesh(model->meshes[j],*pass,attachment_poses[i].transform);
+    }
 }
-void ep_draw_lit_attachment(Model *model) {
+void ep_draw_lit_attachment(Model *model,uint64_t serial) {
+    if(collect_poses && pose_count<256){
+        attachment_poses[pose_count].serial=serial;attachment_poses[pose_count++].transform=model->transform;
+    }
     const int style=4, single=1;
     SetShaderValue(lit,world_uniforms.singleDraw,&single,SHADER_UNIFORM_INT);
     SetShaderValue(lit,world_uniforms.style,&style,SHADER_UNIFORM_INT);
@@ -397,7 +401,7 @@ void ep_draw_lit_attachment(Model *model) {
 }
 void ep_preview_light(const float *eye) {
     ep_light_preview();
-    ep_character_casters(NULL,0);
+    ep_shadow_poses_begin();ep_shadow_poses_end();
     Vector3 sun = Vector3Normalize((Vector3){-.5f,.69282f,.45f});
     int underwater=0;
     float daylight=1.0f;

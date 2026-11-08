@@ -53,6 +53,29 @@ pub(super) fn run(app:&App,assets:&Path,studio:bool)->Result<()>{
         ensure!(std::fs::metadata(path)?.len()>1000,"Missing lighting pixels");
         results.push(json!({"case":name,"frames":timings.len(),"medianMs":ms(timings[timings.len()/2]),"p95Ms":ms(timings[(timings.len()*95).div_ceil(100)-1])}));
     }
+    // Follow an orbit in the shipped Crossroads geometry. Include presentation in each sample.
+    let original_map=Arc::new(Map::read(&std::fs::read(assets.join("maps/crossroads.json"))?)?);
+    let pivot=original_map.spawn()+Vec3::Y*4.;
+    let mut crossroads=GameSession::offline(original_map,"Crossroads profile".into())?;
+    let mut classic=Scene::load(assets,&crossroads.physics.map,app.api.clone())?;
+    for (level,name) in [(0,"crossroads-low"),(1,"crossroads-balanced"),(2,"crossroads-high")]{
+        unsafe{ep_light_override(level);}
+        let mut times=Vec::new();
+        for i in 0..40{
+            let angle=i as f32/45.;cam.position=pivot+Vec3::new(angle.sin()*19.,8.,angle.cos()*19.);cam.target=pivot;
+            let d=(pivot-cam.position).normalize();cam.yaw=d.x.atan2(-d.z);cam.pitch=d.y.asin();
+            let start=Instant::now();
+            unsafe{
+                ep_begin(0x303030ff);ep_environment(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr(),14.,1./60.,0.,0.);
+                ep_world(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr());
+            }
+            classic.render(&mut crossroads,&cam,start,1./60.);
+            unsafe{ep_world_end();ep_end();}
+            if i>=5{times.push(start.elapsed().as_secs_f64()*1000.);}
+        }
+        times.sort_by(f64::total_cmp);
+        results.push(json!({"case":name,"parts":crossroads.physics.map.parts.len(),"frames":times.len(),"medianMs":times[times.len()/2],"p95Ms":times[(times.len()*95).div_ceil(100)-1]}));
+    }
     unsafe{ep_light_override(original);}
     std::fs::write(out.join("lighting.json"),serde_json::to_vec_pretty(&json!({"role":if studio{"Studio"}else{"Player"},"targetOs":std::env::consts::OS,"cases":results}))?)?;
     println!("Lighting diagnostics: {}",out.display());

@@ -23,6 +23,7 @@ static Material depth;
 static RenderTexture2D atlas;
 static int quality=1,side,targetSide,lightCount,tileCount,inPass,singleLoc,vpLoc;
 static Matrix matrices[MAX_TILES],savedView,savedProjection;
+static Vector4 planes[6];
 static Vector3 sunlight={.4f,.8f,.2f};
 static Vector4 positions[MAX_LIGHTS],colors[MAX_LIGHTS],directions[MAX_LIGHTS],tangents[MAX_LIGHTS],shapes[MAX_LIGHTS];
 static Vector2 surface={.68f,0};
@@ -100,7 +101,17 @@ int ep_light_begin(const EpPlaceLight *lights,int count,const float *eye,const f
 }
 void ep_light_tile(int index){
     rlViewport((index%ATLAS_GRID)*side,(index/ATLAS_GRID)*side,side,side);
-    SetShaderValueMatrix(depth.shader,vpLoc,matrices[index]);
+    Matrix m=matrices[index];
+    Vector4 row[4]={{m.m0,m.m4,m.m8,m.m12},{m.m1,m.m5,m.m9,m.m13},{m.m2,m.m6,m.m10,m.m14},{m.m3,m.m7,m.m11,m.m15}};
+    for(int i=0;i<3;i++){planes[i*2]=Vector4Add(row[3],row[i]);planes[i*2+1]=Vector4Subtract(row[3],row[i]);}
+    SetShaderValueMatrix(depth.shader,vpLoc,m);
+}
+bool ep_shadow_bounds(BoundingBox box){
+    for(int i=0;i<6;i++){
+        Vector4 p=planes[i];float d=p.w+p.x*(p.x>=0?box.max.x:box.min.x)+p.y*(p.y>=0?box.max.y:box.min.y)+p.z*(p.z>=0?box.max.z:box.min.z);
+        if(d<0)return false;
+    }
+    return true;
 }
 Material *ep_light_depth_material(int single){
     if(!inPass)return NULL;

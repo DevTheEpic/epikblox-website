@@ -16,7 +16,7 @@ for role in ['Player','Studio']:
         count=sum(delta.convert('L').histogram()[9:])
         if count<a.width*a.height*.0004:raise RuntimeError(f'{role} {kind} shadow changes too few pixels: {count}')
         print(role,kind,count,'darkened pixels')
-    print(role,json.loads((directory/'lighting.json').read_text())['cases'][-3:])
+    print(role,json.loads((directory/'lighting.json').read_text())['cases'][-6:])
 for name in ('sun-shadow','moon-shadow','point-shadow','spot-shadow','surface-shadow','low','balanced','high'):
     a,b=(Image.open(d/(name+'.png')).convert('RGB') for d in roles.values())
     assert a.size==b.size

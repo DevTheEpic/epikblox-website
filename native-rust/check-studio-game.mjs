@@ -25,6 +25,14 @@ const buildTestHash='d782fc64db2a611c5f6a67a4718238912614b0cf21ffcae050d25a3b879
 const terrainTestHash='74f319adfc893642105c0651e414aefaf5be5842e2ec85b77070e481b9773515';
 if(worldFile)assert([buildTestHash,terrainTestHash].includes(worldHash),'Unexpected map fixture');
 const template=JSON.parse(worldBytes);
+const lightingTest=process.env.EPIK_TEST_LIGHTS==='1';
+const testVersion=lightingTest?'v4':'v2';
+if(lightingTest){
+    assert(!worldFile,'Lighting fixture uses its own authoring scene');
+    const beacon=template.parts.find(p=>p.id==='beacon');
+    beacon.light={kind:'Spot',color:'#ffd1a1',range:48,brightness:10,angle:90,face:'Bottom',shadows:true};
+    beacon.roughness=.25;beacon.metalness=.4;
+}
 if(worldHash===buildTestHash)template.name='Epik Build Test';
 const builtInTerrain=worldHash===terrainTestHash;
 if(builtInTerrain)assert.equal(process.argv[6],'player','Use a Studio authoring fixture to exercise Play');
@@ -171,7 +179,7 @@ try {
         const {runAvatarSoak}=await import('./check-avatar-soak.mjs');
         let playerGameId=template.gameId;
         if(!builtInTerrain){
-            const savePath='/api/build/v2/games/'+draft.id;
+            const savePath='/api/build/'+testVersion+'/games/'+draft.id;
             const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});
             const read=await request('/api/build/games/'+draft.id,'GET',editor);
             assert.deepEqual(read.world.parts.map(p=>p.id),template.parts.map(p=>p.id));
@@ -187,12 +195,12 @@ try {
         await checkWindows({origin,editor,draft,request,creator,replicated:()=>replicatedPlayers,resume:other=>{resumeCookie=other?visitorCookie:editor;},observed,binary:resolve(process.argv[3]),out:process.argv[4]});
     }else{
     const path=`/api/build/games/${draft.id}`;
-    const writePath=`/api/build/v2/games/${draft.id}`;
+    const writePath=`/api/build/${testVersion}/games/${draft.id}`;
     const edits=[{id:'beacon',before:null,after:template.parts.find(p=>p.id==='beacon')},{id:'$scripts',before:[],after:template.scripts}];
     const saved=await request(writePath+'/edits','POST',editor,{operationId:'create-join-beacon',edits});
     assert.equal(saved.world.parts.length,3);assert.deepEqual(saved.world.scripts,template.scripts);
     const pristine=structuredClone(saved.world);
-    const preview=await request(path+'/preview','POST',editor,{name:template.name,world:pristine},201);
+    const preview=await request((lightingTest?writePath:path)+'/preview','POST',editor,{name:template.name,world:pristine},201);
     const test=peer(creator,preview.gameId);await expectPeer(test,joined(green,1,creator),'Studio Play test did not run the published controller and scripts');
     await request(`/api/build/previews/${preview.id}/stop`,'POST',editor,{});
     await waitFor(()=>test.latest?.failure||test.child.exitCode!==null,'Stopped preview remained connected',()=>JSON.stringify(test.latest),30000);await quit(test);
@@ -200,7 +208,8 @@ try {
     const published=await request(writePath+'/publish','POST',editor,{name:template.name,revision:saved.revision,thumbnail,world:pristine});
     const publicPath=`/api/community-games/${published.placeId}`;
     const gameId=`community:${published.placeId}:${published.revision}`;
-    verifyPrivate(await request(publicPath,'GET',''));verifyPrivate(await request(publicPath+`/map?revision=${published.revision}`,'GET',''));
+    verifyPrivate(await request(publicPath,'GET',''));const playerMap=await request(publicPath+`/map?revision=${published.revision}`,'GET','');verifyPrivate(playerMap);
+    if(lightingTest){const beacon=playerMap.parts.find(p=>p.id==='beacon');assert.deepEqual(beacon.light,pristine.parts.find(p=>p.id==='beacon').light);assert.equal(beacon.roughness,.25);}
     const a=peer(creator,gameId);const first=await expectPeer(a,joined(green,1,creator),'First player did not see the first join event');
     assert(Math.hypot(first.position[0],first.position[2])<1.2 && Math.abs(first.position[1]-.55)<1,'Player missed the Studio spawn');
     a.child.stdin.write('forward\n');await expectPeer(a,s=>s.authority[2]>7.3 && s.position[2]>7.3 && s.ack>10,'Controller did not move the server character');

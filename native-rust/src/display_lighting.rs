@@ -12,7 +12,11 @@ unsafe extern "C" {
     fn ep_light_begin(lights:*const Light,count:i32,eye:*const f32,forward:*const f32)->i32;
     fn ep_light_tile(index:i32);
     fn ep_light_finish();
+    pub(super) fn ep_shadow_poses_begin();
+    pub(super) fn ep_shadow_poses_end();
+    fn ep_shadow_attachments();
     pub(super) fn ep_light_quality()->i32;
+    fn ep_light_set_quality(value:i32);
 
     pub(super) fn ep_light_material(roughness:f32,metalness:f32);
     pub(super) fn ep_light_profile(folder:*const std::ffi::c_char);
@@ -61,9 +65,13 @@ pub(super) fn shadows(cam:&Camera,lights:&mut [(usize,Light)],casters:&BTreeMap<
             crate::display::draw_style(*mesh,&matrices,0xffffffff,0);
         }
         for &(mesh,_) in terrain{crate::display::draw_style(mesh,&[Mat4::IDENTITY],0xffffffff,2);}
+        unsafe {ep_shadow_attachments();}
         for &(mesh,pose) in bones{
             if pose.w_axis.truncate().distance_squared(center)<(reach+8.).powi(2){crate::display::draw_style(mesh,&[pose],0xffffffff,0);}
         }
     }
     unsafe {ep_light_finish();}
 }
+
+pub(crate) fn cycle_quality(){unsafe{ep_light_set_quality((ep_light_quality()+1)%3);}}
+pub(crate) fn quality_name()->&'static str{match unsafe{ep_light_quality()}{0=>"Low",2=>"High",_=>"Balanced"}}

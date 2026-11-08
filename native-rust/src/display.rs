@@ -1,5 +1,5 @@
 #[path="display_lighting.rs"]
-mod lighting;
+pub(crate) mod lighting;
 use crate::editor::Editor;
 use crate::diagnostics;
 mod site_check;
@@ -67,7 +67,6 @@ unsafe extern "C" {
     fn ep_transparency(enabled: i32);
     fn ep_begin(color: u32);
     fn ep_end();
-    fn ep_character_casters(feet:*const f32,count:i32);
     fn ep_world(eye: *const f32, target: *const f32);
     fn ep_world_end();
     fn ep_mesh(vertices: *const f32, count: i32) -> i32;
@@ -307,14 +306,6 @@ impl Scene {
     }
     pub fn render(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, dt: f32) {
         let players = game.render_players(now);
-        let mut nearby:Vec<_> = players.iter().filter(|p| !p.dead)
-            .map(|p|(Vec3::from(p.p).distance_squared(camera.position),p.p))
-            .filter(|(d,_)| *d<144.*144.).collect();
-        nearby.sort_by(|a,b|a.0.total_cmp(&b.0));
-        let mut feet=[[0.;3];8];
-        let count=nearby.len().min(feet.len());
-        for (out,(_,p)) in feet.iter_mut().zip(nearby){*out=p;}
-        unsafe {ep_character_casters(feet.as_ptr().cast(),count as i32);}
         let changes = &game.part_updates;
         let mut batches = BTreeMap::<(i32, u32, i32,u8,u8), Vec<Mat4>>::new();
         let mut lights=Vec::new();
@@ -380,6 +371,7 @@ impl Scene {
             .retain(&players.iter().filter(|p|!p.dead).map(|p| p.id.clone()).collect::<Vec<_>>());
         self.last_bones.retain(|id,_|players.iter().any(|p|&p.id==id));
         game.physics.retain_debris(&players);
+        unsafe{lighting::ep_shadow_poses_begin();}
         for player in players {
             let revision = format!(
                 "{}:{}",
@@ -410,6 +402,7 @@ impl Scene {
                 if first_person {first_person_tool=Some(held);} else {held.draw(false);}
             }
         }
+        unsafe{lighting::ep_shadow_poses_end();}
         for projectile in game.projectiles.values() {
             let age = now.saturating_duration_since(projectile.received_at).as_secs_f32();
             let clearance = if projectile.slot() == 1 {
