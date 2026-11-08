@@ -1,0 +1,23 @@
+name: Classic temp website checks
+on:
+  push:
+    branches: ['feature/classic-temp-pages']
+permissions:
+  contents: read
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check classic routes and real templates
+        run: node --test tests/temp-pages.test.js
+      - name: Bundle classic wrapper
+        run: npx esbuild src/temp-pages.js --bundle --format=esm --platform=browser --outfile=/tmp/classic-temp.mjs
+      - name: Run website regression suite
+        run: npm test
