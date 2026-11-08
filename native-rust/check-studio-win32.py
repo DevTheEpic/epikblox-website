@@ -56,6 +56,19 @@ if len(found)!=1:fail('Multiple visible windows match this PID and title')
 handle,matched_title=found[0];hwnd=W.HWND(handle)
 target_thread,pid=owner(handle)
 report.update(hwnd=hex(handle),matchedTitle=matched_title,actualPid=pid,targetThread=target_thread)
+# Emit the target before a Win32 call can stall. A killed helper still leaves its HWND, PID and state.
+print(json.dumps({**report, 'stage':'target_verified','initialForeground':hex(user.GetForegroundWindow() or 0),
+                  'initialMinimized':bool(user.IsIconic(hwnd))}),file=sys.stderr,flush=True)
+if action in ('minimize','restore'):
+    minimized=action=='minimize'
+    if bool(user.IsIconic(hwnd)) != minimized:
+        checked(user.ShowWindowAsync(hwnd,6 if minimized else 9),'ShowWindowAsync')
+    deadline=time.monotonic()+6
+    while time.monotonic()<deadline and bool(user.IsIconic(hwnd))!=minimized:
+        time.sleep(.05)
+    if bool(user.IsIconic(hwnd))!=minimized:fail('Window did not enter the requested minimize/restore state')
+    print(json.dumps({**report,'minimized':minimized,'foregroundAfter':hex(user.GetForegroundWindow() or 0)}),flush=True)
+    sys.exit(0)
 current=kernel.GetCurrentThreadId();foreground=user.GetForegroundWindow();fg_thread,_=owner(foreground)
 attached=[]
 try:
@@ -112,10 +125,6 @@ elif action=='resize':
     width,height=map(int,args)
     outer=W.RECT();assert user.GetWindowRect(hwnd,C.byref(outer))
     assert user.SetWindowPos(hwnd,0,0,0,width+outer.right-outer.left-rect.right,height+outer.bottom-outer.top-rect.bottom,0x16)
-elif action=='minimize':
-    user.ShowWindow(hwnd,6); assert user.IsIconic(hwnd)
-elif action=='restore':
-    assert not user.IsIconic(hwnd)
 elif action in ('click','stop','confirm-leave','point'):
     if action=='point': x,y=round(float(args[0])*rect.right),round(float(args[1])*rect.bottom)
     elif action=='stop': x,y=rect.right//2,round(18*scale)

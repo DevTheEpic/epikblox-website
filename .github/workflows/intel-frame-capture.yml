@@ -39,6 +39,9 @@ jobs:
       - name: Build the identified diagnostic and verify its native swap observer
         shell: pwsh
         run: |
+          # RC embeds the same approved icon that ships in the base desktop bundle.
+          python -c "from pathlib import Path; from zipfile import ZipFile; import hashlib; icon=ZipFile('previous/Epikblox.zip').read('UserData/Runtime/assets/icon.ico'); assert hashlib.sha256(icon).hexdigest()=='af8759e5e3bccad171c7859f5e2dc950bb9574b9bb0c48675f8ac66930772ef0'; p=Path('native-rust/assets/icon.ico'); p.parent.mkdir(exist_ok=True,parents=True); p.write_bytes(icon)"
+          if ($LASTEXITCODE) { throw 'Could not recover the verified app icon from the base ZIP' }
           python native-rust/prepare-site.py
           if ($LASTEXITCODE) { throw 'CEF SDK preparation failed' }
           cargo fetch --locked --manifest-path native-rust/Cargo.toml

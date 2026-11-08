@@ -43,7 +43,8 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
     const controlSeconds=Number(process.env.EPIK_SOAK_CONTROL_SECONDS||8);
     const fullSeconds=Number(process.env.EPIK_SOAK_FULL_SECONDS||185);
     assert(fullSeconds>=3 && fullSeconds<=900 && controlSeconds>=2 && controlSeconds<=90);
-    const labels=process.env.EPIK_SOAK_CASES?.split(',')||[...outfit.cases.keys(),'full-rejoin'];
+    const requestedCases=(process.env.EPIK_SOAK_CASES||'').trim();
+    const labels=requestedCases?requestedCases.split(',').map(v=>v.trim()):[...outfit.cases.keys(),'full-rejoin'];
     for(const label of labels)assert(label==='full-rejoin'||outfit.cases.has(label),'Unknown control '+label);
     let child,childError,logs='',wnd,cwd,activeProfile,activeName,activeMode,lastFrame;
     function alive(){
