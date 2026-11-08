@@ -1,0 +1,49 @@
+name: Test website lobby to Direct3D 12 gameplay
+on:
+  push:
+    branches: ['diagnostics/d3d12-website-gameplay']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  website-gameplay:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ba285551054265b726487f37a21136e951e63b7
+          path: fixture
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.2', cache: npm}
+      - uses: actions/download-artifact@v4
+        with: {name: EpikBlox Direct3D 12 Windows trial, run-id: 42464292958, github-token: '${{ github.token }}', path: candidate}
+      - name: Join through the embedded website and walk in the shared engine
+        working-directory: fixture
+        env: {LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $zip=(Resolve-Path ../candidate/EpikBlox-Direct3D12-Windows.zip).Path
+          if ((Get-FileHash $zip).Hash -ne '5d20f8810ab16db97b81ad818f3a1776e9d5383e18ad4f2fd1220053da421c3f') {throw 'Wrong package'}
+          Expand-Archive $zip trial
+          npm ci
+          if($LASTEXITCODE){throw 'Missing UI test dependencies'}
+          npm ci --prefix multiplayer-server
+          if($LASTEXITCODE){throw 'Missing local multiplayer service'}
+          $out="$env:RUNNER_TEMP/lobby-proof"
+          node native-rust/check-ui.mjs (Resolve-Path trial/EpikBlox.exe).Path $out site
+          if($LASTEXITCODE){throw 'Website sign-in, native gameplay, or rejoin assertion failed'}
+          Copy-Item ../native-rust/check-site-walk.mjs native-rust/check-site-walk.mjs
+          node native-rust/check-site-walk.mjs $out
+          if($LASTEXITCODE){throw 'Player renderer or moving world image unverified'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Website lobby and Direct3D gameplay evidence
+          path: |
+            ${{ runner.temp }}/lobby-proof/*.png
+            ${{ runner.temp }}/lobby-proof/website-gameplay-check.json
+            ${{ runner.temp }}/lobby-proof/account-data/Diagnostics/Player-*.log
+          if-no-files-found: warn
