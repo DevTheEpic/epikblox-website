@@ -26,6 +26,8 @@ jobs:
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'b99ced41938cb26aa6ef43b72ab4d95662ceb3ac1994b3bb3b96a96104330f6b') { throw 'Wrong verified package' }
           Expand-Archive $zip capture-test
           if ((Get-FileHash 'capture-test/UserData/Runtime/EpikBlox.exe' -Algorithm SHA256).Hash -ne '4586ed9ea3cb517be158a4730b246a945170938699f9b06e3a1f16a879657ef7') { throw 'Wrong engine' }
+      - uses: ilammy/msvc-dev-cmd@v1
+        with: {arch: x64}
       - name: Exercise one instrumented game window and both capture paths
         shell: pwsh
         env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
@@ -40,9 +42,13 @@ jobs:
           & 7z x $archive "-o$env:RUNNER_TEMP/mesa" -y
           if ($LASTEXITCODE) { throw 'Test-only driver extraction failed' }
           $runtime=(Resolve-Path capture-test/UserData/Runtime).Path
-          Copy-Item "$env:RUNNER_TEMP/mesa/x64/*.dll" "$runtime/"
+          $out=Join-Path $env:RUNNER_TEMP 'frame-evidence'
+          & ./native-rust/check-frame-layouts.ps1 -Mesa "$env:RUNNER_TEMP/mesa/x64" -Runtime $runtime -Out $out
+          if (!$?) { throw 'Cannot establish matched DLL layouts' }
           node native-rust/check-paired-window.mjs "$runtime/EpikBlox.exe" "$env:RUNNER_TEMP/frame-evidence" 'ecae7a8cc7f592138f34d53dbe69ae5e86a2c2e2'
           if ($LASTEXITCODE) { throw 'Packaged offline frame diagnostic did not satisfy its capture contract' }
+          $summary=Get-Content -Raw -LiteralPath "$out/paired-verification.json" | ConvertFrom-Json
+          if (!$summary.visibleVerified) { throw 'No proof of two matched internal/visible frames from this game; keep evidence.' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
