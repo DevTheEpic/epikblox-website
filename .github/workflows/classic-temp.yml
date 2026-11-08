@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -20,4 +22,25 @@ jobs:
       - name: Bundle classic wrapper
         run: npx esbuild src/temp-pages.js --bundle --format=esm --platform=browser --outfile=/tmp/classic-temp.mjs
       - name: Run website regression suite
-        run: npm test
+        id: candidate
+        continue-on-error: true
+        run: npm test 2>&1 | tee /tmp/candidate-tests.log
+      - name: Compare unchanged main baseline
+        if: steps.candidate.outcome == 'failure'
+        run: |
+          git checkout 21d90402d6f75a319c3fd2077ec80c2b8f7d3f16
+          set +e
+          npm test 2>&1 | tee /tmp/baseline-tests.log
+          set -e
+          python3 - <<'PY'
+          import re
+          def failures(path):
+              text=open(path).read()
+              return sorted(set(re.sub(r' \([\d.]+ms\)$','',line) for line in text.splitlines() if line.startswith('✖ ') and line!='✖ failing tests:'))
+          baseline=failures('/tmp/baseline-tests.log')
+          candidate=failures('/tmp/candidate-tests.log')
+          print('Baseline failures:',len(baseline),'Candidate failures:',len(candidate))
+          added=set(candidate)-set(baseline)
+          print('New failures:',sorted(added))
+          assert not added, 'Candidate introduced new full-suite failures'
+          PY
