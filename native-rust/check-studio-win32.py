@@ -81,7 +81,7 @@ try:
     report.update(foregroundHwnd=hex(foreground or 0),foregroundPid=owner(foreground)[1],focusedHwnd=hex(focus or 0),focusedPid=owner(focus)[1])
 finally:
     for tid in attached:user.AttachThreadInput(current,tid,False)
-if action in ('key','screenshot-key','point','click','stop','confirm-leave'):
+if action in ('key','screenshot-key','point','click','stop','confirm-leave','scroll','replace-field'):
     if foreground!=handle or focus!=handle:
         fail('Target window did not acquire keyboard focus; input was not sent')
 def post(msg,wparam,lparam,label):
@@ -94,29 +94,7 @@ base = W.POINT(0, 0)
 assert user.ClientToScreen(hwnd, C.byref(base))
 # The app uses design pixels for the UI, with Win32 positions in device pixels.
 scale = user.GetDpiForWindow(hwnd) / 96
-if action=='fit-test-window':
-    # Isolated hosted test desktop only. Capture must never read beyond its output.
-    class MonitorInfo(C.Structure):
-        _fields_=[('size',W.DWORD),('monitor',W.RECT),('work',W.RECT),('flags',W.DWORD)]
-    user.MonitorFromWindow.argtypes=[W.HWND,W.DWORD]
-    user.MonitorFromWindow.restype=W.HANDLE
-    mon=checked(user.MonitorFromWindow(hwnd,2),'MonitorFromWindow')
-    user.GetMonitorInfoW.argtypes=[W.HANDLE,C.POINTER(MonitorInfo)]
-    info=MonitorInfo();info.size=C.sizeof(info)
-    checked(user.GetMonitorInfoW(mon,C.byref(info)),'GetMonitorInfoW')
-    area=info.work
-    width=min(860,area.right-area.left-32);height=min(660,area.bottom-area.top-32)
-    if width<800 or height<600:fail('Hosted work area cannot hold a complete native test window')
-    checked(user.SetWindowPos(hwnd,0,area.left+16,area.top+16,width,height,0x14),'Place test window within monitor')
-    time.sleep(.25)
-    client=W.RECT();checked(user.GetClientRect(hwnd,C.byref(client)),'Read placed client rect')
-    tl=W.POINT(client.left,client.top);br=W.POINT(client.right,client.bottom)
-    checked(user.ClientToScreen(hwnd,C.byref(tl)),'Map client start to screen')
-    checked(user.ClientToScreen(hwnd,C.byref(br)),'Map client end to screen')
-    report.update(clientPixels=[tl.x,tl.y,br.x,br.y],workArea=[area.left,area.top,area.right,area.bottom])
-    if not (area.left<=tl.x<br.x<=area.right and area.top<=tl.y<br.y<=area.bottom):
-        fail('Placed native test window exceeds verified work area')
-elif action=='capture':
+if action=='capture':
     import struct, zlib
     gdi=C.WinDLL('gdi32',use_last_error=True)
     for func in [user.GetDC,gdi.CreateCompatibleDC,gdi.CreateCompatibleBitmap,gdi.SelectObject]:
@@ -147,6 +125,24 @@ elif action=='resize':
     width,height=map(int,args)
     outer=W.RECT();assert user.GetWindowRect(hwnd,C.byref(outer))
     assert user.SetWindowPos(hwnd,0,0,0,width+outer.right-outer.left-rect.right,height+outer.bottom-outer.top-rect.bottom,0x16)
+elif action == 'replace-field':
+    def key(vk,down):
+        user.keybd_event(vk,0,0 if down else 2,0)
+        time.sleep(.06)
+    key(0x11,True);key(0x41,True);key(0x41,False);key(0x11,False)
+    for ch in args[0]:
+        post(0x0102,ord(ch),1,'WM_CHAR')
+        time.sleep(.045)
+    key(0x0D,True);key(0x0D,False)
+elif action == 'scroll':
+    x,y,ticks=map(int,args)
+    x,y=round(x*scale),round(y*scale)
+    user.SetCursorPos(base.x+x,base.y+y)
+    post(0x0200,0,(y<<16)|x,'WM_MOUSEMOVE')
+    screen=((base.y+y)&0xffff)<<16|((base.x+x)&0xffff)
+    for _ in range(abs(ticks)):
+        post(0x020A,((120 if ticks>0 else -120)&0xffff)<<16,screen,'WM_MOUSEWHEEL')
+        time.sleep(.025)
 elif action in ('click','stop','confirm-leave','point'):
     if action=='point': x,y=round(float(args[0])*rect.right),round(float(args[1])*rect.bottom)
     elif action=='stop': x,y=rect.right//2,round(18*scale)

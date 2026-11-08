@@ -18,7 +18,7 @@ def window(title):
 
 name, action, *args = sys.argv[1:]
 handle, left, top = window(name)
-if action in ('capture','click','key','resize','minimize','restore','stop','confirm-leave','point'):
+if action in ('capture','click','key','resize','minimize','restore','stop','confirm-leave','point','scroll','replace-field'):
     x11 = C.CDLL('libX11.so.6')
     xtst = C.CDLL('libXtst.so.6')
     x11.XOpenDisplay.restype = C.c_void_p
@@ -39,6 +39,29 @@ if action in ('capture','click','key','resize','minimize','restore','stop','conf
     elif action == 'restore':
         x11.XMapRaised(display,C.c_ulong(int(handle,16)))
         x11.XSync(display,0); x11.XSetInputFocus(display,C.c_ulong(int(handle,16)),2,0)
+    elif action == 'replace-field':
+        def key(name,down):
+            code=x11.XKeysymToKeycode(display,x11.XStringToKeysym(name.encode()))
+            assert code, name
+            xtst.XTestFakeKeyEvent(display,code,int(down),0)
+            x11.XSync(display,0)
+            time.sleep(.035)
+        key('Control_L',True);key('a',True);key('a',False);key('Control_L',False)
+        for ch in args[0]:
+            if ch=='#':key('Shift_L',True)
+            name={'#':'3','.':'period'}.get(ch,ch)
+            key(name,True);key(name,False)
+            if ch=='#':key('Shift_L',False)
+        key('Return',True);key('Return',False)
+    elif action == 'scroll':
+        x,y,ticks=map(int,args)
+        xtst.XTestFakeMotionEvent(display,-1,left+x,top+y,0)
+        button=5 if ticks<0 else 4
+        for _ in range(abs(ticks)):
+            xtst.XTestFakeButtonEvent(display,button,1,0)
+            xtst.XTestFakeButtonEvent(display,button,0,0)
+            x11.XSync(display,0)
+            time.sleep(.025)
     elif action in ('click','stop','confirm-leave','point'):
         if action in ('stop','confirm-leave','point'):
             result=subprocess.check_output(['xwininfo','-id',handle],text=True)

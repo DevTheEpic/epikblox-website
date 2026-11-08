@@ -734,7 +734,7 @@ impl Editor {
         } else if terrain {
             190.
         } else if selected {
-            if self.before["light"].is_object(){910.}else{730.}
+            if self.before["light"].is_object(){944.}else{764.}
         } else {
             190.
         };
@@ -945,43 +945,53 @@ impl Editor {
                     }
                     let allowed=!pending && self.document["maxStudioFormat"].as_u64().unwrap_or(0)>=4;
                     let button=|id,dy,text:&str|ui::outline(id,Rect::new(x,y+dy,w,26.),text,allowed);
-                    let rough=after["roughness"].as_f64().unwrap_or(0.68);
-                    let metal=after["metalness"].as_f64().unwrap_or(0.);
-                    if button(2820,485.,&format!("Roughness   {rough:.2}")) {after["roughness"]=json!(if rough>=0.99{0.15}else{(rough+0.2).min(1.)});}
-                    if button(2821,515.,&format!("Metalness   {metal:.2}")) {after["metalness"]=json!(if metal>=0.99{0.}else{(metal+0.25).min(1.)});}
+                    use super::lighting::Field::*;
+                    let mut field_submit=false;
+                    let mut draw_value=|field,dy|{
+                        let (active,submit)=self.lighting_fields.row(field,Rect::new(x,y+dy,w,26.),t,allowed);
+                        self.typing|=active;field_submit|=submit;
+                    };
+                    draw_value(Roughness,519.);
+                    draw_value(Metalness,549.);
                     let cast=after["castShadow"].as_bool().unwrap_or(true);
-                    if button(2822,545.,if cast{"Cast shadow   On"}else{"Cast shadow   Off"}){after["castShadow"]=json!(!cast);}
+                    if button(2822,579.,if cast{"Cast shadow   On"}else{"Cast shadow   Off"}){after["castShadow"]=json!(!cast);}
                     let kind=after["light"]["kind"].as_str().unwrap_or("Off");
-                    if button(2823,575.,&format!("Light   {kind}")){
+                    if button(2823,609.,&format!("Light   {kind}")){
                         let next=match kind {"Off"=>"Point","Point"=>"Spot","Spot"=>"Surface",_=>"Off"};
                         if next=="Off" {after.as_object_mut().unwrap().remove("light");}
                         else if after["light"].is_object(){after["light"]["kind"]=json!(next);}
                         else {after["light"]=json!({"kind":next,"color":"#ffffff","face":"Front","range":32,"brightness":5,"angle":70,"shadows":true});}
                     }
                     if after["light"].is_object(){
-                        let l=&mut after["light"];let mut row=605.;
-                        for (i,(key,label,choices)) in [
-                            ("range","Range",&[8.,16.,32.,64.,96.,128.][..]),("brightness","Brightness",&[1.,3.,5.,10.,25.,50.][..]),
-                            ("angle","Cone angle",&[20.,45.,70.,90.,120.,165.][..])].iter().enumerate(){
-                            if *key=="angle" && l["kind"]!="Spot"{continue;}
-                            let v=l[*key].as_f64().unwrap_or(0.);
-                            if button(2824+i as i32,row,&format!("{label}   {v:.0}")) {l[*key]=json!(choices.iter().copied().find(|n|*n>v).unwrap_or(choices[0]));}
+                        let l=&mut after["light"];let mut row=639.;
+                        draw_value(Range,row);row+=30.;
+                        draw_value(Brightness,row);row+=30.;
+                        if l["kind"]=="Spot" {draw_value(Angle,row);row+=30.;}
+                        draw_value(Color,row);row+=30.;
+                        if l["kind"]!="Point"{
+                            const FACES:[&str;6]=["Front","Back","Left","Right","Top","Bottom"];
+                            let v=l["face"].as_str().unwrap_or("Front");
+                            if button(2828,row,&format!("Emission face   {v}")){
+                                let next=(FACES.iter().position(|s|*s==v).unwrap_or(0)+1)%FACES.len();
+                                l["face"]=json!(FACES[next]);
+                            }
                             row+=30.;
-                        }
-                        for (i,(key,label,values)) in [("color","Light color",&["#ffffff","#ffd1a1","#ff6655","#77ff99","#72b5ff","#bb88ff"][..]),("face","Emission face",&["Front","Back","Left","Right","Top","Bottom"][..])].iter().enumerate(){
-                            if *key=="face" && l["kind"]=="Point"{continue;}
-                            let v=l[*key].as_str().unwrap_or(values[0]);let next=(values.iter().position(|s|*s==v).unwrap_or(0)+1)%values.len();
-                            if button(2827+i as i32,row,&format!("{label}   {v}")){l[*key]=json!(values[next]);}row+=30.;
                         }
                         let enabled=l["shadows"].as_bool().unwrap_or(true);
                         if button(2829,row,if enabled{"Light shadows   On"}else{"Light shadows   Off"}){l["shadows"]=json!(!enabled);}
                     }
-                    if after != self.before {
+                    if field_submit && after==self.before {
+                        self.commit_form();
+                    } else if after != self.before {
                         match self.part_form() {
                             Ok(mut edited) => {
                                 for key in ["surface","anchored","solid","shape","light","castShadow","roughness","metalness"] {
                                     if self.before[key] != after[key] {
-                                        if let Some(value)=after.get(key){edited[key]=value.clone();}else{edited.as_object_mut().unwrap().remove(key);}
+                                        if key=="light" && after[key].is_object() && self.before[key].is_object(){
+                                            for (field,value) in after[key].as_object().unwrap(){
+                                                if self.before[key].get(field)!=Some(value){edited[key][field]=value.clone();}
+                                            }
+                                        }else if let Some(value)=after.get(key){edited[key]=value.clone();}else{edited.as_object_mut().unwrap().remove(key);}
                                     }
                                 }
                                 self.apply(

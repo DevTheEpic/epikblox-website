@@ -1878,7 +1878,11 @@ pub fn run() -> Result<()> {
         }
     }
     let _window = Window;
-    if args.iter().any(|arg|arg=="--lighting-test") { return lighting_check::run(&app,&assets,studio); }
+    if args.iter().any(|arg|arg=="--lighting-test") {
+        let run=option("--lighting-run=").map(|s|uuid::Uuid::parse_str(&s)).transpose()
+            .context("Invalid lighting run identifier")?.unwrap_or_else(uuid::Uuid::new_v4);
+        return lighting_check::run(&app,&assets,studio,run);
+    }
     crate::diagnostics::label_capture_window(studio);
     #[cfg(windows)]
     let mut paired_capture = {

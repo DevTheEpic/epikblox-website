@@ -4,10 +4,11 @@ use super::*;
 use std::time::Duration;
 
 unsafe extern "C" { fn ep_light_override(value:i32);fn ep_reset_sky_adaptation(); }
-pub(super) fn run(app:&App,assets:&Path,studio:bool)->Result<()>{
+pub(super) fn run(app:&App,assets:&Path,studio:bool,run:uuid::Uuid)->Result<()>{
     let base=app.session_file.parent().context("Missing diagnostics directory")?.join("Diagnostics");
-    let out=base.join(format!("Lighting-{}-{}",if studio{"Studio"}else{"Player"},uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&out)?;
+    let out=base.join(format!("Lighting-{}-{}",if studio{"Studio"}else{"Player"},run));
+    std::fs::create_dir_all(&base)?;
+    std::fs::create_dir(&out).context("This lighting run already exists or could not be created.")?;
     let mut cam=Camera::default();
     cam.position=Vec3::new(17.,12.,23.);cam.target=Vec3::new(0.,2.,0.);
     let dir=(cam.target-cam.position).normalize();cam.yaw=dir.x.atan2(-dir.z);cam.pitch=dir.y.asin();
@@ -79,7 +80,8 @@ pub(super) fn run(app:&App,assets:&Path,studio:bool)->Result<()>{
         results.push(json!({"case":name,"parts":crossroads.physics.map.parts.len(),"frames":times.len(),"medianMs":times[times.len()/2],"p95Ms":times[(times.len()*95).div_ceil(100)-1]}));
     }
     unsafe{ep_light_override(original);}
-    std::fs::write(out.join("lighting.json"),serde_json::to_vec_pretty(&json!({"role":if studio{"Studio"}else{"Player"},"targetOs":std::env::consts::OS,"cases":results}))?)?;
+    std::fs::write(out.join("lighting.json"),serde_json::to_vec_pretty(&json!({"role":if studio{"Studio"}else{"Player"},"targetOs":std::env::consts::OS,"run":run.to_string(),"build":diagnostics::capture_commit(),
+        "adapter":diagnostics::gpu_info(),"framebuffer":{"width":unsafe{raylib_sys::GetRenderWidth()},"height":unsafe{raylib_sys::GetRenderHeight()}},"cases":results}))?)?;
     println!("Lighting diagnostics: {}",out.display());
     Ok(())
 }

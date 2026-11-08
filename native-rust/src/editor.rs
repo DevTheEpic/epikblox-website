@@ -11,6 +11,7 @@ use glam::{Quat, Vec3};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 mod environment;
+mod lighting;
 mod explorer;
 mod gizmo;
 mod hierarchy;
@@ -65,6 +66,7 @@ pub struct Editor {
     secondary: std::collections::BTreeSet<String>,
     explorer: explorer::Explorer,
     environment: environment::EnvironmentFields,
+    lighting_fields: lighting::LightingFields,
     transparency: String,
     before: Value,
     tool: u8,
@@ -168,6 +170,7 @@ impl Editor {
             secondary: Default::default(),
             explorer: Default::default(),
             environment: Default::default(),
+            lighting_fields: Default::default(),
             transparency: String::new(),
             before: Value::Null,
             tool: 1,
@@ -563,15 +566,18 @@ impl Editor {
         self.camera.target = self.camera.position + self.camera.forward();
     }
     fn select(&mut self, value: Value) {
+        if self.selected.as_deref() != value["id"].as_str() {
+            self.property_scroll = 0.;
+        }
         self.redraw |= self.inspector_preview.take().is_some();
         self.refresh_environment_fields(&value);
+        self.lighting_fields.reset(&value);
         self.secondary.clear();
         self.transparency = format!("{:.3}", 1.0 - value["alpha"].as_f64().unwrap_or(1.0));
         self.selected = value["id"].as_str().map(str::to_owned);
         self.object_name = value["name"].as_str().unwrap_or("").to_owned();
         self.color = value["color"].as_str().unwrap_or("").to_owned();
         self.source = value["source"].as_str().unwrap_or("").to_owned();
-        self.property_scroll = 0.;
         self.before = value;
         let p: Vec3 = serde_json::from_value(self.before["p"].clone()).unwrap_or(Vec3::ZERO);
         let s: Vec3 = serde_json::from_value(self.before["s"].clone()).unwrap_or(Vec3::ONE);

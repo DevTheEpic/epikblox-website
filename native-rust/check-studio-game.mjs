@@ -106,7 +106,7 @@ const service = http.createServer(async (req,res)=>{
         if(audit)audit.status=result.status;
         if(resumed) result.headers.set('Set-Cookie',resumed+'; HttpOnly; Path=/');
         const bytes=Buffer.from(await result.arrayBuffer());
-        if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:/^(PUT|GET) \/api\/build\/(?:v2\/)?games\/[\da-f-]+$/.test(key)||key.endsWith('/publish')?JSON.parse(bytes):null});}
+        if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:/^(PUT|GET) \/api\/build\/(?:v[234]\/)?games\/[\da-f-]+$/.test(key)||key.endsWith('/publish')?JSON.parse(bytes):null});}
         res.writeHead(result.status,Object.fromEntries(result.headers));res.end(bytes);
     } catch(error) {if(audit)audit.status=500;res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error('Fixture error',req.method,req.url,error);}
 });

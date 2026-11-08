@@ -21,6 +21,7 @@ app.mkdir(parents=True)
 with zipfile.ZipFile(base) as archive:
     archive.extractall(app)
 runtime=app/'UserData/Runtime'
+shutil.copyfile(native/'CheckLighting.cmd',app/'UserData/CheckLighting.cmd')
 icon=staging/'native-desktop/assets/source/icon.ico'
 icon.parent.mkdir(parents=True)
 shutil.copyfile(runtime/'assets/icon.ico',icon)

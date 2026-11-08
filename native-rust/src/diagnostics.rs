@@ -546,6 +546,9 @@ pub unsafe extern "C" fn ep_diag_asset_key(key: *const c_char) -> u64 {
         .map(asset_key)
         .unwrap_or(0)
 }
+static GPU_INFO: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+pub fn gpu_info()->Option<&'static Value>{GPU_INFO.get()}
+
 #[unsafe(no_mangle)]
 /// # Safety
 /// Non-null pointers must reference NUL-terminated GL implementation strings.
@@ -567,7 +570,9 @@ pub unsafe extern "C" fn ep_diag_gpu(
                 .map(|b| *b as char)
                 .collect::<String>()
         };
-        p.emit(json!({"kind":"gpu","vendor":text(vendor),"renderer":text(renderer),"version":text(version)}));
+        let gpu=json!({"vendor":text(vendor),"renderer":text(renderer),"version":text(version)});
+        let _=GPU_INFO.set(gpu.clone());
+        p.emit(json!({"kind":"gpu","vendor":gpu["vendor"],"renderer":gpu["renderer"],"version":gpu["version"]}));
     }
 }
 

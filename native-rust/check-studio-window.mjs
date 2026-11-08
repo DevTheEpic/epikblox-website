@@ -18,7 +18,8 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
     const dir=await mkdtemp(join(tmpdir(),'epik-studio-gui-'));
     const output=resolve(out);await mkdir(output,{recursive:true});
     const path=`/api/build/games/${draft.id}`;
-    const writePath=`/api/build/v2/games/${draft.id}`;
+    const lighting=process.env.EPIK_CHECK_LIGHT_CONTROLS==='1';
+    const writePath=`/api/build/${lighting?'v4':'v2'}/games/${draft.id}`;
     const children=[];
     const captures=new Map();
     let studio;
@@ -50,6 +51,27 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await delay(1000);
         await photo(studio,'studio-empty');
         await ui(studio,'click',607,55); // Home > Join Beacon
+        if(lighting){
+            // Default layout uses a 1100 x 760 logical viewport. Dock the
+            // Properties scrollbar at its end before addressing its controls.
+            const bottom=async()=>{await ui(studio,'scroll',970,680,-32);await delay(180);};
+            const property=async y=>{await ui(studio,'click',964,y);await delay(120);};
+            const value=async(y,text)=>{await ui(studio,'click',1004,y);await ui(studio,'replace-field',text);await delay(150);};
+            await bottom();await photo(studio,'part-materials');
+            await value(509,'0.42');
+            await value(539,'0.37');
+            await property(599); // Add Point
+            await bottom();await photo(studio,'point-light');
+            await property(419); // Point to Spot
+            await bottom();await photo(studio,'spot-light');
+            await value(449,'47.5');
+            await value(479,'7.25');
+            await value(509,'83');
+            await value(539,'#ffe0a8');
+            await property(569); // Emission face
+            await property(599); // Shadow switch
+            await photo(studio,'edited-light');
+        }
         await delay(300);assert(!observed(`PUT ${writePath}`),'Editing unexpectedly saved the draft');
         await ui(studio,'click',523,54); // Open Publish confirmation.
         await delay(200);
@@ -62,6 +84,13 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await wait(()=>observed(`PUT ${writePath}`),'Save did not persist the edited draft');
         await photo(studio,'studio-join-beacon');
         const saved=observed(`PUT ${writePath}`).value;
+        if(lighting){
+            const savedDocument=await request(path,'GET',editor);
+            const beacon=savedDocument.world.parts.find(p=>p.id==='beacon');
+            console.log(JSON.stringify({savedLight:beacon.light,roughness:beacon.roughness,metalness:beacon.metalness}));
+            assert(Math.abs(beacon.roughness-.42)<.0001);assert.equal(beacon.metalness,.37);
+            assert.deepEqual(beacon.light,{kind:'Spot',range:47.5,brightness:7.25,angle:83,color:'#ffe0a8',face:'Back',shadows:false});
+        }
         assert(Number.isSafeInteger(saved.revision));
         const closed=once(initial,'exit');initial.kill();await closed;
         children.splice(children.indexOf(initial),1);
@@ -73,7 +102,7 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         assert.deepEqual(reopened().value.world.scripts.map(s=>s.id),['join-colors','welcome-ui']);
         await photo(studio,'studio-reopened');
         await ui(studio,'click',358,55); // Home > Play
-        await wait(()=>observed(`POST ${path}/preview`),'Play did not create a preview');
+        await wait(()=>observed(`POST ${lighting?writePath:path}/preview`),'Play did not create a preview');
         await wait(()=>observed('POST /api/build/internal/preview'),'Test client never entered the real game server');
         await photo(studio,'studio-play');
         await ui(studio,'click',550,18); // Stop button in play-test HUD
@@ -85,8 +114,15 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         const document=await request(path,'GET',editor);
         assert.equal(document.world.parts.find(p=>p.id==='beacon').color,'#a34c43');
         assert.equal(document.world.scripts.length,2);
+        if(lighting)assert.deepEqual(document.world,reopened().value.world,'Testing changed the saved lighting');
         const publication=observed(`POST ${writePath}/publish`).value;
         assert(publication.published);
+        if(lighting){
+            const map=await request(`/api/community-games/${publication.placeId}/map?revision=${publication.revision}`,'GET','');
+            const beacon=map.parts.find(p=>p.id==='beacon');
+            assert.deepEqual(beacon.light,document.world.parts.find(p=>p.id==='beacon').light);
+            console.log(JSON.stringify({publishedLight:beacon.light,roughness:beacon.roughness,metalness:beacon.metalness}));
+        }
         const address=`epikblox://play?game=community:${publication.placeId}:${publication.revision}`;
         const publishedCursor=observed().length;
         const player=launch('player',address,['--native-pages']);

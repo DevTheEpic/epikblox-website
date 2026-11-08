@@ -739,7 +739,7 @@ impl Editor {
             return self.object_name != self.before["name"].as_str().unwrap_or("");
         }
         self.editable_part()
-            && (self.values != self.original_values
+            && (self.lighting_fields.changed() || self.values != self.original_values
                 || self.object_name != self.before["name"].as_str().unwrap_or("")
                 || self.color != self.before["color"].as_str().unwrap_or("")
                 || self.transparency
@@ -796,6 +796,7 @@ impl Editor {
                 .ok_or_else(|| anyhow!("Transparency must be a number from 0 to 1."))?;
             after["alpha"] = json!(1. - t);
         }
+        self.lighting_fields.apply(&mut after)?;
         validate_part(&after)?;
         Ok(after)
     }
@@ -880,6 +881,10 @@ impl Editor {
                 part.s = s;
                 part.color = next["color"].as_str().unwrap().into();
                 part.alpha = next["alpha"].as_f64().unwrap_or(1.) as f32;
+                for key in ["roughness","metalness","light"] {
+                    if let Some(v)=next.get(key) {part.extra.insert(key.into(),v.clone());}
+                    else {part.extra.remove(key);}
+                }
             }
         }
         self.inspector_preview = Some(next);

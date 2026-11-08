@@ -71,18 +71,22 @@ jobs:
             if(!$process.WaitForExit(240000)){ $process.Kill();throw "Baseline timeout: $entry" }
             if($process.ExitCode){ throw "Baseline failed: $entry"}
           }
-          Copy-Item "$app/UserData/Profile/Diagnostics/Lighting-*" $out.FullName -Recurse
+          Get-ChildItem "$app/UserData/Profile/Diagnostics/Lighting-*" -Directory | Copy-Item -Destination $out.FullName -Recurse
       - name: Compare lighting and profile each shipping entry point
         env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
         run: |
           $app=(Resolve-Path staging/native-rust/release/bundle).Path
           $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/lighting"
-          foreach ($entry in 'EpikBlox.exe','UserData/EpikBloxStudio.exe'){
-            $process=Start-Process (Join-Path $app $entry) -ArgumentList '--lighting-test' -PassThru
-            if(!$process.WaitForExit(180000)){ $process.Kill();throw "Lighting timeout: $entry" }
-            if($process.ExitCode){ throw "Lighting fixture failed: $entry"}
+          & "$app/UserData/CheckLighting.cmd" --quiet
+          if($LASTEXITCODE){throw 'One-click lighting check failed'}
+          $summary=@(Get-ChildItem "$app/UserData/Profile/Diagnostics/Lighting-Results-*.json")
+          if($summary.Length -ne 1){throw 'Expected a single paired report'}
+          $result=Get-Content -Raw $summary[0].FullName | ConvertFrom-Json
+          foreach($role in 'Player','Studio'){
+            if($result.$role.adapter.renderer -notmatch 'D3D12' -or $result.$role.build -ne $env:GITHUB_SHA -or $result.$role.framebuffer.width -lt 800){throw "Missing GPU or build details in $role report"}
           }
-          Copy-Item "$app/UserData/Profile/Diagnostics/Lighting-*" $out.FullName -Recurse
+          if($result.Player.run -ne $result.Studio.run){throw 'Mismatched lighting runs'}
+          Get-ChildItem "$app/UserData/Profile/Diagnostics/Lighting-*" -Directory | Copy-Item -Destination $out.FullName -Recurse
           python -m pip install Pillow --disable-pip-version-check
           if($LASTEXITCODE){throw 'Image comparisons unavailable'}
           python native-rust/check-lighting-pixels.py $out.FullName
@@ -103,6 +107,13 @@ jobs:
           $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/lobby"
           node native-rust/check-ui.mjs "$rt/EpikBlox.exe" "$out" site
           if($LASTEXITCODE){throw 'Lobby or Crossroads test failed'}
+      - name: Save and playtest numeric lighting edits in Studio
+        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_CHECK_LIGHT_CONTROLS: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $rt=(Resolve-Path 'staging/native-rust/release/bundle/UserData/Runtime').Path
+          $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/authoring"
+          node native-rust/check-studio-game.mjs --gui "$rt/EpikBlox.exe" $out.FullName
+          if($LASTEXITCODE){throw 'Studio lighting controls failed'}
       - name: Test the archived outfit through Player join and Studio Play
         if: ${{ !cancelled() && hashFiles('preview/manifest.json') != '' }}
         env:
