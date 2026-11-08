@@ -37,6 +37,7 @@ async function exercise({harness,target,profile,alive,pid}){
     const initial=await readdir(dir).catch(absent);
     const started=Date.now();summary.triggerUtcMs=started;summary.pid=pid;
     try{
+        summary.containedWindow=await harness.ui(target,'fit-test-window');
         const receipt=await harness.ui(target,'key','F8',.27);summary.trigger=receipt;
         assert.equal(receipt.matchedTitle,`EpikBlox [Frame Capture ${commit.slice(0,12)}]`,'Unexpected build title at F8');
         summary.inputEvents=[];
@@ -69,7 +70,7 @@ async function exercise({harness,target,profile,alive,pid}){
         const firstPose=controlFrames[0];
         const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
         summary.playerDisplacement=Math.max(...controlFrames.map(r=>distance(r.player_position,firstPose.player_position)));
-        summary.cameraYawChange=Math.max(...controlFrames.map(r=>Math.abs(r.camera_yaw-firstPose.camera_yaw)));
+        summary.cameraYawChange=Math.max(...controlFrames.map(r=>Math.abs(r.pose.camera_yaw-firstPose.pose.camera_yaw)));
         assert(summary.playerDisplacement>.05,'Character position did not move');assert(summary.cameraYawChange>.01,'Camera did not turn');
         for(const r of internal){
             const m=r.metadata;assert.equal(m.scene,'offline');assert.equal(m.read_status,2,'Internal readback did not reach READY');

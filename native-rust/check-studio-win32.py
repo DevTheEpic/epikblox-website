@@ -94,7 +94,29 @@ base = W.POINT(0, 0)
 assert user.ClientToScreen(hwnd, C.byref(base))
 # The app uses design pixels for the UI, with Win32 positions in device pixels.
 scale = user.GetDpiForWindow(hwnd) / 96
-if action=='capture':
+if action=='fit-test-window':
+    # Isolated hosted test desktop only. Capture must never read beyond its output.
+    class MonitorInfo(C.Structure):
+        _fields_=[('size',W.DWORD),('monitor',W.RECT),('work',W.RECT),('flags',W.DWORD)]
+    user.MonitorFromWindow.argtypes=[W.HWND,W.DWORD]
+    user.MonitorFromWindow.restype=W.HANDLE
+    mon=checked(user.MonitorFromWindow(hwnd,2),'MonitorFromWindow')
+    user.GetMonitorInfoW.argtypes=[W.HANDLE,C.POINTER(MonitorInfo)]
+    info=MonitorInfo();info.size=C.sizeof(info)
+    checked(user.GetMonitorInfoW(mon,C.byref(info)),'GetMonitorInfoW')
+    area=info.work
+    width=min(860,area.right-area.left-32);height=min(660,area.bottom-area.top-32)
+    if width<800 or height<600:fail('Hosted work area cannot hold a complete native test window')
+    checked(user.SetWindowPos(hwnd,0,area.left+16,area.top+16,width,height,0x14),'Place test window within monitor')
+    time.sleep(.25)
+    client=W.RECT();checked(user.GetClientRect(hwnd,C.byref(client)),'Read placed client rect')
+    tl=W.POINT(client.left,client.top);br=W.POINT(client.right,client.bottom)
+    checked(user.ClientToScreen(hwnd,C.byref(tl)),'Map client start to screen')
+    checked(user.ClientToScreen(hwnd,C.byref(br)),'Map client end to screen')
+    report.update(clientPixels=[tl.x,tl.y,br.x,br.y],workArea=[area.left,area.top,area.right,area.bottom])
+    if not (area.left<=tl.x<br.x<=area.right and area.top<=tl.y<br.y<=area.bottom):
+        fail('Placed native test window exceeds verified work area')
+elif action=='capture':
     import struct, zlib
     gdi=C.WinDLL('gdi32',use_last_error=True)
     for func in [user.GetDC,gdi.CreateCompatibleDC,gdi.CreateCompatibleBitmap,gdi.SelectObject]:

@@ -1,0 +1,51 @@
+name: Verify the existing Intel capture binary
+on:
+  push:
+    branches: ['diagnostics/intel-frame-capture-qa']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.2', cache: npm}
+      - uses: actions/download-artifact@v4
+        with:
+          name: EpikBlox Intel Frame Capture
+          run-id: 42450987378
+          github-token: ${{ github.token }}
+          path: saved
+      - name: Verify the unchanged candidate
+        run: |
+          $zip='saved/EpikBlox-Intel-Frame-Capture.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'b99ced41938cb26aa6ef43b72ab4d95662ceb3ac1994b3bb3b96a96104330f6b') { throw 'Wrong verified package' }
+          Expand-Archive $zip capture-test
+          if ((Get-FileHash 'capture-test/UserData/Runtime/EpikBlox.exe' -Algorithm SHA256).Hash -ne '4586ed9ea3cb517be158a4730b246a945170938699f9b06e3a1f16a879657ef7') { throw 'Wrong engine' }
+      - name: Exercise one instrumented game window and both capture paths
+        shell: pwsh
+        env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { throw 'Image comparison dependencies could not install' }
+          node --test native-rust/check-capture-driver.test.mjs
+          if ($LASTEXITCODE) { throw 'Driver failure classification failed' }
+          $archive=Join-Path $env:RUNNER_TEMP 'mesa.7z'
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.2.6/mesa3d-26.2.6-release-mingw.7z' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388') { throw 'Test-only driver checksum mismatch' }
+          & 7z x $archive "-o$env:RUNNER_TEMP/mesa" -y
+          if ($LASTEXITCODE) { throw 'Test-only driver extraction failed' }
+          $runtime=(Resolve-Path capture-test/UserData/Runtime).Path
+          Copy-Item "$env:RUNNER_TEMP/mesa/x64/*.dll" "$runtime/"
+          node native-rust/check-paired-window.mjs "$runtime/EpikBlox.exe" "$env:RUNNER_TEMP/frame-evidence" 'ecae7a8cc7f592138f34d53dbe69ae5e86a2c2e2'
+          if ($LASTEXITCODE) { throw 'Packaged offline frame diagnostic did not satisfy its capture contract' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Paired native frame evidence
+          path: ${{ runner.temp }}/frame-evidence
+          if-no-files-found: warn
