@@ -90,10 +90,10 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             await value(2,'0.37'); // Metalness
             await photo(studio, 'metalness-edited');
             await property(0); // Add Point
-            await photo(studio, 'point-inserted');
-            await bottom('point-light');
-            await property(6); // Point to Spot
-            await photo(studio, 'spot-selected');
+            await photo(studio,'point-light');
+            // The type selector stays under the pointer when the inspector expands.
+            // At the bottom of a short window this row is clipped above Properties.
+            await property(0); // Point to Spot
             await bottom('spot-light');
             await value(5,'47.5'); // Range
             await value(4,'7.25'); // Brightness
