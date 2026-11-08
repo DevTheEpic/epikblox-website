@@ -1,0 +1,31 @@
+name: Verify private preview removal
+on:
+  push:
+    branches: ['qa/lighting-performance-removal']
+permissions: {contents: read, actions: read}
+jobs:
+  removal:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: EpikBlox performance preview, run-id: 42503768842, github-token: '${{ github.token }}', path: candidate}
+      - run: |
+          $zip='candidate/EpikBlox-Player-Studio-Preview.zip'
+          if((Get-FileHash $zip).Hash -ne 'db66a54914c1a1d7646dfcf9ec346133a69d9ac2b6fe1a81fe78dd096c956a23'){ throw 'Unexpected download' }
+          Expand-Archive $zip extracted
+          $app=(Resolve-Path extracted).Path
+          $env:LOCALAPPDATA="$env:RUNNER_TEMP/isolated-profile"
+          New-Item -ItemType Directory "$env:LOCALAPPDATA/EpikBloxClient/UserData" -Force | Out-Null
+          Set-Content "$env:LOCALAPPDATA/EpikBloxClient/UserData/neighbor.txt" 'existing production profile'
+          New-Item -ItemType Directory "$app/UserData/Profile/Diagnostics" -Force | Out-Null
+          Set-Content "$app/UserData/Profile/Diagnostics/Player-01.log" 'private test'
+          Set-Content "$app/UserData/Profile/native-session.bin" 'test marker'
+          Set-Content "$app/keep-me.txt" 'unrelated file'
+          $remove=Start-Process "$app/Uninstall.exe" -ArgumentList '/S',"_?=$app" -PassThru -Wait
+          if($remove.ExitCode){throw "Uninstaller failed: $($remove.ExitCode)"}
+          $remaining=Get-ChildItem -Force -Recurse $app | Where-Object {$_.Name -notin 'Uninstall.exe','keep-me.txt'}
+          if($remaining){throw 'Some bundled files or private data remained'}
+          if((Get-Content "$app/keep-me.txt") -ne 'unrelated file'){throw 'Neighbor damaged'}
+          if((Get-Content "$env:LOCALAPPDATA/EpikBloxClient/UserData/neighbor.txt") -ne 'existing production profile'){throw 'Existing profile damaged'}
+          Write-Output 'Private runtime, lighting pack, Studio icon, logs and session data removed; unrelated files preserved.'
