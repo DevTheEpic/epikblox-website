@@ -180,11 +180,6 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             green=await countPixels('published-game','green');
             return green>500;
         },'First native window did not paint the green beacon');
-        if (process.env.EPIK_PROCDUMP) {
-            const monitor = spawn(process.env.EPIK_PROCDUMP, ['-accepteula','-mm','-e','1','-f','*ACCESS_VIOLATION*','-n','2',String(player.pid),process.env.EPIK_TEST_DUMPS], {windowsHide:true,stdio:['ignore','pipe','pipe']});
-            for (const stream of [monitor.stdout,monitor.stderr]) stream.on('data',data=>console.log('Crash monitor:',String(data).trim()));
-            await delay(1500);
-        }
         const guest=launch('visitor',address,['--native-pages']);
         const second=`EpikBlox#${guest.pid}`;
         await wait(async()=>{await photo(second,'observer');return await countPixels('observer','blue')>500;},'Late joiner did not draw the blue beacon');
