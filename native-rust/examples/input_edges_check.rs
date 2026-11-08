@@ -323,10 +323,15 @@ mod check {
         }
         let mut pair = Events::default();
         frame(&mut pair, || {
+            // GLFW filters same-key presses with identical X11 timestamps.
+            // Separate the taps while keeping both inside this single draw.
+            let interval = Duration::from_millis(25);
             for x in [width / 4, 3 * width / 4] {
                 input.move_to(x, height / 2)?;
                 input.press(true)?;
+                thread::sleep(interval);
                 input.press(false)?;
+                thread::sleep(interval);
             }
             Ok(())
         })?;
