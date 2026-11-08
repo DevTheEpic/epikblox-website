@@ -87,6 +87,18 @@ fn hud_label(x: f32, y: f32, size: f32, width: f32, value: &str, color: u32) {
     }
     text(x, y, size, &shown, color);
 }
+fn backpack_layout(w: f32, h: f32, count: usize) -> (ui::Rect, usize, usize) {
+    let columns = (((w - 64.).min(396.) / 66.).floor() as usize).max(1);
+    let total_rows = count.div_ceil(columns).max(1);
+    let rows = (((h - 180.) / 66.).floor() as usize).max(1).min(total_rows);
+    let width = columns as f32 * 66. + 32.;
+    let height = rows as f32 * 66. + 54.;
+    (
+        ui::Rect::new((w - width) / 2., (h - 96. - height).max(44.), width, height),
+        columns,
+        rows,
+    )
+}
 fn rect(x: f32, y: f32, w: f32, h: f32, color: u32) {
     unsafe { ep_rect(x, y, w, h, color) }
 }
@@ -365,6 +377,7 @@ struct App {
     chat_visible: bool,
     players_visible: bool,
     backpack_open: bool,
+    backpack_row: usize,
     chat: String,
     gui: bool,
     toast: String,
@@ -432,6 +445,7 @@ impl App {
             chat_visible: true,
             players_visible: true,
             backpack_open: false,
+            backpack_row: 0,
             chat: String::new(),
             gui: true,
             toast: String::new(),
@@ -527,6 +541,7 @@ impl App {
                             self.chat_visible = true;
                             self.players_visible = true;
                             self.backpack_open = false;
+                            self.backpack_row = 0;
                             self.gui = true;
                         }
                         Err(e) => self.error = e.to_string(),
@@ -776,7 +791,15 @@ impl App {
             self.camera.turn(f.dx, f.dy, 1.);
         }
         let ui_scale = ui::display_scale();
+        let over_backpack = self.gui
+            && self.backpack_open
+            && self.game.as_ref().is_some_and(|game| {
+                backpack_layout(w / ui_scale, h / ui_scale, game.tools.len())
+                    .0
+                    .contains(f.mx / ui_scale, f.my / ui_scale)
+            });
         if !blocked
+            && !over_backpack
             && !(self.editor.is_some()
                 && (f.mx >= f.width as f32 - 276. * ui_scale || f.my <= 96. * ui_scale))
         {
@@ -947,7 +970,8 @@ impl App {
                         )
                         .contains(mx, my)
                     || self.backpack_open
-                        && ui::Rect::new((logical_w - 360.) / 2., logical_h - 244., 360., 148.)
+                        && backpack_layout(logical_w, logical_h, game.tools.len())
+                            .0
                             .contains(mx, my));
             if f.left != 0 && !over_gui && self.editor.is_none() {
                 let aim = self.camera.aim(f.mx, f.my, w, h, mode != 0);
@@ -1093,21 +1117,87 @@ impl App {
                 }
             }
             if self.backpack_open {
-                let panel = ui::Rect::new((w - 360.) / 2., h - 244., 360., 148.);
+                let (panel, columns, rows) = backpack_layout(w, h, game.tools.len());
+                let total_rows = game.tools.len().div_ceil(columns);
+                let max_row = total_rows.saturating_sub(rows);
+                self.backpack_row = self.backpack_row.min(max_row);
+                if panel.contains(logical.mx, logical.my) && logical.wheel != 0. {
+                    self.backpack_row =
+                        (self.backpack_row as isize - logical.wheel.round() as isize)
+                            .clamp(0, max_row as isize) as usize;
+                }
                 ui::fill(panel, 0x242424ee);
-                text(panel.x + 16., panel.y + 13., 21., "Backpack", 0xffffffff);
-                ui::label(
+                text(
                     panel.x + 16.,
-                    panel.y + 55.,
-                    17,
-                    panel.w - 32.,
-                    if count == 0 {
-                        "Your backpack is empty."
-                    } else {
-                        "Select a tool below, or press its number key."
-                    },
+                    panel.y + 12.,
+                    21.,
+                    &format!("Backpack ({})", game.tools.len()),
                     0xffffffff,
                 );
+                if game.tools.is_empty() {
+                    text(
+                        panel.x + 16.,
+                        panel.y + 57.,
+                        17.,
+                        "Your backpack is empty.",
+                        0xffffffff,
+                    );
+                } else {
+                    let first = self.backpack_row * columns;
+                    for (index, slot) in game
+                        .tools
+                        .clone()
+                        .iter()
+                        .enumerate()
+                        .skip(first)
+                        .take(rows * columns)
+                    {
+                        let cell = index - first;
+                        let r = ui::Rect::new(
+                            panel.x + 16. + (cell % columns) as f32 * 66.,
+                            panel.y + 44. + (cell / columns) as f32 * 66.,
+                            60.,
+                            58.,
+                        );
+                        let selected = game.equipped() == *slot;
+                        ui::fill(r, if selected { 0x2899dbe8 } else { 0x555555cc });
+                        if index < 10 {
+                            text(
+                                r.x + 4.,
+                                r.y + 3.,
+                                14.,
+                                &if index == 9 {
+                                    "0".into()
+                                } else {
+                                    (index + 1).to_string()
+                                },
+                                0xffffffff,
+                            );
+                        }
+                        hud_label(
+                            r.x + 4.,
+                            r.y + 27.,
+                            14.,
+                            r.w - 8.,
+                            tool_name(*slot),
+                            0xffffffff,
+                        );
+                        if game.connected() && ui::hit(r) {
+                            if let Err(e) = game.equip(if selected { 0 } else { *slot }) {
+                                self.error = e.to_string();
+                            }
+                        }
+                    }
+                    if max_row > 0 {
+                        text(
+                            panel.x + panel.w - 108.,
+                            panel.y + 16.,
+                            14.,
+                            &format!("{}/{} rows", self.backpack_row + 1, max_row + 1),
+                            0xc8d3deff,
+                        );
+                    }
+                }
             }
             if self.chat_visible {
                 let chat_width = 410_f32.min((w * 0.48).max(240.));
