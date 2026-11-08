@@ -3,7 +3,7 @@
 use super::*;
 use std::time::Duration;
 
-unsafe extern "C" { fn ep_light_override(value:i32);fn ep_reset_sky_adaptation(); }
+unsafe extern "C" { fn ep_light_override(value:i32);fn ep_reset_sky_adaptation();fn ep_light_voxel_info(layout:*mut f32); }
 pub(super) fn run(app:&App,assets:&Path,studio:bool,run:uuid::Uuid)->Result<()>{
     let base=app.session_file.parent().context("Missing diagnostics directory")?.join("Diagnostics");
     let out=base.join(format!("Lighting-{}-{}",if studio{"Studio"}else{"Player"},run));
@@ -52,7 +52,9 @@ pub(super) fn run(app:&App,assets:&Path,studio:bool,run:uuid::Uuid)->Result<()>{
         let path=out.join(format!("{name}.png"));
         unsafe{ep_capture(c(&path.to_string_lossy()).as_ptr());}
         ensure!(std::fs::metadata(path)?.len()>1000,"Missing lighting pixels");
-        results.push(json!({"case":name,"frames":timings.len(),"medianMs":ms(timings[timings.len()/2]),"p95Ms":ms(timings[(timings.len()*95).div_ceil(100)-1])}));
+        let mut grid=[0.0f32;4];unsafe{ep_light_voxel_info(grid.as_mut_ptr());}
+        ensure!((quality==0 && grid[0]==0.) || (quality>0 && grid[0]>=32. && grid[3]>0.), "Voxel shadow field unavailable at {name}");
+        results.push(json!({"case":name,"voxelGrid":grid,"frames":timings.len(),"medianMs":ms(timings[timings.len()/2]),"p95Ms":ms(timings[(timings.len()*95).div_ceil(100)-1])}));
     }
     // Follow an orbit in the shipped Crossroads geometry. Include presentation in each sample.
     let original_map=Arc::new(Map::read(&std::fs::read(assets.join("maps/crossroads.json"))?)?);

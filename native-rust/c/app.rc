@@ -17,8 +17,8 @@ BEGIN
 #endif
 END
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,4,9,0
- PRODUCTVERSION 0,4,9,0
+ FILEVERSION 0,4,10,0
+ PRODUCTVERSION 0,4,10,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -31,11 +31,11 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "EpikBlox\0"
    VALUE "FileDescription", EPIK_NAME
-   VALUE "FileVersion", "0.4.9\0"
+   VALUE "FileVersion", "0.4.10\0"
    VALUE "InternalName", EPIK_NAME
    VALUE "OriginalFilename", EPIK_EXE
-   VALUE "ProductName", EPIK_NAME
-   VALUE "ProductVersion", "0.4.9\0"
+   VALUE "ProductName", "Epikblox Windows\0"
+   VALUE "ProductVersion", "0.4.10\0"
   END
  END
  BLOCK "VarFileInfo"

@@ -1976,6 +1976,7 @@ pub fn run() -> Result<()> {
     }
     let frame_limit = option("--frames=").map(|v| v.parse::<u64>()).transpose()?;
     let capture = option("--capture=");
+    let mut lobby_capture_started: Option<Instant> = None;
     #[cfg(target_os = "windows")]
     let mut website =
         if !studio && option("--offline=").is_none() && !args.iter().any(|a| a == "--native-pages") {
@@ -2094,14 +2095,14 @@ pub fn run() -> Result<()> {
                     site.reply(message["id"].as_u64().unwrap_or(0), result);
                 }
             }
-            site.show(app.game.is_none());
+            site.show(app.game.is_none() && !site.native_lobby);
             if app.join_progress != sent_progress {
                 sent_progress = app.join_progress;
                 if let Some(message) = sent_progress {
                     site.post(json!({"kind":"progress","message":message}));
                 }
             }
-            if !app.error.is_empty() {
+            if !site.native_lobby && !app.error.is_empty() {
                 site.post(json!({"kind":"error","message":app.error}));
                 app.error.clear();
             }
@@ -2162,14 +2163,14 @@ pub fn run() -> Result<()> {
                 ep_audio_idle();
                 ep_mouse_mode(0);
             }
-            if let Some(site) = &website {
+            if let Some(site) = website.as_ref().filter(|s| !s.native_lobby) {
                 app.lobby.tick(&app.user, false);
                 site.panel(&frame);
             } else {
                 app.lobby(&frame, &assets);
             }
         }
-        if let Some(message) = app.join_progress.filter(|_| website.is_none() || app.game.is_some()) {
+        if let Some(message) = app.join_progress.filter(|_| website.as_ref().is_none_or(|s| s.native_lobby) || app.game.is_some()) {
             text(20., frame.height as f32 - 70., 18., message, 0x0074bdff);
         }
         if app.toast_until.is_some_and(|t| now < t) {
@@ -2216,8 +2217,18 @@ pub fn run() -> Result<()> {
         }
         if frame_limit.is_some_and(|n| frames >= n) {
             if let Some(path) = &capture {
-                unsafe {
-                    ep_capture(c(path).as_ptr());
+                if let Some(site) = website.as_ref().filter(|s| !s.native_lobby && app.game.is_none()) {
+                    if lobby_capture_started.is_none() {
+                        site.capture(Path::new(path));
+                        lobby_capture_started=Some(Instant::now());
+                        continue;
+                    }
+                    if !std::fs::metadata(path).is_ok_and(|m|m.len()>1000) {
+                        ensure!(lobby_capture_started.unwrap().elapsed().as_secs()<8, "Website lobby image was unavailable");
+                        continue;
+                    }
+                } else {
+                    unsafe { ep_capture(c(path).as_ptr()); }
                 }
             }
             if let Some(path) = &capture {

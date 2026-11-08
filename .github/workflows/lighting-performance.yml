@@ -17,7 +17,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: EpikBlox performance preview
-          run-id: 42518307642
+          run-id: 42523342207
           github-token: ${{ github.token }}
           path: candidate
       - name: Check the exact distributed binary
@@ -25,7 +25,7 @@ jobs:
         run: |
           $zip='candidate/EpikBlox-Player-Studio-Preview.zip'
           $meta=Get-Content -Raw candidate/manifest.json | ConvertFrom-Json
-          if ($meta.source -ne 'aa7c96ed4657e399e4ebf1fda8ba2053381fb3ce' -or (Get-FileHash $zip).Hash -ne $meta.packageSha256) {throw 'Wrong packaged build'}
+          if ($meta.source -ne '09586d595f233d1ef8d462d7e7ef726f987be1a3' -or (Get-FileHash $zip).Hash -ne $meta.packageSha256) {throw 'Wrong packaged build'}
           tar -xf $zip -C candidate
           if ($LASTEXITCODE) { throw 'Could not expand the Windows package' }
           npm ci
@@ -39,8 +39,8 @@ jobs:
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name DumpFolder -Value $dir.FullName -PropertyType ExpandString -Force | Out-Null
           New-ItemProperty -Path $key -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
-      - name: Edit, reload, play and publish a local fixture
-        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_CHECK_LIGHT_CONTROLS: '1', EPIK_NO_AUDIO: '1'}
+      - name: Rotate, raise, unanchor, paint and save with the 2008 toolbar
+        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_CHECK_LIGHT_CONTROLS: '1', EPIK_CLASSIC_TOOL_QA: '1', EPIK_NO_AUDIO: '1'}
         run: |
           $binary=(Resolve-Path candidate/UserData/Runtime/EpikBlox.exe).Path
           node native-rust/check-studio-game.mjs --gui $binary "$env:RUNNER_TEMP/studio-check"

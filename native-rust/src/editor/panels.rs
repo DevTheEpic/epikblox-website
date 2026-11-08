@@ -4,17 +4,11 @@ use glam::Vec3;
 use serde_json::{Value, json};
 use std::path::Path;
 
-pub(super) const RIBBON_HEIGHT: f32 = 110.;
+pub(super) const RIBBON_HEIGHT: f32 = 65.;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Tab {
-    Home,
-    Model,
-    Test,
-    View,
-}
-#[derive(Clone, Copy, PartialEq)]
 pub(super) enum Command {
+    Classic(super::period::Action),
     Copy,
     Cut,
     Paste,
@@ -59,6 +53,7 @@ impl Command {
     pub(super) fn label(self) -> &'static str {
         use Command::*;
         match self {
+            Classic(a) => a.label(),
             Copy => "Copy",
             Cut => "Cut",
             Paste => "Paste",
@@ -100,9 +95,10 @@ impl Command {
             Graphics => crate::display::lighting::quality_name(),
         }
     }
-    fn icon(self) -> i32 {
+    pub(super) fn icon(self) -> i32 {
         use Command::*;
         match self {
+            Classic(_) => 0,
             Copy | Cut | Duplicate => 8,
             Paste => 5,
             Group | Model | Folder | Tools => 6,
@@ -145,9 +141,10 @@ pub(super) fn glyph(kind: i32, x: f32, y: f32, size: f32, color: u32) {
     unsafe { ep_studio_glyph(kind, x, y, size, color) }
 }
 pub(super) fn panel_title(r: Rect, title: &str, t: Theme) {
-    ui::fill(r, t.hover);
+    let header=if t.bg==0x15171bff {t.hover} else {0xc8d1d9ff};
+    ui::fill(r, header);
     ui::fill(Rect::new(r.x, r.y + r.h - 1., r.w, 1.), t.line);
-    ui::label(r.x + 8., r.y + 4., 16, r.w - 16., title, t.fg);
+    ui::label(r.x + 5., r.y + 1., 14, r.w - 10., title, t.fg);
 }
 fn label(r: Rect, text: &str, t: Theme) {
     ui::label(r.x, r.y, 16, r.w, text, t.fg);
@@ -172,10 +169,12 @@ impl Editor {
         self.poll();
         let confirmation = self.confirmation_open();
         let recovery = self.recovery_pending();
-        let background_active = !confirmation && !recovery && self.explorer.menu.is_none();
+        let period_open=self.period_panel.is_some();
+        let menus_enabled = !confirmation && !recovery && !period_open && self.explorer.menu.is_none();
+        let background_active = menus_enabled && self.open_menu.is_none();
         self.shortcuts(
             frame,
-            self.typing,
+            self.typing || self.open_menu.is_some() || period_open,
             joining || self.busy || self.preview_id.is_some(),
         );
         if background_active && !self.typing && !self.busy && !joining {
@@ -225,145 +224,8 @@ impl Editor {
         ui::input(background_active);
         let dock = self.workspace.dock.right_width(w);
         let px = self.workspace.dock.side_x(w);
-        ui::fill(
-            Rect::new(0., 0., w, 30.),
-            if dark { 0x25272bff } else { 0xe8ecf1ff },
-        );
-        let tabs = [
-            (Tab::Home, "Home"),
-            (Tab::Model, "Model"),
-            (Tab::Test, "Test"),
-            (Tab::View, "View"),
-        ];
-        for (i, (tab, title)) in tabs.iter().enumerate() {
-            let r = Rect::new(i as f32 * 66., 0., 66., 30.);
-            if ui::hit(r) && f.left != 0 {
-                self.tab = *tab;
-                ui::focus(0);
-            }
-            if self.tab == *tab {
-                ui::fill(r, t.panel);
-                ui::fill(Rect::new(r.x, r.y, 66., 3.), 0x2981c4ff);
-            }
-            ui::label(r.x + 12., 7., 16, 54., title, t.fg);
-        }
-        let title = format!(
-            "{}{}  –  EpikBlox Studio",
-            self.name,
-            if self.dirty() { " *" } else { "" }
-        );
-        if w > 520. {
-            ui::label(278., 7., 16, w - 288., &title, t.muted);
-        }
-        ui::fill(Rect::new(0., 30., w, RIBBON_HEIGHT - 30.), t.panel);
-        ui::fill(Rect::new(0., RIBBON_HEIGHT - 1., w, 1.), t.line);
+        let hover_command=self.classic_toolbar(&full,t,assets,pending,menus_enabled);
         use Command::*;
-        let groups: &[(&str, &[Command])] = match self.tab {
-            Tab::Home => &[
-                ("Tools", &[Select, Part]),
-                ("History", &[Undo, Redo]),
-                ("Game", &[Preview, Save, Publish]),
-                ("Place", &[Sample, Close]),
-            ],
-            Tab::Model => &[
-                ("Objects", &[Part, Folder, Tools, Duplicate, Delete]),
-                ("Transform", &[Move, Rotate, Scale, Grid]),
-                ("World", &[Terrain, Lighting, Sound]),
-                ("Scripting", &[ServerScript, ClientScript]),
-            ],
-            Tab::Test if self.local_multiplayer => &[
-                ("Local simulation", &[Preview, PreviewTwo]),
-                ("Place", &[Sample]),
-            ],
-            Tab::Test => &[
-                ("Simulation", &[Preview]),
-                ("Local host required", &[PreviewTwo]),
-                ("Place", &[Sample]),
-            ],
-            Tab::View => &[
-                (
-                    "Windows",
-                    &[Explorer, Properties, Toolbox, Output, SwitchDock, Graphics],
-                ),
-                ("Camera", &[Focus]),
-            ],
-        };
-        let count = groups.iter().map(|g| g.1.len()).sum::<usize>() as f32;
-        let bw = ((w - 8. - groups.len() as f32 * 6.) / count).clamp(41., 78.);
-        let mut x = 4.;
-        for (group, buttons) in groups {
-            let start = x;
-            for &cmd in *buttons {
-                let enabled = self.action_enabled(cmd, pending);
-                let r = Rect::new(x, 32., bw, 56.);
-                let chosen = match cmd {
-                    Move => self.tool == super::gizmo::MOVE,
-                    Rotate => self.tool == super::gizmo::ROTATE,
-                    Scale => self.tool == super::gizmo::SCALE,
-                    Grid => self.grid > 0.,
-                    Select => self.tool == 1,
-                    Part => self.tool == 2,
-                    Explorer => self.workspace.dock.explorer,
-                    Properties => self.workspace.dock.properties,
-                    Toolbox => self.workspace.dock.toolbox,
-                    Output => self.workspace.dock.output,
-                    _ => false,
-                };
-                if chosen || (enabled && ui::hit(r)) {
-                    ui::fill(r, t.hover);
-                }
-                let fg = if enabled { t.fg } else { t.muted };
-                let icon_color = if !enabled {
-                    t.muted
-                } else {
-                    match cmd {
-                        Preview | PreviewTwo => 0x42a356ff,
-                        Delete | Close => 0xc65047ff,
-                        Undo | Redo | Focus => 0x3b85bdff,
-                        _ => 0x5083adff,
-                    }
-                };
-                if matches!(cmd, ServerScript | ClientScript | Sound | Lighting) {
-                    image(
-                        assets,
-                        match cmd {
-                            ServerScript => "Script",
-                            Lighting => "Lighting",
-                            Sound => "Sound",
-                            _ => "LocalScript",
-                        },
-                        x + (bw - 24.) / 2.,
-                        36.,
-                        24.,
-                    );
-                } else {
-                    glyph(cmd.icon(), x + (bw - 25.) / 2., 36., 25., icon_color);
-                }
-                let title = cmd.label();
-                let size = if ui::measure(15, title) > bw - 2. {
-                    12
-                } else {
-                    15
-                };
-                let dx = ((bw - ui::measure(size, title)) / 2.).max(0.);
-                ui::label(x + dx, 67., size, bw, title, fg);
-                if enabled && ui::hit(r) && f.left != 0 {
-                    self.command(cmd);
-                    ui::focus(0);
-                }
-                x += bw;
-            }
-            ui::label(
-                start + ((x - start - ui::measure(13, *group)) / 2.).max(0.),
-                92.,
-                13,
-                x - start,
-                group,
-                t.muted,
-            );
-            ui::fill(Rect::new(x + 2., 37., 1., 64.), t.line);
-            x += 6.;
-        }
         let bottom = self.workspace.dock.bottom(h);
         let dock_h = (h - RIBBON_HEIGHT - 26. - bottom).max(0.);
         let toolbox_h = if self.workspace.dock.toolbox {
@@ -425,24 +287,28 @@ impl Editor {
             ui::input(confirmation);
             self.confirmation(&full, t);
         }
+        ui::fill(Rect::new(0., h - 26., w, 26.), t.panel);
+        ui::fill(Rect::new(0., h - 26., w, 1.), t.line);
+        self.command_line(&f,t,pending);
+        let status_x=(w*0.46).clamp(270.,540.)+5.;
         let msg = if !self.error.is_empty() {
             self.error.as_str()
         } else if joining {
             "Opening play test…"
         } else if self.busy {
             "Contacting the server…"
+        } else if let Some(cmd)=hover_command {
+            cmd.label()
         } else if !self.status.is_empty() {
             self.status.as_str()
         } else {
             "Ready"
         };
-        ui::fill(Rect::new(0., h - 26., w, 26.), t.panel);
-        ui::fill(Rect::new(0., h - 26., w, 1.), t.line);
         ui::label(
-            8.,
+            status_x,
             h - 21.,
-            15,
-            w - 16.,
+            14,
+            w - status_x - 6.,
             msg,
             if self.error.is_empty() {
                 t.fg
@@ -451,9 +317,11 @@ impl Editor {
             },
         );
         ui::input(true);
-        if !recovery && !confirmation && !self.confirmation_open() {
+        if !recovery && !confirmation && !period_open && !self.confirmation_open() {
             self.draw_context(&full, t, pending);
         }
+        if menus_enabled {self.classic_menu(&full,t,pending);}
+        if period_open {self.period_overlay(&full,t);}
         self.recovery_panel(w, h, t);
         ui::end();
         self.action.take()
@@ -466,6 +334,7 @@ impl Editor {
     pub(super) fn action_enabled(&self, c: Command, pending: bool) -> bool {
         use Command::*;
         match c {
+            Classic(a) => self.period_enabled(a,pending),
             Explorer | Properties | Toolbox | Output | SwitchDock | Focus | Close => true,
             PreviewTwo => !pending && self.local_multiplayer,
             Undo => !pending && !self.undo.is_empty(),
@@ -505,6 +374,7 @@ impl Editor {
             }
         }
         match c {
+            Classic(a) => self.period_command(a),
             Move => self.tool = super::gizmo::MOVE,
             Rotate => self.tool = super::gizmo::ROTATE,
             Scale => self.tool = super::gizmo::SCALE,
@@ -705,8 +575,8 @@ impl Editor {
             return;
         }
         ui::fill(r, t.panel);
-        panel_title(Rect::new(r.x, r.y, r.w, 26.), "Properties", t);
-        let inside = Rect::new(r.x + 1., r.y + 26., r.w - 1., (r.h - 26.).max(0.));
+        panel_title(Rect::new(r.x, r.y, r.w, 20.), "Properties", t);
+        let inside = Rect::new(r.x + 1., r.y + 20., r.w - 1., (r.h - 20.).max(0.));
         if inside.h <= 1. {
             return;
         }

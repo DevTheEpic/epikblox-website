@@ -54,6 +54,7 @@ pub fn capture_commit() -> Option<&'static str> {
 
 #[cfg(feature = "native")]
 pub fn label_capture_window(studio: bool) {
+    if std::env::var_os("EPIK_CAPTURE_WINDOW_TITLE").is_none() { return; }
     if let Some(id) = capture_commit() {
         let app = if studio { "EpikBlox Studio" } else { "EpikBlox" };
         // raylib keeps this pointer in CORE.Window.title even after GLFW copies

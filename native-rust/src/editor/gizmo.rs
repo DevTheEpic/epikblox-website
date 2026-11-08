@@ -115,7 +115,7 @@ fn transform(before: &Value, tool: u8, axis: usize, delta: f32, grid: f32) -> Op
 }
 // World-space group positions are preserved when parenting. Rotation uses a
 // shared pivot; scaling a rotated assembly uniformly avoids shearing its parts.
-fn group_transform(
+pub(super) fn group_transform(
     before: &Value,
     tool: u8,
     axis: usize,
@@ -196,6 +196,7 @@ impl Editor {
             if released { self.redraw |= drag.activated; } else {self.direct_drag=Some(drag);}
             return true;
         }
+        if self.open_menu.is_some() || self.period_panel.is_some() { return false; }
         let in_view = self
             .workspace
             .dock

@@ -72,6 +72,7 @@ pub(super) fn shadows(cam:&Camera,lights:&mut [(usize,Light)],casters:&BTreeMap<
     let mut active=[Light::default();8];let count=lights.len().min(active.len());
     for (v,(_,light)) in active.iter_mut().zip(lights.iter()){*v=*light}
     let passes=unsafe{ep_light_begin(active.as_ptr(),count as i32,cam.position.to_array().as_ptr(),cam.forward().to_array().as_ptr())};
+    if passes==0 {unsafe{ep_light_finish();}return;}
     let mut owners=vec![None];
     for (id,l) in lights.iter().take(count).filter(|(_,l)|l.shadows>0.) {
         owners.extend(std::iter::repeat_n(Some((*id,*l)),if l.kind==0.{6}else{1}));

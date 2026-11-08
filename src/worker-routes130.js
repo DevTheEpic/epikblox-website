@@ -4,6 +4,6 @@ import {handleBundleDownload} from './bundle-download.js';
 export {EpikApi} from './worker-search125.js';
 const site=cleanRoutes130(previous);
 export default {...site,fetch(request,env,ctx){
- if(new URL(request.url).pathname==='/download/Epikblox.zip')return handleBundleDownload(request,env);
+ if(['/download/Epikblox.zip','/download/Epikblox%20Windows.zip'].includes(new URL(request.url).pathname))return handleBundleDownload(request,env);
  return site.fetch(request,env,ctx);
 }};

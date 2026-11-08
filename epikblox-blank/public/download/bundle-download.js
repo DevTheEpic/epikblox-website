@@ -16,7 +16,7 @@ if(typeof document!=='undefined'){
  button?.addEventListener('click',async event=>{
   if(!globalThis.crypto?.subtle||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
   event.preventDefault();if(downloading)return;downloading=true;button.setAttribute('aria-disabled','true');
-  try{const blob=await fetchBundle(fetch,crypto,n=>status.textContent=`Downloading… ${n}%`),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Epikblox.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Download ready.';}
+  try{const blob=await fetchBundle(fetch,crypto,n=>status.textContent=`Downloading… ${n}%`),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=button.download||'Epikblox Windows.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Download ready.';}
   catch(error){status.textContent=error.message;window.alert(error.message);}finally{downloading=false;button.removeAttribute('aria-disabled');}
  });
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdir,mkdtemp,writeFile,rm,readdir,copyFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {mkdtempSync} from 'node:fs';
 import sharp from 'sharp';
 import {tmpdir} from 'node:os';
@@ -51,7 +51,28 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await wait(()=>observed(`GET ${path}`),'Studio did not open the actual draft');
         await delay(1000);
         await photo(studio,'studio-empty');
-        await ui(studio,'click',607,55); // Home > Join Beacon
+        await ui(studio,'click',535,53); // Toolbar > Join Beacon
+        // This lane exercises the new period tools against an isolated real server.
+        if (process.env.EPIK_CLASSIC_TOOL_QA === '1') {
+            await delay(200);
+            await ui(studio,'click',330,31); // Raise
+            await ui(studio,'click',286,31); // Rotate a quarter turn
+            await ui(studio,'click',133,53); // Unanchor
+            await ui(studio,'click',162,53); // Apply the default bright-red paint
+            await ui(studio,'click',60,31);
+            let verified;
+            await wait(async()=>{
+                const result=await request(path,'GET',editor);
+                const brick=result.world.parts.find(p=>p.id==='beacon');
+                if(!brick || brick.color?.toLowerCase()!=='#c4281c' || brick.anchored!==false || Math.abs(brick.q[1])<.65)return false;
+                verified=brick;return true;
+            },'Classic toolbar edits did not reach the saved place');
+            console.log(JSON.stringify({position:verified.p,orientation:verified.q,paint:verified.color,anchored:verified.anchored}));
+            await photo(studio,'studio-2008');
+            await ui(studio,'click',336,10); // Help
+            await photo(studio,'studio-help');
+            return;
+        }
         if(lighting){
             // The Properties dock follows the right and bottom client edges. Once
             // scrolled down, its last button is 161 logical pixels above the bottom.
@@ -86,9 +107,7 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             };
             await bottom('part-materials');
             await value(3,'0.42'); // Roughness
-            await photo(studio, 'roughness-edited');
             await value(2,'0.37'); // Metalness
-            await photo(studio, 'metalness-edited');
             await property(0); // Add Point
             await photo(studio,'point-light');
             // The type selector stays under the pointer when the inspector expands.
@@ -104,15 +123,14 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             await photo(studio,'edited-light');
         }
         await delay(300);assert(!observed(`PUT ${writePath}`),'Editing unexpectedly saved the draft');
-        await ui(studio,'click',523,54); // Open Publish confirmation.
+        await ui(studio,'click',82,31); // Open Publish confirmation.
         await delay(200);
-        await ui(studio,'click',445,55); // The Save button underneath must be inert.
+        await ui(studio,'click',60,31); // The Save button underneath must be inert.
         await delay(250);
         assert(!observed(`PUT ${writePath}`),'A click passed through the Publish confirmation');
-        await ui(studio,'click',636,200); // Cancel returns control to the draft.
+        await ui(studio,'click',636,156); // Cancel returns control to the draft.
         await delay(200);
-        await ui(studio,'click',445,55); // Save the edited draft.
-        await photo(studio,'save-requested');
+        await ui(studio,'click',60,31); // Save the edited draft.
         await wait(()=>observed(`PUT ${writePath}`),'Save did not persist the edited draft');
         await photo(studio,'studio-join-beacon');
         const saved=observed(`PUT ${writePath}`).value;
@@ -133,14 +151,14 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         assert.deepEqual(reopened().value.world.parts.map(p=>p.id),['baseplate','spawn','beacon']);
         assert.deepEqual(reopened().value.world.scripts.map(s=>s.id),['join-colors','welcome-ui']);
         await photo(studio,'studio-reopened');
-        await ui(studio,'click',358,55); // Home > Play
+        await ui(studio,'click',381,31); // Toolbar > Play
         await wait(()=>observed(`POST ${lighting?writePath:path}/preview`),'Play did not create a preview');
         await wait(()=>observed('POST /api/build/internal/preview'),'Test client never entered the real game server');
         await photo(studio,'studio-play');
         await ui(studio,'stop'); // Centered Stop button in the playtest HUD
         await wait(()=>observed(undefined,/^POST \/api\/build\/previews\/[\da-f-]+\/stop$/),'Stop did not revoke the Studio play test');
-        await delay(500);await ui(studio,'click',523,54); // Home > Publish
-        await delay(250);await ui(studio,'click',473,200); // Confirm publication
+        await delay(500);await ui(studio,'click',82,31); // Toolbar > Publish
+        await delay(250);await ui(studio,'click',473,156); // Confirm publication
         await wait(()=>observed(`POST ${writePath}/publish`),'Editor did not publish');
         await photo(studio,'studio-published');
         const document=await request(path,'GET',editor);
@@ -183,6 +201,11 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         const guest=launch('visitor',address,['--native-pages']);
         const second=`EpikBlox#${guest.pid}`;
         await wait(async()=>{await photo(second,'observer');return await countPixels('observer','blue')>500;},'Late joiner did not draw the blue beacon');
+        if (windows) {
+            // The visitor remains in the room. Minimize its window before requesting
+            // foreground input for the first player on the shared runner desktop.
+            await ui(second, 'minimize');
+        }
         await wait(async()=>{await photo(first,'published-two-players');return await countPixels('published-two-players','blue')>500;},'First player never rendered the second join');
         const blueFirst=await countPixels('published-two-players','blue');const blueSecond=await countPixels('observer','blue');
         assert(blueFirst>500 && blueSecond>500,'Both real native windows must show the server script change');
@@ -199,20 +222,8 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         console.log(JSON.stringify({authoritativeWalkStuds:distance}));
         await photo(first,'published-after-walk');
         console.log(JSON.stringify({graphicalStudio:true,reopenedSavedRevision:saved.revision,graphicalSeparatePlayer:true,game:address,captures:output}));
-    } catch (error) {
-        // Keep the three processes untouched briefly to distinguish a real exit
-        // from the test's later teardown and let Windows finish its minidump.
-        await delay(4000);
-        console.log('Before teardown', JSON.stringify(children.map(p=>({role:p.fixtureRole,pid:p.pid,exit:p.exitCode,signal:p.signalCode}))));
-        throw error;
     } finally {
         await Promise.all(children.map(async proc=>{if(proc.exitCode===null&&proc.signalCode===null){const end=once(proc,'exit');proc.kill();await end;}}));
-        for (const name of ['studio', 'player', 'visitor']) {
-            const diagnostics = join(dir, name, 'Diagnostics');
-            for (const file of await readdir(diagnostics).catch(() => [])) {
-                if (/^(Player|Studio)-\d+\.log$/.test(file)) await copyFile(join(diagnostics,file),join(output,name+'-'+file+'-runtime.log'));
-            }
-        }
         await rm(dir,{force:true,recursive:true});
     }
 }

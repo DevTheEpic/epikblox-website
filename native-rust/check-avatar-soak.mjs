@@ -77,17 +77,21 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
         return pixels.some(v=>v>12)?pixels:null;
     }
     async function playButton(bytes){
-        // Home's enabled Play triangle is drawn in native client coordinates.
+        // The enabled Play triangle is drawn on the classic toolbar.
         // Seeing the draft response alone does not prove the editor is on screen.
         const {data,info} = await sharp(bytes).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
-        let count=0,minX=info.width,minY=info.height,maxX=0,maxY=0;
-        for(let y=8;y<Math.min(info.height*.16,180);y++)for(let x=Math.floor(info.width*.12);x<info.width*.8;x++){
-            const i=(y*info.width+x)*info.channels;
-            if(Math.abs(data[i]-66)>15||Math.abs(data[i+1]-163)>15||Math.abs(data[i+2]-86)>15)continue;
-            minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);count++;
+        // Search the play button's own cell at Win32 display scales. Other icons contain green pixels.
+        for(const scale of [1,1.25,1.5,1.75,2,2.25,2.5,3]){
+            const cx=Math.round(381*scale),cy=Math.round(31*scale),r=Math.ceil(8*scale);
+            if(cx+r>=info.width||cy+r>=info.height)continue;
+            let count=0;
+            for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){
+                const i=(y*info.width+x)*info.channels;
+                if(data[i]===66 && data[i+1]===163 && data[i+2]===86)count++;
+            }
+            if(count>=Math.max(12,14*scale*scale))return [cx/info.width,cy/info.height];
         }
-        if(count<15||maxX-minX>70||maxY-minY>80)return null;
-        return [(minX+maxX)/2/info.width,(minY+maxY)/2/info.height];
+        return null;
     }
     async function collectDiagnostics(sample,requireComplete=true) {
         if(!activeProfile)return;
@@ -162,7 +166,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
                     const point=await playButton(screen);
                     if(point && !preview()){await ui('point',...point);lastClick=Date.now();}
                     return !!preview();
-                },'Editor did not submit Play from the visible Home ribbon');
+                },'Editor did not submit Play from the visible classic toolbar');
                 await wait(()=>{const status=preview()?.status;if(status>=400)throw Error('Studio preview creation HTTP '+status);return status>=200;},'Preview creation response never arrived');
                 await wait(()=>events.slice(cursor).some(e=>e.key==='POST /api/build/internal/preview'),'Preview created but its private game server was not reached');
             } else await wait(()=>events.slice(cursor).some(e=>e.key.endsWith(' /api/multiplayer-ticket')),'No new signed ticket for published place');
@@ -204,7 +208,8 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
                 }
             }
             while(Date.now()-started<seconds*1000 || cycle<(slowCapture?4:1)) {
-                const before=pose();assert(before);
+                let before;
+                await wait(()=>{before=pose();return Array.isArray(before)&&before.length===3;},'The authoritative player pose did not return before movement',slowCapture?15000:5000);
                 const walk=cycle%2?'w':'s';
                 let moved=0, lastInput=0;
                 await wait(async()=>{

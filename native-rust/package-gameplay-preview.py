@@ -26,16 +26,28 @@ icon=staging/'native-desktop/assets/source/icon.ico'
 icon.parent.mkdir(parents=True)
 shutil.copyfile(runtime/'assets/icon.ico',icon)
 shutil.copyfile(native/'target/release/EpikBlox.exe',runtime/'EpikBlox.exe')
-shutil.copyfile(native/'studio-icons/Studio.png',runtime/'assets/studio/Studio.png')
+shutil.copytree(native/'studio-icons',runtime/'assets/studio',dirs_exist_ok=True,ignore=shutil.ignore_patterns('*.ico'))
 studio=app/'UserData/EpikBloxStudio.exe'
 res=staging/'studio.res'
 subprocess.run(['rc','/nologo','/dEPIK_STUDIO','/I'+str(native),'/fo'+str(res),str(native/'c/app.rc')],cwd=native,check=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE','/DEPIK_D3D12','/DEPIK_STUDIO',str(native/'c/bundle-launcher.c'),str(res),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(studio)],cwd=staging,check=True)
+player_res=staging/'player.res'
+subprocess.run(['rc','/nologo','/I'+str(native),'/fo'+str(player_res),str(native/'c/app.rc')],cwd=native,check=True)
+subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE','/DEPIK_D3D12',str(native/'c/bundle-launcher.c'),str(player_res),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(app/'EpikBlox.exe')],cwd=staging,check=True)
 stable=runtime/'assets/launcher/EpikBloxClient.exe'
 resource=staging/'stable.res'
 subprocess.run(['rc','/nologo','/I'+str(native),'/fo'+str(resource),str(native/'c/app.rc')],cwd=native,check=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(native/'c/launcher.c'),str(resource),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','advapi32.lib','shell32.lib','user32.lib','/OUT:'+str(stable)],cwd=staging,check=True)
-subprocess.run([sys.executable,str(native/'pack-interface.py'),str(runtime/'ui')],check=True)
+ui_dir=runtime/'ui'
+ui_manifest=ui_dir/'manifest.json'
+ui_document=json.loads(ui_manifest.read_bytes())
+for url, source in [('/new/download/index.html','index.html'),('/download/bundle-download.js','bundle-download.js')]:
+    item=ui_document['files'][url]
+    content=(native.parent/'epikblox-blank/public/download'/source).read_bytes()
+    (ui_dir/url.lstrip('/')).write_bytes(content)
+    item.update(size=len(content),sha256=hashlib.sha256(content).hexdigest())
+ui_manifest.write_text(json.dumps(ui_document,separators=(',',':')),encoding='utf-8')
+subprocess.run([sys.executable,str(native/'pack-interface.py'),str(ui_dir)],check=True)
 script=staging/'native-rust/bundle-uninstaller.nsi'
 shutil.copyfile(native/script.name,script)
 lines=[]
