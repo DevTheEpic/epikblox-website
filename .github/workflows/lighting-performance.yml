@@ -38,6 +38,17 @@ jobs:
           New-Item -Path $key -Force | Out-Null
           New-ItemProperty -Path $key -Name DumpFolder -Value $dir.FullName -PropertyType ExpandString -Force | Out-Null
           New-ItemProperty -Path $key -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
+      - name: Prepare the signed Microsoft exception monitor
+        run: |
+          $archive=Join-Path $env:RUNNER_TEMP 'procdump.zip'
+          Invoke-WebRequest 'https://download.sysinternals.com/files/Procdump.zip' -OutFile $archive
+          $folder=Join-Path $env:RUNNER_TEMP 'sysinternals-crash-check'
+          Expand-Archive -LiteralPath $archive -DestinationPath $folder
+          $tool=Join-Path $folder 'procdump64.exe'
+          $sig=Get-AuthenticodeSignature -LiteralPath $tool
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {throw 'Unexpected exception monitor signature'}
+          "EPIK_PROCDUMP=$tool" >> $env:GITHUB_ENV
+          "EPIK_TEST_DUMPS=$env:RUNNER_TEMP/studio-dumps" >> $env:GITHUB_ENV
       - name: Edit, reload, play and publish a local fixture
         env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_CHECK_LIGHT_CONTROLS: '1', EPIK_NO_AUDIO: '1'}
         run: |
