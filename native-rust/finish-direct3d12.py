@@ -3,12 +3,11 @@ import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 native = Path(__file__).resolve().parent
-base, payload, dxc, output = map(lambda s: Path(s).resolve(),sys.argv[1:])
+base, payload, output = map(lambda s: Path(s).resolve(),sys.argv[1:])
 manifest = json.loads((payload/'renderer-manifest.json').read_text())
 def sha(p):
     with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
 assert sha(base) == manifest['baseSha256'] == '16512d61dfb69f93f117e6ec2e4741551d1abb5b516ca6c42779d5b26ed9db69'
-assert sha(dxc)=='ad31b1fc8443175d204f77a611fdb3ef2ec42759bdc2f1167368de24a4a7e7f1'
 output.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory() as td:
     workspace=Path(td)
@@ -30,12 +29,9 @@ with tempfile.TemporaryDirectory() as td:
     ini.write_text(text+'rendererTrial=Direct3D12\n')
     notices=rt/'licenses/Mesa-D3D12'
     shutil.copytree(native/'direct3d12-notices',notices,dirs_exist_ok=True)
-    with zipfile.ZipFile(dxc) as upstream:
-        names=[n for n in upstream.namelist() if Path(n).name.casefold()=='license-ms.txt']
-        assert len(names)==1,'Could not identify DXIL license'
-        (notices/'DXIL-LICENSE-MS.txt').write_bytes(upstream.read(names[0]))
-        copies=[n for n in upstream.namelist() if n.lower().endswith('x64/dxil.dll')]
-        assert len(copies)==1 and hashlib.sha256(upstream.read(copies[0])).hexdigest()==sha(rt/'dxil.dll'),'DXIL release mismatch'
+    assert sha(rt/'dxil.dll')=='64be2368211d257a038a7d4ea6bb3e24c878eb8d588c7b8414fccf759b69c2ac', 'DXIL runtime differs from the tested release'
+    terms=(notices/'DXIL-LICENSE-MS.txt').read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(terms).hexdigest()=='e249948c6c7b0007e90638ad749d0e89c84634dcc8c28436a52b8b2dbce4a31e', 'Missing DXIL binary terms'
     icon=workspace/'native-desktop/assets/source/icon.ico'
     icon.parent.mkdir(parents=True)
     shutil.copyfile(rt/'assets/icon.ico',icon)
