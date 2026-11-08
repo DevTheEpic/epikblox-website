@@ -22,6 +22,18 @@ static HDC renderer_dc;
 
 void ep_win_store_render_context(void) {
     HMODULE gl=GetModuleHandleW(L"opengl32.dll");
+    // The bundled Mesa frontend destroys its D3D12 device during a dynamic
+    // DLL detach. Joining the D3D12 worker there holds the Windows loader
+    // lock. Keep this backend resident until process exit; GLFW still destroys
+    // the window and rendering context normally.
+    HMODULE gallium=GetModuleHandleW(L"libgallium_wgl.dll");
+    if(gl && gallium) {
+        HMODULE pinned;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           (LPCWSTR)gallium, &pinned);
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           (LPCWSTR)gl, &pinned);
+    }
     get_context=gl?(EpGetContext)GetProcAddress(gl,"wglGetCurrentContext"):NULL;
     get_dc=gl?(EpGetDC)GetProcAddress(gl,"wglGetCurrentDC"):NULL;
     renderer_context=get_context?get_context():NULL;
