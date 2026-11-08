@@ -72,7 +72,7 @@ jobs:
       LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false, fetch-depth: 3}
+        with: {persist-credentials: false, fetch-depth: 10}
       - uses: actions/setup-node@v4
         with: {node-version: '24.22.2', cache: npm}
       - uses: dtolnay/rust-toolchain@stable
@@ -105,9 +105,12 @@ jobs:
             $cachedSha=$Matches[1]
             try {
               $commit=Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/git/commits/$cachedSha" -Headers @{Authorization="Bearer $env:GH_TOKEN"}
-              $previousHead=(git rev-parse 'HEAD^2^').Trim()
-              $verified=$commit.parents.Count -eq 2 -and $commit.parents[0].sha -eq $parent -and $commit.parents[1].sha -eq $previousHead
-              if ($verified) { $parent=$previousHead; $current='HEAD^2' }
+              if ($commit.parents.Count -eq 2 -and $commit.parents[0].sha -eq $parent) {
+                $previousHead=$commit.parents[1].sha
+                git merge-base --is-ancestor $previousHead 'HEAD^2'
+                $verified=$LASTEXITCODE -eq 0
+                if ($verified) { $parent=$previousHead; $current='HEAD^2' }
+              }
             } catch { $verified=$false }
           }
           if ($verified -and (Test-Path native-rust/target/release/EpikBlox.exe)) {
@@ -190,6 +193,12 @@ jobs:
           if (-not $production.WaitForExit(30000)) { Stop-Process -Id $production.Id -Force; throw 'Production launcher startup timed out' }
           if ($production.ExitCode -ne 0) { if(Test-Path $env:EPIK_DIAGNOSTIC){Get-Content $env:EPIK_DIAGNOSTIC};throw 'Production launcher startup failed' }
           if (-not (Test-Path $productionCapture)) { throw 'Production launcher did not render its window' }
+          $studioShots=Join-Path $env:RUNNER_TEMP 'native-site'
+          New-Item -ItemType Directory -Path $studioShots -Force | Out-Null
+          $studioCapture=Join-Path $studioShots 'native-studio-launcher.png'
+          $studio=Start-Process native-rust/release/bundle/UserData/EpikBloxStudio.exe -ArgumentList @('--service=http://127.0.0.1:9','--frames=12',"--capture=$studioCapture") -PassThru
+          if (-not $studio.WaitForExit(30000)) { Stop-Process -Id $studio.Id -Force; throw 'Studio launcher startup timed out' }
+          if ($studio.ExitCode -ne 0 -or -not (Test-Path $studioCapture)) { throw 'Packaged Studio launcher did not render the workspace' }
           node native-rust/check-ui.mjs native-rust/release/bundle/EpikBlox.exe "$env:RUNNER_TEMP/native-site" site
           if ($LASTEXITCODE -ne 0) { throw 'Website/native game handoff failed' }
       - name: Test Studio and published players on Windows
