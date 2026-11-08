@@ -95,3 +95,20 @@ HTML errors retain their failed HTTP status and display a clear message rather
 than a JSON parser error. Outages preserve remembered login and do not become
 empty catalog/search/community success results. Data still requires a working
 account/API backend.
+
+## Native Windows 0.4.7
+
+The launcher accepts its production `UserData/Profile` directory. Packaged
+Windows startup now runs against the production origin as well as the isolated
+login, join, restart, logout and uninstall checks.
+
+The app uses the existing Render server for MongoDB-backed accounts, catalog,
+search, community games and gameplay metadata. It reuses the existing `epikblox`
+database and account/session formats. Database credentials remain on Render;
+local pages, login forms and trusted public-site links stay inside the app.
+
+Queued game packets receive a bounded frame budget and collision queries update
+only after collision changes. Partial avatar asset failures retain valid clothing
+and retry. Native stud lighting uses the existing normal atlas, with filtered
+textures and high DPI output. The native game HUD includes chat, player list,
+backpack, tool selection and health, with F10 visibility controls.

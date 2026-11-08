@@ -1,6 +1,6 @@
 {
-  "baseline": "release-bundle045-assets-manifest.json",
-  "baselineSha256": "d0a42863f1015b1c7e26175e32be23f1b5133282b9593b255f703af006958964",
+  "baseline": "release-bundle047-assets-manifest.json",
+  "baselineSha256": "342dc2e3bb408a31ab796c01b451cf650aa67f84cfc2eb48f7b1329ca5be55a2",
   "overrides": [
     {
       "path": "/new/fonts.css",
