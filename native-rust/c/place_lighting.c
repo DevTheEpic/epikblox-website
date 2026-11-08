@@ -1,0 +1,140 @@
+#include "place_lighting.h"
+#include "ep_diagnostics.h"
+#include "raymath.h"
+// rlgl functions exported by the pinned raylib 6 build.
+extern void rlDrawRenderBatchActive(void);
+extern Matrix rlGetMatrixModelview(void),rlGetMatrixProjection(void);
+extern void rlSetMatrixModelview(Matrix view),rlSetMatrixProjection(Matrix projection);
+extern void rlEnableDepthTest(void),rlEnableDepthMask(void),rlEnableColorBlend(void),rlDisableColorBlend(void);
+extern void rlViewport(int x,int y,int width,int height);
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Fixed upper bounds keep creator-authored lights from allocating GPU resources.
+enum {MAX_LIGHTS=8,MAX_TILES=13,ATLAS_GRID=4};
+typedef struct {
+    unsigned int shader;
+    int quality,count,tileCount,matrix[MAX_TILES],albedo,position,color,direction,tangent,shape;
+} LightBindings;
+static LightBindings bindings[2];
+static Material depth;
+static RenderTexture2D atlas;
+static int quality=1,side,targetSide,lightCount,tileCount,inPass,singleLoc,vpLoc;
+static Matrix matrices[MAX_TILES],savedView,savedProjection;
+static Vector3 sunlight={.4f,.8f,.2f};
+static Vector4 positions[MAX_LIGHTS],colors[MAX_LIGHTS],directions[MAX_LIGHTS],tangents[MAX_LIGHTS],shapes[MAX_LIGHTS];
+static Vector2 surface={.68f,0};
+static char profile[4096];
+static const char *depth_vs="#version 330\nin vec3 vertexPosition;in mat4 instanceTransform;uniform mat4 matModel,lightVP;uniform int singleDraw;void main(){gl_Position=lightVP*(singleDraw!=0?matModel:instanceTransform)*vec4(vertexPosition,1.);}";
+static const char *depth_fs="#version 330\nout vec4 finalColor;void main(){float d=min(gl_FragCoord.z,.999999);vec3 e=fract(d*vec3(1.,255.,65025.));e.xy-=e.yz/255.;finalColor=vec4(e,1.);}";
+static Vector3 vec(const float *p){return (Vector3){p[0],p[1],p[2]};}
+void ep_light_override(int value){quality=(int)Clamp(value,0,2);}
+int ep_light_quality(void){return quality;}
+void ep_light_set_quality(int value){
+    int next=(int)Clamp((float)value,0,2);
+    if(next==quality)return;
+    quality=next;
+    if(profile[0]){char encoded[2]={(char)('0'+quality),0};SaveFileText(profile,encoded);}
+}
+void ep_light_profile(const char *folder){
+    if(!folder || snprintf(profile,sizeof(profile),"%s/lighting-quality.txt",folder)>=(int)sizeof(profile)){profile[0]=0;return;}
+    if(FileExists(profile)){char *value=LoadFileText(profile);if(value && value[0]>='0'&&value[0]<='2'&&value[1]==0)quality=value[0]-'0';UnloadFileText(value);}
+}
+void ep_light_set_sun(Vector3 direction){sunlight=direction.y>=0?direction:Vector3Negate(direction);}
+static void resetAtlas(void){if(atlas.id)UnloadRenderTexture(atlas);atlas=(RenderTexture2D){0};side=0;}
+void ep_light_close(void){resetAtlas();if(depth.maps){UnloadShader(depth.shader);MemFree(depth.maps);}depth=(Material){0};memset(bindings,0,sizeof(bindings));}
+static bool ensureAtlas(void){
+    if(!quality){resetAtlas();return false;}
+    targetSide=quality==2?768:512;
+    if(!depth.maps){
+        Shader shader=LoadShaderFromMemory(depth_vs,depth_fs);
+        if(!IsShaderValid(shader)||GetShaderLocation(shader,"lightVP")<0)return false;
+        depth=LoadMaterialDefault();depth.shader=shader;singleLoc=GetShaderLocation(shader,"singleDraw");vpLoc=GetShaderLocation(shader,"lightVP");
+    }
+    if(side!=targetSide){resetAtlas();atlas=LoadRenderTexture(targetSide*ATLAS_GRID,targetSide*ATLAS_GRID);
+        if(!IsRenderTextureValid(atlas)){resetAtlas();return false;}
+        side=targetSide;SetTextureFilter(atlas.texture,TEXTURE_FILTER_POINT);SetTextureWrap(atlas.texture,TEXTURE_WRAP_CLAMP);
+    }
+    return true;
+}
+static Matrix cameraVP(Vector3 eye,Vector3 dir,Vector3 up,Matrix projection){
+    return MatrixMultiply(MatrixLookAt(eye,Vector3Add(eye,dir),up),projection);
+}
+static Vector3 safeUp(Vector3 dir){return fabsf(dir.y)>.98f?(Vector3){0,0,1}:(Vector3){0,1,0};}
+int ep_light_begin(const EpPlaceLight *lights,int count,const float *eye,const float *forward){
+    tileCount=0;lightCount=(int)Clamp((float)count,0,quality==2?8:quality==1?4:2);
+    bool shadows=ensureAtlas();
+    if(quality&&!shadows){quality=0;ep_diag_event("shadow_atlas_unavailable",targetSide,0);}
+    if(shadows){
+        const float span=quality==2?208.f:136.f,step=span/side;
+        Vector3 center=Vector3Add(vec(eye),Vector3Scale(vec(forward),span*.25f));
+        Vector3 right=Vector3Normalize(Vector3CrossProduct(sunlight,safeUp(sunlight)));
+        Vector3 up=Vector3Normalize(Vector3CrossProduct(right,sunlight));
+        float x=Vector3DotProduct(center,right),y=Vector3DotProduct(center,up);
+        center=Vector3Add(center,Vector3Add(Vector3Scale(right,roundf(x/step)*step-x),Vector3Scale(up,roundf(y/step)*step-y)));
+        matrices[tileCount++]=cameraVP(Vector3Add(center,Vector3Scale(sunlight,250)),Vector3Negate(sunlight),up,MatrixOrtho(-span*.5,span*.5,-span*.5,span*.5,1,530));
+    }
+    static const Vector3 axis[6]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+    int budget=quality==2?2:1;
+    for(int i=0;i<lightCount;i++){
+        const EpPlaceLight *p=&lights[i];Vector3 pos=vec(p->position),dir=Vector3Normalize(vec(p->direction));
+        positions[i]=(Vector4){pos.x,pos.y,pos.z,p->range};directions[i]=(Vector4){dir.x,dir.y,dir.z,p->kind};
+        colors[i]=(Vector4){p->color[0],p->color[1],p->color[2],p->intensity};
+        tangents[i]=(Vector4){p->tangent[0],p->tangent[1],p->tangent[2],p->angle};
+        shapes[i]=(Vector4){p->width,p->height,-1,0};
+        if(!shadows || !budget || !p->shadows)continue;
+        int faces=p->kind==0?6:1;shapes[i].z=(float)tileCount;budget--;
+        double fov=p->kind==0?90.:(p->kind==2?165.:Clamp(p->angle,5,165));
+        Matrix projection=MatrixPerspective(fov*DEG2RAD,1,.075,p->range);
+        for(int j=0;j<faces;j++){
+            Vector3 d=faces==6?axis[j]:dir;matrices[tileCount++]=cameraVP(pos,d,safeUp(d),projection);
+        }
+    }
+    if(tileCount){
+        rlDrawRenderBatchActive();savedView=rlGetMatrixModelview();savedProjection=rlGetMatrixProjection();
+        BeginTextureMode(atlas);ClearBackground(WHITE);rlEnableDepthTest();rlEnableDepthMask();rlDisableColorBlend();inPass=1;
+    }
+    return tileCount;
+}
+void ep_light_tile(int index){
+    rlViewport((index%ATLAS_GRID)*side,(index/ATLAS_GRID)*side,side,side);
+    SetShaderValueMatrix(depth.shader,vpLoc,matrices[index]);
+}
+Material *ep_light_depth_material(int single){
+    if(!inPass)return NULL;
+    SetShaderValue(depth.shader,singleLoc,&single,SHADER_UNIFORM_INT);return &depth;
+}
+static LightBindings *locations(Shader shader){
+    LightBindings *b=&bindings[0];
+    if(b->shader&&b->shader!=shader.id)b=&bindings[1];
+    if(b->shader==shader.id)return b;
+    b->shader=shader.id;
+    b->quality=GetShaderLocation(shader,"lightQuality");b->count=GetShaderLocation(shader,"lightCount");b->tileCount=GetShaderLocation(shader,"shadowCount");
+    b->albedo=GetShaderLocation(shader,"materialFactors");
+    b->position=GetShaderLocation(shader,"lightPos[0]");b->color=GetShaderLocation(shader,"lightColor[0]");
+    b->direction=GetShaderLocation(shader,"lightDirKind[0]");b->tangent=GetShaderLocation(shader,"lightTan[0]");b->shape=GetShaderLocation(shader,"lightShape[0]");
+    for(int i=0;i<MAX_TILES;i++){char name[40];snprintf(name,sizeof(name),"shadowVP[%d]",i);b->matrix[i]=GetShaderLocation(shader,name);}
+    shader.locs[SHADER_LOC_MAP_EMISSION]=GetShaderLocation(shader,"shadowAtlas");return b;
+}
+static unsigned updateGeneration=1,boundGeneration[2];
+void ep_light_finish(void){
+    if(inPass){EndTextureMode();rlSetMatrixModelview(savedView);rlSetMatrixProjection(savedProjection);rlEnableDepthTest();rlEnableDepthMask();rlEnableColorBlend();inPass=0;}
+    updateGeneration++;
+}
+void ep_light_preview(void){tileCount=lightCount=0;updateGeneration++;surface=(Vector2){.68f,0};}
+void ep_light_material(float roughness,float metalness){surface=(Vector2){roughness,metalness};}
+void ep_light_bind(Material *m){
+    Shader shader=m->shader;LightBindings *b=locations(shader);
+    if(b->albedo>=0)SetShaderValue(shader,b->albedo,&surface,SHADER_UNIFORM_VEC2);
+    m->maps[MATERIAL_MAP_EMISSION].texture=atlas.texture;
+    int index=(int)(b-bindings);if(boundGeneration[index]==updateGeneration)return;boundGeneration[index]=updateGeneration;
+    SetShaderValue(shader,b->quality,&quality,SHADER_UNIFORM_INT);SetShaderValue(shader,b->count,&lightCount,SHADER_UNIFORM_INT);SetShaderValue(shader,b->tileCount,&tileCount,SHADER_UNIFORM_INT);
+    if(lightCount){
+      SetShaderValueV(shader,b->position,positions,SHADER_UNIFORM_VEC4,lightCount);SetShaderValueV(shader,b->color,colors,SHADER_UNIFORM_VEC4,lightCount);
+      SetShaderValueV(shader,b->direction,directions,SHADER_UNIFORM_VEC4,lightCount);SetShaderValueV(shader,b->tangent,tangents,SHADER_UNIFORM_VEC4,lightCount);
+      SetShaderValueV(shader,b->shape,shapes,SHADER_UNIFORM_VEC4,lightCount);
+    }
+    for(int i=0;i<tileCount;i++)SetShaderValueMatrix(shader,b->matrix[i],matrices[i]);
+}

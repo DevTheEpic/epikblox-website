@@ -286,7 +286,7 @@ impl Editor {
                     }
                 }
                 "$scripts" => world["scripts"] = edit.after.clone(),
-                "$models" | "$sounds" | "$lighting" => {
+                "$models" | "$sounds" | "$lighting" | "$starterTools" => {
                     let key = &edit.id[1..];
                     if edit.after.is_null() {
                         world.as_object_mut().unwrap().remove(key);
@@ -382,6 +382,9 @@ impl Editor {
             || self.document["name"].as_str() != Some(&self.name)
     }
     fn place_version(&self) -> u64 {
+        if [&self.document["world"],&self.saved_world].iter().any(|w|w.get("starterTools").is_some()
+            || hierarchy::items(w,"parts").iter().any(|p|["light","castShadow","roughness","metalness"].iter().any(|k|p.get(k).is_some()))
+            || hierarchy::items(w,"models").iter().any(|m|m["kind"]=="Folder")) {return 4;}
         if hierarchy::enhanced(&self.document["world"]) || hierarchy::enhanced(&self.saved_world) {
             3
         } else {
@@ -428,6 +431,7 @@ impl Editor {
             let world = &self.document["world"];
             let mut edits = vec![];
             for (key, prop) in [
+                ("$starterTools", "starterTools"),
                 ("$scripts", "scripts"),
                 ("$models", "models"),
                 ("$lighting", "lighting"),
@@ -493,7 +497,7 @@ impl Editor {
             return;
         }
         let path = if self.place_version() >= 3 {
-            format!("/api/build/v3/games/{}/preview", self.id())
+            format!("/api/build/v{}/games/{}/preview",self.place_version(), self.id())
         } else {
             format!("/api/build/games/{}/preview", self.id())
         };

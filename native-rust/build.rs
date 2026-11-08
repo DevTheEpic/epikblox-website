@@ -81,6 +81,7 @@ fn main() {
             "c/studio_ui.c",
             "c/world-effects.c",
             "c/world_water.c",
+            "c/place_lighting.c",
             "c/safe_chat_menu.c",
         ])
         .include("c")

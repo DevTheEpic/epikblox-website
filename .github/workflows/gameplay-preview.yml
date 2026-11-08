@@ -56,7 +56,23 @@ jobs:
           Get-AuthenticodeSignature "$rt/EpikBlox.exe" | Select-Object Status,StatusMessage
       - uses: actions/upload-artifact@v4
         with: {name: EpikBlox gameplay preview, path: preview, if-no-files-found: error, retention-days: 14}
+      - name: Compare lighting and profile each shipping entry point
+        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $app=(Resolve-Path staging/native-rust/release/bundle).Path
+          $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/lighting"
+          foreach ($entry in 'EpikBlox.exe','UserData/EpikBloxStudio.exe'){
+            $process=Start-Process (Join-Path $app $entry) -ArgumentList '--lighting-test' -PassThru
+            if(!$process.WaitForExit(180000)){ $process.Kill();throw "Lighting timeout: $entry" }
+            if($process.ExitCode){ throw "Lighting fixture failed: $entry"}
+          }
+          Copy-Item "$app/UserData/Profile/Diagnostics/Lighting-*" $out.FullName -Recurse
+          python -m pip install Pillow --disable-pip-version-check
+          if($LASTEXITCODE){throw 'Image comparisons unavailable'}
+          python native-rust/check-lighting-pixels.py $out.FullName
+          if($LASTEXITCODE){throw 'Shadow comparisons failed'}
       - name: Exercise the Player lobby and Crossroads
+        if: ${{ !cancelled() && hashFiles('preview/manifest.json') != '' }}
         env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
         run: |
           npm ci
@@ -94,5 +110,10 @@ jobs:
         if: always()
         with:
           name: Gameplay preview evidence
-          path: ${{ runner.temp }}/d3d12-results
+          path: |
+            ${{ runner.temp }}/d3d12-results/**/*.png
+            ${{ runner.temp }}/d3d12-results/**/lighting.json
+            ${{ runner.temp }}/d3d12-results/*/*.log
+            ${{ runner.temp }}/d3d12-results/lobby/*error.txt*
+            !${{ runner.temp }}/d3d12-results/**/Interface/**
           if-no-files-found: warn

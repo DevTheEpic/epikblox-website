@@ -51,7 +51,7 @@ struct Interface {
  CefRefPtr<CefBrowser> browser;CefRefPtr<CefFrame> frame;CefRefPtr<CefCookieManager> cookies;CefRefPtr<CefRegistration> observer;
  std::mutex mutex;std::deque<std::string> events;std::atomic<bool> alive{false},loggingOut{false};
  std::atomic<bool> captureNextJoin{false};std::atomic<unsigned> generation{0};
- bool initialized=false,visible=true;int state=0;RECT bounds{};
+ bool initialized=false,visible=true,firstPaint=false;int state=0;RECT bounds{};
  std::map<int,fs::path> captures;int captureId=100;std::vector<std::string> pendingLaunches;
  void event(const json &j){std::lock_guard<std::mutex> lock(mutex);if(alive&&events.size()<64)events.push_back(j.dump());}
  void error(const char *message){state=-1;event({{"kind","error"},{"message",message}});}
@@ -161,18 +161,18 @@ class PageApp:public CefApp,public CefRenderProcessHandler,public CefBrowserProc
 };
 // The embedded page is a child HWND. Release keyboard focus when handing the
 // window to the game, including when a protocol launch beats browser creation.
-static void applyPageVisibility(CefRefPtr<CefBrowser> browser) {
+static void applyPageVisibility(CefRefPtr<CefBrowser> browser,bool roleChanged=true) {
  auto host = browser->GetHost();
  HWND child = host->GetWindowHandle();
  const bool foreground = GetForegroundWindow() == ui.window;
- const bool ready = ui.visible && ui.state == 1;
+ const bool ready = ui.visible && ui.firstPaint && ui.state>=0;
  if (!ready) host->SetFocus(false);
  EnableWindow(child, ready);
  ShowWindow(child, ready ? SW_SHOWNA : SW_HIDE);
  host->SetAudioMuted(!ui.visible);
- auto params = CefDictionaryValue::Create();
+ if(roleChanged){auto params = CefDictionaryValue::Create();
  params->SetString("state", ui.visible ? "active" : "frozen");
- host->ExecuteDevToolsMethod(0, "Page.setWebLifecycleState", params);
+ host->ExecuteDevToolsMethod(0, "Page.setWebLifecycleState", params);}
  if (foreground) {
   if (ready) host->SetFocus(true);
   else SetFocus(ui.window);
@@ -189,8 +189,8 @@ class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandl
  bool OnBeforeDownload(CefRefPtr<CefBrowser>,CefRefPtr<CefDownloadItem>,const CefString&,CefRefPtr<CefBeforeDownloadCallback> callback) override {callback->Continue("",true);return true;}
  bool OnConsoleMessage(CefRefPtr<CefBrowser>,cef_log_severity_t level,const CefString &message,const CefString &source,int line) override {if(level>=LOGSEVERITY_WARNING&&std::getenv("EPIK_DIAGNOSTIC"))fprintf(stderr,"UI script %s:%d: %s\n",source.ToString().c_str(),line,message.ToString().c_str());return false;}
  void config(CefRefPtr<CefFrame> frame){auto m=CefProcessMessage::Create("epik-config");m->GetArgumentList()->SetString(0,ui.origin);m->GetArgumentList()->SetString(1,ui.script);frame->SendProcessMessage(PID_RENDERER,m);}
- void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,cef_transition_type_t) override {if(frame->IsMain()){ui.frame=frame;ui.state=0;if(ui.browser)applyPageVisibility(ui.browser);ui.event({{"kind","loading"}});config(frame);}}
- void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;applyPageVisibility(browser);ui.cookies=browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr);ui.installCookie();ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);diag("browser-created");}
+ void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,cef_transition_type_t) override {if(frame->IsMain()){ui.frame=frame;ui.state=0;ui.event({{"kind","loading"}});config(frame);}}
+ void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;applyPageVisibility(browser,!ui.visible);ui.cookies=browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr);ui.installCookie();ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);diag("browser-created");}
  void OnBeforeClose(CefRefPtr<CefBrowser>) override {diag("browser-closing");ui.observer=nullptr;ui.frame=nullptr;ui.browser=nullptr;}
  bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString &url,const CefString&,cef_window_open_disposition_t,bool,const CefPopupFeatures&,CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,CefRefPtr<CefDictionaryValue>&,bool*) override {ui.navigate(url);return true;}
  bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefRefPtr<CefRequest> request,bool,bool) override {
@@ -202,8 +202,8 @@ class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandl
  CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request,bool navigation,bool,const CefString&,bool &disable) override {
   if(!own(localURL(request->GetURL().ToString(),ui.origin),ui.origin))return nullptr;disable=false;return new LocalRequests(navigation);
  }
- void OnLoadEnd(CefRefPtr<CefBrowser> browser,CefRefPtr<CefFrame> frame,int status) override {if(frame->IsMain()&&ui.alive){ui.browser=browser;ui.frame=frame;diag("main-frame-loaded");if(status<200||(status>=400&&status!=404)||!own(frame->GetURL().ToString(),ui.origin)){ui.error("The local interface could not load. Press Retry.");applyPageVisibility(browser);return;}config(frame);ui.state=1;applyPageVisibility(browser);auto url=frame->GetURL().ToString(),path=own(url,ui.origin)?url.substr(ui.origin.size()):std::string();path=path.substr(0,path.find_first_of("?#"));ui.event({{"kind","loaded"},{"bundled",true},{"status",status},{"path",path}});}}
- void OnLoadError(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,ErrorCode code,const CefString&,const CefString&) override {if(frame->IsMain()&&code!=ERR_ABORTED){ui.error("The local interface could not load. Press Retry.");if(ui.browser)applyPageVisibility(ui.browser);}}
+ void OnLoadEnd(CefRefPtr<CefBrowser> browser,CefRefPtr<CefFrame> frame,int status) override {if(frame->IsMain()&&ui.alive){ui.browser=browser;ui.frame=frame;diag("main-frame-loaded");if(status<200||(status>=400&&status!=404)||!own(frame->GetURL().ToString(),ui.origin)){ui.error("The local interface could not load. Press Retry.");applyPageVisibility(browser,false);return;}config(frame);ui.state=1;if(!ui.firstPaint){ui.firstPaint=true;applyPageVisibility(browser,false);}auto url=frame->GetURL().ToString(),path=own(url,ui.origin)?url.substr(ui.origin.size()):std::string();path=path.substr(0,path.find_first_of("?#"));ui.event({{"kind","loaded"},{"bundled",true},{"status",status},{"path",path}});}}
+ void OnLoadError(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,ErrorCode code,const CefString&,const CefString&) override {if(frame->IsMain()&&code!=ERR_ABORTED){ui.error("The local interface could not load. Press Retry.");ui.firstPaint=false;if(ui.browser)applyPageVisibility(ui.browser,false);}}
  bool OnProcessMessageReceived(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefProcessId source,CefRefPtr<CefProcessMessage> message) override {
   if(!ui.alive||source!=PID_RENDERER||!frame->IsMain()||!own(frame->GetURL(),ui.origin))return false;
   ui.frame=frame;
@@ -251,6 +251,6 @@ extern "C" void ep_site_show(int visible) {
 extern "C" int ep_site_pop(char *output,int capacity){std::lock_guard<std::mutex> lock(ui.mutex);if(ui.events.empty())return 0;auto &s=ui.events.front();int n=(int)s.size();if(n+1>capacity)n=0;if(n)memcpy(output,s.c_str(),n+1);SecureZeroMemory(s.data(),s.size());ui.events.pop_front();return n;}
 extern "C" void ep_site_post(const char *value){try{auto m=json::parse(value);if(m.value("kind",std::string())=="response"&&m.value("ok",false)&&m.contains("value")&&m["value"].value("signedOut",false))ui.clearCookie();ui.execute("window.dispatchEvent(new MessageEvent('epik-native-reply',{data:"+m.dump()+"}));");}catch(...){}}
 extern "C" void ep_site_execute(const char *value){ui.execute(value);}
-extern "C" void ep_site_retry(){if(ui.browser){ui.state=0;applyPageVisibility(ui.browser);ui.browser->Reload();}}
-extern "C" void ep_site_capture(const char *path){onUI([file=fs::path(wide(path))]{if(!ui.browser){diag("capture-no-browser");return;}int id=++ui.captureId;ui.captures[id]=file;auto params=CefDictionaryValue::Create();params->SetString("format","png");int sent=ui.browser->GetHost()->ExecuteDevToolsMethod(id,"Page.captureScreenshot",params);diag(sent?"capture-requested":"capture-unavailable");});}
+extern "C" void ep_site_retry(){if(ui.browser){ui.state=0;ui.firstPaint=false;applyPageVisibility(ui.browser,false);ui.browser->Reload();}}
+extern "C" void ep_site_capture(const char *path){onUI([file=fs::path(wide(path))]{if(!ui.browser){diag("capture-no-browser");return;}auto params=CefDictionaryValue::Create();params->SetString("format","png");int sent=ui.browser->GetHost()->ExecuteDevToolsMethod(0,"Page.captureScreenshot",params);if(sent>0)ui.captures[sent]=file;else ui.event({{"kind","capture"},{"ok",false}});diag(sent?"capture-requested":"capture-unavailable");});}
 extern "C" void ep_site_close(){if(!ui.initialized)return;if(ui.loggingOut)ui.clearCookie();ui.cookies->FlushStore(nullptr);if(ui.browser)ui.browser->GetHost()->CloseBrowser(true);for(int i=0;i<500&&ui.browser;i++){CefDoMessageLoopWork();std::this_thread::sleep_for(std::chrono::milliseconds(10));}ui.alive=false;ui.cookies=nullptr;ui.observer=nullptr;ui.captures.clear();if(!ui.browser){CefShutdown();ui.initialized=false;}app=nullptr;std::lock_guard<std::mutex> lock(ui.mutex);for(auto &s:ui.events)SecureZeroMemory(s.data(),s.size());ui.events.clear();}

@@ -3,6 +3,7 @@
 #include "platform.h"
 #include "ep_diagnostics.h"
 #include "world_water.h"
+#include "place_lighting.h"
 #include "terrain_view.h"
 #include "world-effects.h"
 #include "raylib.h"
@@ -22,6 +23,7 @@ static struct { int eye, sun, daylight, underwater, waterFog, waterFogRange, sty
 static struct { int forward, right, up, screen, sun, nightAmount, underwater, waterFog, nightSky, sunMask, moonDisc; } sky_uniforms;
 static int caster_loc, caster_count_loc;
 static float night_amount = -1.0f;
+void ep_reset_sky_adaptation(void){night_amount=-1.f;}
 static int mouse_mode; static Vector2 anchor;
 static Color rgba(uint32_t c) {return (Color){c>>24,(c>>16)&255,(c>>8)&255,c&255};}
 static const char *vertex_shader =
@@ -77,6 +79,7 @@ static const char *fragment_shader =
     "uniform vec3 eye,sun,waterFog;\n"
     "uniform vec2 waterFogRange;\n"
     "uniform vec3 casterFeet[8]; uniform int casterCount;\n"
+#include "place_lighting.glsl.inc"
     "float characterShadow(vec3 p,vec3 light){\n"
     "    float shade=0.;\n"
     "    for(int i=0;i<casterCount;i++){\n"
@@ -95,7 +98,7 @@ static const char *fragment_shader =
     "    if(style==0)c*=color.rgb;\n"
     "    if(style==4){vec4 texel=texture(texture0,uv); opacity*=texel.a;if(opacity<.01)discard; c*=texel.rgb*color.rgb;}\n"
     "    vec3 lightDir=sun.y>=0.?sun:-sun;\n"
-    "    float shade=(style==3||style==4||daylight<.04)?0.:characterShadow(world,lightDir);\n"
+    "    float vis=visibility(0,world,n,lightDir); float shade=1.-vis;\n"
     "    int surface=0;\n"
     "    if(style>=16)surface=((style-16)>>(2*faceIndex))&3;\n"
     "    else if(style==1)surface=faceIndex==2?1:faceIndex==3?2:0;\n"
@@ -105,7 +108,7 @@ static const char *fragment_shader =
     "        vec2 tile=vec2(fract(uv.x),(float(surface-1)+fract(uv.y))*.1);\n"
     "        vec2 dx=dFdx(uv)*vec2(1.,.1),dy=dFdy(uv)*vec2(1.,.1);\n"
     "        c*=textureGrad(texture0,tile,dx,dy).rgb*2.;\n"
-    "        if(daylight>.12 && shade<.8 && dot(n,lightDir)>.02){\n"
+    "        if(lightQuality>0 && daylight>.12 && shade<.8 && dot(n,lightDir)>.02){\n"
     "        vec3 relief=textureGrad(texture0,tile+vec2(0.,.5),dx,dy).rgb*2.-1.;\n"
     "        n=normalize(normalize(tangent)*relief.x+normalize(bitangent)*relief.y+n*relief.z);}\n"
     "    }\n"
@@ -114,8 +117,7 @@ static const char *fragment_shader =
     "        c=texture(grass,tile).rgb*color.r+texture(sand,tile).rgb*color.g+texture(rock,tile).rgb*color.b;\n"
     "    }\n"
     "if(style==3){vec3 p=bodyPoint;vec3 en=normalize(localNormal);vec4 ink;if((apparel&2)!=0&&(bodyPart==1||bodyPart>=4)){ink=cloth(rock,p,en);c=mix(c,ink.rgb,ink.a);}if((apparel&1)!=0&&(bodyPart==1||bodyPart==2||bodyPart==3)){ink=cloth(grass,p,en);c=mix(c,ink.rgb,ink.a);}if(en.z>.5&&p.z>.25){vec2 v=p.xy+vec2(.5);if(bodyPart==0){v=p.xy/vec2(.45,.9)+.5;if(all(greaterThanEqual(v,vec2(0)))&&all(lessThanEqual(v,vec2(1)))){ink=texture(texture0,vec2(v.x,1.-v.y));c=mix(c,ink.rgb,ink.a);}}else if(bodyPart==1){if((apparel&4)!=0){ink=texture(sand,vec2(v.x,1.-v.y));c=mix(c,ink.rgb,ink.a);}else if((apparel&3)==0){v=(p.xy-vec2(.12,.15))/vec2(.28,.18);if(all(greaterThanEqual(v,vec2(0)))&&all(lessThanEqual(v,vec2(1)))){ink=texture(texture0,vec2(v.x,1.-v.y));c=mix(c,ink.rgb,ink.a);}}}}}\n"
-    "    float diffuse=max(dot(n,lightDir),0.)*(1.-.83*shade);\n"
-    "    c*=mix(.24+.2*diffuse,.47+.53*diffuse,daylight);\n"
+    "    c=illuminate(c,world,n,normalize(eye-world),lightDir,daylight,vis,materialFactors);\n"
     "    float distanceToEye=distance(world,eye);\n"
     "    if(underwater!=0)c=mix(c,waterFog,smoothstep(waterFogRange.x,waterFogRange.y,distanceToEye));\n"
     "    else c=mix(c,mix(vec3(.04,.06,.15),vec3(.66,.8,.91),daylight),smoothstep(450.,1400.,distanceToEye));\n"
@@ -238,7 +240,7 @@ ep_water_close();ep_world_effects_close();if(sun_mask.id)UnloadTexture(sun_mask)
 #ifdef _WIN32
  ep_win_close();
 #endif
- for(int i=0;i<mesh_count;i++){UnloadMesh(meshes[i]);}mesh_count=0;UnloadMaterial(material);UnloadShader(sky_shader);UnloadTexture(sky_day);UnloadTexture(sky_night);if(font_owned)UnloadFont(font);CloseWindow();}
+ for(int i=0;i<mesh_count;i++){UnloadMesh(meshes[i]);}mesh_count=0;material.maps[MATERIAL_MAP_EMISSION].texture=(Texture2D){0};ep_light_close();UnloadMaterial(material);UnloadShader(sky_shader);UnloadTexture(sky_day);UnloadTexture(sky_night);if(font_owned)UnloadFont(font);CloseWindow();}
 void ep_mouse_mode(int mode){
 #ifdef _WIN32
  ep_win_mouse(mode);
@@ -313,15 +315,18 @@ static Matrix world_matrix(const float *p) {
 }
 void ep_instances(int mesh,const float *matrices,int count,uint32_t color) {
     if (!matrices || mesh<0 || mesh>=mesh_count || count<1 || count>30000) return;
-    if (render_style == 2 && !ep_terrain_visible(mesh_bounds[mesh])) return;
     int single_draw=(count==1);
+    Material *pass=ep_light_depth_material(single_draw);
+    if(!pass && render_style==2 && !ep_terrain_visible(mesh_bounds[mesh]))return;
+    if(!pass){ep_light_bind(&material);pass=&material;
     SetShaderValue(lit,world_uniforms.singleDraw,&single_draw,SHADER_UNIFORM_INT);
     SetShaderValue(lit,world_uniforms.style,&render_style,SHADER_UNIFORM_INT);
     material.maps[MATERIAL_MAP_DIFFUSE].color=rgba(color);
+    }
     // raylib creates and deletes a transform VBO per DrawMeshInstanced call.
     // A single actor limb or isolated part only needs a model uniform.
     if (single_draw) {
-        DrawMesh(meshes[mesh],material,world_matrix(matrices));
+        DrawMesh(meshes[mesh],*pass,world_matrix(matrices));
         return;
     }
     if (count>instance_capacity) {
@@ -331,7 +336,7 @@ void ep_instances(int mesh,const float *matrices,int count,uint32_t color) {
         instance_capacity=count;
     }
     for (int i=0;i<count;i++) instance_buffer[i]=world_matrix(matrices+i*16);
-    DrawMeshInstanced(meshes[mesh],material,instance_buffer,count);
+    DrawMeshInstanced(meshes[mesh],*pass,instance_buffer,count);
 }
 void ep_sphere(const float *p,float r,uint32_t c){DrawSphere((Vector3){p[0],p[1],p[2]},r,rgba(c));}
 void ep_text(float x,float y,float size,const char *text,uint32_t color){DrawTextEx(font,text,(Vector2){x,y},size,1,rgba(color));}
@@ -384,10 +389,14 @@ void ep_draw_lit_attachment(Model *model) {
     for(int i=0;i<model->meshCount;i++){
         Material mat=model->materials[model->meshMaterial[i]];
         mat.shader=lit;
+        MaterialMap saved=mat.maps[MATERIAL_MAP_EMISSION];
+        ep_light_material(.6f,0);ep_light_bind(&mat);
         DrawMesh(model->meshes[i],mat,model->transform);
+        mat.maps[MATERIAL_MAP_EMISSION]=saved;
     }
 }
 void ep_preview_light(const float *eye) {
+    ep_light_preview();
     ep_character_casters(NULL,0);
     Vector3 sun = Vector3Normalize((Vector3){-.5f,.69282f,.45f});
     int underwater=0;
@@ -401,6 +410,7 @@ void ep_preview_light(const float *eye) {
 void ep_environment(const float *p,const float *target,float hour,float dt,float depth,float level){
     float angle=(hour-6.0f)*PI/12.0f;
     Vector3 sun=Vector3Normalize((Vector3){cosf(angle),sinf(angle)*.8f,.45f});
+    ep_light_set_sun(sun);
     float a=Clamp((sun.y+.05f)/.35f,0,1);
     float daylight=a*a*(3-2*a);
     float blend=Clamp((daylight-.04f)/(.72f-.04f),0,1);
@@ -451,5 +461,6 @@ void ep_skin_draw(int mesh,const float *matrix,unsigned int tint,int part,int fl
  for(int i=0;i<4;i++){saved[i]=material.maps[maps[i]];material.maps[maps[i]].texture=textures[i];}
  BoundingBox bounds=mesh_bounds[mesh];Vector3 extent=Vector3Subtract(bounds.max,bounds.min);
  SetShaderValue(lit,world_uniforms.bodyMin,&bounds.min,SHADER_UNIFORM_VEC3);SetShaderValue(lit,world_uniforms.bodySize,&extent,SHADER_UNIFORM_VEC3);SetShaderValue(lit,world_uniforms.bodyPart,&part,SHADER_UNIFORM_INT);SetShaderValue(lit,world_uniforms.apparel,&flags,SHADER_UNIFORM_INT);
+ ep_light_material(.83f,0);
  int previous=render_style;render_style=3;ep_instances(mesh,matrix,1,tint);render_style=previous;for(int i=0;i<4;i++)material.maps[maps[i]]=saved[i];
 }

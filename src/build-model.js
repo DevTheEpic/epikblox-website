@@ -51,5 +51,5 @@ export function buildWorldToMap(value,{name='My game',gameId='build'}={}){
  const scene={};
  for(const key of ['models','lighting','sounds'])if(world[key])scene[key]=world[key];
  if(world.parts.some(p=>p.anchored===false))scene.studioDynamics=true;
- return {...scene,version:3,name,gameId,tools:[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({solid:true,anchored:true,alpha:1,...part,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
+ return {...scene,version:3,name,gameId,tools:world.starterTools??[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({solid:true,anchored:true,alpha:1,...part,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
 }

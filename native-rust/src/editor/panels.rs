@@ -21,6 +21,8 @@ pub(super) enum Command {
     Group,
     Ungroup,
     Model,
+    Folder,
+    Tools,
     Parent,
     Rename,
     InsertPart,
@@ -62,6 +64,8 @@ impl Command {
             Group => "Group",
             Ungroup => "Ungroup",
             Model => "Model",
+            Folder => "Folder",
+            Tools => "Tools",
             Parent => "Set parent",
             Rename => "Rename",
             InsertPart => "Insert part",
@@ -99,7 +103,7 @@ impl Command {
         match self {
             Copy | Cut | Duplicate => 8,
             Paste => 5,
-            Group | Model => 6,
+            Group | Model | Folder | Tools => 6,
             Ungroup => 1,
             Parent => 12,
             Rename => 13,
@@ -260,7 +264,7 @@ impl Editor {
                 ("Place", &[Sample, Close]),
             ],
             Tab::Model => &[
-                ("Objects", &[Part, Duplicate, Delete]),
+                ("Objects", &[Part, Folder, Tools, Duplicate, Delete]),
                 ("Transform", &[Move, Rotate, Scale, Grid]),
                 ("World", &[Terrain, Lighting, Sound]),
                 ("Scripting", &[ServerScript, ClientScript]),
@@ -487,6 +491,7 @@ impl Editor {
                 | Ungroup
                 | Delete
                 | Model
+                | Folder
                 | InsertPart
                 | Sound
                 | Lighting
@@ -535,6 +540,7 @@ impl Editor {
             Publish => self.publish_confirm = true,
             Terrain => self.terrain_confirm = true,
             Sample => self.sample(),
+            Tools => {self.workspace.dock.explorer=true;self.explorer.tools_open=!self.explorer.tools_open;self.explorer.collapsed.remove("$toolLibrary");},
             Toolbox => self.workspace.dock.toolbox = !self.workspace.dock.toolbox,
             Output => self.workspace.dock.output = !self.workspace.dock.output,
             SwitchDock => self.dock_left_right(),
@@ -546,7 +552,7 @@ impl Editor {
                         focus - self.camera.forward() * (extent * 1.6).clamp(7., 900.);
                 }
             }
-            Copy | Cut | Paste | Group | Ungroup | Model | Duplicate | Delete => {
+            Copy | Cut | Paste | Group | Ungroup | Model | Folder | Duplicate | Delete => {
                 let result = match c {
                     Copy => self.copy_objects(false),
                     Cut => self
@@ -556,6 +562,7 @@ impl Editor {
                     Paste => self.paste_objects(),
                     Group => self.create_model(true),
                     Model => self.create_model(false),
+                    Folder => self.create_container(false,true),
                     Ungroup => self.ungroup(),
                     _ => self.delete_selection(),
                 };
@@ -687,6 +694,9 @@ impl Editor {
             0,
         );
     }
+    pub(super) fn starter_tools(&self)->Vec<u32>{
+        self.document["world"]["starterTools"].as_array().map(|a|a.iter().filter_map(|v|v.as_u64().map(|n|n as u32)).collect()).unwrap_or_else(||vec![1,2,3,4])
+    }
     fn properties(&mut self, f: &Frame, r: Rect, t: Theme, pending: bool) {
         if self.environment_properties(f, r, t, pending) {
             return;
@@ -695,6 +705,19 @@ impl Editor {
         panel_title(Rect::new(r.x, r.y, r.w, 26.), "Properties", t);
         let inside = Rect::new(r.x + 1., r.y + 26., r.w - 1., (r.h - 26.).max(0.));
         if inside.h <= 1. {
+            return;
+        }
+        if let Some(slot)=self.before["toolSlot"].as_u64().map(|v|v as u32){
+            let mut starter=self.starter_tools();
+            let included=starter.contains(&slot);
+            ui::label(inside.x+9.,inside.y+6.,16,inside.w-18.,crate::display::tool_name(slot),t.fg);
+            if ui::outline(2567,Rect::new(inside.x+8.,inside.y+32.,(inside.w-16.).min(225.),28.),
+                if included{"Remove from StarterPack"}else{"Add to StarterPack"},!pending){
+                let before=self.document["world"]["starterTools"].clone();
+                if included{starter.retain(|v|*v!=slot);}else{starter.push(slot);}
+                self.apply(super::Edit{id:"$starterTools".into(),before,after:serde_json::json!(starter)},0);
+                self.select(serde_json::Value::Null);
+            }
             return;
         }
         let script = self.before["source"].is_string();
@@ -708,7 +731,7 @@ impl Editor {
         } else if terrain {
             190.
         } else if selected {
-            554.
+            if self.before["light"].is_object(){910.}else{730.}
         } else {
             190.
         };
@@ -917,12 +940,45 @@ impl Editor {
                             _ => 1,
                         });
                     }
+                    let allowed=!pending && self.document["maxStudioFormat"].as_u64().unwrap_or(0)>=4;
+                    let button=|id,dy,text:&str|ui::outline(id,Rect::new(x,y+dy,w,26.),text,allowed);
+                    let rough=after["roughness"].as_f64().unwrap_or(0.68);
+                    let metal=after["metalness"].as_f64().unwrap_or(0.);
+                    if button(2820,485.,&format!("Roughness   {rough:.2}")) {after["roughness"]=json!(if rough>=0.99{0.15}else{(rough+0.2).min(1.)});}
+                    if button(2821,515.,&format!("Metalness   {metal:.2}")) {after["metalness"]=json!(if metal>=0.99{0.}else{(metal+0.25).min(1.)});}
+                    let cast=after["castShadow"].as_bool().unwrap_or(true);
+                    if button(2822,545.,if cast{"Cast shadow   On"}else{"Cast shadow   Off"}){after["castShadow"]=json!(!cast);}
+                    let kind=after["light"]["kind"].as_str().unwrap_or("Off");
+                    if button(2823,575.,&format!("Light   {kind}")){
+                        let next=match kind {"Off"=>"Point","Point"=>"Spot","Spot"=>"Surface",_=>"Off"};
+                        if next=="Off" {after.as_object_mut().unwrap().remove("light");}
+                        else if after["light"].is_object(){after["light"]["kind"]=json!(next);}
+                        else {after["light"]=json!({"kind":next,"color":"#ffffff","face":"Front","range":32,"brightness":5,"angle":70,"shadows":true});}
+                    }
+                    if after["light"].is_object(){
+                        let l=&mut after["light"];let mut row=605.;
+                        for (i,(key,label,choices)) in [
+                            ("range","Range",&[8.,16.,32.,64.,96.,128.][..]),("brightness","Brightness",&[1.,3.,5.,10.,25.,50.][..]),
+                            ("angle","Cone angle",&[20.,45.,70.,90.,120.,165.][..])].iter().enumerate(){
+                            if *key=="angle" && l["kind"]!="Spot"{continue;}
+                            let v=l[*key].as_f64().unwrap_or(0.);
+                            if button(2824+i as i32,row,&format!("{label}   {v:.0}")) {l[*key]=json!(choices.iter().copied().find(|n|*n>v).unwrap_or(choices[0]));}
+                            row+=30.;
+                        }
+                        for (i,(key,label,values)) in [("color","Light color",&["#ffffff","#ffd1a1","#ff6655","#77ff99","#72b5ff","#bb88ff"][..]),("face","Emission face",&["Front","Back","Left","Right","Top","Bottom"][..])].iter().enumerate(){
+                            if *key=="face" && l["kind"]=="Point"{continue;}
+                            let v=l[*key].as_str().unwrap_or(values[0]);let next=(values.iter().position(|s|*s==v).unwrap_or(0)+1)%values.len();
+                            if button(2827+i as i32,row,&format!("{label}   {v}")){l[*key]=json!(values[next]);}row+=30.;
+                        }
+                        let enabled=l["shadows"].as_bool().unwrap_or(true);
+                        if button(2829,row,if enabled{"Light shadows   On"}else{"Light shadows   Off"}){l["shadows"]=json!(!enabled);}
+                    }
                     if after != self.before {
                         match self.part_form() {
                             Ok(mut edited) => {
-                                for key in ["surface", "anchored", "solid", "shape"] {
+                                for key in ["surface","anchored","solid","shape","light","castShadow","roughness","metalness"] {
                                     if self.before[key] != after[key] {
-                                        edited[key] = after[key].clone();
+                                        if let Some(value)=after.get(key){edited[key]=value.clone();}else{edited.as_object_mut().unwrap().remove(key);}
                                     }
                                 }
                                 self.apply(

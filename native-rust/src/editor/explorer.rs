@@ -16,7 +16,8 @@ use std::{
 #[derive(Default)]
 pub(super) struct Explorer {
     search: String,
-    collapsed: BTreeSet<String>,
+    pub(super) tools_open: bool,
+    pub(super) collapsed: BTreeSet<String>,
     pub menu: Option<(f32, f32)>,
     pub choosing_parent: bool,
 }
@@ -222,6 +223,24 @@ impl Editor {
                 }
             }
         }
+        let starter=self.starter_tools();
+        let show=|name:&str| query.is_empty()||name.to_lowercase().contains(&query);
+        rows.push(row("$starterPack","StarterPack","Folder",0,true,0));
+        if !self.explorer.collapsed.contains("$starterPack") || !query.is_empty() {
+            for slot in &starter {
+                let name=crate::display::tool_name(*slot);
+                if show(name) {rows.push(row(&format!("$gear-{slot}"),name,"Tool",1,false,0));}
+            }
+        }
+        if self.explorer.tools_open {
+            rows.push(row("$toolLibrary","Tool Library","Folder",0,true,0));
+            if !self.explorer.collapsed.contains("$toolLibrary") || !query.is_empty() {
+                for slot in 1..=10 {
+                    let name=crate::display::tool_name(slot);
+                    if show(name){rows.push(row(&format!("$library-{slot}"),name,"Tool",1,false,0));}
+                }
+            }
+        }
         rows
     }
     pub(super) fn tree(&mut self, f: &Frame, r: Rect, t: Theme, assets: &Path) {
@@ -338,6 +357,12 @@ impl Editor {
                 return;
             }
             if !self.commit_form() {
+                return;
+            }
+            if let Some(slot)=key.strip_prefix("$gear-").or_else(||key.strip_prefix("$library-")).and_then(|v|v.parse::<u32>().ok()){
+                self.commit_script_buffer();
+                self.select(serde_json::json!({"id":key,"name":crate::display::tool_name(slot),"toolSlot":slot}));
+                self.workspace.dock.properties=true;
                 return;
             }
             if key == WORKSPACE {

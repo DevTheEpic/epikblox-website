@@ -446,6 +446,9 @@ impl Editor {
             || self.before["asset"].is_string()
     }
     pub(super) fn create_model(&mut self, group: bool) -> Result<()> {
+        self.create_container(group,false)
+    }
+    pub(super) fn create_container(&mut self, group: bool, folder:bool) -> Result<()> {
         let world = &self.document["world"];
         let selected = self.selection_ids();
         let scene = SceneIndex::new(world);
@@ -472,6 +475,7 @@ impl Editor {
         }
         let model_id = uuid::Uuid::new_v4().to_string();
         let mut model = json!({"id":model_id,"name":"Model"});
+        if folder {model["kind"]=json!("Folder"); model["name"]=json!("Folder");}
         change_parent(&mut model, outer);
         let mut sounds = items(world, "sounds").to_vec();
         let mut models = items(world, "models").to_vec();

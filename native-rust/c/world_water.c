@@ -1,4 +1,5 @@
 #include "world_water.h"
+#include "place_lighting.h"
 #include "terrain_view.h"
 #include "raylib.h"
 #include "raymath.h"
@@ -31,6 +32,7 @@ static const char *water_fragment =
     "#version 330\n"
     "uniform sampler2D texture0; uniform float time,daylight; uniform int revival,underwater;\n"
     "uniform vec3 eye,sun; in vec3 surface; in float depth; out vec4 finalColor;\n"
+#include "place_lighting.glsl.inc"
     "vec2 normalFrame(vec2 uv,float frame){\n"
     "  vec2 tile=vec2(mod(frame,5.),floor(frame/5.));\n"
     "  return texture(texture0,(tile*130.+1.5+fract(uv)*128.)/650.).xy*2.-1.;\n"
@@ -47,9 +49,7 @@ static const char *water_fragment =
     "  if(!gl_FrontFacing)n=-n; vec3 view=normalize(eye-surface);\n"
     "  float fresnel=.0204+.9796*pow(1.-clamp(dot(n,view),0.,1.),5.);\n"
     "  vec3 color=revival!=0?vec3(35,127,174)/255.:vec3(22,123,172)/255.;\n"
-    "  float light=.18+.82*daylight;\n"
-    "  vec3 base=mix(color*.58,color,exp(-depth*.07))*light*(.97+ripple.y*.045);\n"
-    "  base+=vec3(.9,.95,1.)*pow(max(0.,dot(reflect(-sun,n),view)),160.)*.4*light;\n"
+    "  vec3 L=sun.y>=0.?sun:-sun;vec3 base=illuminate(mix(color*.58,color,exp(-depth*.07)),surface,n,view,L,daylight,visibility(0,surface,n,L),vec2(.18,0.));\n"
     "  float alpha=mix(mix(.62,.92,1.-exp(-depth*.16)),1.,fresnel);\n"
     "  float d=distance(eye,surface); if(underwater!=0){vec3 fog=revival!=0?vec3(35,127,174)/255.:vec3(55,139,171)/255.;vec2 range=revival!=0?vec2(-89.8*.58/.42,89.8):vec2(2.,65.);base=mix(base,fog,smoothstep(range.x,range.y,d));alpha=1.;}else{base=mix(base,mix(vec3(.04,.06,.15),vec3(.66,.8,.91),daylight),smoothstep(450.,1400.,d));}\n"
     "  finalColor=vec4(base,alpha);\n"
@@ -104,7 +104,7 @@ void ep_water_reset(void) {
 
 void ep_water_close(void) {
     ep_water_reset();
-    if(water_material.maps)UnloadMaterial(water_material);
+    if(water_material.maps){water_material.maps[MATERIAL_MAP_EMISSION].texture=(Texture2D){0};UnloadMaterial(water_material);}
     water_material=(Material){0};
 }
 
@@ -213,6 +213,7 @@ void ep_transparency(int enabled) {
 }
 void ep_water_draw(void) {
     if(!chunk_count)return;
+    ep_light_bind(&water_material);
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
     rlDisableBackfaceCulling();

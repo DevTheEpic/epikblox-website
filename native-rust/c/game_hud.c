@@ -1,3 +1,4 @@
+#include "place_lighting.h"
 // Native presentation of game-ui-2017.js, game-ui-2017.css and core-ui-2017-port.js.
 // UI coordinates are logical pixels, as in the original browser layout.
 #include "input_edges.h"
@@ -192,6 +193,9 @@ int ep_hud_menu(float width,float height,const HudPlayer *roster,int count,int j
                 ep_audio_volume(volume_step/10.f);
             }
         }
+        const char *levels[]={"Lighting: Low","Lighting: Balanced","Lighting: High"};
+        int quality=ep_light_quality();
+        if(button(x+14,body+118,210,36,levels[quality],0))ep_light_set_quality((quality+1)%3);
         if(button(x+14,body+60,180,42,volume_step?"Mute":"Unmute",0)) {
             static int before_mute=10;
             if(volume_step){before_mute=volume_step;volume_step=0;}else volume_step=before_mute;

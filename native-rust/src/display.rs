@@ -1,6 +1,9 @@
+#[path="display_lighting.rs"]
+mod lighting;
 use crate::editor::Editor;
 use crate::diagnostics;
 mod site_check;
+mod lighting_check;
 #[cfg(any(windows,test))]
 mod paired;
 #[cfg(any(windows,test))]
@@ -313,11 +316,13 @@ impl Scene {
         for (out,(_,p)) in feet.iter_mut().zip(nearby){*out=p;}
         unsafe {ep_character_casters(feet.as_ptr().cast(),count as i32);}
         let changes = &game.part_updates;
-        let mut batches = BTreeMap::<(i32, u32, i32), Vec<Mat4>>::new();
+        let mut batches = BTreeMap::<(i32, u32, i32,u8,u8), Vec<Mat4>>::new();
+        let mut lights=Vec::new();
+        let mut casters=BTreeMap::<i32,Vec<lighting::Caster>>::new();
         let mut transparent = Vec::new();
         for (i, part) in game.physics.map.parts.iter().enumerate() {
             let update = changes.get(&i);
-            if update.is_some_and(|u| u.gone) || part.alpha <= 0. {
+            if update.is_some_and(|u| u.gone) {
                 continue;
             }
             let (base, q) = game.visual_part_pose(i, now).unwrap_or((part.p, part.q));
@@ -328,6 +333,9 @@ impl Scene {
             if Vec3::from(p).distance_squared(camera.position) > 1800. * 1800. {
                 continue;
             }
+            let rot=Quat::from_array(q).normalize();
+            if let Some(light)=lighting::source(part,p.into(),rot,size.into()){lights.push((i,light));}
+            if part.alpha<=0.{continue;}
             let matrix = Mat4::from_scale_rotation_translation(
                 size.into(),
                 Quat::from_array(q).normalize(),
@@ -339,16 +347,29 @@ impl Scene {
             let color = update.and_then(|u| u.extra.get("color")).and_then(Value::as_str)
                 .map(|c| parse_color(c,part.alpha)).unwrap_or_else(|| part.rgba());
             let style = part_style(part,mesh,update.is_some_and(|u| u.extra.contains_key("definition")));
-            let key = (mesh,color,style);
+            let (rough,metal)=lighting::factors(part);
+            let key = (mesh,color,style,rough,metal);
+            if part.alpha>=0.95 && part.extra.get("castShadow").and_then(Value::as_bool)!=Some(false) {
+                casters.entry(mesh).or_default().push(lighting::Caster{id:i,matrix,radius:Vec3::from(size).length()*0.5});
+            }
             if part.alpha < 1.0 {
                 transparent.push((Vec3::from(p).distance_squared(camera.position),key,matrix));
             } else {
                 batches.entry(key).or_default().push(matrix);
             }
         }
-        for ((mesh,color,style), matrices) in batches {
+        let mut bones=Vec::new();
+        for player in &players {
+            if let Some(pose)=self.last_bones.get(&player.id){
+                for (i,bone) in pose.iter().enumerate(){bones.push((self.avatars.body_mesh(i),*bone));}
+            }
+        }
+        lighting::shadows(camera,&mut lights,&casters,&self.terrain,&bones);
+        for ((mesh,color,style,rough,metal), matrices) in batches {
+            lighting::material(rough,metal);
             draw_style(mesh,&matrices,color,style);
         }
+        lighting::material(225,0);
         for (mesh, color) in &self.terrain {
             draw_style(*mesh, &[Mat4::IDENTITY], *color, 2);
         }
@@ -411,7 +432,8 @@ impl Scene {
             unsafe { ep_transparency(1) };
             let mut matrices = Vec::new();
             for run in transparent.chunk_by(|a,b| a.1==b.1) {
-                let (mesh,color,style)=run[0].1;
+                let (mesh,color,style,rough,metal)=run[0].1;
+                lighting::material(rough,metal);
                 matrices.clear();
                 matrices.extend(run.iter().map(|part| part.2));
                 draw_style(mesh,&matrices,color,style);
@@ -1723,7 +1745,7 @@ fn outfit_notice_rect(w: f32, h: f32) -> ui::Rect {
     ui::Rect::new(10., h - 128., (w - 20.).min(342.), 36.)
 }
 
-fn tool_name(slot: u32) -> &'static str {
+pub(crate) fn tool_name(slot: u32) -> &'static str {
     match slot {
         1 => "Rocket",
         2 => "Sword",
@@ -1731,10 +1753,10 @@ fn tool_name(slot: u32) -> &'static str {
         4 => "Ball",
         5 => "Bomb",
         6 => "Paint",
-        7 => "Build",
-        8 => "Spring",
-        9 => "Speed",
-        10 => "Gravity",
+        7 => "Trowel",
+        8 => "Delete",
+        9 => "Grab",
+        10 => "Clone",
         11 => "Radio",
         12 => "Cola",
         _ => "Tool",
@@ -1831,6 +1853,8 @@ pub fn run() -> Result<()> {
         app.session_file.parent().context("Missing profile folder.")?, studio
     ).map_err(|error|eprintln!("Could not open the local diagnostic log: {error}"));
     app.lobby.studio = studio;
+    if let Some(folder)=app.session_file.parent().and_then(Path::to_str){unsafe {lighting::ep_light_profile(c(folder).as_ptr())};}
+
     ensure!(
         unsafe {
             ep_init(
@@ -1854,6 +1878,7 @@ pub fn run() -> Result<()> {
         }
     }
     let _window = Window;
+    if args.iter().any(|arg|arg=="--lighting-test") { return lighting_check::run(&app,&assets,studio); }
     crate::diagnostics::label_capture_window(studio);
     #[cfg(windows)]
     let mut paired_capture = {

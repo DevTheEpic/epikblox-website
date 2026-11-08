@@ -92,7 +92,7 @@ export class PartWorld {
     if(!part||part.anchored!==false||(!part.solid&&!this.map.studioDynamics)||part.behavior)return null;
     let entry=this.bodies.get(id);
     if(entry?.assembly&&breakAssembly){
-      const c=b.isKinematic()?b:this.colliders.get(id),p=c.translation(),q=c.rotation();this.changed.set(id,{...this.changed.get(id),id,p:[p.x,p.y,p.z],q:[q.x,q.y,q.z,q.w]});this.erase(id);entry=null;
+      const c=this.colliders.get(id),p=c.translation(),q=c.rotation();this.changed.set(id,{...this.changed.get(id),id,p:[p.x,p.y,p.z],q:[q.x,q.y,q.z,q.w]});this.erase(id);entry=null;
     }
     if(entry?.gone)return null;
     if(!entry) {
