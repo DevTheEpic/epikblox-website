@@ -74,6 +74,19 @@ fn c(s: &str) -> CString {
 fn text(x: f32, y: f32, size: f32, s: &str, color: u32) {
     unsafe { ep_text(x, y, size, c(s).as_ptr(), color) }
 }
+fn hud_label(x: f32, y: f32, size: f32, width: f32, value: &str, color: u32) {
+    if width <= 0. {
+        return;
+    }
+    let mut shown = value.to_owned();
+    if ui::measure(size, &shown) > width {
+        while !shown.is_empty() && ui::measure(size, &format!("{shown}...")) > width {
+            shown.pop();
+        }
+        shown.push_str("...");
+    }
+    text(x, y, size, &shown, color);
+}
 fn rect(x: f32, y: f32, w: f32, h: f32, color: u32) {
     unsafe { ep_rect(x, y, w, h, color) }
 }
@@ -349,6 +362,9 @@ struct App {
     camera: Camera,
     menu: bool,
     chat_open: bool,
+    chat_visible: bool,
+    players_visible: bool,
+    backpack_open: bool,
     chat: String,
     gui: bool,
     toast: String,
@@ -413,6 +429,9 @@ impl App {
             camera: Camera::default(),
             menu: false,
             chat_open: false,
+            chat_visible: true,
+            players_visible: true,
+            backpack_open: false,
             chat: String::new(),
             gui: true,
             toast: String::new(),
@@ -505,6 +524,9 @@ impl App {
                             self.camera = Camera::default();
                             self.menu = false;
                             self.chat_open = false;
+                            self.chat_visible = true;
+                            self.players_visible = true;
+                            self.backpack_open = false;
                             self.gui = true;
                         }
                         Err(e) => self.error = e.to_string(),
@@ -530,6 +552,14 @@ impl App {
     fn notify(&mut self, message: &str) {
         self.toast = message.into();
         self.toast_until = Some(Instant::now() + std::time::Duration::from_secs(4));
+    }
+    fn toggle_game_gui(&mut self) {
+        self.gui = !self.gui;
+        self.notify(if self.gui {
+            "GUI visible"
+        } else {
+            "Press F10 to regain GUI"
+        });
     }
     fn lobby(&mut self, f: &Frame, assets: &Path) {
         let commands = self
@@ -716,12 +746,16 @@ impl App {
         }
         if f.pressed & (1 << 4) != 0 && !self.menu && !self.chat_open {
             self.chat_open = true;
+            self.chat_visible = true;
             unsafe {
                 ep_focus(200);
             }
         }
         if f.pressed & (1 << 7) != 0 && !self.chat_open && !self.menu {
             self.camera.shift_lock = !self.camera.shift_lock;
+        }
+        if !self.chat_open && !self.menu && unsafe { raylib_sys::IsKeyPressed(258) } {
+            self.players_visible = !self.players_visible;
         }
         let editor_typing = self.editor.as_ref().is_some_and(|e| e.typing);
         let joining = self.game.as_ref().is_some_and(|g| !g.connected());
@@ -864,6 +898,11 @@ impl App {
         unsafe {
             ep_world_end();
         }
+        let mut hud_players = if self.gui {
+            game.render_players(now)
+        } else {
+            vec![]
+        };
         if !blocked {
             for (i, slot) in game.tools.clone().iter().take(10).enumerate() {
                 if f.pressed & (1 << (10 + i)) != 0 {
@@ -873,13 +912,43 @@ impl App {
                     }
                 }
             }
-            let hotbar_width = game.tools.len().min(10) as f32 * 70.;
+            let logical_w = w / ui_scale;
+            let logical_h = h / ui_scale;
+            let mx = f.mx / ui_scale;
+            let my = f.my / ui_scale;
+            let count = game.tools.len().min(10);
+            let hotbar_width = count as f32 * 64_f32.min((logical_w - 34.) / count.max(1) as f32);
+            let chat_width = 410_f32.min((logical_w * 0.48).max(240.));
+            let chat_bottom = 80.
+                + if game.chat.is_empty() && !self.chat_open {
+                    0.
+                } else {
+                    170.
+                };
+            let players_width = 236_f32.min((logical_w * 0.36).max(150.));
             let over_gui = self.gui
-                && (f.my < 48. * ui_scale
-                    || (f.mx < 410. * ui_scale && f.my < 280. * ui_scale)
-                    || (f.my > h - 86. * ui_scale
-                        && f.mx > (w - hotbar_width * ui_scale) / 2.
-                        && f.mx < (w + hotbar_width * ui_scale) / 2.));
+                && (my < 36.
+                    || self.chat_visible
+                        && ui::Rect::new(10., 46., chat_width, chat_bottom - 46.).contains(mx, my)
+                    || self.players_visible
+                        && ui::Rect::new(
+                            logical_w - players_width - 8.,
+                            44.,
+                            players_width,
+                            30. + hud_players.len().min(20) as f32 * 28.,
+                        )
+                        .contains(mx, my)
+                    || count > 0
+                        && ui::Rect::new(
+                            (logical_w - hotbar_width) / 2.,
+                            logical_h - 74.,
+                            hotbar_width,
+                            62.,
+                        )
+                        .contains(mx, my)
+                    || self.backpack_open
+                        && ui::Rect::new((logical_w - 360.) / 2., logical_h - 244., 360., 148.)
+                            .contains(mx, my));
             if f.left != 0 && !over_gui && self.editor.is_none() {
                 let aim = self.camera.aim(f.mx, f.my, w, h, mode != 0);
                 let op = if game.equipped() == 12 { "cola" } else { "use" };
@@ -890,14 +959,45 @@ impl App {
             let logical = ui::begin(f);
             let w = logical.width as f32;
             let h = logical.height as f32;
-            rect(0., 0., w, 48., 0x19212cdd);
-            text(20., 13., 21., &game.name, 0xffffffff);
-            if button(250, w - 118., 8., 100., 32., "Menu", true) {
-                self.menu = true;
-                unsafe {
-                    ep_mouse_mode(0);
+            // Native game controls use their own translucent HUD, rather than
+            // inheriting the website's blue navigation buttons.
+            rect(0., 0., w, 36., 0x242424e8);
+            for (index, icon, label) in [(0, 0, "Menu"), (1, 7, "Chat"), (2, 5, "Backpack")] {
+                let r = ui::Rect::new(6. + index as f32 * 42., 2., 38., 32.);
+                let active = match index {
+                    0 => self.menu,
+                    1 => self.chat_visible,
+                    _ => self.backpack_open,
+                };
+                if r.contains(logical.mx, logical.my) || active {
+                    ui::fill(r, 0x66666699);
+                }
+                ui::icon(
+                    icon,
+                    ui::Rect::new(r.x + 8., r.y + 5., 22., 22.),
+                    0xffffffff,
+                );
+                if ui::hit(r) {
+                    match index {
+                        0 => self.menu = true,
+                        1 => {
+                            self.chat_visible = !self.chat_visible;
+                            if !self.chat_visible {
+                                self.chat_open = false;
+                                unsafe {
+                                    ep_focus(0);
+                                }
+                            }
+                        }
+                        _ => self.backpack_open = !self.backpack_open,
+                    }
+                }
+                if r.contains(logical.mx, logical.my) {
+                    rect(r.x, 39., 82., 25., 0x242424ee);
+                    text(r.x + 5., 42., 16., label, 0xffffffff);
                 }
             }
+            hud_label(144., 8., 19., (w - 450.).max(20.), &game.name, 0xffffffff);
             let health = game
                 .my_player
                 .as_ref()
@@ -908,70 +1008,190 @@ impl App {
                         0.
                     }
                 })
-                .unwrap_or(0.);
-            rect(w - 242., h - 44., 220., 16., 0x30353cff);
-            rect(
-                w - 242.,
-                h - 44.,
-                220. * health.clamp(0., 1.),
-                16.,
-                0x47b36cff,
+                .unwrap_or(0.)
+                .clamp(0., 1.);
+            let health_x = (w - 220.).max(164.);
+            text(health_x, 9., 15., "Health", 0xffffffff);
+            rect(health_x + 53., 11., 128., 13., 0x111111ff);
+            let health_color = if health < 0.25 {
+                0xe74c3cff
+            } else if health < 0.5 {
+                0xefb948ff
+            } else {
+                0x53c67aff
+            };
+            rect(health_x + 55., 13., 124. * health, 9., health_color);
+            let players_button = ui::Rect::new(w - 34., 3., 30., 29.);
+            ui::icon(
+                6,
+                ui::Rect::new(players_button.x + 4., 6., 23., 23.),
+                0xffffffff,
             );
+            if ui::hit(players_button) {
+                self.players_visible = !self.players_visible;
+            }
+
+            if self.players_visible {
+                let players = &mut hud_players;
+                players.sort_by_key(|p| {
+                    (
+                        game.id.as_deref() != Some(p.id.as_str()),
+                        p.name.to_lowercase(),
+                    )
+                });
+                let width = 236_f32.min((w * 0.36).max(150.));
+                let x = w - width - 8.;
+                let count = players.len().min(20);
+                rect(x, 44., width, 30. + count as f32 * 28., 0x242424bd);
+                text(
+                    x + 10.,
+                    50.,
+                    17.,
+                    &format!("Players ({})", players.len()),
+                    0xffffffff,
+                );
+                for (i, player) in players.iter().take(count).enumerate() {
+                    let y = 76. + i as f32 * 28.;
+                    if game.id.as_deref() == Some(player.id.as_str()) {
+                        rect(x, y - 2., width, 27., 0xffffff22);
+                    }
+                    hud_label(x + 12., y, 17., width - 24., &player.name, 0xffffffff);
+                }
+            }
+
             let count = game.tools.len().min(10);
+            let slot_width = 64_f32.min((w - 34.) / count.max(1) as f32);
+            let hotbar_width = count as f32 * slot_width;
             for (i, slot) in game.tools.clone().iter().take(count).enumerate() {
-                let x = (w - count as f32 * 70.) / 2. + i as f32 * 70.;
-                if button(
-                    300 + i as i32,
-                    x,
-                    h - 78.,
-                    64.,
-                    56.,
-                    &format!("{}\n{}", if i == 9 { 0 } else { i + 1 }, tool_name(*slot)),
-                    game.connected(),
-                ) {
-                    let slot = if game.equipped() == *slot { 0 } else { *slot };
+                let x = (w - hotbar_width) / 2. + i as f32 * slot_width;
+                let r = ui::Rect::new(x + 2., h - 74., slot_width - 4., 62.);
+                let selected = game.equipped() == *slot;
+                ui::fill(r, if selected { 0x2899dbe8 } else { 0x242424bd });
+                if selected {
+                    rect(r.x, r.y, r.w, 2., 0xffffffff);
+                    rect(r.x, r.y + r.h - 2., r.w, 2., 0xffffffff);
+                }
+                text(
+                    r.x + 5.,
+                    r.y + 3.,
+                    15.,
+                    &if i == 9 {
+                        "0".into()
+                    } else {
+                        (i + 1).to_string()
+                    },
+                    0xffffffff,
+                );
+                let name = tool_name(*slot);
+                let size = if name.len() > 6 { 12 } else { 15 };
+                ui::label(r.x + 4., r.y + 27., size, r.w - 8., name, 0xffffffff);
+                if game.connected() && ui::hit(r) {
+                    let slot = if selected { 0 } else { *slot };
                     if let Err(e) = game.equip(slot) {
                         self.error = e.to_string();
                     }
                 }
             }
-            rect(12., 62., 390., 164., 0x18212c99);
-            for (i, line) in game
-                .chat
-                .iter()
-                .rev()
-                .take(6)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .enumerate()
-            {
-                text(
-                    22.,
-                    72. + i as f32 * 23.,
-                    17.,
-                    &format!("{}: {}", line.name, line.text),
+            if self.backpack_open {
+                let panel = ui::Rect::new((w - 360.) / 2., h - 244., 360., 148.);
+                ui::fill(panel, 0x242424ee);
+                text(panel.x + 16., panel.y + 13., 21., "Backpack", 0xffffffff);
+                ui::label(
+                    panel.x + 16.,
+                    panel.y + 55.,
+                    17,
+                    panel.w - 32.,
+                    if count == 0 {
+                        "Your backpack is empty."
+                    } else {
+                        "Select a tool below, or press its number key."
+                    },
                     0xffffffff,
                 );
             }
-            if self.chat_open {
-                field(200, 12., 234., 390., 38., &mut self.chat, false);
-                if f.pressed & (1 << 2) != 0 && !self.chat.is_empty() {
-                    if let Err(e) = game.send_chat(&self.chat) {
-                        self.error = e.to_string();
-                    } else {
-                        self.chat.clear();
-                        self.chat_open = false;
+            if self.chat_visible {
+                let chat_width = 410_f32.min((w * 0.48).max(240.));
+                let chat_y = 46.;
+                let chat_height = if game.chat.is_empty() && !self.chat_open {
+                    0.
+                } else {
+                    170.
+                };
+                if chat_height > 0. {
+                    rect(10., chat_y, chat_width, chat_height, 0x24242499);
+                    ui::clip(ui::Rect::new(
+                        18.,
+                        chat_y + 6.,
+                        chat_width - 16.,
+                        chat_height - 12.,
+                    ));
+                    let lines: Vec<_> = game
+                        .chat
+                        .iter()
+                        .rev()
+                        .take(7)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .map(|line| format!("{}: {}", line.name, line.text))
+                        .collect();
+                    let heights: Vec<_> = lines
+                        .iter()
+                        .map(|line| ui::text_height(17., chat_width - 22., line))
+                        .collect();
+                    let mut y = chat_y + chat_height - 8. - heights.iter().sum::<f32>();
+                    for (line, height) in lines.iter().zip(heights) {
+                        ui::label(20., y, 17, chat_width - 22., line, 0xffffffff);
+                        y += height;
+                    }
+                    ui::unclip();
+                }
+                let input_y = chat_y + chat_height + 4.;
+                if self.chat_open {
+                    field(200, 10., input_y, chat_width, 34., &mut self.chat, false);
+                    if f.pressed & (1 << 2) != 0 && !self.chat.trim().is_empty() {
+                        if let Err(e) = game.send_chat(&self.chat) {
+                            self.error = e.to_string();
+                        } else {
+                            self.chat.clear();
+                            self.chat_open = false;
+                            unsafe {
+                                ep_focus(0);
+                            }
+                        }
+                    }
+                } else {
+                    let prompt = ui::Rect::new(10., input_y, chat_width, 30.);
+                    ui::fill(prompt, 0x24242499);
+                    text(
+                        20.,
+                        input_y + 6.,
+                        16.,
+                        "To chat click here or press /",
+                        0xffffffff,
+                    );
+                    if ui::hit(prompt) {
+                        self.chat_open = true;
                         unsafe {
-                            ep_focus(0);
+                            ep_focus(200);
                         }
                     }
                 }
-            } else {
-                text(22., 234., 16., "Press / to chat", 0xd2dbe8ff);
             }
             if !game.hint.is_empty() {
-                text(420., 64., 20., &game.hint, 0xffffffff);
+                let left = if self.chat_visible {
+                    438_f32.min(w * 0.51)
+                } else {
+                    16.
+                };
+                ui::label(
+                    left,
+                    48.,
+                    18,
+                    (w - left - if self.players_visible { 260. } else { 16. }).max(120.),
+                    &game.hint,
+                    0xffffffff,
+                );
             }
             if !game.connected() || game.offline {
                 text(
@@ -983,7 +1203,7 @@ impl App {
                 );
             }
             if !self.error.is_empty() {
-                text(20., h - 108., 18., &self.error, 0xffbabaff);
+                ui::label(20., h - 108., 18, w - 40., &self.error, 0xffbabaff);
             }
             ui::end();
         }
@@ -1346,12 +1566,7 @@ pub fn run() -> Result<()> {
             }
         }
         if frame.pressed & (1 << 5) != 0 && app.game.is_some() {
-            app.gui = !app.gui;
-            app.notify(if app.gui {
-                "GUI visible"
-            } else {
-                "Press F10 to regain GUI"
-            });
+            app.toggle_game_gui();
         }
         unsafe {
             ep_begin(if app.game.is_some() {

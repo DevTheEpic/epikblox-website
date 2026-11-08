@@ -12,6 +12,7 @@ pub(super) struct Check {
     logged_out: bool,
     relaunch: Option<std::process::Child>,
     relaunch_epoch: u64,
+    chat_sent: bool,
 }
 impl Check {
     pub(super) fn new(output: PathBuf, resume: bool, origin: &str) -> Result<Self> {
@@ -31,6 +32,7 @@ impl Check {
             logged_out: false,
             relaunch: None,
             relaunch_epoch: 0,
+            chat_sent: false,
         })
     }
     pub(super) fn event(&mut self, event: &Value) -> Result<bool> {
@@ -113,7 +115,7 @@ impl Check {
                 self.phase_at = Instant::now();
             }
             3 => {
-                if let Some(game) = &app.game {
+                if let Some(game) = &mut app.game {
                     ensure!(
                         game.failure.is_none(),
                         "The website Play button could not join: {:?}",
@@ -145,7 +147,47 @@ impl Check {
                         if finished.is_none() || app.auth_epoch <= self.relaunch_epoch || app.busy {
                             return Ok(false);
                         }
-
+                        let player = game.my_player.as_ref().context("Missing native avatar.")?;
+                        ensure!(
+                            player
+                                .colors
+                                .get("torso")
+                                .is_some_and(|color| color == "#0d69ac"),
+                            "Native avatar lost its account body colors."
+                        );
+                        let appearance = app.scene.as_mut().unwrap().appearances.get(
+                            &player.name,
+                            &format!(
+                                "{}:{}",
+                                player.extra.get("equippedItems").unwrap_or(&Value::Null),
+                                player.extra.get("face").unwrap_or(&Value::Null)
+                            ),
+                        );
+                        if appearance.shirt.is_none()
+                            || appearance.pants.is_none()
+                            || appearance.accessories.is_empty()
+                        {
+                            return Ok(false);
+                        }
+                        if !self.chat_sent {
+                            game.send_chat("Hello from the native player")?;
+                            self.chat_sent = true;
+                            return Ok(false);
+                        }
+                        if !game
+                            .chat
+                            .iter()
+                            .any(|line| line.text == "Hello from the native player")
+                        {
+                            return Ok(false);
+                        }
+                        ensure!(
+                            app.gui
+                                && app.players_visible
+                                && app.chat_visible
+                                && !game.tools.is_empty(),
+                            "The native game HUD did not start visible."
+                        );
                         unsafe {
                             ep_capture(
                                 c(self
@@ -160,12 +202,42 @@ impl Check {
                             app.session_file.is_file(),
                             "Website login was not saved for restart."
                         );
-                        println!(
-                            "Website sign-in and Play joined native multiplayer; an external protocol launch reused the running app window."
-                        );
-                        return Ok(true);
+                        app.toggle_game_gui();
+                        self.phase = 6;
                     }
                 }
+            }
+            6 => {
+                ensure!(!app.gui, "F10 did not hide the native game HUD.");
+                unsafe {
+                    ep_capture(
+                        c(self
+                            .output
+                            .join("native-game-gui-hidden.png")
+                            .to_str()
+                            .unwrap())
+                        .as_ptr(),
+                    );
+                }
+                app.toggle_game_gui();
+                self.phase = 7;
+            }
+            7 => {
+                ensure!(app.gui, "F10 did not restore the native game HUD.");
+                unsafe {
+                    ep_capture(
+                        c(self
+                            .output
+                            .join("native-game-gui-restored.png")
+                            .to_str()
+                            .unwrap())
+                        .as_ptr(),
+                    );
+                }
+                println!(
+                    "Website sign-in and Play joined native multiplayer; clothing, accessories, chat, game HUD, GUI restore and external protocol handoff passed."
+                );
+                return Ok(true);
             }
             4 if self.logged_out && app.user["loggedIn"] != true && !app.busy => {
                 ensure!(

@@ -28,9 +28,13 @@ struct Job {
     key: String,
     name: String,
 }
+struct LoadedAppearance {
+    value: Appearance,
+    incomplete: bool,
+}
 pub struct Appearances {
     tx: Sender<Job>,
-    rx: Receiver<(String, Result<Appearance, String>)>,
+    rx: Receiver<(String, Result<LoadedAppearance, String>)>,
     ready: HashMap<String, Appearance>,
     pending: HashMap<String, Instant>,
     failed: HashMap<String, Instant>,
@@ -94,12 +98,18 @@ fn file(api: &Api, dir: &Path, url: &str, extension: &str) -> Result<PathBuf> {
         },
         "Invalid appearance asset."
     );
-    let temporary = path.with_extension("part");
+    // Different players can request the same texture concurrently.
+    let temporary = path.with_extension(format!("{}.part", uuid::Uuid::new_v4()));
     std::fs::write(&temporary, &bytes)?;
-    std::fs::rename(&temporary, &path)?;
+    if let Err(error) = std::fs::rename(&temporary, &path) {
+        let _ = std::fs::remove_file(&temporary);
+        if !path.is_file() {
+            return Err(error.into());
+        }
+    }
     Ok(path)
 }
-fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<Appearance> {
+fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<LoadedAppearance> {
     let encoded = url::form_urlencoded::byte_serialize(name.as_bytes()).collect::<String>();
     let v = api.json(
         reqwest::Method::GET,
@@ -108,22 +118,27 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<Appearance> 
     )?;
     let profile = &v["profile"];
     let mut result = Appearance::default();
+    let mut incomplete = false;
+    let mut asset = |url: &str, extension: &str| match file(api, dir, url, extension) {
+        Ok(path) => Some(path),
+        Err(_) => {
+            incomplete = true;
+            None
+        }
+    };
     let face = profile["face"].as_str().unwrap_or("Smile");
     result.face = if face == "Smile" {
         Some(assets.join("face.png"))
     } else if face == "Frown" {
         Some(assets.join("frown.png"))
     } else {
-        file(
-            api,
-            dir,
+        asset(
             &format!(
                 "/api/faces/{}/image",
                 url::form_urlencoded::byte_serialize(face.as_bytes()).collect::<String>()
             ),
             "png",
         )
-        .ok()
     };
     for equipped in profile["equippedItems"]
         .as_array()
@@ -158,10 +173,13 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<Appearance> 
             }
         );
         match item["kind"].as_str().unwrap_or("") {
-            "shirt" => result.shirt = Some(file(api, dir, &path, "png")?),
-            "pants" => result.pants = Some(file(api, dir, &path, "png")?),
-            "tshirt" => result.tshirt = Some(file(api, dir, &path, "png")?),
+            "shirt" => result.shirt = asset(&path, "png"),
+            "pants" => result.pants = asset(&path, "png"),
+            "tshirt" => result.tshirt = asset(&path, "png"),
             "accessory" => {
+                let Some(file) = asset(&path, "glb") else {
+                    continue;
+                };
                 let attach = match item["attach"].as_str().unwrap_or("body") {
                     "head" => 0,
                     "body" => 1,
@@ -172,7 +190,7 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<Appearance> 
                     _ => 1,
                 };
                 result.accessories.push(Accessory {
-                    file: file(api, dir, &path, "glb")?,
+                    file,
                     builtin: String::new(),
                     attach,
                     fit: item["fit"].clone(),
@@ -181,7 +199,10 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<Appearance> 
             _ => {}
         }
     }
-    Ok(result)
+    Ok(LoadedAppearance {
+        value: result,
+        incomplete,
+    })
 }
 impl Appearances {
     pub fn new(api: Api, assets: PathBuf, dir: PathBuf) -> Self {
@@ -216,7 +237,12 @@ impl Appearances {
             self.pending.remove(&key);
             match result {
                 Ok(value) => {
-                    self.ready.insert(key, value);
+                    if value.incomplete {
+                        self.failed.insert(key.clone(), Instant::now());
+                    } else {
+                        self.failed.remove(&key);
+                    }
+                    self.ready.insert(key, value.value);
                 }
                 Err(_) => {
                     self.failed.insert(key, Instant::now());
@@ -224,10 +250,8 @@ impl Appearances {
             }
         }
         let key = format!("{name}:{revision}");
-        if let Some(value) = self.ready.get(&key) {
-            return value.clone();
-        }
         if !name.is_empty()
+            && (!self.ready.contains_key(&key) || self.failed.contains_key(&key))
             && !self.pending.contains_key(&key)
             && self
                 .failed
@@ -241,7 +265,10 @@ impl Appearances {
                 })
                 .is_ok()
         {
-            self.pending.insert(key, Instant::now());
+            self.pending.insert(key.clone(), Instant::now());
+        }
+        if let Some(value) = self.ready.get(&key) {
+            return value.clone();
         }
         if self.ready.len() > 128 {
             self.ready.clear();
@@ -252,6 +279,85 @@ impl Appearances {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_missing_accessory_keeps_valid_clothes_and_retries_without_hiding_them() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+            1,
+            1,
+            image::Rgba([255, 20, 20, 255]),
+        ))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+        let png = png.into_inner();
+        let server = std::thread::spawn(move || {
+            for _ in 0..4 {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let mut request = vec![];
+                while request.len() < 8192 && !request.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0u8];
+                    socket.read_exact(&mut byte).unwrap();
+                    request.push(byte[0]);
+                }
+                let request = String::from_utf8(request).unwrap();
+                let path = request.split_whitespace().nth(1).unwrap();
+                let (status, kind, bytes) = if path.starts_with("/api/avatar-profile?") {
+                    ("200 OK", "application/json", serde_json::to_vec(&serde_json::json!({
+                        "profile":{"face":"Smile","equippedItems":["missing-accessory","shirt","pants","2026-epikblox-visor"]},
+                        "items":[{"_id":"missing-accessory","kind":"accessory"},{"_id":"shirt","kind":"shirt"},{"_id":"pants","kind":"pants"}]
+                    })).unwrap())
+                } else if path.ends_with("/missing-accessory/model") {
+                    ("404 Not Found", "application/json", b"{}".to_vec())
+                } else {
+                    assert!(path.ends_with("/shirt/image") || path.ends_with("/pants/image"));
+                    ("200 OK", "image/png", png.clone())
+                };
+                write!(socket,"HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",bytes.len()).unwrap();
+                socket.write_all(&bytes).unwrap();
+            }
+        });
+        let directory =
+            std::env::temp_dir().join(format!("epik-appearance-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let loaded = load(
+            &Api::at(&origin).unwrap(),
+            &directory,
+            &directory,
+            "OutfitUser",
+        )
+        .unwrap();
+        server.join().unwrap();
+        assert!(loaded.incomplete);
+        assert!(loaded.value.shirt.as_ref().unwrap().is_file());
+        assert!(loaded.value.pants.as_ref().unwrap().is_file());
+        assert_eq!(loaded.value.accessories.len(), 1);
+        assert_eq!(loaded.value.accessories[0].builtin, "2026-epikblox-visor");
+        let (tx, jobs) = bounded(1);
+        let (replies, rx) = bounded(1);
+        let mut appearances = Appearances {
+            tx,
+            rx,
+            ready: HashMap::new(),
+            pending: HashMap::new(),
+            failed: HashMap::new(),
+        };
+        replies.send(("OutfitUser:r1".into(), Ok(loaded))).unwrap();
+        assert!(appearances.get("OutfitUser", "r1").shirt.is_some());
+        assert!(jobs.is_empty(), "A partial outfit retried every frame.");
+        appearances.failed.insert(
+            "OutfitUser:r1".into(),
+            Instant::now() - Duration::from_secs(31),
+        );
+        assert!(appearances.get("OutfitUser", "r1").shirt.is_some());
+        assert_eq!(jobs.try_recv().unwrap().name, "OutfitUser");
+        std::fs::remove_dir_all(directory).unwrap();
+    }
     #[test]
     fn external_glb_assets_are_rejected() {
         let json = br#"{"buffers":[{"uri":"../../private.bin"}],"accessors":[]}"#;

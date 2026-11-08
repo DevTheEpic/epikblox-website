@@ -135,6 +135,20 @@ pub struct Transport {
     stop: Arc<AtomicBool>,
 }
 impl Transport {
+    #[cfg(test)]
+    pub(crate) fn test_channels() -> (Self, Sender<Result<Value, String>>, Receiver<Value>) {
+        let (outgoing, messages) = bounded(256);
+        let (events, incoming) = bounded(512);
+        (
+            Self {
+                outgoing,
+                incoming,
+                stop: Arc::new(AtomicBool::new(false)),
+            },
+            events,
+            messages,
+        )
+    }
     pub fn connect(api: &Api, token: String, server: &str) -> Result<Self> {
         ensure!(
             token.len() <= 16384

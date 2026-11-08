@@ -155,15 +155,20 @@ impl GameSession {
         self.joined = false;
     }
     pub fn poll(&mut self, now: Instant) {
-        let events: Vec<_> = self
-            .transport
-            .as_ref()
-            .map(|t| t.incoming.try_iter().take(128).collect())
-            .unwrap_or_default();
-        for event in events {
+        // A burst of snapshots must leave time for input and drawing. Keep
+        // ordered deltas queued, rather than draining a large backlog at once.
+        let started = Instant::now();
+        for _ in 0..8 {
+            let Some(event) = self
+                .transport
+                .as_ref()
+                .and_then(|t| t.incoming.try_recv().ok())
+            else {
+                break;
+            };
             match event {
                 Ok(value) => {
-                    if let Err(error) = self.receive(value, now) {
+                    if let Err(error) = self.receive_inner(value, now) {
                         self.fail(error.to_string());
                         break;
                     }
@@ -173,7 +178,13 @@ impl GameSession {
                     break;
                 }
             }
+            if started.elapsed() >= Duration::from_millis(4) {
+                break;
+            }
         }
+        // Collision-changing packets share one query update. Chat, audio and
+        // identical snapshots leave the collision tree untouched.
+        self.physics.refresh();
         if !self.offline
             && now.duration_since(self.last_packet)
                 > Duration::from_secs(if self.joined { 30 } else { 65 })
@@ -190,6 +201,11 @@ impl GameSession {
         }
     }
     pub fn receive(&mut self, value: Value, now: Instant) -> Result<()> {
+        let result = self.receive_inner(value, now);
+        self.physics.refresh();
+        result
+    }
+    fn receive_inner(&mut self, value: Value, now: Instant) -> Result<()> {
         self.last_packet = now;
         match value.get("type").and_then(Value::as_str).unwrap_or("") {
             "build" if self.game.starts_with("build:") => {
@@ -329,7 +345,6 @@ impl GameSession {
             }
             _ => {}
         }
-        self.physics.refresh();
         Ok(())
     }
     fn apply_world(&mut self, value: &Value, initial: bool) -> Result<()> {
@@ -362,7 +377,10 @@ impl GameSession {
                 }
                 if part.id >= self.physics.map.parts.len()
                     || part.p.is_some_and(|v| !v.into_iter().all(f32::is_finite))
-                    || part.q.is_some_and(|v| !v.into_iter().all(f32::is_finite))
+                    || part.q.is_some_and(|v| {
+                        let length = Quat::from_array(v).length_squared();
+                        !length.is_finite() || length <= 1e-8
+                    })
                 {
                     continue;
                 }
@@ -587,6 +605,83 @@ impl GameSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn network_backlogs_leave_time_for_movement_and_chatter_does_not_rebuild_collision() {
+        let map = Arc::new(Map::read(br#"{"gameId":"crossroads","parts":[{"p":[0,-1,0],"s":[200,2,200]}],"spawns":[[0,0.04,0]]}"#).unwrap());
+        let mut game = GameSession::offline(map, "Backlog check".into()).unwrap();
+        let (transport, events, _messages) = crate::transport::Transport::test_channels();
+        game.transport = Some(transport);
+        game.offline = false;
+        for n in 0..128 {
+            events
+                .send(Ok(
+                    json!({"type":"chat","name":"Remote","text":n.to_string()}),
+                ))
+                .unwrap();
+        }
+        let before = game.physics.query_refresh_count();
+        let now = Instant::now();
+        game.poll(now);
+        let queued = game.transport.as_ref().unwrap().incoming.len();
+        assert!(
+            (120..128).contains(&queued),
+            "The frame drained its entire network backlog."
+        );
+        assert_eq!(game.physics.query_refresh_count(), before);
+        game.input.sample(crate::input::W, false, true, false);
+        for n in 1..=32 {
+            let at = now + Duration::from_secs_f32(n as f32 * STEP);
+            game.poll(at);
+            game.advance(STEP, 0.0, false, at);
+        }
+        assert!(
+            game.physics.position().z < -7.0,
+            "A network backlog prevented local movement."
+        );
+        while !game.transport.as_ref().unwrap().incoming.is_empty() {
+            game.poll(now + Duration::from_secs(1));
+        }
+        assert_eq!(game.chat.len(), 128);
+        assert_eq!(game.chat.back().unwrap().text, "127");
+    }
+    #[test]
+    fn queued_world_deltas_keep_their_order_and_share_a_collision_refresh() {
+        let map = Arc::new(Map::read(br#"{"gameId":"crossroads","parts":[{"p":[0,-1,0],"s":[200,2,200]},{"p":[20,4,0],"s":[2,8,2]}],"spawns":[[0,0.04,0]]}"#).unwrap());
+        let mut game = GameSession::offline(map, "World backlog check".into()).unwrap();
+        let (transport, events, _messages) = crate::transport::Transport::test_channels();
+        game.transport = Some(transport);
+        for n in 0..64 {
+            events.send(Ok(json!({"type":"world","epoch":1,"parts":[{"id":1,"p":[20+n,4,0],"q":[0,0,0,1]}]}))).unwrap();
+        }
+        let before = game.physics.query_refresh_count();
+        game.poll(Instant::now());
+        assert!(game.physics.query_refresh_count() - before <= 1);
+        assert!(game.transport.as_ref().unwrap().incoming.len() >= 56);
+        while !game.transport.as_ref().unwrap().incoming.is_empty() {
+            game.poll(Instant::now());
+        }
+        assert_eq!(game.part_updates[&1].p, Some([83., 4., 0.]));
+        assert!(
+            game.physics
+                .camera(Vec3::new(80., 4., 0.), Vec3::new(90., 4., 0.))
+                .x
+                < 83.
+        );
+        let stable = game.physics.query_refresh_count();
+        game.receive(
+            json!({"type":"world","epoch":1,"parts":[{"id":1,"p":[83,4,0],"q":[0,0,0,1]}]}),
+            Instant::now(),
+        )
+        .unwrap();
+        assert_eq!(game.physics.query_refresh_count(), stable);
+        game.receive(
+            json!({"type":"world","epoch":1,"parts":[{"id":1,"p":[0,4,0],"q":[0,0,0,0]}]}),
+            Instant::now(),
+        )
+        .unwrap();
+        assert_eq!(game.part_updates[&1].p, Some([83., 4., 0.]));
+        assert_eq!(game.physics.query_refresh_count(), stable);
+    }
     #[test]
     fn build_updates_replace_collision_and_ignore_older_revisions() {
         let map = Arc::new(

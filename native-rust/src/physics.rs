@@ -98,6 +98,9 @@ pub struct Physics {
     bodies: RigidBodySet,
     colliders: ColliderSet,
     query: QueryPipeline,
+    query_dirty: bool,
+    #[cfg(test)]
+    query_refreshes: usize,
     controller: KinematicCharacterController,
     pipeline: PhysicsPipeline,
     islands: IslandManager,
@@ -190,6 +193,9 @@ impl Physics {
             bodies,
             colliders,
             query: QueryPipeline::new(),
+            query_dirty: true,
+            #[cfg(test)]
+            query_refreshes: 0,
             controller,
             pipeline: PhysicsPipeline::new(),
             islands: IslandManager::new(),
@@ -230,6 +236,7 @@ impl Physics {
                     .friction(0.6)
                     .user_data(u128::MAX),
             );
+            result.query_dirty = true;
         }
         result.refresh();
         Ok(result)
@@ -238,14 +245,30 @@ impl Physics {
         g(*self.bodies[self.actor.body].translation())
     }
     pub fn refresh(&mut self) {
+        if !self.query_dirty {
+            return;
+        }
         self.bodies
             .propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query.update(&self.colliders);
+        self.query_dirty = false;
+        #[cfg(test)]
+        {
+            self.query_refreshes += 1;
+        }
+    }
+    #[cfg(test)]
+    pub(crate) fn query_refresh_count(&self) -> usize {
+        self.query_refreshes
     }
     fn translate(&mut self, position: Vec3) {
+        if self.position() == position {
+            return;
+        }
         let body = &mut self.bodies[self.actor.body];
         body.set_translation(v(position), true);
         body.set_next_kinematic_translation(v(position));
+        self.query_dirty = true;
         self.refresh();
     }
     pub fn place(&mut self, position: Vec3, rotation: Quat) {
@@ -265,9 +288,13 @@ impl Physics {
         a.velocity = Vec3::ZERO;
         a.speed = 0.0;
         a.state = "Idle";
+        self.query_dirty |= !self.colliders[a.collider].is_enabled();
         self.colliders[a.collider].set_enabled(true);
     }
     pub fn dead(&mut self, dead: bool) {
+        if self.actor.dead != dead {
+            self.query_dirty = true;
+        }
         self.actor.dead = dead;
         self.colliders[self.actor.collider].set_enabled(!dead);
         if dead {
@@ -280,6 +307,7 @@ impl Physics {
         }
     }
     pub fn reset_parts(&mut self) -> Result<()> {
+        self.query_dirty = true;
         Arc::make_mut(&mut self.map)
             .parts
             .truncate(self.original_parts);
@@ -318,6 +346,7 @@ impl Physics {
                     .user_data(index as u128 + 1),
             );
             self.parts.insert(index, handle);
+            self.query_dirty = true;
         }
         Arc::make_mut(&mut self.map).parts.push(part);
         Ok(())
@@ -334,24 +363,38 @@ impl Physics {
         };
         if gone {
             self.gone.insert(index);
+            self.query_dirty |= self.colliders[handle].is_enabled();
             self.colliders[handle].set_enabled(false);
         } else {
             self.gone.remove(&index);
             let collider = &mut self.colliders[handle];
+            self.query_dirty |= !collider.is_enabled();
             collider.set_enabled(true);
             if let Some(p) = position {
                 if p.into_iter().all(f32::is_finite) {
-                    collider.set_translation(vector![p[0], p[1], p[2]]);
+                    let position = vector![p[0], p[1], p[2]];
+                    if collider.translation() != &position {
+                        collider.set_translation(position);
+                        self.query_dirty = true;
+                    }
                 }
             }
             if let Some(q) = rotation {
-                if q.into_iter().all(f32::is_finite) {
-                    collider.set_rotation(pose([0.0; 3], q).rotation);
+                let length = Quat::from_array(q).length_squared();
+                if length.is_finite() && length > 1e-8 {
+                    let rotation = pose([0.0; 3], q).rotation;
+                    if collider.rotation() != &rotation {
+                        collider.set_rotation(rotation);
+                        self.query_dirty = true;
+                    }
                 }
             }
         }
     }
     pub fn proxy(&mut self, id: &str, position: [f32; 3], rotation: [f32; 4], dead: bool) {
+        if !self.proxies.contains_key(id) {
+            self.query_dirty = true;
+        }
         let body = *self.proxies.entry(id.into()).or_insert_with(|| {
             let h = self
                 .bodies
@@ -368,11 +411,17 @@ impl Physics {
             );
             h
         });
-        self.bodies[body].set_enabled(!dead);
-        self.bodies[body].set_position(pose(position, rotation), true);
+        let body = &mut self.bodies[body];
+        let transform = pose(position, rotation);
+        if body.is_enabled() == dead || body.position() != &transform {
+            body.set_enabled(!dead);
+            body.set_position(transform, true);
+            self.query_dirty = true;
+        }
     }
     pub fn remove_proxy(&mut self, id: &str) {
         if let Some(h) = self.proxies.remove(id) {
+            self.query_dirty = true;
             self.bodies.remove(
                 h,
                 &mut self.islands,
@@ -650,6 +699,7 @@ impl Physics {
         (next - p, moved.grounded || a.step_target.is_some())
     }
     pub fn correct(&mut self, delta: Vec3) -> Vec3 {
+        self.refresh();
         let mut a = self.actor;
         let target = a.step_target;
         a.step_target = None;
@@ -891,6 +941,7 @@ impl Physics {
                 &(),
                 &(),
             );
+            self.query_dirty = false;
         }
         self.actor = a;
         if self.position().y < -100.0 {

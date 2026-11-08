@@ -17,20 +17,20 @@ static Image guides[2];
 static RenderTexture2D preview;
 
 static Texture2D texture(const char *path,int clean){
-    if(!path||!path[0]||!FileExists(path))return (Texture2D){0};
+    if(!path||!path[0])return (Texture2D){0};
     int index=-1;for(int i=0;i<64;i++)if(textures[i].clean==clean&&!strcmp(textures[i].path,path)){index=i;break;}
-    if(index<0){unsigned long oldest=~0ul;for(int i=0;i<64;i++)if(textures[i].used<oldest){oldest=textures[i].used;index=i;}
+    if(index<0){if(!FileExists(path))return (Texture2D){0};unsigned long oldest=~0ul;for(int i=0;i<64;i++)if(textures[i].used<oldest){oldest=textures[i].used;index=i;}
         if(textures[index].texture.id)UnloadTexture(textures[index].texture);memset(&textures[index],0,sizeof(textures[index]));snprintf(textures[index].path,4096,"%s",path);textures[index].clean=clean;
         Image image=LoadImage(path);if(image.data&&strstr(path,"avatar-logo.png")&&image.width>1024){ImageResize(&image,1024,(int)(image.height*(1024.0/image.width)));}if(image.data&&image.width<=2048&&image.height<=2048){
             if(clean&&image.width==585&&image.height==559){ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);unsigned char *pixels=image.data;for(int k=0;k<2;k++)if(guides[k].data){unsigned char *guide=guides[k].data;int matches=0;for(int p=0;p<585*559;p++){int n=p*4;if(guide[n+3]&&pixels[n+3]&&abs(pixels[n]-guide[n])<=3&&abs(pixels[n+1]-guide[n+1])<=3&&abs(pixels[n+2]-guide[n+2])<=3)matches++;}if(matches>=32)for(int p=0;p<585*559;p++){int n=p*4;if(guide[n+3]&&pixels[n+3]&&abs(pixels[n]-guide[n])<=3&&abs(pixels[n+1]-guide[n+1])<=3&&abs(pixels[n+2]-guide[n+2])<=3)pixels[n+3]=0;}}}
-            textures[index].texture=LoadTextureFromImage(image);SetTextureFilter(textures[index].texture,TEXTURE_FILTER_BILINEAR);SetTextureWrap(textures[index].texture,TEXTURE_WRAP_CLAMP);
+            textures[index].texture=LoadTextureFromImage(image);GenTextureMipmaps(&textures[index].texture);SetTextureFilter(textures[index].texture,TEXTURE_FILTER_TRILINEAR);SetTextureFilter(textures[index].texture,TEXTURE_FILTER_ANISOTROPIC_4X);SetTextureWrap(textures[index].texture,TEXTURE_WRAP_CLAMP);
         }if(image.data)UnloadImage(image);
     }textures[index].used=++tick;return textures[index].texture;
 }
 static Model *model(const char *path){
-    if(!path||!path[0]||!FileExists(path))return NULL;
+    if(!path||!path[0])return NULL;
     int index=-1;for(int i=0;i<48;i++)if(!strcmp(models[i].path,path)){index=i;break;}
-    if(index<0){unsigned long oldest=~0ul;for(int i=0;i<48;i++)if(models[i].used<oldest){oldest=models[i].used;index=i;}
+    if(index<0){if(!FileExists(path))return NULL;unsigned long oldest=~0ul;for(int i=0;i<48;i++)if(models[i].used<oldest){oldest=models[i].used;index=i;}
         if(models[index].model.meshCount)UnloadModel(models[index].model);memset(&models[index],0,sizeof(models[index]));snprintf(models[index].path,4096,"%s",path);models[index].model=LoadModel(path);
     }models[index].used=++tick;return models[index].model.meshCount?&models[index].model:NULL;
 }

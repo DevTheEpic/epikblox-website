@@ -23,10 +23,28 @@ import {handleBuild} from '../src/build.js';
 import {avatarThumbnail} from '../src/avatar-thumbnail.js';
 import {configureAvatarWebP} from '../src/avatar-pixels.js';
 import {createRequire} from 'node:module';
+import {deflateSync} from 'node:zlib';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const siteMode=process.argv[4]==='site';
 configureAvatarWebP(await WebAssembly.compile(await fs.readFile(createRequire(import.meta.url).resolve('@jsquash/webp/codec/dec/webp_dec.wasm'))));
 const user={_id:'native-ui',playerId:900,username:'NativeUiFixture',usernameKey:'nativeuifixture',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'},ownedItems:['2026-epikblox-visor'],equippedItems:['2026-epikblox-visor'],isBetaUser:true,bobux:0,bio:'Native UI verification account.'}};
+const shirtId='ab345678-1234-4234-9234-123456789012',pantsId='bc345678-1234-4234-9234-123456789012';
+const appearanceItems=[{_id:shirtId,kind:'shirt',name:'Native Fixture Shirt'},{_id:pantsId,kind:'pants',name:'Native Fixture Pants'}];
+if(siteMode)user.data.equippedItems.push(shirtId,pantsId);
+// Two small, valid clothing atlases make the rendered check exercise actual
+// image downloads and clothing layers, rather than accepting a plain body.
+function clothingPNG(red,green,blue){
+ const width=585,height=559,rows=Buffer.alloc((width*4+1)*height);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const offset=y*(width*4+1)+1+x*4,stripe=y%80<10;
+  rows[offset]=stripe?245:red;rows[offset+1]=stripe?245:green;rows[offset+2]=stripe?245:blue;rows[offset+3]=255;
+ }
+ const crc32=bytes=>{let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
+ const chunk=(kind,data)=>{const type=Buffer.from(kind),size=Buffer.alloc(4),crc=Buffer.alloc(4);size.writeUInt32BE(data.length);crc.writeUInt32BE(crc32(Buffer.concat([type,data])));return Buffer.concat([size,type,data,crc]);};
+ const header=Buffer.alloc(13);header.writeUInt32BE(width);header.writeUInt32BE(height,4);header[8]=8;header[9]=6;
+ return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),chunk('IDAT',deflateSync(rows)),chunk('IEND',Buffer.alloc(0))]);
+}
+const clothingImages=new Map([[shirtId,clothingPNG(160,38,45)],[pantsId,clothingPNG(35,45,65)]]);
 const other={_id:'native-friend',playerId:901,username:'NativeFriend',usernameKey:'nativefriend',createdAt:new Date('2026-10-12'),policyAcceptance:{version:'2026-10-12'},data:{bodyColors:{},equippedItems:[]}};
 const buildId='22345678-1234-4234-9234-123456789012';
 const buildWorld={version:1,spawn:[0,.04,0],parts:[{id:'baseplate',name:'Baseplate',p:[0,-.5,0],q:[0,0,0,1],s:[128,1,128],shape:1,color:'#73777c',surface:'studs',locked:true},{id:'ui-brick',name:'Brick',p:[0,2,0],q:[0,0,0,1],s:[4,4,2],shape:1,color:'#0d69ac',surface:'studs',locked:false}]};
@@ -65,7 +83,8 @@ const server=http.createServer(async(req,res)=>{try{
   else if(p.endsWith('/rating'))response=Response.json({likes:1,dislikes:0,myVote:0});
   else if(p==='/api/games/servers')response=Response.json({maxPlayers:20,servers:[]});
   else if(p==='/api/account/email')response=Response.json({email:'fixture@example.invalid',verified:true,deliveryAvailable:false});
-  else if(p==='/api/avatar-profile')response=Response.json({profile:{username:user.username,face:'Smile',equippedItems:fresh().data.equippedItems,bodyColors:fresh().data.bodyColors},items:[]});
+  else if(p==='/api/avatar-profile')response=Response.json({profile:{username:user.username,face:'Smile',equippedItems:fresh().data.equippedItems,bodyColors:fresh().data.bodyColors},items:appearanceItems});
+  else if(p.startsWith('/api/catalog/creations/')&&p.endsWith('/image')&&clothingImages.has(p.split('/')[4]))response=new Response(clothingImages.get(p.split('/')[4]),{headers:{'Content-Type':'image/png'}});
   else if(p==='/api/avatar-image'){
     const person=url.searchParams.get('user')===other.username?other:fresh();const item=url.searchParams.get('item');
     response=await avatarThumbnail(request,{profile:item?{equippedItems:[item]}:{username:person.username,bodyColors:person.data.bodyColors,equippedItems:person.data.equippedItems||[],face:'Smile'},items:[],catalog:!!item},{ASSETS:assets},r=>assets.fetch(r));
@@ -87,10 +106,11 @@ try{
       const diagnostic=path.join(output,'site-error.txt');const child=spawn(executable,args,{stdio:'inherit',env:{...process.env,EPIK_DIAGNOSTIC:diagnostic}});const limit=setTimeout(()=>child.kill('SIGTERM'),130000);const [code]=await once(child,'exit');clearTimeout(limit);if(code!==0){console.error('Interface requests:',JSON.stringify(calls));for(const file of [diagnostic,diagnostic+'.process.txt'])try{console.error(await fs.readFile(file,'utf8'));}catch{}}assert.equal(code,0,'Website/native player handoff failed');await delay(1200);
     }
     assert.equal(calls.filter(c=>c==='POST /login').length,1,'Restart prompted for sign-in again');
+    for(const id of [shirtId,pantsId])assert(calls.includes(`GET /api/catalog/creations/${id}/image`),'Native avatar did not request its clothing');
     assert(calls.includes('POST /logout'));assert(calls.filter(c=>c==='POST /api/multiplayer-ticket').length>=2,'External launch did not join through the running app');assert(!calls.includes('POST /api/game-transport'),'Native gameplay used the Cloudflare relay');
     assert(!calls.some(c=>/^GET \/play\//.test(c)),'The app loaded website gameplay instead of the native renderer');
     assert(!calls.some(c=>/^GET \/(?:home|login)(?:$|\?)/.test(c)||/^GET .*\.(?:html|js|css|woff2?)(?:$|\?)/.test(c)),'The bundled interface fetched website pages or scripts');
-    for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png'])assert((await fs.stat(path.join(output,file))).size>1000);
+    for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png','native-game-gui-hidden.png','native-game-gui-restored.png'])assert((await fs.stat(path.join(output,file))).size>1000);
     console.log('Bundled website pages loaded with live pages disabled; native gameplay, cookie handoff, restart and logout passed.');
   }else{
   const process_=spawn(executable,[origin(),output],{stdio:'inherit'});const timeout=setTimeout(()=>process_.kill('SIGTERM'),240000);const [code]=await once(process_,'exit');clearTimeout(timeout);assert.equal(code,0,'Native UI checks failed');
