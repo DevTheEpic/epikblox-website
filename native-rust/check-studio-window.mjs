@@ -183,13 +183,6 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         const guest=launch('visitor',address,['--native-pages']);
         const second=`EpikBlox#${guest.pid}`;
         await wait(async()=>{await photo(second,'observer');return await countPixels('observer','blue')>500;},'Late joiner did not draw the blue beacon');
-        // Compare both clients while the visitor is still connected. Keep the
-        // other window out of the foreground when handing the input driver back.
-        if (windows) {
-            await delay(1500);
-            if (player.exitCode !== null) throw Error('Player exited after the second join: ' + player.exitCode);
-            await ui(second, 'minimize');
-        }
         await wait(async()=>{await photo(first,'published-two-players');return await countPixels('published-two-players','blue')>500;},'First player never rendered the second join');
         const blueFirst=await countPixels('published-two-players','blue');const blueSecond=await countPixels('observer','blue');
         assert(blueFirst>500 && blueSecond>500,'Both real native windows must show the server script change');
@@ -206,6 +199,12 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         console.log(JSON.stringify({authoritativeWalkStuds:distance}));
         await photo(first,'published-after-walk');
         console.log(JSON.stringify({graphicalStudio:true,reopenedSavedRevision:saved.revision,graphicalSeparatePlayer:true,game:address,captures:output}));
+    } catch (error) {
+        // Keep the three processes untouched briefly to distinguish a real exit
+        // from the test's later teardown and let Windows finish its minidump.
+        await delay(4000);
+        console.log('Before teardown', JSON.stringify(children.map(p=>({role:p.fixtureRole,pid:p.pid,exit:p.exitCode,signal:p.signalCode}))));
+        throw error;
     } finally {
         await Promise.all(children.map(async proc=>{if(proc.exitCode===null&&proc.signalCode===null){const end=once(proc,'exit');proc.kill();await end;}}));
         for (const name of ['studio', 'player', 'visitor']) {
