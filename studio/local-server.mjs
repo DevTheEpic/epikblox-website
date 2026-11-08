@@ -21,7 +21,7 @@ import {handleAvatarImage} from '../src/avatar-image.js';
 import {POLICY_VERSION} from '../src/community-policy.js';
 
 const arg=name=>process.argv.slice(2).find(v=>v.startsWith('--'+name+'='))?.slice(name.length+3);
-const usage='node studio/local-server.mjs --sqlite=<absolute dedicated file> OR --mongo="mongodb://127.0.0.1:27017/epikblox_studio_local?replicaSet=rs0" [--port=43110] [--runtime="path/to/UserData/Runtime/EpikBlox.exe"]';
+const usage='node studio/local-server.mjs --sqlite=<absolute dedicated file> OR --mongo="mongodb://127.0.0.1:27017/epikblox_studio_local?replicaSet=rs0" [--port=43110] [--runtime="path/to/UserData/Runtime/EpikBlox.exe"] [--avatar-fixture=<extracted test inputs directory>]';
 if(process.argv.includes('--help')){console.log(usage);process.exit(0);}
 const sqlitePath=arg('sqlite');
 const mongoURI=arg('mongo')||(!sqlitePath?process.env.EPIK_STUDIO_MONGODB_URI:undefined);
@@ -68,6 +68,10 @@ function shutdown(){
 process.once('SIGINT',()=>void shutdown());process.once('SIGTERM',()=>void shutdown());
 
 try{
+  const avatarFolder=arg('avatar-fixture');
+  const outfit=arg('outfit');
+  if(outfit && !avatarFolder)throw Error('--outfit requires --avatar-fixture.');
+  const replay=avatarFolder?await (await import('./avatar-replay.mjs')).loadAvatarReplay(resolve(avatarFolder),runtime,outfit):null;
   let db;
   if(sqlitePath){
     localSqlite=(await import('./sqlite-store.mjs')).openStudioSqlite(sqlitePath);
@@ -161,7 +165,7 @@ try{
     const guest=[...guestPreviews].find(([,seat])=>seat.token===cookie);
     if(guest){
       const [id]=guest;
-      const readable=req.method==='GET' && (path==='/api/me' || path==='/api/avatar-profile' || path==='/api/build/previews/'+id);
+      const readable=req.method==='GET' && (path==='/api/me' || path==='/api/avatar-profile' || path==='/api/build/previews/'+id || replay?.isAsset(req));
       const joinPreview=req.method==='POST' && path==='/api/multiplayer-ticket' && url.searchParams.get('game')==='preview:'+id;
       const session=req.method==='POST' && (path==='/logout' || path==='/api/account/session/persist');
       if(!readable && !joinPreview && !session)return json({error:'Local test session is limited to its preview.'},403);
@@ -187,11 +191,22 @@ try{
     if(path==='/api/account/session/persist'&&req.method==='POST')return await findUser(req)?json({saved:true}):json({error:'Sign in.'},401);
     if(path.startsWith('/api/build/'))return studioBuild(req,path);
     if(path==='/api/community-games'||path.startsWith('/api/community-games/'))return handleCommunityGames(req,env,database);
-    if(path==='/api/avatar-profile')return handleAvatarImage(req,env,database);
+    if(replay?.isAsset(req)){
+      const member=await findUser(req);
+      return member&&!activeBan(member)?replay.asset(req):json({error:'Sign in to this local Studio session.'},401);
+    }
+    if(path==='/api/avatar-profile'){
+      const response=await handleAvatarImage(req,env,database);
+      if(replay && req.method==='GET' && url.searchParams.get('user')?.toLowerCase()==='studiocreator'){
+        const viewer=await findUser(req);
+        if(viewer&&!activeBan(viewer))return replay.profile(response);
+      }
+      return response;
+    }
     if(path==='/api/internal/moderation')return handleModerationStatus(req,env,database);
     if(path==='/api/internal/game-stats')return handleStatsEvents(req,env,database);
     if(path==='/api/multiplayer-ticket'){
-      const response=await handleMultiplayerTicket(req,env,findUser,database);
+      const response=await handleMultiplayerTicket(req,env,replay?async r=>replay.ticketUser(await findUser(r)):findUser,database);
       if(!response.ok)return response;
       const ticket=await response.json();
       // The verified native loopback transport accepts plain WS for a local account origin only.
@@ -225,6 +240,7 @@ try{
   });
   game.stdout.resume();game.once('exit',()=>{if(!shutdownPromise){console.error('Local game server stopped.');process.exitCode=1;void shutdown();}});
   console.log('Local Studio is ready at '+origin+'. Storage: '+(sqlitePath?'sqlite (dedicated local file)':'mongodb (epikblox_studio_local)')+'.');
+  if(replay)console.log('Verified offline outfit active for StudioCreator ('+(outfit||'full')+').');
   for(const [name,account] of accounts)console.log(name+' sign-in code: '+account.password);
   profileRoot=await mkdtemp(join(tmpdir(),'epikblox-local-'));
   const help='Commands: studio | peer community:<placeId> | peer preview:<uuid> | list | quit';

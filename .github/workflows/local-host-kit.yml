@@ -25,13 +25,33 @@ jobs:
         run: |
           $folder=Join-Path $env:RUNNER_TEMP 'EpikBlox kit & spaces'
           New-Item -Path $folder -ItemType Directory -Force | Out-Null
-          Copy-Item Start-Local-Studio.cmd,Setup-Local-Studio.mjs,Start-Local-Studio.mjs -Destination $folder
+          Copy-Item Start-Local-Studio.cmd,Diagnose-Avatar.cmd,Setup-Local-Studio.mjs,Start-Local-Studio.mjs -Destination $folder
           Push-Location $env:RUNNER_TEMP
           try {
-            $actual = & (Join-Path $folder 'Start-Local-Studio.cmd') --help
-            if ($LASTEXITCODE -ne 0 -or ($actual -join ' ') -notmatch 'runtime') { throw 'Local CMD help failed' }
+            foreach ($launcher in 'Start-Local-Studio.cmd','Diagnose-Avatar.cmd') {
+              $actual = & (Join-Path $folder $launcher) --help
+              if ($LASTEXITCODE -ne 0 -or ($actual -join ' ') -notmatch 'runtime') { throw "$launcher help failed" }
+            }
           } finally { Pop-Location }
       - name: Check SQLite transactions, conflicts and ownership
         run: node --test studio/sqlite-store.test.mjs
       - name: Publish, admit two peers and rejoin after full restart
         run: node studio/check-local-host.mjs
+      - name: Check all six offline outfit configurations with signed peers
+        shell: pwsh
+        run: |
+          $fixture=Join-Path $env:RUNNER_TEMP 'EpikBlox pinned outfit'
+          node native-rust/check-avatar-fixture.mjs --pinned $fixture epikblox-blank/public/assets
+          if ($LASTEXITCODE -ne 0) { throw 'Could not obtain the four SHA-256-pinned assets' }
+          # Git on Windows may convert LF to CRLF at checkout. Restore only the
+          # fixture JSON line endings, then keep every original digest check.
+          foreach ($name in 'profile.json','manifest.json') {
+            $path=Join-Path $fixture $name
+            $json=[IO.File]::ReadAllText($path).Replace("`r`n","`n")
+            [IO.File]::WriteAllText($path,$json,[Text.UTF8Encoding]::new($false))
+          }
+          Write-Host 'Windows skips creating an unprivileged test symlink. Linux exercises that case. All other fixture validation runs here.'
+          foreach ($outfit in 'body','shirt','pants','visor','plush','full') {
+            node studio/check-local-host.mjs "--avatar-fixture=$fixture" "--outfit=$outfit"
+            if ($LASTEXITCODE -ne 0) { throw "Local signed-join regression in $outfit outfit" }
+          }

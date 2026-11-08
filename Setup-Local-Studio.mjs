@@ -74,6 +74,15 @@ async function setup(){
     console.log('Open Start-Local-Studio.cmd, or run it with --runtime="C:\\EpikBlox\\UserData\\Runtime\\EpikBlox.exe".');
     return;
   }
+  const replay=args.includes('--diagnose-avatar');
+  let fixture=args.find(a=>a.startsWith('--avatar-fixture='))?.slice('--avatar-fixture='.length);
+  if(replay && !fixture){
+    const input=createInterface({input:process.stdin,output:process.stdout});
+    try{
+      fixture=(await input.question('Paste the extracted EpikBlox-Avatar-Test-Inputs folder containing manifest.json, then press Enter: ')).trim().replace(/^"(.*)"$/,'$1');
+    }finally{input.close();}
+    if(!fixture)throw Error('Extract EpikBlox-Avatar-Test-Inputs.zip into a folder and open Diagnose-Avatar.cmd again.');
+  }
   const supplied=args.find(a=>a.startsWith('--runtime=')) || args.find(a=>!a.startsWith('--'));
   let runtime=supplied?await runtimeAt(supplied.replace(/^--runtime=/,'')):await neighboringRuntime();
   if(!runtime && supplied)throw Error('The supplied runtime path is missing. Point the launcher at the extracted EpikBlox folder or its native executable.');
@@ -89,7 +98,7 @@ async function setup(){
   }
   console.log('Using native runtime '+runtime);
   await installOnce();
-  process.argv=[process.execPath,join(root,'Start-Local-Studio.mjs'),'--runtime='+runtime,...args.filter(a=>a!==supplied)];
+  process.argv=[process.execPath,join(root,'Start-Local-Studio.mjs'),'--runtime='+runtime,...args.filter(a=>a!==supplied && a!=='--diagnose-avatar' && !a.startsWith('--avatar-fixture=')),...(fixture?['--avatar-fixture='+resolve(fixture)]:[])];
   await import('./Start-Local-Studio.mjs');
 }
 try{await setup();}catch(e){console.error(e.message);process.exitCode=1;}

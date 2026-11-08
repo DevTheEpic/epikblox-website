@@ -13,6 +13,7 @@ const usage='node Start-Local-Studio.mjs --runtime="C:\\EpikBlox\\UserData\\Runt
 if(process.argv.includes('--help')){console.log(usage);process.exit(0);}
 const runtime=arg('runtime') && resolve(arg('runtime'));
 if(!runtime || !(await stat(runtime).catch(()=>null))?.isFile()) throw Error('Point --runtime at the extracted native player runtime. '+usage);
+const avatarFolder=arg('avatar-fixture'),outfit=arg('outfit');
 const storage=arg('storage')||'sqlite';
 if (!['sqlite','mongo'].includes(storage)) throw Error('Use --storage=sqlite or --storage=mongo.');
 if(storage==='sqlite'){
@@ -116,7 +117,7 @@ try{
   console.log('Local games stay in '+(storage==='mongo'?dbpath:sqlite));
   console.log('Copies of native diagnostic logs go to '+diagnostics);
   const tmpEnv={...process.env,TMPDIR:sessions,TEMP:sessions,TMP:sessions};
-  server=spawn(process.execPath,[join(root,'studio/local-server.mjs'),storage==='mongo'?'--mongo='+replicaURI:'--sqlite='+sqlite,'--port='+port,'--runtime='+runtime],{cwd:root,env:tmpEnv,stdio:['pipe','inherit','inherit']});
+  server=spawn(process.execPath,[join(root,'studio/local-server.mjs'),storage==='mongo'?'--mongo='+replicaURI:'--sqlite='+sqlite,'--port='+port,'--runtime='+runtime,...(avatarFolder?['--avatar-fixture='+resolve(avatarFolder)]:[]),...(outfit?['--outfit='+outfit]:[])],{cwd:root,env:tmpEnv,stdio:['pipe','inherit','inherit']});
   copier=setInterval(()=>preserveDiagnostics().catch(()=>{}),500);
   process.stdin.pipe(server.stdin);server.stdin.on('error',()=>{});
   const [code]=await once(server,'exit');
