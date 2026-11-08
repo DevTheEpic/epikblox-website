@@ -95,10 +95,11 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         const countPixels=async(file,kind)=>{
             const filename=join(output,'native-'+file+'.png');
             const {width,height}=await sharp(filename).metadata();
-            const pixels=await sharp(filename).toColorspace('srgb').removeAlpha().extract({left:Math.floor(width*.1),top:Math.floor(height*.175),width:Math.floor(width*.8),height:Math.floor(height*.65)}).raw().toBuffer();
+            // The beacon rises above the avatar. Sample its upper face to exclude clothing and HUD.
+            const pixels=await sharp(filename).toColorspace('srgb').removeAlpha().extract({left:Math.floor(width*.43),top:Math.floor(height*.34),width:Math.floor(width*.14),height:Math.floor(height*.068)}).raw().toBuffer();
             let count=0;
             for(let i=0;i<pixels.length;i+=3){const [r,g,b]=pixels.subarray(i,i+3);
-                if(kind==='green' ? g>65&&Math.abs(r/g-69/184)<.018&&Math.abs(b/g-108/184)<.018 : b>80&&r/b<.03&&Math.abs(g/b-136/255)<.03)count++;
+                if(kind==='green' ? g>28&&g>1.6*r&&g>1.18*b : b>35&&b>1.34*g&&b>2.6*r)count++;
             }
             return count;
         };
