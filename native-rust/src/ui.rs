@@ -24,6 +24,9 @@ pub struct Frame {
 }
 unsafe extern "C" {
     fn ep_ui_start(frame: *mut Frame);
+    fn ep_key_pressed(key: i32) -> i32;
+    fn ep_key_mods(key: i32) -> i32;
+    fn ep_mouse_mods(button: i32) -> i32;
     fn ep_ui_scale_value() -> f32;
     fn ep_ui_finish();
     fn ep_label(x: f32, y: f32, size: f32, width: f32, label: *const c_char, color: u32);
@@ -34,6 +37,7 @@ unsafe extern "C" {
     fn ep_ui_input(enabled: i32);
     fn ep_ui_clip(x: f32, y: f32, w: f32, h: f32);
     fn ep_ui_unclip();
+    fn ep_mouse_pressed(button: i32) -> i32;
     fn ep_hit(x: f32, y: f32, w: f32, h: f32) -> i32;
     fn ep_focus(id: i32);
     fn ep_button(
@@ -121,6 +125,18 @@ impl Theme {
         }
     }
 }
+pub const MOD_SHIFT: i32 = 1;
+pub const MOD_CONTROL: i32 = 2;
+pub fn key_pressed(key: i32) -> bool {
+    unsafe { ep_key_pressed(key) != 0 }
+}
+pub fn key_mods(key: i32) -> i32 {
+    unsafe { ep_key_mods(key) }
+}
+pub fn mouse_mods(button: i32) -> i32 {
+    unsafe { ep_mouse_mods(button) }
+}
+
 pub fn begin(frame: &Frame) -> Frame {
     let mut logical = *frame;
     unsafe { ep_ui_start(&mut logical) };
@@ -175,6 +191,9 @@ pub fn text_height(size: f32, width: f32, text: &str) -> f32 {
         cache.insert(key, height);
         height
     })
+}
+pub fn mouse_pressed(button: i32) -> bool {
+    unsafe { ep_mouse_pressed(button) != 0 }
 }
 pub fn hit(r: Rect) -> bool {
     unsafe { ep_hit(r.x, r.y, r.w, r.h) != 0 }

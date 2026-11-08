@@ -44,6 +44,7 @@ unsafe extern "C" {
     fn ep_init(assets: *const c_char, width: i32, height: i32, hidden: i32, studio: i32) -> i32;
     fn ep_close();
     fn ep_poll(f: *mut Frame);
+    fn ep_input_edges_clear();
     fn ep_render_ready() -> i32;
     fn ep_mouse_mode(mode: i32);
     fn ep_cursor_test() -> i32;
@@ -1042,12 +1043,12 @@ impl App {
         if f.pressed & (1 << 7) != 0 && !self.chat_open && !self.menu {
             self.camera.shift_lock = !self.camera.shift_lock;
         }
-        if !self.chat_open && !self.menu && unsafe { raylib_sys::IsKeyPressed(258) } {
+        if !self.chat_open && !self.menu && ui::key_pressed(258) {
             self.players_visible = !self.players_visible;
         }
         if !self.chat_open && !editor_typing && self.gui && !self.menu {
-            if unsafe { raylib_sys::IsKeyPressed(96) } { self.backpack_open = !self.backpack_open; }
-            if unsafe { raylib_sys::IsKeyPressed(290) } {
+            if ui::key_pressed(96) { self.backpack_open = !self.backpack_open; }
+            if ui::key_pressed(290) {
                 self.menu = true;
                 unsafe { ep_hud_open(1); }
             }
@@ -1864,7 +1865,14 @@ pub fn run() -> Result<()> {
         site_check.is_none() || website.is_some(),
         "Website checks require the Windows page renderer."
     );
+    // A queued press was aimed at the surface that had already been presented.
+    // Do not deliver it to the lobby, editor, web page or menu that replaced it.
+    let input_surface = |app: &App| (
+        std::mem::discriminant(&app.lobby.page), app.auth_epoch, app.game.is_some(),
+        app.editor.is_some(), app.menu, app.chat_open,
+    );
     loop {
+        let entering_surface = input_surface(&app);
         diagnostics::begin_frame();
         let mut frame = Frame::default();
         unsafe {
@@ -1948,6 +1956,12 @@ pub fn run() -> Result<()> {
                 app.error.clear();
             }
         }
+        let drawing_surface = input_surface(&app);
+        if drawing_surface != entering_surface {
+            unsafe { ep_input_edges_clear(); }
+            frame.left = 0;
+            frame.pressed = 0;
+        }
         if frame.pressed & (1 << 6) != 0 {
             unsafe {
                 ep_mouse_mode(0);
@@ -2016,6 +2030,9 @@ pub fn run() -> Result<()> {
                 &app.toast,
                 0xffffffff,
             );
+        }
+        if input_surface(&app) != drawing_surface {
+            unsafe { ep_input_edges_clear(); }
         }
         unsafe {
             ep_end();

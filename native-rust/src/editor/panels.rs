@@ -164,12 +164,15 @@ impl Editor {
         joining: bool,
     ) -> Option<StudioAction> {
         self.poll();
+        let confirmation = self.confirmation_open();
+        let recovery = self.recovery_pending();
+        let background_active = !confirmation && !recovery && self.explorer.menu.is_none();
         self.shortcuts(
             frame,
             self.typing,
             joining || self.busy || self.preview_id.is_some(),
         );
-        if !self.typing && !self.busy && !joining {
+        if background_active && !self.typing && !self.busy && !joining {
             for (key, tool) in [
                 1,
                 super::gizmo::MOVE,
@@ -185,7 +188,21 @@ impl Editor {
                 }
             }
         }
-        let f = ui::begin(frame);
+        let full = ui::begin(frame);
+        // Input belongs to the overlay for this whole frame, including a frame
+        // in which it closes. Keep drawing the editor beneath it.
+        let f = if background_active {
+            full
+        } else {
+            Frame {
+                dt: full.dt,
+                width: full.width,
+                height: full.height,
+                mx: -1.,
+                my: -1.,
+                ..Default::default()
+            }
+        };
         ui::theme(dark);
         self.typing = false;
         let t = Theme::new(dark);
@@ -196,11 +213,10 @@ impl Editor {
             self.begin_preview();
         }
         self.checkpoint(false);
-        let recovery = self.recovery_pending();
-        if !recovery {
+        if background_active {
             self.resize_docks(&f);
         }
-        ui::input(!recovery && self.explorer.menu.is_none());
+        ui::input(background_active);
         let dock = self.workspace.dock.right_width(w);
         let px = self.workspace.dock.side_x(w);
         ui::fill(
@@ -398,8 +414,10 @@ impl Editor {
         if bottom > 0. {
             self.output_panel(Rect::new(0., h - 26. - bottom, w, bottom), t);
         }
-        if self.terrain_confirm || self.publish_confirm || self.close_confirm {
-            self.confirmation(&f, t);
+        if self.confirmation_open() && !recovery {
+            // The click that opened a confirmation cannot also confirm it.
+            ui::input(confirmation);
+            self.confirmation(&full, t);
         }
         let msg = if !self.error.is_empty() {
             self.error.as_str()
@@ -427,8 +445,8 @@ impl Editor {
             },
         );
         ui::input(true);
-        if !recovery {
-            self.draw_context(&f, t, pending);
+        if !recovery && !confirmation && !self.confirmation_open() {
+            self.draw_context(&full, t, pending);
         }
         self.recovery_panel(w, h, t);
         ui::end();
@@ -740,7 +758,7 @@ impl Editor {
             self.typing |= field_row(2060, 25., "Name", &mut self.object_name, 60);
             if model {
                 if ui::button(2070, Rect::new(x, y + 64., w, 30.), "Apply name", !pending)
-                    || (!pending && self.typing && unsafe { raylib_sys::IsKeyPressed(257) })
+                    || (!pending && self.typing && ui::key_pressed(257))
                 {
                     self.commit_form();
                     ui::focus(0);
@@ -813,7 +831,7 @@ impl Editor {
                     Rect::new(x, y + 294., w, 32.),
                     if is_spawn { "Move Spawn" } else { "Apply Part" },
                     !pending && (is_spawn || editable),
-                ) || (!pending && self.typing && unsafe { raylib_sys::IsKeyPressed(257) })
+                ) || (!pending && self.typing && ui::key_pressed(257))
                 {
                     let values = self
                         .values

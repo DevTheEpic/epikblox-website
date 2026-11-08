@@ -70,6 +70,13 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await photo(studio,'studio-empty');
         await ui(studio,'click',607,55); // Home > Join Beacon
         await delay(300);assert(!observed(`PUT ${writePath}`),'Editing unexpectedly saved the draft');
+        await ui(studio,'click',523,54); // Open Publish confirmation.
+        await delay(200);
+        await ui(studio,'click',445,55); // The Save button underneath must be inert.
+        await delay(250);
+        assert(!observed(`PUT ${writePath}`),'A click passed through the Publish confirmation');
+        await ui(studio,'click',636,200); // Cancel returns control to the draft.
+        await delay(200);
         await ui(studio,'click',445,55); // Save the edited draft.
         await wait(()=>observed(`PUT ${writePath}`),'Save did not persist the edited draft');
         await photo(studio,'studio-join-beacon');

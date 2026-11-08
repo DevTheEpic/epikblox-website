@@ -70,6 +70,7 @@ fn main() {
         .file("c/platform.c")
         .file("c/render_probe.c")
         .file("c/ui.c")
+        .file("c/input_edges.c")
         .file("c/source_editor.c")
         .file("c/audio.c")
         .file("c/avatar.c")

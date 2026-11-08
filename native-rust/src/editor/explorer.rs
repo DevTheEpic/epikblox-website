@@ -21,10 +21,7 @@ pub(super) struct Explorer {
     pub choosing_parent: bool,
 }
 pub(super) fn multi_key() -> bool {
-    unsafe { raylib_sys::IsKeyDown(341) || raylib_sys::IsKeyDown(345) }
-}
-fn key(code: i32) -> bool {
-    unsafe { raylib_sys::IsKeyPressed(code) }
+    ui::mouse_mods(0) & ui::MOD_CONTROL != 0
 }
 pub(super) struct Row {
     key: String,
@@ -47,44 +44,44 @@ impl Editor {
         {
             return;
         }
-        if key(256) {
+        if ui::key_pressed(256) {
             self.explorer.menu = None;
             self.explorer.choosing_parent = false;
         }
         if self.explorer.menu.is_some() || self.explorer.choosing_parent {
             return;
         }
-        let ctrl = multi_key();
-        let shift = unsafe { raylib_sys::IsKeyDown(340) || raylib_sys::IsKeyDown(344) };
-        let command = if ctrl {
-            if key(67) {
-                Some(Command::Copy)
-            } else if key(88) {
-                Some(Command::Cut)
-            } else if key(86) {
-                Some(Command::Paste)
-            } else if key(68) {
-                Some(Command::Duplicate)
-            } else if key(71) {
-                Some(if shift {
-                    Command::Ungroup
-                } else {
-                    Command::Group
-                })
-            } else if key(90) {
-                Some(if shift { Command::Redo } else { Command::Undo })
-            } else if key(89) {
-                Some(Command::Redo)
-            } else if key(83) {
-                Some(Command::Save)
+        let ctrl = |code| ui::key_pressed(code) && ui::key_mods(code) & ui::MOD_CONTROL != 0;
+        let plain = |code| ui::key_pressed(code) && ui::key_mods(code) & ui::MOD_CONTROL == 0;
+        let command = if ctrl(67) {
+            Some(Command::Copy)
+        } else if ctrl(88) {
+            Some(Command::Cut)
+        } else if ctrl(86) {
+            Some(Command::Paste)
+        } else if ctrl(68) {
+            Some(Command::Duplicate)
+        } else if ctrl(71) {
+            Some(if ui::key_mods(71) & ui::MOD_SHIFT != 0 {
+                Command::Ungroup
             } else {
-                None
-            }
-        } else if key(261) {
+                Command::Group
+            })
+        } else if ctrl(90) {
+            Some(if ui::key_mods(90) & ui::MOD_SHIFT != 0 {
+                Command::Redo
+            } else {
+                Command::Undo
+            })
+        } else if ctrl(89) {
+            Some(Command::Redo)
+        } else if ctrl(83) {
+            Some(Command::Save)
+        } else if plain(261) {
             Some(Command::Delete)
-        } else if key(291) {
+        } else if plain(291) {
             Some(Command::Rename)
-        } else if key(70) {
+        } else if plain(70) {
             Some(Command::Focus)
         } else {
             None
@@ -311,7 +308,7 @@ impl Editor {
                 && self.explorer.menu.is_none()
                 && !self.recovery_pending()
             {
-                let right = unsafe { raylib_sys::IsMouseButtonPressed(1) };
+                let right = ui::mouse_pressed(1);
                 if right || ui::hit(rect) {
                     event = Some((row.key.clone(), row.branch, model, f.mx < x + 16., right));
                 }
