@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
-import {execFile,spawn} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdir,mkdtemp,readdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {mkdtempSync} from 'node:fs';
 import sharp from 'sharp';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
-import {promisify} from 'node:util';
-const exec=promisify(execFile);
+import {captureDriver} from './check-capture-driver.mjs';
 const windows=process.platform==='win32';
 const driver=fileURLToPath(new URL(windows?'./check-studio-win32.py':'./check-studio-window.py', import.meta.url));
 
@@ -22,12 +21,13 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
     const writePath=`/api/build/v2/games/${draft.id}`;
     const children=[];
     const captures=new Map();
-    const studio='EpikBlox Studio';
+    let studio;
     let logs='';
     const launch=(name,address,options=[])=>{
         resume(name==='visitor'); // Restore the test account's existing, previously signed-in local session.
         const cwd=mkdtempSync(join(dir,name+'-frames-'));
         const proc=spawn(binary,[...options,`--service=${origin}`,`--data-dir=${join(dir,name)}`,address],{cwd,stdio:['ignore','pipe','pipe'],env:{...process.env,EPIK_NO_AUDIO:'1',LIBGL_ALWAYS_SOFTWARE:'1'}});
+        if(name==='studio')studio=`EpikBlox Studio#${proc.pid}`;
         captures.set(name==='studio'?studio:`EpikBlox#${proc.pid}`,cwd);
         proc.fixtureRole=name;
         console.log(`Launched ${name} pid ${proc.pid}`);
@@ -35,33 +35,14 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         children.push(proc);for(const stream of [proc.stdout,proc.stderr])stream.on('data',data=>logs=(logs+data).slice(-32000));return proc;
     };
     const wait=async(fn,why)=>{const until=Date.now()+25000;while(Date.now()<until){if(await fn())return;const died=children.find(p=>p.exitCode!==null);if(died)throw Error(`${why}: ${died.fixtureRole} pid ${died.pid} exited 0x${(died.exitCode>>>0).toString(16)}: ${logs}`);await delay(100);}throw Error(`${why}: ${logs}`);};
-    const ui=async(name,...args)=>exec(windows?'python':'python3',[driver,name,...args.map(String)]);
-    // On headless Windows, the desktop compositor can return a black client
-    // rectangle. F12 uses raylib's real framebuffer readback on both platforms.
-    const photo=async(name,filename)=>{
-        const cwd=captures.get(name);
-        const old=new Set(await readdir(cwd));
-        let bytes, nextKeyAt=0;
-        await wait(async()=>{
-            // Loading a map can span the entire first key press. Retry until
-            // this process produces a fresh PNG, never reuse a previous frame.
-            if (Date.now()>=nextKeyAt) {
-                try {await ui(name,'key','F12',.22);}
-                catch (error) {
-                    if (!/no visible (?:X )?window/i.test(error.stderr || '')) throw error;
-                }
-                nextKeyAt=Date.now()+750;
-            }
-            const files=(await readdir(cwd)).filter(f=>/^screenshot\d+\.png$/.test(f) && !old.has(f));
-            if (!files.length) return false;
-            try {
-                const candidate=await readFile(join(cwd,files.sort().at(-1)));
-                await sharp(candidate,{failOn:'truncated'}).raw().toBuffer();
-                bytes=candidate;
-                return true;
-            } catch {return false;}
-        },`No complete framebuffer PNG from ${name}`);
-        await writeFile(join(output,'native-'+filename+'.png'),bytes);
+    const harness=captureDriver(output,driver,windows?'python':'python3');
+    const ui=harness.ui;
+    const photo=async(target,filename)=>{
+        const pid=Number(target.split('#').at(-1));
+        const child=children.find(p=>p.pid===pid);
+        const alive=()=>{if(!child || child.exitCode!==null || child.signalCode!==null)throw Error(`Target ${target} exited: ${child?.exitCode} ${child?.signalCode}`);};
+        const result=await harness.frame({target,cwd:captures.get(target),name:filename,timeout:25000,hold:.22,alive});
+        await writeFile(join(output,'native-'+filename+'.png'),result.bytes);
     };
     try {
         const initial=launch('studio',`epikblox://build?game=${draft.id}`,['--studio']);

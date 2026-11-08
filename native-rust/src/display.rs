@@ -1,6 +1,12 @@
 use crate::editor::Editor;
 use crate::diagnostics;
 mod site_check;
+#[cfg(any(windows,test))]
+mod paired;
+#[cfg(any(windows,test))]
+mod paired_store;
+#[cfg(any(windows,test))]
+mod paired_desktop;
 use crate::lobby::{Command, Lobby};
 use crate::ui::{self, Frame};
 use crate::{
@@ -1797,6 +1803,16 @@ pub fn run() -> Result<()> {
         }
     }
     let _window = Window;
+    crate::diagnostics::label_capture_window(studio);
+    #[cfg(windows)]
+    let mut paired_capture = {
+        if crate::diagnostics::capture_commit().is_some() {
+            unsafe { paired::ep_pair_gl_init(); }
+        }
+        paired::Capture::new(args.iter().any(|a| a == "--capture-next-game"))
+    };
+    #[cfg(windows)]
+    let paired_profile = app.session_file.parent().expect("profile has a directory").to_owned();
     if args.iter().any(|a| a == "--cursor-test") {
         for _ in 0..4 {
             unsafe {
@@ -2032,9 +2048,15 @@ pub fn run() -> Result<()> {
         if input_surface(&app) != drawing_surface {
             unsafe { ep_input_edges_clear(); }
         }
-        unsafe {
-            ep_end();
-        }
+        #[cfg(windows)]
+        let captured = {
+            crate::diagnostics::capture_commit().is_some() && paired_capture.present(
+                &mut app, scene, frames + 1, ui::key_pressed(raylib_sys::KeyboardKey::KEY_F8 as i32), &paired_profile
+            )
+        };
+        #[cfg(not(windows))]
+        let captured = false;
+        if !captured { unsafe { ep_end(); } }
         if app.capture_frames > 0 {
             app.capture_frames -= 1;
             if app.capture_frames == 0 {

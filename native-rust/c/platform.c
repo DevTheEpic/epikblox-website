@@ -1,3 +1,4 @@
+#include "paired_gl.h"
 #include "input_edges.h"
 #include "platform.h"
 #include "ep_diagnostics.h"
@@ -202,6 +203,7 @@ if(sky_uniforms.forward<0){TraceLog(LOG_ERROR,"Native sky shader failed to compi
 unsigned int ep_scene_epoch(void){return scene_epoch;}
 void ep_reset_scene(void){ep_water_reset();night_amount=-1.0f;scene_epoch++;for(int i=4;i<mesh_count;i++)UnloadMesh(meshes[i]);mesh_count=4;}
 void ep_close(void){
+ ep_pair_gl_close();
  ep_input_edges_close();
  // Context loss is fatal to this process. Avoid deleting EpikBlox GPU names
  // through a different context; the operating system reclaims them on exit.
@@ -249,10 +251,13 @@ void ep_begin(uint32_t color){
     BeginDrawing();
     ClearBackground(rgba(color));
 }
-void ep_end(void){
-    ep_render_probe_flush();
+void ep_end_flushed(void){
     EndDrawing();
     ep_render_probe_presented();
+}
+void ep_end(void){
+    ep_render_probe_flush();
+    ep_end_flushed();
 }
 void *ep_window_handle(void){return GetWindowHandle();}
 extern Matrix rlGetMatrixModelview(void);

@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
-import {execFile,spawn} from 'node:child_process';
+import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {mkdir,mkdtemp,readdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {promisify} from 'node:util';
+import {captureDriver} from './check-capture-driver.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 import sharp from 'sharp';
 
-const exec=promisify(execFile);
 const win=process.platform==='win32';
 const driver=fileURLToPath(new URL(win?'./check-studio-win32.py':'./check-studio-window.py',import.meta.url));
 const DEFAULT_COLORS={head:'#f5cd30',torso:'#0d69ac',leftarm:'#f5cd30',rightarm:'#f5cd30',leftleg:'#4b974b',rightleg:'#4b974b'};
@@ -56,30 +55,17 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
         while(Date.now()<until){alive(); if(await fn())return;await delay(110);}
         throw Error(why+' '+JSON.stringify(outfit.counts())+' '+logs);
     }
-    const ui=(...args)=>exec(win?'python':'python3',[driver,wnd,...args.map(String)],{timeout:slowCapture?20000:8000});
+    const harness=captureDriver(out,driver,win?'python':'python3');
+    const ui=(...args)=>harness.ui(wnd,...args);
     const key=(code,seconds)=>ui('key',code,slowCapture?6:seconds);
-    let screenshotReleased=0;
+    let previousCapture=0;
     async function frame(name,save=true) {
-        const old=new Set(await readdir(cwd));
-        let bytes,last=0;
-        await wait(async()=>{
-            if(slowCapture){
-                // raylib captures F12 itself, sampling the key state once per frame.
-                // Make a released frame observable before arming another F12 edge.
-                const pause=6000-(Date.now()-screenshotReleased);
-                if(pause>0)await delay(pause);
-                await ui('screenshot-key',cwd);
-                screenshotReleased=Date.now();
-            }else if(Date.now()-last>800){last=Date.now();try{await ui('key','F12',.15);}catch{}}
-            const files=(await readdir(cwd)).filter(f=>!old.has(f)&&/^screenshot\d+\.png$/.test(f));
-            if(!files.length)return false;
-            const p=join(cwd,files.sort().at(-1));
-            try {const b=await readFile(p);await sharp(b,{failOn:'truncated'}).raw().toBuffer();bytes=b;await rm(p);return true;}
-            catch{return false;}
-        },'No new complete native framebuffer '+name);
-        lastFrame=bytes;
-        if(save)await writeFile(join(out,name+'.png'),bytes);
-        return bytes;
+        if(slowCapture){const gap=6000-(Date.now()-previousCapture);if(gap>0)await delay(gap);}
+        const fresh=await harness.frame({target:wnd,cwd,name,slow:slowCapture,timeout:slowCapture?90000:35000,alive});
+        previousCapture=Date.now();lastFrame=fresh.bytes;
+        await rm(fresh.path);
+        if(save)await writeFile(join(out,name+'.png'),fresh.bytes);
+        return fresh.bytes;
     }
     async function front(name) {
         const path=join(out,name+'-window.png');

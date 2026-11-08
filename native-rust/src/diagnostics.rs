@@ -39,6 +39,30 @@ const STAGES: &[&str] = &[
     "close",
 ];
 const SPACES: &[&str] = &["lobby", "editor", "studio_play", "player", "offline"];
+/// A committed build can identify itself even when two archives use the same product version.
+pub fn capture_commit() -> Option<&'static str> {
+    option_env!("EPIK_CAPTURE_COMMIT").filter(|id| {
+        id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())
+    })
+}
+
+#[cfg(feature = "native")]
+pub fn label_capture_window(studio: bool) {
+    if let Some(id) = capture_commit() {
+        let app = if studio { "EpikBlox Studio" } else { "EpikBlox" };
+        let title = std::ffi::CString::new(format!("{app} [Frame Capture {}]", &id[..12])).unwrap();
+        unsafe { raylib_sys::SetWindowTitle(title.as_ptr()) };
+    }
+}
+
+fn running_binary_hash() -> io::Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut file = File::open(std::env::current_exe()?)?;
+    let mut digest = Sha256::new();
+    io::copy(&mut file, &mut digest)?;
+    Ok(format!("{:x}", digest.finalize()))
+}
+
 const LIMIT: u64 = 512 * 1024;
 const SLOTS: usize = 8;
 const HEARTBEAT: Duration = Duration::from_secs(2);
@@ -218,7 +242,7 @@ impl Log {
                 .as_millis() as u64;
             let header = json!({"kind":"session","format":1,"run":uuid::Uuid::new_v4().to_string(),
                 "utc_unix_ms":started,"app":role,"version":env!("CARGO_PKG_VERSION"),"os":std::env::consts::OS,
-                "arch":std::env::consts::ARCH,"pid":std::process::id(),"segment":0});
+                "arch":std::env::consts::ARCH,"pid":std::process::id(),"segment":0,"capture_commit":capture_commit()});
             let mut log = Self {
                 path,
                 previous,
@@ -331,6 +355,20 @@ impl Session {
         let worker = thread::Builder::new()
             .name("EpikBlox diagnostics".into())
             .spawn(move || {
+                let mut log = log;
+                if let Some(commit) = capture_commit() {
+                    let hash = running_binary_hash();
+                    let record = match hash {
+                        Ok(digest) => {
+                            log.header["exe_sha256"] = json!(digest);
+                            json!({"kind":"build","commit":commit,"exe_sha256":digest})
+                        }
+                        Err(error) => json!({"kind":"build","commit":commit,"hash_error":format!("{:?}",error.kind())}),
+                    };
+                    if let Err(error) = log.record(record) {
+                        eprintln!("Could not record build identity: {error}");
+                    }
+                }
                 let result = writer(background.clone(), rx, log, HEARTBEAT, STALL);
                 if let Err(error) = &result {
                     background.stop.store(true, Relaxed);
