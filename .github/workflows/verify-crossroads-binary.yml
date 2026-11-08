@@ -1,0 +1,62 @@
+name: Verify pinned Crossroads Windows binary
+on:
+  push:
+    branches: ['diagnostics/crossroads-capture']
+    paths: ['.github/workflows/verify-crossroads-binary.yml', 'native-rust/check-frame-modules.ps1']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env:
+      EPIK_EXPECTED_ENGINE_SHA256: eb55c60a972153eb4c75ca6b14220d0d64126c7c9a48614d07ab5c3867b79df2
+      EPIK_TESTED_COMMIT: 8ba285551054265b726487f37a21136e951e63b7
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.2', cache: npm}
+      - uses: ilammy/msvc-dev-cmd@v1
+        with: {arch: x64}
+      - uses: actions/download-artifact@v4
+        with:
+          name: EpikBlox Crossroads Frame Capture
+          run-id: 42458719861
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify the archived binary
+        run: |
+          $zip='candidate/EpikBlox-Crossroads-Frame-Capture.zip'
+          if ((Get-FileHash $zip).Hash -ne '16512d61dfb69f93f117e6ec2e4741551d1abb5b516ca6c42779d5b26ed9db69') { throw 'Wrong package' }
+          Expand-Archive -LiteralPath $zip capture-test
+          if ((Get-FileHash 'capture-test/UserData/Runtime/EpikBlox.exe').Hash -ne $env:EPIK_EXPECTED_ENGINE_SHA256) { throw 'Wrong runtime executable' }
+      - name: Exercise one instrumented game window and both capture paths
+        shell: pwsh
+        env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { throw 'Image comparison dependencies could not install' }
+          node --test native-rust/check-capture-driver.test.mjs
+          if ($LASTEXITCODE) { throw 'Driver failure classification failed' }
+          $archive=Join-Path $env:RUNNER_TEMP 'mesa.7z'
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.2.6/mesa3d-26.2.6-release-mingw.7z' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388') { throw 'Test-only driver checksum mismatch' }
+          & 7z x $archive "-o$env:RUNNER_TEMP/mesa" -y
+          if ($LASTEXITCODE) { throw 'Test-only driver extraction failed' }
+          $runtime=(Resolve-Path capture-test/UserData/Runtime).Path
+          $out=Join-Path $env:RUNNER_TEMP 'frame-evidence'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          python native-rust/check-minimal-mesa.py "$env:RUNNER_TEMP/mesa/x64" $runtime "$out/mesa-dependency-closure.json"
+          if ($LASTEXITCODE) { throw 'Unable to stage the WGL test driver' }
+          node native-rust/check-paired-window.mjs "$runtime/EpikBlox.exe" "$out" $env:EPIK_TESTED_COMMIT --crossroads
+          if ($LASTEXITCODE) { throw 'Packaged offline Crossroads diagnostic failed' }
+          $summary=Get-Content -Raw -LiteralPath "$out/paired-verification.json" | ConvertFrom-Json
+          if (!$summary.visibleVerified) { throw 'No validated changing internal and visible Crossroads frames' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Paired Crossroads frame evidence
+          path: ${{ runner.temp }}/frame-evidence
+          if-no-files-found: warn

@@ -1,3 +1,4 @@
+#include "input_edges.h"
 #include "source_editor.h"
 #include <ctype.h>
 #include <math.h>
@@ -50,7 +51,7 @@ static int offset(const char *s, int end, int row, int column) {
 
 static int visible_rows(Rectangle r) { return fmaxf(1, floorf((r.height - PADDING * 2) / ROW_HEIGHT)); }
 static int visible_columns(Rectangle r) { return fmaxf(1, floorf((r.width - GUTTER_WIDTH - PADDING * 2) / COLUMN_WIDTH)); }
-static bool pressed(int key) { return IsKeyPressed(key) || IsKeyPressedRepeat(key); }
+static bool pressed(int key) { return ep_key_pressed(key) || IsKeyPressedRepeat(key); }
 
 void ep_source_input(const char *s, int length, int *caret, int *anchor,
                      Rectangle r, Vector2 mouse, bool hovered, bool active) {
@@ -73,34 +74,36 @@ void ep_source_input(const char *s, int length, int *caret, int *anchor,
     }
     view.top = clamp(view.top, 0, max_top);
     if (!active) return;
-    bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-    bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
-    bool click = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    bool click = hovered && ep_mouse_pressed(MOUSE_BUTTON_LEFT);
     if (click) view.dragging = true;
     if (view.dragging && (click || IsMouseButtonDown(MOUSE_BUTTON_LEFT))) {
         int row = (int)floorf((mouse.y - r.y - PADDING) / ROW_HEIGHT) + view.top;
         int col = (int)floorf((mouse.x - r.x - GUTTER_WIDTH - PADDING) / COLUMN_WIDTH + .5f) + view.left;
         *caret = offset(s, length, clamp(row, 0, last_row), col < 0 ? 0 : col);
-        if (click && !shift) *anchor = *caret;
+        if (click && !(ep_mouse_mods(MOUSE_BUTTON_LEFT) & EP_MOD_SHIFT)) *anchor = *caret;
         view.preferred_column = where(s, *caret).column;
     } else {
         view.dragging = false;
     }
     Position p = where(s, *caret);
-    int move = 0;
-    if (pressed(KEY_UP)) move = -1;
-    else if (pressed(KEY_DOWN)) move = 1;
-    else if (pressed(KEY_PAGE_UP)) move = -rows;
-    else if (pressed(KEY_PAGE_DOWN)) move = rows;
-    if (move) {
+    const int keys[] = {KEY_UP,KEY_DOWN,KEY_PAGE_UP,KEY_PAGE_DOWN,KEY_HOME,KEY_END};
+    int key = KEY_NULL;
+    for (size_t i=0; i<sizeof(keys)/sizeof(keys[0]); i++) {
+        if (pressed(keys[i])) { key=keys[i]; break; }
+    }
+    if (key == KEY_NULL) return;
+    int mods = ep_key_mods(key);
+    if (key == KEY_HOME) {
+        *caret = (mods & EP_MOD_CONTROL) ? 0 : offset(s, length, p.row, 0);
+    } else if (key == KEY_END) {
+        *caret = (mods & EP_MOD_CONTROL) ? length : offset(s, length, p.row, length);
+    } else {
+        int step = key==KEY_UP || key==KEY_PAGE_UP ? -1 : 1;
+        if (key==KEY_PAGE_UP || key==KEY_PAGE_DOWN) step *= rows;
         if (view.last_caret != *caret || !view.active) view.preferred_column = p.column;
-        *caret = offset(s, length, clamp(p.row + move, 0, last_row), view.preferred_column);
-    } else if (pressed(KEY_HOME)) {
-        *caret = ctrl ? 0 : offset(s, length, p.row, 0);
-    } else if (pressed(KEY_END)) {
-        *caret = ctrl ? length : offset(s, length, p.row, length);
-    } else return;
-    if (!shift) *anchor = *caret;
+        *caret = offset(s, length, clamp(p.row + step, 0, last_row), view.preferred_column);
+    }
+    if (!(mods & EP_MOD_SHIFT)) *anchor = *caret;
 }
 
 enum Token { PLAIN, KEYWORD, EVENT, PROPERTY, LITERAL, COMMENT };

@@ -118,13 +118,18 @@ export class PartWorld {
     return entry;
   }
 
-  push(id,x,z) {
+  push(id,x,z,contact=null) {
     const part=this.map.parts[id];
     if(!part?.loose&&!this.bodies.has(id))return;
     const entry=this.activate(id);
     if(!entry)return;
-    const v=entry.body.linvel(),mass=Math.max(.01,entry.body.mass());
-    entry.body.applyImpulse({x:(x*16-v.x)*mass*.18,y:0,z:(z*16-v.z)*mass*.18},true);
+    const body=entry.body, mass=Math.max(.01,body.mass());
+    const point=contact||this.colliders.get(id).translation();
+    const v=body.velocityAtPoint(point);
+    const impulse={x:(x*16-v.x)*mass*.18,y:0,z:(z*16-v.z)*mass*.18};
+    const magnitude=Math.hypot(impulse.x,impulse.z);
+    const factor=Math.min(1,12/Math.max(.001,magnitude));
+    body.applyImpulseAtPoint({x:impulse.x*factor,y:0,z:impulse.z*factor},point,true);
   }
 
   blast(p,radius=12) {
@@ -133,22 +138,23 @@ export class PartWorld {
     const nearby=[];
     this.map.parts.forEach((part,id)=>{
       if(part.anchored!==false||!part.solid||part.behavior||this.changed.get(id)?.gone)return;
-      const b=this.bodies.get(id)?.body;
-      const at=b?this.colliders.get(id).translation():vec(part.p);
-      const reach=Math.min(5,Math.hypot(...part.s)/2);
-      const d=Math.hypot(at.x-p[0],at.y-p[1],at.z-p[2]);
-      if(d<radius+reach&&part.s[0]*part.s[1]*part.s[2]<2500)nearby.push({id,d,at});
+      const collider=this.colliders.get(id);if(!collider)return;
+      const at=collider.translation();
+      if(Math.hypot(at.x-p[0],at.y-p[1],at.z-p[2])>radius+Math.hypot(...part.s)/2)return;
+      const nearest=collider.projectPoint(vec(p),true).point;
+      const d=Math.hypot(nearest.x-p[0],nearest.y-p[1],nearest.z-p[2]);
+      if(d<radius)nearby.push({id,d,at,nearest});
     });
     nearby.sort((a,b)=>a.d-b.d);
     const damaged=[],assemblies=new Set();
-    for(const {id,d,at} of nearby.slice(0,40)) {
+    for(const {id,d,at,nearest} of nearby.slice(0,40)) {
       const assembly=this.bodies.get(id)?.assembly;if(assembly)assemblies.add(assembly);
       const entry=this.activate(id,null,true);if(!entry)continue;damaged.push(id);
-      const mass=entry.body.mass(),length=Math.max(1,d);
-      const strength=Math.max(9,55*(1-d/(radius+5)));
-      entry.body.applyImpulse({x:(at.x-p[0])/length*strength*mass,
-        y:((at.y-p[1])/length*strength+20)*mass,z:(at.z-p[2])/length*strength*mass},true);
-      entry.body.applyTorqueImpulse({x:mass*2,y:mass,z:-mass*2},true);
+      const mass=Math.min(2000,entry.body.mass());
+      const length=Math.max(1,Math.hypot(at.x-p[0],at.y-p[1],at.z-p[2]));
+      const strength=55*(1-d/radius);
+      entry.body.applyImpulseAtPoint({x:(at.x-p[0])/length*strength*mass,
+        y:((at.y-p[1])/length*strength+20)*mass,z:(at.z-p[2])/length*strength*mass},nearest,true);
     }
     for(const members of assemblies)this.splitAssembly(members);
     this.structure.collapseFrom(damaged);
@@ -187,7 +193,12 @@ export class PartWorld {
   }
 
   setKinematic(id,p,q=this.map.parts[id].q) {
-    if(!this.colliders.has(id))return;
+    if(!this.colliders.has(id)){
+      if(this.map.parts[id]&&!this.changed.get(id)?.gone){
+        this.changed.set(id,{...this.changed.get(id),id,p:[...p],q:[...q]});this.dirty.add(id);
+      }
+      return;
+    }
     let entry=this.bodies.get(id);
     if(entry?.assembly){this.erase(id);entry=null;}
     if(!entry) {
@@ -237,7 +248,7 @@ export class PartWorld {
     for(const id of this.dirty) {
       const b=this.bodies.get(id)?.body;
       if(b) {
-        const c=this.colliders.get(id),p=c.translation(),q=c.rotation();
+        const c=b.isKinematic()?b:this.colliders.get(id),p=c.translation(),q=c.rotation();
         this.changed.set(id,{...this.changed.get(id),id,p:[p.x,p.y,p.z].map(round),q:[q.x,q.y,q.z,q.w].map(round)});
       }
       const state=this.changed.get(id);if(state)out.push(state);

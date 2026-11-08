@@ -1,5 +1,7 @@
+#include "place_lighting.h"
 // Native presentation of game-ui-2017.js, game-ui-2017.css and core-ui-2017-port.js.
 // UI coordinates are logical pixels, as in the original browser layout.
+#include "input_edges.h"
 #include "platform.h"
 #include "raylib.h"
 #include <math.h>
@@ -63,7 +65,16 @@ static unsigned int health_color(float percent) {
     }
     return ((unsigned)roundf(sum[0]/weights)<<24) | ((unsigned)roundf(sum[1]/weights)<<16) | ((unsigned)roundf(sum[2]/weights)<<8) | 255;
 }
-int ep_hud_toolbar(float width, const char *game, const char *player, float health,
+void ep_damage_edges(float w,float h,float amount) {
+    if (amount<=0) return;
+    int edge=(int)fminf(w*.07f,h*.09f);
+    Color red={130,9,18,(unsigned char)(145*fminf(1,amount))}, clear={130,9,18,0};
+    DrawRectangleGradientV(0,0,(int)w,edge,red,clear);
+    DrawRectangleGradientV(0,(int)h-edge,(int)w,edge,clear,red);
+    DrawRectangleGradientH(0,0,edge,(int)h,red,clear);
+    DrawRectangleGradientH((int)w-edge,0,edge,(int)h,clear,red);
+}
+int ep_hud_toolbar(float width, const char *player, float health,
                    int chat, int pack, int unread) {
     const char *icons[] = {"ui-2017/Menu/Hamburger.png",
         chat ? "ui-2017/Chat/ChatDown.png":"ui-2017/Chat/Chat.png",
@@ -83,9 +94,6 @@ int ep_hud_toolbar(float width, const char *game, const char *player, float heal
         ep_rect(81,0,19,17,0x1f1f1fff);
         ep_text(82,0,14,label,0xffffffff);
     }
-    ep_ui_clip(158,1,fmaxf(0,width-349),34);
-    ep_text(158,7,19,game,0xffffffff);
-    ep_ui_unclip();
     if (width > 530) {
         float x=width-163;
         ep_ui_clip(x,1,156,23);
@@ -185,6 +193,9 @@ int ep_hud_menu(float width,float height,const HudPlayer *roster,int count,int j
                 ep_audio_volume(volume_step/10.f);
             }
         }
+        const char *levels[]={"Lighting: Low","Lighting: Balanced","Lighting: High"};
+        int quality=ep_light_quality();
+        if(button(x+14,body+118,210,36,levels[quality],0))ep_light_set_quality((quality+1)%3);
         if(button(x+14,body+60,180,42,volume_step?"Mute":"Unmute",0)) {
             static int before_mute=10;
             if(volume_step){before_mute=volume_step;volume_step=0;}else volume_step=before_mute;
@@ -229,8 +240,8 @@ int ep_hud_menu(float width,float height,const HudPlayer *roster,int count,int j
     }
     if(status && *status) ep_label(x+12,footer-33,15,w-24,status,0xffffffff);
     float cell=w/3;
-    if ((button(x,footer,cell-3,46,"R   Reset Character",0) || (page!=REPORT && IsKeyPressed(KEY_R))) && joined) page=CONFIRM_RESET;
-    if (button(x+cell,footer,cell-3,46,"L   Leave Game",0) || (page!=REPORT && IsKeyPressed(KEY_L))) page=CONFIRM_LEAVE;
+    if ((button(x,footer,cell-3,46,"R   Reset Character",0) || (page!=REPORT && ep_key_pressed(KEY_R))) && joined) page=CONFIRM_RESET;
+    if (button(x+cell,footer,cell-3,46,"L   Leave Game",0) || (page!=REPORT && ep_key_pressed(KEY_L))) page=CONFIRM_LEAVE;
     if (button(x+2*cell,footer,cell,46,"Esc   Resume Game",0)) return 1;
     return 0;
 }

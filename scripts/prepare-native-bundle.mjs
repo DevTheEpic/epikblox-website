@@ -9,8 +9,8 @@ async function asset(key,bytes){if(typeof bytes==='string')bytes=Buffer.from(byt
 const archive=await fs.readFile(path.join(files,'Epikblox.zip')),sums=await fs.readFile(path.join(files,'SHA256SUMS.txt'),'utf8'),digest=sha(archive);
 if(!sums.split(/\r?\n/).some(line=>line.trim()===digest+'  Epikblox.zip')||archive.subarray(0,2).toString()!=='PK'||archive.length>512*1024*1024)throw Error('The verified Windows ZIP is invalid.');
 const parts=[];for(let offset=0,i=0;offset<archive.length;offset+=16*1024*1024,i++){const bytes=archive.subarray(offset,Math.min(archive.length,offset+16*1024*1024)),key=`/download/bundles/${digest}/part-${String(i).padStart(3,'0')}.bin`;await asset(key,bytes);parts.push({path:key,size:bytes.length,sha256:sha(bytes)});}
-const release={version,nativeVersion:version,filename:'Epikblox.zip',runtime:'native-rust-raylib',interface:'bundled-cef',size:archive.length,sha256:digest,parts};
-await asset('/download/bundle.json',JSON.stringify(release));await asset('/download/Epikblox-SHA256SUMS.txt',sums);
+const release={name:'Epikblox Windows',downloadFilename:'Epikblox Windows.zip',version,nativeVersion:version,filename:'Epikblox.zip',runtime:'native-rust-raylib',interface:'bundled-cef',size:archive.length,sha256:digest,parts};
+await asset('/download/bundle.json',JSON.stringify(release));await asset('/download/Epikblox-SHA256SUMS.txt',digest+'  Epikblox Windows.zip\n');
 const htmlFile='epikblox-blank/public/download/index.html';let html=await fs.readFile(htmlFile,'utf8');
 html=bundleDownloadPage(html);
 await fs.writeFile(htmlFile,html);await asset('/download/index.html',html);await asset('/download/bundle-download.js',await fs.readFile('epikblox-blank/public/download/bundle-download.js'));

@@ -16,15 +16,13 @@ use std::{
 #[derive(Default)]
 pub(super) struct Explorer {
     search: String,
-    collapsed: BTreeSet<String>,
+    pub(super) tools_open: bool,
+    pub(super) collapsed: BTreeSet<String>,
     pub menu: Option<(f32, f32)>,
     pub choosing_parent: bool,
 }
 pub(super) fn multi_key() -> bool {
-    unsafe { raylib_sys::IsKeyDown(341) || raylib_sys::IsKeyDown(345) }
-}
-fn key(code: i32) -> bool {
-    unsafe { raylib_sys::IsKeyPressed(code) }
+    ui::mouse_mods(0) & ui::MOD_CONTROL != 0
 }
 pub(super) struct Row {
     key: String,
@@ -47,44 +45,54 @@ impl Editor {
         {
             return;
         }
-        if key(256) {
+        if ui::key_pressed(256) {
             self.explorer.menu = None;
             self.explorer.choosing_parent = false;
         }
         if self.explorer.menu.is_some() || self.explorer.choosing_parent {
             return;
         }
-        let ctrl = multi_key();
-        let shift = unsafe { raylib_sys::IsKeyDown(340) || raylib_sys::IsKeyDown(344) };
-        let command = if ctrl {
-            if key(67) {
-                Some(Command::Copy)
-            } else if key(88) {
-                Some(Command::Cut)
-            } else if key(86) {
-                Some(Command::Paste)
-            } else if key(68) {
-                Some(Command::Duplicate)
-            } else if key(71) {
-                Some(if shift {
-                    Command::Ungroup
-                } else {
-                    Command::Group
-                })
-            } else if key(90) {
-                Some(if shift { Command::Redo } else { Command::Undo })
-            } else if key(89) {
-                Some(Command::Redo)
-            } else if key(83) {
-                Some(Command::Save)
+        let ctrl = |code| ui::key_pressed(code) && ui::key_mods(code) & ui::MOD_CONTROL != 0;
+        let plain = |code| ui::key_pressed(code) && ui::key_mods(code) & ui::MOD_CONTROL == 0;
+        let command = if ctrl(65) {
+            Some(Command::Classic(super::period::Action::All))
+        } else if ctrl(82) {
+            Some(Command::Classic(super::period::Action::Turn))
+        } else if ctrl(70) {
+            Some(Command::Classic(super::period::Action::Find))
+        } else if ctrl(85) {
+            Some(Command::Ungroup)
+        } else if plain(290) {
+            Some(Command::Classic(super::period::Action::Help))
+        } else if ctrl(67) {
+            Some(Command::Copy)
+        } else if ctrl(88) {
+            Some(Command::Cut)
+        } else if ctrl(86) {
+            Some(Command::Paste)
+        } else if ctrl(68) {
+            Some(Command::Duplicate)
+        } else if ctrl(71) {
+            Some(if ui::key_mods(71) & ui::MOD_SHIFT != 0 {
+                Command::Ungroup
             } else {
-                None
-            }
-        } else if key(261) {
+                Command::Group
+            })
+        } else if ctrl(90) {
+            Some(if ui::key_mods(90) & ui::MOD_SHIFT != 0 {
+                Command::Redo
+            } else {
+                Command::Undo
+            })
+        } else if ctrl(89) {
+            Some(Command::Redo)
+        } else if ctrl(83) {
+            Some(Command::Save)
+        } else if plain(261) {
             Some(Command::Delete)
-        } else if key(291) {
+        } else if plain(291) {
             Some(Command::Rename)
-        } else if key(70) {
+        } else if plain(70) {
             Some(Command::Focus)
         } else {
             None
@@ -225,15 +233,33 @@ impl Editor {
                 }
             }
         }
+        let starter=self.starter_tools();
+        let show=|name:&str| query.is_empty()||name.to_lowercase().contains(&query);
+        rows.push(row("$starterPack","StarterPack","Folder",0,true,0));
+        if !self.explorer.collapsed.contains("$starterPack") || !query.is_empty() {
+            for slot in &starter {
+                let name=crate::display::tool_name(*slot);
+                if show(name) {rows.push(row(&format!("$gear-{slot}"),name,"Tool",1,false,0));}
+            }
+        }
+        if self.explorer.tools_open {
+            rows.push(row("$toolLibrary","Tool Library","Folder",0,true,0));
+            if !self.explorer.collapsed.contains("$toolLibrary") || !query.is_empty() {
+                for slot in 1..=10 {
+                    let name=crate::display::tool_name(slot);
+                    if show(name){rows.push(row(&format!("$library-{slot}"),name,"Tool",1,false,0));}
+                }
+            }
+        }
         rows
     }
     pub(super) fn tree(&mut self, f: &Frame, r: Rect, t: Theme, assets: &Path) {
         ui::fill(r, t.panel);
-        panel_title(Rect::new(r.x, r.y, r.w, 26.), "Explorer", t);
+        panel_title(Rect::new(r.x, r.y, r.w, 20.), "Explorer", t);
         if r.h < 54. {
             return;
         }
-        let search = Rect::new(r.x + 4., r.y + 29., r.w - 8., 24.);
+        let search = Rect::new(r.x + 4., r.y + 22., r.w - 8., 20.);
         self.typing |= ui::field(2528, search, &mut self.explorer.search, 0, 80);
         if self.explorer.search.is_empty() {
             ui::label(
@@ -245,9 +271,9 @@ impl Editor {
                 t.muted,
             );
         }
-        let inner = Rect::new(r.x + 1., r.y + 56., r.w - 1., (r.h - 56.).max(0.));
+        let inner = Rect::new(r.x + 1., r.y + 44., r.w - 1., (r.h - 44.).max(0.));
         let rows = self.rows();
-        let row_h = 23.;
+        let row_h = 19.;
         if inner.contains(f.mx, f.my) {
             self.tree_scroll -= f.wheel * row_h * 2.;
         }
@@ -294,14 +320,14 @@ impl Editor {
                 );
             }
             match row.icon {
-                "Part" => glyph(1, x + 15., y + 3., 16., row.color),
-                "Terrain" => glyph(10, x + 15., y + 3., 16., row.color),
-                other => image(assets, other, x + 14., y + 2., 18.),
+                "Part" => glyph(1, x + 13., y + 2., 14., row.color),
+                "Terrain" => glyph(10, x + 13., y + 2., 14., row.color),
+                other => image(assets, other, x + 12., y + 1., 16.),
             }
             ui::label(
-                x + 38.,
-                y + 3.,
-                16,
+                x + 31.,
+                y + 1.,
+                14,
                 (inner.x + inner.w - x - 42.).max(1.),
                 &row.name,
                 t.fg,
@@ -311,7 +337,7 @@ impl Editor {
                 && self.explorer.menu.is_none()
                 && !self.recovery_pending()
             {
-                let right = unsafe { raylib_sys::IsMouseButtonPressed(1) };
+                let right = ui::mouse_pressed(1);
                 if right || ui::hit(rect) {
                     event = Some((row.key.clone(), row.branch, model, f.mx < x + 16., right));
                 }
@@ -341,6 +367,12 @@ impl Editor {
                 return;
             }
             if !self.commit_form() {
+                return;
+            }
+            if let Some(slot)=key.strip_prefix("$gear-").or_else(||key.strip_prefix("$library-")).and_then(|v|v.parse::<u32>().ok()){
+                self.commit_script_buffer();
+                self.select(serde_json::json!({"id":key,"name":crate::display::tool_name(slot),"toolSlot":slot}));
+                self.workspace.dock.properties=true;
                 return;
             }
             if key == WORKSPACE {

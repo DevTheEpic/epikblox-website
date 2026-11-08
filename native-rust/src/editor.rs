@@ -10,13 +10,16 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{Quat, Vec3};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
+mod classic;
+mod period;
+mod file_dialog;
 mod environment;
+mod lighting;
 mod explorer;
 mod gizmo;
 mod hierarchy;
 mod panels;
 mod workspace;
-use panels::Tab;
 
 pub enum StudioAction {
     Preview(String),
@@ -65,11 +68,13 @@ pub struct Editor {
     secondary: std::collections::BTreeSet<String>,
     explorer: explorer::Explorer,
     environment: environment::EnvironmentFields,
+    lighting_fields: lighting::LightingFields,
     transparency: String,
     before: Value,
     tool: u8,
     grid: f32,
     drag: Option<gizmo::Drag>,
+    direct_drag: Option<gizmo::DirectDrag>,
     values: [String; 9],
     original_values: [String; 9],
     inspector_preview: Option<Value>,
@@ -90,7 +95,11 @@ pub struct Editor {
     pub typing: bool,
     property_scroll: f32,
     tree_scroll: f32,
-    tab: Tab,
+    open_menu: Option<usize>,
+    open_submenu: Option<usize>,
+    period_panel: Option<period::Action>,
+    brush_color: String,
+    command_line: String,
     workspace: workspace::Workspace,
     source: String,
     object_name: String,
@@ -167,11 +176,13 @@ impl Editor {
             secondary: Default::default(),
             explorer: Default::default(),
             environment: Default::default(),
+            lighting_fields: Default::default(),
             transparency: String::new(),
             before: Value::Null,
             tool: 1,
             grid: 1.,
             drag: None,
+            direct_drag: None,
             values: Default::default(),
             original_values: Default::default(),
             inspector_preview: None,
@@ -192,7 +203,11 @@ impl Editor {
             typing: false,
             property_scroll: 0.,
             tree_scroll: 0.,
-            tab: Tab::Home,
+            open_menu: None,
+            open_submenu: None,
+            period_panel: None,
+            brush_color: "#c4281c".into(),
+            command_line: String::new(),
             workspace: Default::default(),
             source: String::new(),
             object_name: String::new(),
@@ -284,7 +299,7 @@ impl Editor {
                     }
                 }
                 "$scripts" => world["scripts"] = edit.after.clone(),
-                "$models" | "$sounds" | "$lighting" => {
+                "$models" | "$sounds" | "$lighting" | "$starterTools" => {
                     let key = &edit.id[1..];
                     if edit.after.is_null() {
                         world.as_object_mut().unwrap().remove(key);
@@ -380,6 +395,9 @@ impl Editor {
             || self.document["name"].as_str() != Some(&self.name)
     }
     fn place_version(&self) -> u64 {
+        if [&self.document["world"],&self.saved_world].iter().any(|w|w.get("starterTools").is_some()
+            || hierarchy::items(w,"parts").iter().any(|p|["light","castShadow","roughness","metalness"].iter().any(|k|p.get(k).is_some()))
+            || hierarchy::items(w,"models").iter().any(|m|m["kind"]=="Folder")) {return 4;}
         if hierarchy::enhanced(&self.document["world"]) || hierarchy::enhanced(&self.saved_world) {
             3
         } else {
@@ -426,6 +444,7 @@ impl Editor {
             let world = &self.document["world"];
             let mut edits = vec![];
             for (key, prop) in [
+                ("$starterTools", "starterTools"),
                 ("$scripts", "scripts"),
                 ("$models", "models"),
                 ("$lighting", "lighting"),
@@ -455,7 +474,7 @@ impl Editor {
             ids.sort_unstable();
             ids.dedup();
             for id in ids {
-                if matches!(id.as_str(), "spawn" | "baseplate") {
+                if id == "spawn" {
                     continue;
                 }
                 if old.get(id) != new.get(id) {
@@ -491,7 +510,7 @@ impl Editor {
             return;
         }
         let path = if self.place_version() >= 3 {
-            format!("/api/build/v3/games/{}/preview", self.id())
+            format!("/api/build/v{}/games/{}/preview",self.place_version(), self.id())
         } else {
             format!("/api/build/games/{}/preview", self.id())
         };
@@ -513,11 +532,16 @@ impl Editor {
     pub fn report(&mut self, message: String) {
         self.error = message;
     }
+    fn confirmation_open(&self) -> bool {
+        self.close_confirm || self.publish_confirm || self.terrain_confirm
+    }
     pub fn frame(&mut self, f: &Frame) {
+        if (self.open_menu.is_some() || self.period_panel.is_some()) || self.confirmation_open() || self.recovery_pending() || self.explorer.menu.is_some() {
+            self.rotating = false;
+            return;
+        }
         let scale = ui::display_scale();
-        let viewport = self.workspace.dock.inside_view(f, scale)
-            && !self.recovery_pending()
-            && self.explorer.menu.is_none();
+        let viewport = self.workspace.dock.inside_view(f, scale);
         if viewport && (f.left != 0 || f.right != 0) {
             ui::focus(0);
             self.typing = false;
@@ -536,7 +560,7 @@ impl Editor {
                 self.camera.position = p - self.camera.forward() * d;
             }
         }
-        if !self.typing && f.focused != 0 && (viewport || self.rotating) {
+        if !self.typing && f.focused != 0 && !self.explorer.choosing_parent && self.explorer.menu.is_none() {
             let key = |bit| (f.keys & (1u32 << bit) != 0) as u8 as f32;
             let direction = self.camera.forward() * (key(0u32) - key(1u32))
                 + self.camera.right() * (key(3u32) - key(2u32))
@@ -547,20 +571,23 @@ impl Editor {
                 32.
             };
             self.camera.position += direction.normalize_or_zero() * speed * f.dt.clamp(0., 0.1)
-                + self.camera.forward() * f.wheel * 2.;
+                + self.camera.forward() * (if viewport { f.wheel * 2. } else { 0. });
         }
         self.camera.target = self.camera.position + self.camera.forward();
     }
     fn select(&mut self, value: Value) {
+        if self.selected.as_deref() != value["id"].as_str() {
+            self.property_scroll = 0.;
+        }
         self.redraw |= self.inspector_preview.take().is_some();
         self.refresh_environment_fields(&value);
+        self.lighting_fields.reset(&value);
         self.secondary.clear();
         self.transparency = format!("{:.3}", 1.0 - value["alpha"].as_f64().unwrap_or(1.0));
         self.selected = value["id"].as_str().map(str::to_owned);
         self.object_name = value["name"].as_str().unwrap_or("").to_owned();
         self.color = value["color"].as_str().unwrap_or("").to_owned();
         self.source = value["source"].as_str().unwrap_or("").to_owned();
-        self.property_scroll = 0.;
         self.before = value;
         let p: Vec3 = serde_json::from_value(self.before["p"].clone()).unwrap_or(Vec3::ZERO);
         let s: Vec3 = serde_json::from_value(self.before["s"].clone()).unwrap_or(Vec3::ONE);
@@ -700,6 +727,7 @@ impl Editor {
             || self.publish_confirm
             || self.terrain_confirm
             || self.typing
+            || (self.open_menu.is_some() || self.period_panel.is_some())
             || self.explorer.menu.is_some()
             || self.explorer.choosing_parent
             || f.left == 0
@@ -750,7 +778,7 @@ impl Editor {
             self.commit_script_buffer();
             self.select(Value::Null);
         }
-        if let Some((index, _)) = hit {
+        if let Some((index, hit_point)) = hit {
             if let Some(id) = map.parts[index].extra.get("id").and_then(Value::as_str) {
                 if let Some(part) = self.document["world"]["parts"]
                     .as_array()
@@ -759,7 +787,10 @@ impl Editor {
                     .find(|p| p["id"] == id)
                     .cloned()
                 {
-                    self.selected_object(part, explorer::multi_key());
+                    self.selected_object(part.clone(), explorer::multi_key());
+                    if self.tool==1 && !explorer::multi_key() && (part["locked"]!=true || id=="baseplate") {
+                        self.direct_drag=Some(gizmo::DirectDrag::new(index,part,hit_point,camera,f));
+                    }
                 }
             }
         }

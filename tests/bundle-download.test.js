@@ -5,3 +5,10 @@ const fixture=(bad=false)=>async input=>{const path=typeof input==='string'?inpu
 test('ZIP fallback streams the ordered bytes with a stable filename',async()=>{const response=await handleBundleDownload(new Request('https://epik.test/download/Epikblox.zip'),{ASSETS:{fetch:fixture()}});assert.equal(response.headers.get('Content-Disposition'),'attachment; filename="Epikblox.zip"');assert.deepEqual(Buffer.from(await response.arrayBuffer()),data);});
 test('browser creates one verified ZIP directly from static assets',async()=>{const progress=[];const blob=await fetchBundle(fixture(),webcrypto,n=>progress.push(n));assert.deepEqual(Buffer.from(await blob.arrayBuffer()),data);assert.equal(progress.at(-1),100);});
 test('browser rejects corrupted ZIP chunks',async()=>{await assert.rejects(()=>fetchBundle(fixture(true),webcrypto),/verification failed/);});
+
+test('public Epikblox Windows link downloads the named ZIP and preserves the legacy manifest',async()=>{
+ const response=await handleBundleDownload(new Request('https://epik.test/download/Epikblox%20Windows.zip',{method:'HEAD'}),{ASSETS:{fetch:fixture()}});
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get('Content-Disposition'),'attachment; filename="Epikblox Windows.zip"');
+ assert.equal(response.headers.get('Content-Length'),String(data.length));
+});

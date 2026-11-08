@@ -1,0 +1,58 @@
+name: Windows 0.4.8 avatar comparison
+on:
+  push:
+    branches: ['diagnostics/avatar-baseline-048']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-player:
+    strategy:
+      fail-fast: false
+      matrix: {mode: [studio, player]}
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.2', cache: npm}
+      - uses: actions/download-artifact@v4
+        with:
+          name: Epikblox Native Windows
+          run-id: 42438649563
+          github-token: ${{ github.token }}
+          path: baseline-release
+      - name: Verify and extract the previously distributed player
+        run: |
+          $expected='17a6339e2f41b615eb208444e3e44b0220504fd98c3ba4f6c82fec30062b3367'
+          if ((Get-FileHash baseline-release/Epikblox.zip -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw 'Original 0.4.8 archive digest mismatch' }
+          Expand-Archive baseline-release/Epikblox.zip baseline-app
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Root test dependencies missing' }
+          npm ci --prefix native-rust/asset-tools --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Image comparison dependencies missing' }
+          npm ci --prefix multiplayer-server
+          if ($LASTEXITCODE -ne 0) { throw 'Multiplayer dependencies missing' }
+          $archive="$env:RUNNER_TEMP/mesa.7z"
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.2.6/mesa3d-26.2.6-release-mingw.7z' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() -ne 'da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388') { throw 'Test graphics driver digest mismatch' }
+          & 7z x $archive "-o$env:RUNNER_TEMP/mesa" -y
+          if ($LASTEXITCODE -ne 0) { throw 'Graphics driver extraction failed' }
+          Copy-Item "$env:RUNNER_TEMP/mesa/x64/*.dll" baseline-app/UserData/Runtime/
+      - name: Exercise original Studio Play and player with the same scene and outfit
+        env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $fixture="$env:RUNNER_TEMP/wardrobe"
+          node native-rust/check-avatar-fixture.mjs --pinned $fixture baseline-app/UserData/Runtime/assets
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned inputs unavailable' }
+          node native-rust/check-studio-game.mjs --avatar-soak baseline-app/UserData/Runtime/EpikBlox.exe "$env:RUNNER_TEMP/baseline-soak" $fixture ${{ matrix.mode }}
+          if ($LASTEXITCODE -ne 0) { throw 'Original player comparison recorded a failure' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Original Windows avatar observations ${{ matrix.mode }}
+          path: ${{ runner.temp }}/baseline-soak
+          if-no-files-found: warn
+

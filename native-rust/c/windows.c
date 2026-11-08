@@ -5,6 +5,8 @@
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <shlobj.h>
+#include <propkey.h>
+#include <propsys.h>
 #include <commdlg.h>
 #include <stdio.h>
 #include <wchar.h>
@@ -20,6 +22,18 @@ static HDC renderer_dc;
 
 void ep_win_store_render_context(void) {
     HMODULE gl=GetModuleHandleW(L"opengl32.dll");
+    // The bundled Mesa frontend destroys its D3D12 device during a dynamic
+    // DLL detach. Joining the D3D12 worker there holds the Windows loader
+    // lock. Keep this backend resident until process exit; GLFW still destroys
+    // the window and rendering context normally.
+    HMODULE gallium=GetModuleHandleW(L"libgallium_wgl.dll");
+    if(gl && gallium) {
+        HMODULE pinned;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           (LPCWSTR)gallium, &pinned);
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           (LPCWSTR)gl, &pinned);
+    }
     get_context=gl?(EpGetContext)GetProcAddress(gl,"wglGetCurrentContext"):NULL;
     get_dc=gl?(EpGetDC)GetProcAddress(gl,"wglGetCurrentDC"):NULL;
     renderer_context=get_context?get_context():NULL;
@@ -51,7 +65,30 @@ static LRESULT CALLBACK ep_window(HWND window,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_INPUT&&mode&&GetForegroundWindow()==window){RAWINPUT raw;UINT size=sizeof(raw);if(GetRawInputData((HRAWINPUT)l,RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER))!=UINT_MAX&&raw.header.dwType==RIM_TYPEMOUSE){RAWMOUSE *m=&raw.data.mouse;if(m->usFlags&MOUSE_MOVE_ABSOLUTE){if(absolute_valid){int width=GetSystemMetrics((m->usFlags&MOUSE_VIRTUAL_DESKTOP)?SM_CXVIRTUALSCREEN:SM_CXSCREEN);int height=GetSystemMetrics((m->usFlags&MOUSE_VIRTUAL_DESKTOP)?SM_CYVIRTUALSCREEN:SM_CYSCREEN);raw_x+=(m->lLastX-absolute_x)*(float)width/65535;raw_y+=(m->lLastY-absolute_y)*(float)height/65535;}absolute_x=m->lLastX;absolute_y=m->lLastY;absolute_valid=1;}else{raw_x+=m->lLastX;raw_y+=m->lLastY;absolute_valid=0;}}}
  return CallWindowProcW(previous,window,msg,w,l);
 }
-void ep_win_prepare(int studio){SetCurrentProcessExplicitAppUserModelID(studio ? L"EpikBlox.Studio" : L"EpikBlox.Client");}
+static int studio_mode;
+static HRESULT shell_string(IPropertyStore *store,REFPROPERTYKEY key,WCHAR *text){
+ PROPVARIANT value={0};value.vt=VT_LPWSTR;value.pwszVal=text;
+ return IPropertyStore_SetValue(store,key,&value);
+}
+static void set_pin_target(HWND window,const WCHAR *launcher){
+ if(GetFileAttributesW(launcher)==INVALID_FILE_ATTRIBUTES)return;
+ WCHAR command[32768],name[32768],icon[32768];
+ if(wcslen(launcher)>32000)return;
+ swprintf(command,32768,L"\"%ls\"",launcher);swprintf(name,32768,L"@%ls,-201",launcher);swprintf(icon,32768,L"%ls,0",launcher);
+ HRESULT init=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
+ IPropertyStore *store=NULL;
+ if(SUCCEEDED(SHGetPropertyStoreForWindow(window,&IID_IPropertyStore,(void**)&store))){
+  HRESULT hr=shell_string(store,&PKEY_AppUserModel_RelaunchCommand,command);
+  if(SUCCEEDED(hr))hr=shell_string(store,&PKEY_AppUserModel_RelaunchDisplayNameResource,name);
+  if(SUCCEEDED(hr))hr=shell_string(store,&PKEY_AppUserModel_RelaunchIconResource,icon);
+  if(SUCCEEDED(hr))hr=shell_string(store,&PKEY_AppUserModel_ID,studio_mode?L"EpikBlox.Studio":L"EpikBlox.Client");
+  if(SUCCEEDED(hr))hr=IPropertyStore_Commit(store);
+  if(FAILED(hr))ep_diag_event("taskbar_relaunch_error",0,hr);
+  IPropertyStore_Release(store);
+ }
+ if(SUCCEEDED(init))CoUninitialize();
+}
+void ep_win_prepare(int studio){studio_mode=studio;SetCurrentProcessExplicitAppUserModelID(studio ? L"EpikBlox.Studio" : L"EpikBlox.Client");}
 void ep_win_init(void *window){hwnd=(HWND)window;CURSORINFO visible={sizeof(visible)};if(GetCursorInfo(&visible)&&!(visible.flags&CURSOR_SHOWING)){typedef int (WINAPI *ShowSystemCursor)(BOOL);ShowSystemCursor show=(ShowSystemCursor)GetProcAddress(GetModuleHandleW(L"user32.dll"),"ShowCursor");if(show){for(int i=0;i<16&&show(TRUE)<0;i++){}}}SetCursor(LoadCursorW(NULL,IDC_ARROW));RAWINPUTDEVICE device={1,2,0,hwnd};RegisterRawInputDevices(&device,1,sizeof(device));previous=(WNDPROC)SetWindowLongPtrW(hwnd,GWLP_WNDPROC,(LONG_PTR)ep_window);}
 void ep_win_mouse(int desired){if(!desired||GetForegroundWindow()!=hwnd){if(mode)unlock_mouse();return;}if(mode==desired||inhibit)return;raw_x=raw_y=0;absolute_valid=0;GetCursorPos(&anchor);mode=desired;clip_anchor();}
 void ep_win_poll(float *x,float *y,int focused,int right){if(!right)inhibit=0;if(!focused){inhibit=1;unlock_mouse();}else if(mode==1&&!right)unlock_mouse();if(mode==2)clip_anchor();*x=raw_x;*y=raw_y;raw_x=raw_y=0;}
@@ -139,6 +176,7 @@ void ep_register_bundle(void){
  register_studio_shortcut(root);
  DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",data,32768);if(!n||n>32000)return;wcscat_s(data,32768,L"\\EpikBloxClient");CreateDirectoryW(data,NULL);
  swprintf(source,32768,L"%ls\\assets\\launcher\\EpikBloxClient.exe",runtime);swprintf(stable,32768,L"%ls\\EpikBloxClient.exe",data);if(_wcsicmp(source,stable))CopyFileW(source,stable,FALSE);
+ if(!studio_mode)set_pin_target(hwnd,stable);else{swprintf(command,32768,L"%ls\\UserData\\EpikBloxStudio.exe",root);set_pin_target(hwnd,command);}
  HKEY key;DWORD kind;const REGSAM access=KEY_SET_VALUE|KEY_WOW64_64KEY;
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\EpikBlox",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){RegSetValueExW(key,L"ClientPath",0,REG_SZ,(BYTE*)exe,(DWORD)((wcslen(exe)+1)*2));RegSetValueExW(key,L"BundleDirectory",0,REG_SZ,(BYTE*)root,(DWORD)((wcslen(root)+1)*2));RegCloseKey(key);}
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\epikblox",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){const WCHAR name[]=L"URL:EpikBlox Protocol";RegSetValueExW(key,NULL,0,REG_SZ,(BYTE*)name,sizeof(name));RegSetValueExW(key,L"URL Protocol",0,REG_SZ,(BYTE*)L"",2);RegCloseKey(key);}

@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <atomic>
+#include <algorithm>
+#include <vector>
 #include <chrono>
 #include <cstring>
 #include <cstdio>
@@ -30,6 +32,7 @@
 #include "include/cef_v8.h"
 #include "include/cef_task.h"
 #include "include/cef_devtools_message_observer.h"
+#include "include/cef_image.h"
 #include "../../native-desktop/vendor/json.hpp"
 using json=nlohmann::json;
 namespace fs=std::filesystem;
@@ -49,8 +52,10 @@ static void onUI(std::function<void()> action){CefPostTask(TID_UI,new UIAction(s
 struct Interface {
  HWND window=nullptr;fs::path data,binaries;std::string origin,agent,script,initialCookie;json files;
  CefRefPtr<CefBrowser> browser;CefRefPtr<CefFrame> frame;CefRefPtr<CefCookieManager> cookies;CefRefPtr<CefRegistration> observer;
- std::mutex mutex;std::deque<std::string> events;std::atomic<bool> alive{false},loggingOut{false};std::atomic<unsigned> generation{0};
- bool initialized=false,visible=true;int state=0;RECT bounds{};
+ std::mutex mutex;std::deque<std::string> events;std::atomic<bool> alive{false},loggingOut{false};
+ std::atomic<bool> captureNextJoin{false};std::atomic<unsigned> generation{0};
+ bool initialized=false,visible=true,firstPaint=false,paintVerified=false;
+ int state=0,paintRequest=0; ULONGLONG nextPaintProbe=0; RECT bounds{};
  std::map<int,fs::path> captures;int captureId=100;std::vector<std::string> pendingLaunches;
  void event(const json &j){std::lock_guard<std::mutex> lock(mutex);if(alive&&events.size()<64)events.push_back(j.dump());}
  void error(const char *message){state=-1;event({{"kind","error"},{"message",message}});}
@@ -75,6 +80,14 @@ class LocalResource:public CefResourceHandler {
  std::string bytes,mime;size_t offset=0;int status;
  public:
  LocalResource(fs::path file,std::string type,int code=200):bytes(read(file)),mime(std::move(type)),status(code){}
+ LocalResource(const fs::path &pack,const json &entry,int code):mime(entry.value("type","application/octet-stream")),status(code){
+  std::ifstream source(pack,std::ios::binary|std::ios::ate);
+  auto begin=entry.value("offset",int64_t(-1)),size=entry.value("size",int64_t(-1));
+  auto end=source?static_cast<int64_t>(source.tellg()):int64_t(-1);
+  if(begin<0||size<0||size>64*1024*1024||begin>end||size>end-begin){status=500;return;}
+  source.seekg(begin);bytes.resize(static_cast<size_t>(size));
+  if(size&&!source.read(bytes.data(),size)){bytes.clear();status=500;}
+ }
  bool Open(CefRefPtr<CefRequest>,bool &handle,CefRefPtr<CefCallback>) override {handle=true;return true;}
  void GetResponseHeaders(CefRefPtr<CefResponse> response,int64_t &length,CefString&) override {response->SetStatus(status);response->SetMimeType(mime);response->SetHeaderByName("X-EpikBlox-UI","bundled",true);response->SetHeaderByName("Cache-Control","no-store",true);length=bytes.size();}
  bool Read(void *output,int length,int &count,CefRefPtr<CefResourceReadCallback>) override {count=(int)std::min((size_t)length,bytes.size()-offset);if(count){memcpy(output,bytes.data()+offset,count);offset+=count;}return count>0;}
@@ -107,6 +120,7 @@ class LocalRequests:public CefResourceRequestHandler {
    if(!ui.files.contains(key))key="/404/index.html";
   }
   if(!ui.files.contains(key))return nullptr;
+  if(ui.files[key].contains("offset"))return new LocalResource(ui.binaries/L"ui"/L"interface.pak",ui.files[key],navigation&&key=="/404/index.html"?404:200);
   return new LocalResource(ui.binaries/L"ui"/fs::path(wide(key.substr(1))),ui.files[key].value("type","application/octet-stream"),navigation&&key=="/404/index.html"?404:200);
  }
  IMPLEMENT_REFCOUNTING(LocalRequests);
@@ -122,9 +136,18 @@ class NativeBinding:public CefV8Handler {
 class PageApp:public CefApp,public CefRenderProcessHandler,public CefBrowserProcessHandler {
  std::map<int,std::pair<std::string,std::string>> pages;
  public:
+ void OnBeforeCommandLineProcessing(const CefString &processType,CefRefPtr<CefCommandLine> command) override {
+  // CEF is embedded beside a separate Mesa/D3D12 game renderer. Give the
+  // website a software compositor so its GPU child cannot strand a white HWND.
+  if(processType.empty()){
+   command->AppendSwitch("disable-gpu");
+   command->AppendSwitch("disable-gpu-compositing");
+  }
+ }
  CefRefPtr<CefRenderProcessHandler> GetRenderProcessHandler() override {return this;}
  CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override {return this;}
  bool OnAlreadyRunningAppRelaunch(CefRefPtr<CefCommandLine> command,const CefString&) override {
+  if(command->HasSwitch("capture-next-game")) ui.captureNextJoin.store(true);
   CefCommandLine::ArgumentList args;command->GetArguments(args);for(const auto &arg:args)if(ui.game(arg)){ui.pendingLaunches.push_back(arg.ToString());break;}
   if(ui.window){ShowWindow(ui.window,IsIconic(ui.window)?SW_RESTORE:SW_SHOW);SetForegroundWindow(ui.window);if(ui.visible&&ui.browser)ui.browser->GetHost()->SetFocus(true);else SetFocus(ui.window);}
   return true;
@@ -150,26 +173,27 @@ class PageApp:public CefApp,public CefRenderProcessHandler,public CefBrowserProc
 };
 // The embedded page is a child HWND. Release keyboard focus when handing the
 // window to the game, including when a protocol launch beats browser creation.
-static void applyPageVisibility(CefRefPtr<CefBrowser> browser) {
+static void applyPageVisibility(CefRefPtr<CefBrowser> browser,bool roleChanged=true) {
  auto host = browser->GetHost();
  HWND child = host->GetWindowHandle();
  const bool foreground = GetForegroundWindow() == ui.window;
- if (!ui.visible) host->SetFocus(false);
- EnableWindow(child, ui.visible);
- ShowWindow(child, ui.visible ? SW_SHOWNA : SW_HIDE);
+ const bool ready = ui.visible && ui.firstPaint && ui.state>=0;
+ if (!ready) host->SetFocus(false);
+ EnableWindow(child, ready);
+ ShowWindow(child, ready ? SW_SHOWNA : SW_HIDE);
  host->SetAudioMuted(!ui.visible);
- auto params = CefDictionaryValue::Create();
+ if(roleChanged){auto params = CefDictionaryValue::Create();
  params->SetString("state", ui.visible ? "active" : "frozen");
- host->ExecuteDevToolsMethod(0, "Page.setWebLifecycleState", params);
+ host->ExecuteDevToolsMethod(0, "Page.setWebLifecycleState", params);}
  if (foreground) {
-  if (ui.visible) host->SetFocus(true);
+  if (ready) host->SetFocus(true);
   else SetFocus(ui.window);
  }
 }
 class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandler,public CefLoadHandler,public CefRequestHandler,public CefKeyboardHandler,public CefContextMenuHandler,public CefDevToolsMessageObserver,public CefDisplayHandler,public CefDownloadHandler {
  public:
  CefRefPtr<CefFocusHandler> GetFocusHandler() override {return this;}
- bool OnSetFocus(CefRefPtr<CefBrowser>, FocusSource) override {return !ui.visible;}
+ bool OnSetFocus(CefRefPtr<CefBrowser>, FocusSource) override {return !ui.visible || ui.state != 1;}
  CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override {return this;}CefRefPtr<CefLoadHandler> GetLoadHandler() override {return this;}CefRefPtr<CefRequestHandler> GetRequestHandler() override {return this;}CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override {return this;}CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override {return this;}
  CefRefPtr<CefDisplayHandler> GetDisplayHandler() override {return this;}
  CefRefPtr<CefDownloadHandler> GetDownloadHandler() override {return this;}
@@ -177,8 +201,8 @@ class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandl
  bool OnBeforeDownload(CefRefPtr<CefBrowser>,CefRefPtr<CefDownloadItem>,const CefString&,CefRefPtr<CefBeforeDownloadCallback> callback) override {callback->Continue("",true);return true;}
  bool OnConsoleMessage(CefRefPtr<CefBrowser>,cef_log_severity_t level,const CefString &message,const CefString &source,int line) override {if(level>=LOGSEVERITY_WARNING&&std::getenv("EPIK_DIAGNOSTIC"))fprintf(stderr,"UI script %s:%d: %s\n",source.ToString().c_str(),line,message.ToString().c_str());return false;}
  void config(CefRefPtr<CefFrame> frame){auto m=CefProcessMessage::Create("epik-config");m->GetArgumentList()->SetString(0,ui.origin);m->GetArgumentList()->SetString(1,ui.script);frame->SendProcessMessage(PID_RENDERER,m);}
- void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,cef_transition_type_t) override {if(frame->IsMain()){ui.frame=frame;ui.event({{"kind","loading"}});config(frame);}}
- void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;if(!ui.visible)applyPageVisibility(browser);ui.cookies=browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr);ui.installCookie();ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);diag("browser-created");}
+ void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,cef_transition_type_t) override {if(frame->IsMain()){ui.frame=frame;ui.state=0;ui.event({{"kind","loading"}});config(frame);}}
+ void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;applyPageVisibility(browser,!ui.visible);ui.cookies=browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr);ui.installCookie();ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);diag("browser-created");}
  void OnBeforeClose(CefRefPtr<CefBrowser>) override {diag("browser-closing");ui.observer=nullptr;ui.frame=nullptr;ui.browser=nullptr;}
  bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString &url,const CefString&,cef_window_open_disposition_t,bool,const CefPopupFeatures&,CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,CefRefPtr<CefDictionaryValue>&,bool*) override {ui.navigate(url);return true;}
  bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefRefPtr<CefRequest> request,bool,bool) override {
@@ -190,8 +214,8 @@ class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandl
  CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefRequest> request,bool navigation,bool,const CefString&,bool &disable) override {
   if(!own(localURL(request->GetURL().ToString(),ui.origin),ui.origin))return nullptr;disable=false;return new LocalRequests(navigation);
  }
- void OnLoadEnd(CefRefPtr<CefBrowser> browser,CefRefPtr<CefFrame> frame,int status) override {if(frame->IsMain()&&ui.alive){ui.browser=browser;ui.frame=frame;diag("main-frame-loaded");config(frame);ui.state=1;auto url=frame->GetURL().ToString(),path=own(url,ui.origin)?url.substr(ui.origin.size()):std::string();path=path.substr(0,path.find_first_of("?#"));ui.event({{"kind","loaded"},{"bundled",true},{"status",status},{"path",path}});}}
- void OnLoadError(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,ErrorCode code,const CefString&,const CefString&) override {if(frame->IsMain()&&code!=ERR_ABORTED)ui.error("The local interface could not load. Press Retry.");}
+ void OnLoadEnd(CefRefPtr<CefBrowser> browser,CefRefPtr<CefFrame> frame,int status) override {if(frame->IsMain()&&ui.alive){ui.browser=browser;ui.frame=frame;diag("main-frame-loaded");if(status<200||(status>=400&&status!=404)||!own(frame->GetURL().ToString(),ui.origin)){ui.error("The local interface could not load. Press Retry.");applyPageVisibility(browser,false);return;}config(frame);ui.state=1;if(!ui.firstPaint){ui.firstPaint=true;applyPageVisibility(browser,false);}auto url=frame->GetURL().ToString(),path=own(url,ui.origin)?url.substr(ui.origin.size()):std::string();path=path.substr(0,path.find_first_of("?#"));ui.event({{"kind","loaded"},{"bundled",true},{"status",status},{"path",path}});}}
+ void OnLoadError(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,ErrorCode code,const CefString&,const CefString&) override {if(frame->IsMain()&&code!=ERR_ABORTED){ui.error("The local interface could not load. Press Retry.");ui.firstPaint=false;if(ui.browser)applyPageVisibility(ui.browser,false);}}
  bool OnProcessMessageReceived(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefProcessId source,CefRefPtr<CefProcessMessage> message) override {
   if(!ui.alive||source!=PID_RENDERER||!frame->IsMain()||!own(frame->GetURL(),ui.origin))return false;
   ui.frame=frame;
@@ -201,9 +225,41 @@ class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandl
   auto text=message->GetArgumentList()->GetString(0).ToString();if(text.size()>16384)return true;
   try{auto m=json::parse(text);if(!m.is_object())return true;auto action=m.value("action",std::string());if(action=="logout"){ui.loggingOut=true;ui.clearSaved();}if(action=="play"||action=="session"||action=="logout")ui.session(m);else ui.event({{"kind","request"},{"message",m}});}catch(...){}return true;
  }
- bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent &event,CefEventHandle,bool*) override {if(event.windows_key_code!=VK_F11||event.modifiers&(EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN|EVENTFLAG_SHIFT_DOWN))return false;if(event.type==KEYEVENT_RAWKEYDOWN&&!(event.modifiers&EVENTFLAG_IS_REPEAT))ui.event({{"kind","request"},{"message",{{"action","fullscreen"}}}});return true;}
+ bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent &event,CefEventHandle,bool*) override {if(event.windows_key_code==VK_F7 && event.type==KEYEVENT_RAWKEYDOWN && !(event.modifiers&EVENTFLAG_IS_REPEAT)){ui.event({{"kind","native-lobby"}});return true;}if(event.windows_key_code!=VK_F11||event.modifiers&(EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN|EVENTFLAG_SHIFT_DOWN))return false;if(event.type==KEYEVENT_RAWKEYDOWN&&!(event.modifiers&EVENTFLAG_IS_REPEAT))ui.event({{"kind","request"},{"message",{{"action","fullscreen"}}}});return true;}
  void OnBeforeContextMenu(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefContextMenuParams>,CefRefPtr<CefMenuModel> model) override {model->Clear();}
  void OnDevToolsMethodResult(CefRefPtr<CefBrowser>,int id,bool success,const void *data,size_t size) override {
+  if(id==ui.paintRequest && id>0){
+   ui.paintRequest=0;
+   try {
+    if(success && size<16*1024*1024){
+     auto out=json::parse((const char*)data,(const char*)data+size);
+     auto png=CefBase64Decode(out.at("data").get<std::string>());
+     if(png && png->GetSize()<8*1024*1024){
+      std::vector<unsigned char> bytes(png->GetSize());png->GetData(bytes.data(),bytes.size(),0);
+      auto image=CefImage::CreateImage();int width=0,height=0;
+      if(image->AddPNG(1.0f,bytes.data(),bytes.size())){
+       auto bitmap=image->GetAsBitmap(1.0f,CEF_COLOR_TYPE_RGBA_8888,CEF_ALPHA_TYPE_OPAQUE,width,height);
+       if(bitmap && width>16 && height>16 && bitmap->GetSize()<=32*1024*1024){
+        bytes.resize(bitmap->GetSize());bitmap->GetData(bytes.data(),bytes.size(),0);
+        int lo=255,hi=0,distinct=0,base=-1;
+        for(int y=height/12;y<height*11/12;y+=std::max(1,height/48)){
+         for(int x=width/16;x<width*15/16;x+=std::max(1,width/72)){
+          size_t i=(size_t(y)*width+x)*4;
+          if(i+2>=bytes.size())continue;
+          int level=(int(bytes[i])*3+int(bytes[i+1])*6+int(bytes[i+2]))/10;
+          if(base<0)base=level;
+          lo=std::min(lo,level);hi=std::max(hi,level);
+          if(std::abs(level-base)>20)distinct++;
+         }
+        }
+        if(hi-lo>28 && distinct>=14){ui.paintVerified=true;ui.event({{"kind","lobby-painted"}});}
+       }
+      }
+     }
+    }
+   }catch(...){}
+   return;
+  }
   auto it=ui.captures.find(id);if(it==ui.captures.end())return;bool saved=false;
   try{if(success){auto result=json::parse((const char*)data,(const char*)data+size);auto bytes=CefBase64Decode(result.at("data").get<std::string>());if(bytes){std::vector<char> buffer(bytes->GetSize());bytes->GetData(buffer.data(),buffer.size(),0);std::ofstream out(it->second,std::ios::binary);out.write(buffer.data(),buffer.size());saved=out.good();}}}catch(...){}
   ui.captures.erase(it);ui.event({{"kind","capture"},{"ok",saved}});
@@ -228,6 +284,14 @@ void Interface::installCookie(){
  if(start!=std::string::npos){auto value=initialCookie.substr(start+prefix.size());value=value.substr(0,value.find(';'));CefCookie cookie;CefString(&cookie.name)=name;CefString(&cookie.value)=value;CefString(&cookie.domain)="";CefString(&cookie.path)="/";cookie.httponly=true;cookie.secure=origin.rfind("https:",0)==0;cookie.same_site=CEF_COOKIE_SAME_SITE_LAX_MODE;cookie.has_expires=true;CefBaseTime expires=CefBaseTime::Now();expires.val+=400LL*86400*1000000;cookie.expires=expires;cookies->SetCookie(origin,cookie,nullptr);SecureZeroMemory(value.data(),value.size());}if(!initialCookie.empty())SecureZeroMemory(initialCookie.data(),initialCookie.size());initialCookie.clear();
 }
 extern "C" void ep_site_tick(){if(!ui.initialized)return;CefDoMessageLoopWork();if(!ui.browser)return;if(!ui.pendingLaunches.empty()){auto url=ui.pendingLaunches.back();ui.pendingLaunches.clear();ui.session({{"action","play"},{"url",url}});}RECT next;GetClientRect(ui.window,&next);if(!EqualRect(&next,&ui.bounds)){ui.bounds=next;SetWindowPos(ui.browser->GetHost()->GetWindowHandle(),nullptr,0,0,next.right,next.bottom,SWP_NOZORDER|SWP_NOACTIVATE);ui.browser->GetHost()->NotifyMoveOrResizeStarted();}}
+extern "C" void ep_site_probe_paint(){
+ if(!ui.browser||!ui.visible||ui.paintVerified||ui.paintRequest||ui.state!=1)return;
+ const auto now=GetTickCount64();if(now<ui.nextPaintProbe)return;ui.nextPaintProbe=now+750;
+ auto params=CefDictionaryValue::Create();params->SetString("format","png");
+ const int id=ui.browser->GetHost()->ExecuteDevToolsMethod(0,"Page.captureScreenshot",params);
+ if(id>0)ui.paintRequest=id;
+}
+extern "C" int ep_site_take_capture_next_join(){return ui.captureNextJoin.exchange(false) ? 1 : 0;}
 extern "C" int ep_site_state(){return ui.state;}
 extern "C" void ep_site_show(int visible) {
  const bool wanted = visible != 0;
@@ -238,6 +302,6 @@ extern "C" void ep_site_show(int visible) {
 extern "C" int ep_site_pop(char *output,int capacity){std::lock_guard<std::mutex> lock(ui.mutex);if(ui.events.empty())return 0;auto &s=ui.events.front();int n=(int)s.size();if(n+1>capacity)n=0;if(n)memcpy(output,s.c_str(),n+1);SecureZeroMemory(s.data(),s.size());ui.events.pop_front();return n;}
 extern "C" void ep_site_post(const char *value){try{auto m=json::parse(value);if(m.value("kind",std::string())=="response"&&m.value("ok",false)&&m.contains("value")&&m["value"].value("signedOut",false))ui.clearCookie();ui.execute("window.dispatchEvent(new MessageEvent('epik-native-reply',{data:"+m.dump()+"}));");}catch(...){}}
 extern "C" void ep_site_execute(const char *value){ui.execute(value);}
-extern "C" void ep_site_retry(){if(ui.browser){ui.state=0;ui.browser->Reload();}}
-extern "C" void ep_site_capture(const char *path){onUI([file=fs::path(wide(path))]{if(!ui.browser){diag("capture-no-browser");return;}int id=++ui.captureId;ui.captures[id]=file;auto params=CefDictionaryValue::Create();params->SetString("format","png");int sent=ui.browser->GetHost()->ExecuteDevToolsMethod(id,"Page.captureScreenshot",params);diag(sent?"capture-requested":"capture-unavailable");});}
+extern "C" void ep_site_retry(){if(ui.browser){ui.state=0;ui.firstPaint=false;applyPageVisibility(ui.browser,false);ui.browser->Reload();}}
+extern "C" void ep_site_capture(const char *path){onUI([file=fs::path(wide(path))]{if(!ui.browser){diag("capture-no-browser");return;}auto params=CefDictionaryValue::Create();params->SetString("format","png");int sent=ui.browser->GetHost()->ExecuteDevToolsMethod(0,"Page.captureScreenshot",params);if(sent>0)ui.captures[sent]=file;else ui.event({{"kind","capture"},{"ok",false}});diag(sent?"capture-requested":"capture-unavailable");});}
 extern "C" void ep_site_close(){if(!ui.initialized)return;if(ui.loggingOut)ui.clearCookie();ui.cookies->FlushStore(nullptr);if(ui.browser)ui.browser->GetHost()->CloseBrowser(true);for(int i=0;i<500&&ui.browser;i++){CefDoMessageLoopWork();std::this_thread::sleep_for(std::chrono::milliseconds(10));}ui.alive=false;ui.cookies=nullptr;ui.observer=nullptr;ui.captures.clear();if(!ui.browser){CefShutdown();ui.initialized=false;}app=nullptr;std::lock_guard<std::mutex> lock(ui.mutex);for(auto &s:ui.events)SecureZeroMemory(s.data(),s.size());ui.events.clear();}

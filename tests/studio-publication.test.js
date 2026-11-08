@@ -200,7 +200,8 @@ test('Studio v2 writes require an explicit route and acknowledge the supported f
   assert.equal((await (await call(path)).json()).world.scripts[0].source,script.source);
   result=await call(path+'/publish',{method:'POST',body:{name:draft.name,revision:2,world:draft.world,thumbnail}});
   assert.equal(result.status,200);assert.equal((await result.json()).studioFormat,2);
-  assert.equal((await call('/api/build/v4/games/'+draft.id,{method:'PUT',body:{}})).status,404);
+  assert.equal((await call('/api/build/v4/games/'+draft.id,{method:'PUT',body:{}})).status,400);
+  assert.equal((await call('/api/build/v5/games/'+draft.id,{method:'PUT',body:{}})).status,404);
 });
 
 test('Studio 3 preserves model hierarchy, part physics, lighting and emitters across publish and old editor writes', async t=>{

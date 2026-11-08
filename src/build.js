@@ -10,7 +10,7 @@ import {applyBuildChanges} from './build-operations.js';
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
 const reply=(data,status=200)=>Response.json(data,{status,headers});
-const maxStudioFormat = 3;
+const maxStudioFormat = 4;
 // Legacy editors may discard fields they did not understand. A revision alone
 // is insufficient when a document contains scripts the editor never displayed.
 const compatibleScriptWrite=(v2,world)=>v2 || Object.hasOwn(world,'scripts') ? {} : {'world.scripts.0':{$exists:false}};
@@ -38,11 +38,11 @@ export async function handleBuild(request,env,getUser,database) {
   const restriction=communityRestriction(user,env);
   if(restriction)return new URL(request.url).pathname.startsWith('/api/')?restrictionResponse(restriction):new Response(null,{status:303,headers:{Location:'/account?restricted='+restriction.code,'Cache-Control':'no-store'}});
   const url=new URL(request.url), incoming=buildPath(url.pathname), method=request.method;
-  const version=/^\/api\/build\/v([23])\/games(?=\/|$)/.exec(incoming);
+  const version=/^\/api\/build\/v([234])\/games(?=\/|$)/.exec(incoming);
   const studioFormat=version?Number(version[1]):2;
   const path=version?incoming.replace(version[0],'/api/build/games'):incoming;
   const v2=Boolean(version);
-  const formatFilter=studioFormat>=3?{}:{requiredStudioFormat:{$ne:3}};
+  const formatFilter={$or:[{requiredStudioFormat:{$exists:false}},{requiredStudioFormat:{$lte:studioFormat}}]};
   const upgrade=()=>reply({error:'Open this place in Studio 0.4.9 or later to preserve its hierarchy and properties.',code:'STUDIO_UPGRADE'},409);
 
   if(!['GET','HEAD','POST','PUT'].includes(method))return reply({error:'Method not allowed.'},405);

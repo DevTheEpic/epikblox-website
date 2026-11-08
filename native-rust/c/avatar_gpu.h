@@ -26,6 +26,6 @@ void ep_gpu_model_free(AvatarGpuModel *model,int context_ok);
 void ep_avatar_assets_init(const char *root);
 void ep_avatar_assets_close(void);
 Texture2D ep_avatar_cached_texture(const char *path,int apparel);
-Model *ep_avatar_cached_model(const char *path,uint64_t *key);
+Model *ep_avatar_cached_model(const char *path,uint64_t *key,uint64_t *serial);
 int ep_avatar_cached_bounds(const char *path,float *low,float *high);
 #endif

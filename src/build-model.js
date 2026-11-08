@@ -12,7 +12,7 @@ export function cleanBuildName(name) {
 }
 export function newBuildWorld() {
   return {version:1,spawn:[0,.55,0],parts:[
-    {id:'baseplate',name:'Baseplate',p:[0,-.5,0],q:[0,0,0,1],s:[128,1,128],shape:1,color:'#73777c',surface:'studs',locked:true},
+    {id:'baseplate',name:'Baseplate',p:[0,-.5,0],q:[0,0,0,1],s:[128,1,128],shape:1,color:'#73777c',surface:'studs',locked:false},
     {id:'spawn',name:'Spawn',p:[0,.25,0],q:[0,0,0,1],s:[6,.5,6],shape:1,color:'#a3a2a5',surface:'studs',locked:true}
   ]};
 }
@@ -23,7 +23,7 @@ export function cleanBuildPart(part,ids=new Set()) {
     const length=Math.hypot(...part.q);
     if(length<.99||length>1.01)fail('Invalid brick rotation.');
     if(![0,1,3].includes(part.shape)||!/^#[0-9a-f]{6}$/i.test(part.color)||!['studs','smooth'].includes(part.surface)) fail('Invalid brick appearance.');
-    return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60).toWellFormed():'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='baseplate'||part.id==='spawn',...partProperties(part)};
+    return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60).toWellFormed():'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='spawn',...partProperties(part)};
 }
 
 export function cleanBuildWorld(value) {
@@ -51,5 +51,5 @@ export function buildWorldToMap(value,{name='My game',gameId='build'}={}){
  const scene={};
  for(const key of ['models','lighting','sounds'])if(world[key])scene[key]=world[key];
  if(world.parts.some(p=>p.anchored===false))scene.studioDynamics=true;
- return {...scene,version:3,name,gameId,tools:[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({solid:true,anchored:true,alpha:1,...part,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
+ return {...scene,version:3,name,gameId,tools:world.starterTools??[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({solid:true,anchored:true,alpha:1,...part,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
 }

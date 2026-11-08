@@ -30,7 +30,7 @@ fn change_parent(object: &mut Value, target: &str) {
     }
 }
 fn locked(object: &Value) -> bool {
-    object["locked"] == true || matches!(id(object), "spawn" | "baseplate")
+    id(object) == "spawn" || (object["locked"] == true && id(object) != "baseplate")
 }
 pub(super) fn enhanced(world: &Value) -> bool {
     !items(world, "models").is_empty()
@@ -166,7 +166,7 @@ impl<'a> SceneIndex<'a> {
         }
         s
     }
-    fn roots(&self, selected: &BTreeSet<&str>) -> BTreeSet<String> {
+    pub(super) fn roots(&self, selected: &BTreeSet<&str>) -> BTreeSet<String> {
         selected
             .iter()
             .filter(|key| {
@@ -191,7 +191,7 @@ impl<'a> SceneIndex<'a> {
             .map(|s| s.to_string())
             .collect()
     }
-    fn descendants(&self, roots: &BTreeSet<String>) -> BTreeSet<String> {
+    pub(super) fn descendants(&self, roots: &BTreeSet<String>) -> BTreeSet<String> {
         let mut pending: Vec<_> = roots.iter().map(String::as_str).collect();
         let mut included = BTreeSet::new();
         while let Some(at) = pending.pop() {
@@ -233,7 +233,7 @@ impl Objects {
         };
         ensure!(
             !objects.parts.iter().any(locked),
-            "Baseplate, Spawn and locked parts cannot be changed as a group."
+            "Spawn and locked parts cannot be changed as a group."
         );
         Ok((objects, roots))
     }
@@ -365,7 +365,7 @@ impl Editor {
             .iter()
             .any(|m| id(m) == key)
     }
-    fn selection_ids(&self) -> BTreeSet<&str> {
+    pub(super) fn selection_ids(&self) -> BTreeSet<&str> {
         self.secondary
             .iter()
             .map(String::as_str)
@@ -406,7 +406,7 @@ impl Editor {
         }
         self.secondary = ids;
     }
-    fn select_ids(&mut self, ids: Vec<String>) {
+    pub(super) fn select_ids(&mut self, ids: Vec<String>) {
         let mut valid: Vec<_> = ids
             .into_iter()
             .filter(|s| self.object(s).is_some())
@@ -446,6 +446,9 @@ impl Editor {
             || self.before["asset"].is_string()
     }
     pub(super) fn create_model(&mut self, group: bool) -> Result<()> {
+        self.create_container(group,false)
+    }
+    pub(super) fn create_container(&mut self, group: bool, folder:bool) -> Result<()> {
         let world = &self.document["world"];
         let selected = self.selection_ids();
         let scene = SceneIndex::new(world);
@@ -472,6 +475,7 @@ impl Editor {
         }
         let model_id = uuid::Uuid::new_v4().to_string();
         let mut model = json!({"id":model_id,"name":"Model"});
+        if folder {model["kind"]=json!("Folder"); model["name"]=json!("Folder");}
         change_parent(&mut model, outer);
         let mut sounds = items(world, "sounds").to_vec();
         let mut models = items(world, "models").to_vec();
@@ -482,7 +486,7 @@ impl Editor {
                 let before = *scene.by_id.get(key.as_str()).unwrap();
                 ensure!(
                     !locked(before),
-                    "Baseplate and Spawn must stay in Workspace."
+                    "Spawn and locked parts must stay in Workspace."
                 );
                 if let Some(m) = models.iter_mut().find(|m| id(m) == key) {
                     change_parent(m, &model_id);
@@ -523,7 +527,7 @@ impl Editor {
             let original = scene.by_id[key.as_str()];
             ensure!(
                 !locked(original),
-                "Baseplate and Spawn must stay in Workspace."
+                "Spawn and locked parts must stay in Workspace."
             );
             if parent(original) == target {
                 continue;
@@ -667,6 +671,27 @@ impl Editor {
         self.status = "Copied selected objects.".into();
         Ok(())
     }
+    pub(super) fn model_file(&mut self,save:bool)->Result<()> {
+        self.commit_script_buffer();
+        if !self.commit_form(){return Ok(());}
+        let Some(path)=super::file_dialog::model_path(save)? else{return Ok(());};
+        if save {
+            let (parts,roots)=Objects::snapshot(&self.document["world"],&self.selection_ids())?;
+            let bytes=serde_json::to_vec_pretty(&parts.inside_clipboard(&roots))?;
+            super::workspace::write_atomic(&path,&bytes)?;
+        } else {
+            use std::io::Read;
+            let file=std::fs::File::open(&path)?;
+            let mut bytes=Vec::new();
+            file.take(1_500_001).read_to_end(&mut bytes)?;
+            ensure!(bytes.len()<=1_500_000,"Model file exceeds the size limit.");
+            let objects:Objects=serde_json::from_slice(&bytes)?;
+            let target=self.active_parent();
+            objects.install(self,&target)?;
+        }
+        self.status=if save{"Saved selected model."}else{"Inserted model from file."}.into();
+        Ok(())
+    }
     pub(super) fn paste_objects(&mut self) -> Result<()> {
         let ptr = unsafe { raylib_sys::GetClipboardText() };
         ensure!(!ptr.is_null(), "Copy one or more Studio objects first.");
@@ -735,7 +760,7 @@ impl Editor {
             return self.object_name != self.before["name"].as_str().unwrap_or("");
         }
         self.editable_part()
-            && (self.values != self.original_values
+            && (self.lighting_fields.changed() || self.values != self.original_values
                 || self.object_name != self.before["name"].as_str().unwrap_or("")
                 || self.color != self.before["color"].as_str().unwrap_or("")
                 || self.transparency
@@ -792,6 +817,7 @@ impl Editor {
                 .ok_or_else(|| anyhow!("Transparency must be a number from 0 to 1."))?;
             after["alpha"] = json!(1. - t);
         }
+        self.lighting_fields.apply(&mut after)?;
         validate_part(&after)?;
         Ok(after)
     }
@@ -876,6 +902,10 @@ impl Editor {
                 part.s = s;
                 part.color = next["color"].as_str().unwrap().into();
                 part.alpha = next["alpha"].as_f64().unwrap_or(1.) as f32;
+                for key in ["roughness","metalness","light"] {
+                    if let Some(v)=next.get(key) {part.extra.insert(key.into(),v.clone());}
+                    else {part.extra.remove(key);}
+                }
             }
         }
         self.inspector_preview = Some(next);
