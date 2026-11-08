@@ -112,6 +112,11 @@ static const char *fragment_shader =
     "    else c=mix(c,mix(vec3(.04,.06,.15),vec3(.66,.8,.91),daylight),smoothstep(450.,1400.,distanceToEye));\n"
     "    finalColor=vec4(c,opacity);\n"
     "}\n";
+// The sky quad sits at the far clip plane. Opaque geometry already in the
+// depth buffer masks the sky, including when drawing into the Studio viewport.
+static const char *sky_vertex =
+    "#version 330\n"
+    "in vec3 vertexPosition;void main(){gl_Position=vec4(vertexPosition.xy*vec2(2.,-2.)+vec2(-1.,1.),1.,1.);}\n";
 static const char *sky_fragment =
     "#version 330\n"
     "uniform sampler2D texture0,nightSky,sunMask,moonDisc;\n"
@@ -132,12 +137,12 @@ static const char *sky_fragment =
     "    vec2 uv=gl_FragCoord.xy/screen*2.-1.;\n"
     "    vec3 d=normalize(forward+right*uv.x*(screen.x/screen.y)*.63707026+up*uv.y*.63707026);\n"
     "    vec2 tile=atlas(d);\n"
-    "    vec3 sky=mix(texture(texture0,tile).rgb,texture(nightSky,tile).rgb,nightAmount);\n"
-    "    if(sun.y>-.05&&dot(d,sun)>0.){\n"
+    "    vec3 sky=nightAmount>=1.?texture(nightSky,tile).rgb:texture(texture0,tile).rgb;if(nightAmount>0. && nightAmount<1.)sky=mix(sky,texture(nightSky,tile).rgb,nightAmount);\n"
+    "    if(sun.y>-.05&&dot(d,sun)>.95){\n"
     "        vec2 disk=discUV(d,sun,radians(12.5));\n"
     "        if(inDisc(disk))sky=mix(sky,vec3(1.,.89,.63),smoothstep(.24,.6,texture(sunMask,disk).g*.88));\n"
     "    }\n"
-    "    if(sun.y<.05&&dot(d,-sun)>0.){\n"
+    "    if(sun.y<.05&&dot(d,-sun)>.99){\n"
     "        vec2 disk=discUV(d,-sun,radians(4.));\n"
     "        if(inDisc(disk)){vec4 moon=texture(moonDisc,disk);sky=mix(sky,moon.rgb,moon.a);}\n"
     "    }\n"
@@ -173,7 +178,7 @@ int ep_init(const char *assets,int width,int height,int hidden,int studio){
  const float preview_eye[]={0,4,12};
  ep_preview_light(preview_eye);
  const char *names[]={"surfaces.png","grass.png","rock.png","sand.png"};int maps[]={MATERIAL_MAP_DIFFUSE,MATERIAL_MAP_SPECULAR,MATERIAL_MAP_NORMAL,MATERIAL_MAP_ROUGHNESS};int locs[]={SHADER_LOC_MAP_DIFFUSE,SHADER_LOC_MAP_SPECULAR,SHADER_LOC_MAP_NORMAL,SHADER_LOC_MAP_ROUGHNESS};const char *uniforms[]={"texture0","grass","rock","sand"};for(int i=0;i<4;i++){snprintf(path,sizeof(path),"%s/%s",assets,names[i]);material.maps[maps[i]].texture=LoadTexture(path);GenTextureMipmaps(&material.maps[maps[i]].texture);SetTextureFilter(material.maps[maps[i]].texture,TEXTURE_FILTER_TRILINEAR);SetTextureFilter(material.maps[maps[i]].texture,TEXTURE_FILTER_ANISOTROPIC_8X);SetTextureWrap(material.maps[maps[i]].texture,TEXTURE_WRAP_REPEAT);lit.locs[locs[i]]=GetShaderLocation(lit,uniforms[i]);}
- sky_shader=LoadShaderFromMemory(NULL,sky_fragment);
+ sky_shader=LoadShaderFromMemory(sky_vertex,sky_fragment);
  sky_uniforms.forward=GetShaderLocation(sky_shader,"forward");
  sky_uniforms.right=GetShaderLocation(sky_shader,"right");
  sky_uniforms.up=GetShaderLocation(sky_shader,"up");
@@ -272,6 +277,7 @@ void *ep_window_handle(void){return GetWindowHandle();}
 extern Matrix rlGetMatrixModelview(void);
 extern Matrix rlGetMatrixProjection(void);
 static Vector4 view_planes[6];
+static bool sky_pending;
 
 static void terrain_view_update(void) {
     Matrix m = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
@@ -285,6 +291,8 @@ static void terrain_view_update(void) {
     }
 }
 
+void ep_view_planes(float *planes){memcpy(planes,view_planes,sizeof(view_planes));}
+
 bool ep_terrain_visible(BoundingBox box) {
     for (int i = 0; i < 6; ++i) {
         Vector4 p = view_planes[i];
@@ -296,7 +304,8 @@ bool ep_terrain_visible(BoundingBox box) {
     return true;
 }
 void ep_world(const float *eye,const float *target){ep_diag_stage(EP_DIAG_DRAW_WORLD);Camera3D c={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=65,.projection=CAMERA_PERSPECTIVE};BeginMode3D(c);terrain_view_update();}
-void ep_world_end(void){EndMode3D();ep_diag_stage(EP_DIAG_DRAW);}
+void ep_draw_sky(void);
+void ep_world_end(void){ep_draw_sky();EndMode3D();ep_diag_stage(EP_DIAG_DRAW);}
 int ep_mesh(const float *v,int count){if(count<3||count>60000||count%3)return -1;Mesh m={0};m.vertexCount=count;m.triangleCount=count/3;m.vertices=MemAlloc(count*3*sizeof(float));m.normals=MemAlloc(count*3*sizeof(float));m.texcoords=MemAlloc(count*2*sizeof(float));m.colors=MemAlloc(count*4);for(int i=0;i<count;i++){memcpy(m.vertices+i*3,v+i*21,12);memcpy(m.normals+i*3,v+i*21+3,12);memcpy(m.texcoords+i*2,v+i*21+6,8);int colored=fabsf(v[i*21+18])+fabsf(v[i*21+19])+fabsf(v[i*21+20])>0.0001f;for(int k=0;k<3;k++)m.colors[i*4+k]=colored?(unsigned char)(fminf(1,fmaxf(0,v[i*21+18+k]))*255):255;m.colors[i*4+3]=255;}UploadMesh(&m,false);return store_mesh(m);}
 int ep_ept(const char *path){FILE *file=fopen(path,"rb");if(!file)return -1;unsigned char header[8];if(fread(header,1,8,file)!=8||memcmp(header,"EPT1",4)){fclose(file);return -1;}uint32_t n=header[4]|header[5]<<8|header[6]<<16|header[7]<<24;if(n>60000||n<3||n%3){fclose(file);return -1;}float *v=malloc(n*84);if(!v){fclose(file);return -1;}int result=-1;if(fread(v,84,n,file)==n)result=ep_mesh(v,n);free(v);fclose(file);return result;}
 static Matrix world_matrix(const float *p) {
@@ -412,6 +421,7 @@ void ep_preview_light(const float *eye) {
 }
 // Port of classicSunDirection, nightSkyAmount and the terrain water fog.
 void ep_environment(const float *p,const float *target,float hour,float dt,float depth,float level){
+    sky_pending=true;
     float angle=(hour-6.0f)*PI/12.0f;
     Vector3 sun=Vector3Normalize((Vector3){cosf(angle),sinf(angle)*.8f,.45f});
     ep_light_set_sun(sun);
@@ -438,7 +448,6 @@ void ep_environment(const float *p,const float *target,float hour,float dt,float
     SetShaderValue(lit,world_uniforms.waterFog,&fog,SHADER_UNIFORM_VEC3);
     SetShaderValue(lit,world_uniforms.waterFogRange,&fog_range,SHADER_UNIFORM_VEC2);
 
-    BeginShaderMode(sky_shader);
     SetShaderValue(sky_shader,sky_uniforms.forward,&forward,SHADER_UNIFORM_VEC3);
     SetShaderValue(sky_shader,sky_uniforms.right,&right,SHADER_UNIFORM_VEC3);
     SetShaderValue(sky_shader,sky_uniforms.up,&up,SHADER_UNIFORM_VEC3);
@@ -447,15 +456,21 @@ void ep_environment(const float *p,const float *target,float hour,float dt,float
     SetShaderValue(sky_shader,sky_uniforms.nightAmount,&night_amount,SHADER_UNIFORM_FLOAT);
     SetShaderValue(sky_shader,sky_uniforms.underwater,&underwater,SHADER_UNIFORM_INT);
     SetShaderValue(sky_shader,sky_uniforms.waterFog,&fog,SHADER_UNIFORM_VEC3);
+}
+void ep_draw_sky(void){
+    if(!sky_pending)return;
+    sky_pending=false;
+    BeginShaderMode(sky_shader);
     SetShaderValueTexture(sky_shader,sky_uniforms.nightSky,sky_night);
     SetShaderValueTexture(sky_shader,sky_uniforms.sunMask,sun_mask);
     SetShaderValueTexture(sky_shader,sky_uniforms.moonDisc,moon_disc);
     DrawTexturePro(sky_day,(Rectangle){0,0,(float)sky_day.width,(float)sky_day.height},
-        (Rectangle){0,0,(float)GetScreenWidth(),(float)GetScreenHeight()},(Vector2){0,0},0,WHITE);
+        (Rectangle){0,0,1,1},(Vector2){0,0},0,WHITE);
     EndShaderMode();
 }
 void ep_sky(const float *p,const float *target,int night){
     ep_environment(p,target,night?0.f:14.f,1.f/60.f,0,0);
+    ep_draw_sky();
 }
 
 

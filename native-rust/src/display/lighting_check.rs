@@ -73,6 +73,8 @@ pub(super) fn run(app:&App,assets:&Path,studio:bool)->Result<()>{
             unsafe{ep_world_end();ep_end();}
             if i>=5{times.push(start.elapsed().as_secs_f64()*1000.);}
         }
+        let capture = out.join(format!("{name}.png"));
+        unsafe { ep_capture(c(&capture.to_string_lossy()).as_ptr()); }
         times.sort_by(f64::total_cmp);
         results.push(json!({"case":name,"parts":crossroads.physics.map.parts.len(),"frames":times.len(),"medianMs":times[times.len()/2],"p95Ms":times[(times.len()*95).div_ceil(100)-1]}));
     }

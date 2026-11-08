@@ -10,7 +10,8 @@ pub(super) struct Light {
 }
 unsafe extern "C" {
     fn ep_light_begin(lights:*const Light,count:i32,eye:*const f32,forward:*const f32)->i32;
-    fn ep_light_tile(index:i32);
+    fn ep_light_tile(index:i32,planes:*mut f32);
+    fn ep_view_planes(planes:*mut f32);
     fn ep_light_finish();
     pub(super) fn ep_shadow_poses_begin();
     pub(super) fn ep_shadow_poses_end();
@@ -42,7 +43,29 @@ pub(super) fn factors(part:&Part)->(u8,u8){
     (f("roughness",0.68),f("metalness",0.))
 }
 pub(super) fn material(rough:u8,metal:u8){unsafe {ep_light_material(rough as f32/255.,metal as f32/255.)}}
-pub(super) struct Caster{pub id:usize,pub matrix:Mat4,pub radius:f32}
+// Primitive meshes are centered unit shapes. Their transformed local bounding
+// box is conservative for spheres and cylinders as well as rotated boxes.
+pub(super) struct Bounds { center:Vec3, extent:Vec3 }
+impl Bounds {
+    pub(super) fn primitive(mesh:i32,transform:Mat4)->Option<Self>{
+        (0..4).contains(&mesh).then(||Self {
+            center:transform.w_axis.truncate(),
+            extent:(transform.x_axis.abs()+transform.y_axis.abs()+transform.z_axis.abs()).truncate()*0.5
+        })
+    }
+    pub(super) fn visible(&self,planes:&[[f32;4];6])->bool{
+        planes.iter().all(|&[x,y,z,w]| {
+            let normal=Vec3::new(x,y,z);
+            normal.dot(self.center)+w+normal.abs().dot(self.extent)>=-0.01
+        })
+    }
+}
+pub(super) fn view_planes()->[[f32;4];6]{
+    let mut planes=[[0.;4];6];
+    unsafe { ep_view_planes(planes.as_mut_ptr().cast()); }
+    planes
+}
+pub(super) struct Caster{pub id:usize,pub matrix:Mat4,pub radius:f32,pub bounds:Option<Bounds>}
 pub(super) fn shadows(cam:&Camera,lights:&mut [(usize,Light)],casters:&BTreeMap<i32,Vec<Caster>>,terrain:&[(i32,u32)],bones:&[(i32,Mat4)]){
     let distance=|l:&Light| (Vec3::from(l.position).distance(cam.position)-l.range).max(0.);
     lights.sort_by(|a,b|distance(&a.1).total_cmp(&distance(&b.1)).then_with(||Vec3::from(a.1.position).distance_squared(cam.position).total_cmp(&Vec3::from(b.1.position).distance_squared(cam.position))));
@@ -55,13 +78,14 @@ pub(super) fn shadows(cam:&Camera,lights:&mut [(usize,Light)],casters:&BTreeMap<
     }
     let mut matrices=Vec::new();
     for pass in 0..passes {
-        unsafe {ep_light_tile(pass);}
+        let mut planes=[[0.;4];6];
+        unsafe {ep_light_tile(pass,planes.as_mut_ptr().cast());}
         let local=owners[pass as usize];
         let (center,reach)=local.map_or((cam.position,345.),|(_,l)|(Vec3::from(l.position),l.range));
         for (mesh,objects) in casters {
             matrices.clear();
             matrices.extend(objects.iter().filter(|o|local.is_none_or(|(id,_)|o.id!=id) &&
-                o.matrix.w_axis.truncate().distance_squared(center)<=(reach+o.radius).powi(2)).map(|o|o.matrix));
+                o.matrix.w_axis.truncate().distance_squared(center)<=(reach+o.radius).powi(2) && o.bounds.as_ref().is_none_or(|b|b.visible(&planes))).map(|o|o.matrix));
             crate::display::draw_style(*mesh,&matrices,0xffffffff,0);
         }
         for &(mesh,_) in terrain{crate::display::draw_style(mesh,&[Mat4::IDENTITY],0xffffffff,2);}
@@ -75,3 +99,26 @@ pub(super) fn shadows(cam:&Camera,lights:&mut [(usize,Light)],casters:&BTreeMap<
 
 pub(crate) fn cycle_quality(){unsafe{ep_light_set_quality((ep_light_quality()+1)%3);}}
 pub(crate) fn quality_name()->&'static str{match unsafe{ep_light_quality()}{0=>"Low",2=>"High",_=>"Balanced"}}
+
+#[cfg(test)]
+mod visibility_tests {
+    use super::*;
+    fn unit_frustum() -> [[f32;4];6] {
+        [[1.,0.,0.,1.],[-1.,0.,0.,1.],[0.,1.,0.,1.],[0.,-1.,0.,1.],[0.,0.,1.,1.],[0.,0.,-1.,1.]]
+    }
+    #[test]
+    fn rotated_thin_part_is_visible_when_only_its_end_enters_the_view() {
+        let transform=Mat4::from_scale_rotation_translation(
+            Vec3::new(6.,0.2,0.2),Quat::from_rotation_y(0.65), Vec3::new(3.,0.,0.));
+        let bounds=Bounds::primitive(1,transform).unwrap();
+        assert!(bounds.visible(&unit_frustum()));
+        assert!(!Bounds::primitive(1,Mat4::from_translation(Vec3::X*7.)*transform).unwrap().visible(&unit_frustum()));
+    }
+    #[test]
+    fn culling_keeps_near_plane_intersections_and_custom_meshes() {
+        let planes=unit_frustum();
+        assert!(Bounds::primitive(2,Mat4::from_translation(Vec3::Z*1.4)).unwrap().visible(&planes));
+        assert!(!Bounds::primitive(2,Mat4::from_translation(Vec3::Z*1.6)).unwrap().visible(&planes));
+        assert!(Bounds::primitive(4,Mat4::IDENTITY).is_none());
+    }
+}

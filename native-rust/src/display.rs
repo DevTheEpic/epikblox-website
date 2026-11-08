@@ -69,6 +69,7 @@ unsafe extern "C" {
     fn ep_end();
     fn ep_world(eye: *const f32, target: *const f32);
     fn ep_world_end();
+    fn ep_draw_sky();
     fn ep_mesh(vertices: *const f32, count: i32) -> i32;
     fn ep_ept(path: *const c_char) -> i32;
     fn ep_reset_scene();
@@ -308,6 +309,8 @@ impl Scene {
         let players = game.render_players(now);
         let changes = &game.part_updates;
         let mut batches = BTreeMap::<(i32, u32, i32,u8,u8), Vec<Mat4>>::new();
+        let planes=lighting::view_planes();
+        let shadowed=unsafe {lighting::ep_light_quality()>0};
         let mut lights=Vec::new();
         let mut casters=BTreeMap::<i32,Vec<lighting::Caster>>::new();
         let mut transparent = Vec::new();
@@ -335,14 +338,17 @@ impl Scene {
             let mesh = if game.physics.map.game_id == "teapots-of-doom" && part.name == "Teapot" && part.group == "Teapots" {
                 self.teapot_mesh
             } else { part.visual_shape.unwrap_or(part.shape) as i32 };
+            let bounds=lighting::Bounds::primitive(mesh,matrix);
+            let visible=bounds.as_ref().is_none_or(|b|b.visible(&planes));
+            if shadowed && part.alpha>=0.95 && part.extra.get("castShadow").and_then(Value::as_bool)!=Some(false) {
+                casters.entry(mesh).or_default().push(lighting::Caster{id:i,matrix,radius:Vec3::from(size).length()*0.5,bounds});
+            }
+            if !visible {continue;}
             let color = update.and_then(|u| u.extra.get("color")).and_then(Value::as_str)
                 .map(|c| parse_color(c,part.alpha)).unwrap_or_else(|| part.rgba());
             let style = part_style(part,mesh,update.is_some_and(|u| u.extra.contains_key("definition")));
             let (rough,metal)=lighting::factors(part);
             let key = (mesh,color,style,rough,metal);
-            if part.alpha>=0.95 && part.extra.get("castShadow").and_then(Value::as_bool)!=Some(false) {
-                casters.entry(mesh).or_default().push(lighting::Caster{id:i,matrix,radius:Vec3::from(size).length()*0.5});
-            }
             if part.alpha < 1.0 {
                 transparent.push((Vec3::from(p).distance_squared(camera.position),key,matrix));
             } else {
@@ -364,6 +370,7 @@ impl Scene {
         for (mesh, color) in &self.terrain {
             draw_style(*mesh, &[Mat4::IDENTITY], *color, 2);
         }
+        unsafe {ep_draw_sky();}
         self.local_outfit = None;
         let mut first_person_tool=None;
         let mut shields = Vec::new();
