@@ -641,7 +641,8 @@ impl App {
             }
         }
     }
-    fn replies(&mut self, assets: &Path) {
+    fn replies(&mut self, assets: &Path) -> bool {
+        let mut entered_game = false;
         while let Ok(reply) = self.rx.try_recv() {
             if let Reply::Progress(epoch, generation, stage) = reply {
                 if epoch == self.auth_epoch && generation == self.join_generation {
@@ -721,6 +722,7 @@ impl App {
                                 if let (Some(editor),Some(draft))=(self.editor.take(),self.game.take()) {self.preview_editor=Some((editor,draft));}
                             } else {self.editor=None;}
                             self.game = Some(game);
+                            entered_game = true;
                             self.scene = Some(scene);
                             self.camera = Camera::default();
                             self.menu = false;
@@ -762,6 +764,7 @@ impl App {
                 }
             }
         }
+        entered_game
     }
     fn notify(&mut self, message: &str) {
         self.toast = message.into();
@@ -1907,7 +1910,15 @@ pub fn run() -> Result<()> {
         );
         let now = Instant::now();
         frame.dt = clock.step(frame.dt as f64) as f32;
-        app.replies(&assets);
+        if app.replies(&assets) {
+            #[cfg(windows)]
+            if crate::diagnostics::capture_commit().is_some() && website.is_some() {
+                unsafe extern "C" { fn ep_site_take_capture_next_join() -> i32; }
+                if unsafe { ep_site_take_capture_next_join() } != 0 {
+                    paired_capture.arm_relaunched_join();
+                }
+            }
+        }
         app.poll_join_retry(now, &assets);
         if let Some(site) = website.as_mut() {
             if !app.busy {

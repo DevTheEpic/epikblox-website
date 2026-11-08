@@ -104,6 +104,23 @@ try{
     for(const resume of [false,true]){
       const args=['--service='+origin(),'--site-check='+output,'--data-dir='+path.join(output,'account-data'),...(resume?['--site-check-resume']:[])];
       const diagnostic=path.join(output,'site-error.txt');const child=spawn(executable,args,{stdio:'inherit',env:{...process.env,EPIK_DIAGNOSTIC:diagnostic}});const limit=setTimeout(()=>child.kill('SIGTERM'),130000);const [code]=await once(child,'exit');clearTimeout(limit);if(code!==0){console.error('Interface requests:',JSON.stringify(calls));for(const file of [diagnostic,diagnostic+'.process.txt'])try{console.error(await fs.readFile(file,'utf8'));}catch{}}assert.equal(code,0,'Website/native player handoff failed');await delay(1200);
+      if (!resume) {
+        const dir=path.join(output,'account-data','Diagnostics');
+        const files=(await fs.readdir(dir)).filter(name=>/^Player-\d+\.log$/.test(name));
+        let found=false;
+        for(const name of files){
+          const rows=(await fs.readFile(path.join(dir,name),'utf8')).trim().split(/\r?\n/).map(line=>JSON.parse(line));
+          if(rows[0]?.pid!==child.pid)continue;
+          found=true;
+          if(rows[0].capture_commit){
+            const armed=rows.findIndex(row=>row.tag==='capture_relaunch_armed');
+            assert(armed>=0,'The first Player did not receive the capture switch from the second launch');
+            assert(rows.slice(armed+1).some(row=>row.tag==='paired_capture_started' && row.value===1),
+              'The primary Player did not start a pre-join capture for the forwarded game');
+          }
+        }
+        assert(found,'Missing diagnostic log for the original Player');
+      }
     }
     assert.equal(calls.filter(c=>c==='POST /login').length,1,'Restart prompted for sign-in again');
     for(const id of [shirtId,pantsId])assert(calls.includes(`GET /api/catalog/creations/${id}/image`),'Native avatar did not request its clothing');

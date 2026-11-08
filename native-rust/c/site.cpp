@@ -49,7 +49,8 @@ static void onUI(std::function<void()> action){CefPostTask(TID_UI,new UIAction(s
 struct Interface {
  HWND window=nullptr;fs::path data,binaries;std::string origin,agent,script,initialCookie;json files;
  CefRefPtr<CefBrowser> browser;CefRefPtr<CefFrame> frame;CefRefPtr<CefCookieManager> cookies;CefRefPtr<CefRegistration> observer;
- std::mutex mutex;std::deque<std::string> events;std::atomic<bool> alive{false},loggingOut{false};std::atomic<unsigned> generation{0};
+ std::mutex mutex;std::deque<std::string> events;std::atomic<bool> alive{false},loggingOut{false};
+ std::atomic<bool> captureNextJoin{false};std::atomic<unsigned> generation{0};
  bool initialized=false,visible=true;int state=0;RECT bounds{};
  std::map<int,fs::path> captures;int captureId=100;std::vector<std::string> pendingLaunches;
  void event(const json &j){std::lock_guard<std::mutex> lock(mutex);if(alive&&events.size()<64)events.push_back(j.dump());}
@@ -125,6 +126,7 @@ class PageApp:public CefApp,public CefRenderProcessHandler,public CefBrowserProc
  CefRefPtr<CefRenderProcessHandler> GetRenderProcessHandler() override {return this;}
  CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override {return this;}
  bool OnAlreadyRunningAppRelaunch(CefRefPtr<CefCommandLine> command,const CefString&) override {
+  if(command->HasSwitch("capture-next-game")) ui.captureNextJoin.store(true);
   CefCommandLine::ArgumentList args;command->GetArguments(args);for(const auto &arg:args)if(ui.game(arg)){ui.pendingLaunches.push_back(arg.ToString());break;}
   if(ui.window){ShowWindow(ui.window,IsIconic(ui.window)?SW_RESTORE:SW_SHOW);SetForegroundWindow(ui.window);if(ui.visible&&ui.browser)ui.browser->GetHost()->SetFocus(true);else SetFocus(ui.window);}
   return true;
@@ -228,6 +230,7 @@ void Interface::installCookie(){
  if(start!=std::string::npos){auto value=initialCookie.substr(start+prefix.size());value=value.substr(0,value.find(';'));CefCookie cookie;CefString(&cookie.name)=name;CefString(&cookie.value)=value;CefString(&cookie.domain)="";CefString(&cookie.path)="/";cookie.httponly=true;cookie.secure=origin.rfind("https:",0)==0;cookie.same_site=CEF_COOKIE_SAME_SITE_LAX_MODE;cookie.has_expires=true;CefBaseTime expires=CefBaseTime::Now();expires.val+=400LL*86400*1000000;cookie.expires=expires;cookies->SetCookie(origin,cookie,nullptr);SecureZeroMemory(value.data(),value.size());}if(!initialCookie.empty())SecureZeroMemory(initialCookie.data(),initialCookie.size());initialCookie.clear();
 }
 extern "C" void ep_site_tick(){if(!ui.initialized)return;CefDoMessageLoopWork();if(!ui.browser)return;if(!ui.pendingLaunches.empty()){auto url=ui.pendingLaunches.back();ui.pendingLaunches.clear();ui.session({{"action","play"},{"url",url}});}RECT next;GetClientRect(ui.window,&next);if(!EqualRect(&next,&ui.bounds)){ui.bounds=next;SetWindowPos(ui.browser->GetHost()->GetWindowHandle(),nullptr,0,0,next.right,next.bottom,SWP_NOZORDER|SWP_NOACTIVATE);ui.browser->GetHost()->NotifyMoveOrResizeStarted();}}
+extern "C" int ep_site_take_capture_next_join(){return ui.captureNextJoin.exchange(false) ? 1 : 0;}
 extern "C" int ep_site_state(){return ui.state;}
 extern "C" void ep_site_show(int visible) {
  const bool wanted = visible != 0;

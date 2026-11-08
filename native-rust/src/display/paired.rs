@@ -145,11 +145,19 @@ pub(super) struct Capture {
 
 impl Capture {
     pub(super) fn new(armed_for_next: bool) -> Self {
+        if armed_for_next && crate::diagnostics::capture_commit().is_some() {
+            crate::diagnostics::event("capture_startup_armed", 0, 1);
+        }
         Self {
             active: None,
             writing: None,
             armed_for_next,
         }
+    }
+    pub(super) fn arm_relaunched_join(&mut self) {
+        self.close_run("joined_another_game");
+        self.armed_for_next = true;
+        crate::diagnostics::event("capture_relaunch_armed", 0, 1);
     }
     fn close_run(&mut self, reason: &str) {
         if let Some(mut run) = self.active.take() {
@@ -239,6 +247,7 @@ impl Capture {
                     return false;
                 }
             };
+            crate::diagnostics::event("paired_capture_started", frame, i64::from(pre_join));
             let tx = store.handle();
             tx.record(json!({"kind":"capture_build","source_commit":commit,"base_commit":"fac8b19fc5c0151402c81dff2426bc78e1e80a97","version":env!("CARGO_PKG_VERSION"),
                 "opengl_vendor":driver(0),"opengl_renderer":driver(1),"opengl_version":driver(2),
