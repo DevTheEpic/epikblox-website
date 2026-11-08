@@ -8,6 +8,9 @@ permissions:
   actions: read
 jobs:
   original-player:
+    strategy:
+      fail-fast: false
+      matrix: {mode: [studio, player]}
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -44,11 +47,12 @@ jobs:
           $fixture="$env:RUNNER_TEMP/wardrobe"
           node native-rust/check-avatar-fixture.mjs --pinned $fixture baseline-app/UserData/Runtime/assets
           if ($LASTEXITCODE -ne 0) { throw 'Pinned inputs unavailable' }
-          node native-rust/check-studio-game.mjs --avatar-soak baseline-app/UserData/Runtime/EpikBlox.exe "$env:RUNNER_TEMP/baseline-soak" $fixture both
+          node native-rust/check-studio-game.mjs --avatar-soak baseline-app/UserData/Runtime/EpikBlox.exe "$env:RUNNER_TEMP/baseline-soak" $fixture ${{ matrix.mode }}
           if ($LASTEXITCODE -ne 0) { throw 'Original player comparison recorded a failure' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Original Windows avatar observations
+          name: Original Windows avatar observations ${{ matrix.mode }}
           path: ${{ runner.temp }}/baseline-soak
           if-no-files-found: warn
+

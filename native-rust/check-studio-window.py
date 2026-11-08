@@ -18,7 +18,7 @@ def window(title):
 
 name, action, *args = sys.argv[1:]
 handle, left, top = window(name)
-if action in ('capture','click','key','resize','minimize','restore','stop','confirm-leave'):
+if action in ('capture','click','key','resize','minimize','restore','stop','confirm-leave','point'):
     x11 = C.CDLL('libX11.so.6')
     xtst = C.CDLL('libXtst.so.6')
     x11.XOpenDisplay.restype = C.c_void_p
@@ -39,12 +39,13 @@ if action in ('capture','click','key','resize','minimize','restore','stop','conf
     elif action == 'restore':
         x11.XMapRaised(display,C.c_ulong(int(handle,16)))
         x11.XSync(display,0); x11.XSetInputFocus(display,C.c_ulong(int(handle,16)),2,0)
-    elif action in ('click','stop','confirm-leave'):
-        if action in ('stop','confirm-leave'):
+    elif action in ('click','stop','confirm-leave','point'):
+        if action in ('stop','confirm-leave','point'):
             result=subprocess.check_output(['xwininfo','-id',handle],text=True)
             width=int(re.search(r'Width: (\d+)',result).group(1))
             height=int(re.search(r'Height: (\d+)',result).group(1))
-            if action=='stop': x,y=width//2,18
+            if action=='point': x,y=round(float(args[0])*width),round(float(args[1])*height)
+            elif action=='stop': x,y=width//2,18
             else:
                 modal=min(800,width-24);x=int((width-modal)/2+12+(modal-36)/4);y=int(min(height*.1,65)+107)
         else: x, y = map(int, args)

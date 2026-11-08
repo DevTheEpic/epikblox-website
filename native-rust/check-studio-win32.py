@@ -80,8 +80,9 @@ elif action=='minimize':
     user.ShowWindow(hwnd,6); assert user.IsIconic(hwnd)
 elif action=='restore':
     assert not user.IsIconic(hwnd)
-elif action in ('click','stop','confirm-leave'):
-    if action=='stop': x,y=rect.right//2,round(18*scale)
+elif action in ('click','stop','confirm-leave','point'):
+    if action=='point': x,y=round(float(args[0])*rect.right),round(float(args[1])*rect.bottom)
+    elif action=='stop': x,y=rect.right//2,round(18*scale)
     elif action=='confirm-leave':
         w,h=rect.right/scale,rect.bottom/scale; modal=min(800,w-24)
         x,y=round(((w-modal)/2+12+(modal-36)/4)*scale),round((min(h*.1,65)+107)*scale)
