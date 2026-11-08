@@ -196,7 +196,7 @@ pub fn link(id: i32, r: Rect, s: &str) -> bool {
     unsafe { ep_link(id, r.x, r.y, r.w, r.h, c(s).as_ptr()) != 0 }
 }
 pub fn field(id: i32, r: Rect, s: &mut String, flags: i32, limit: usize) -> bool {
-    let capacity = limit.clamp(2, 4095) + 1;
+    let capacity = limit.clamp(2, if flags & 4 != 0 { 4096 } else { 4095 }) + 1;
     let mut bytes = Zeroizing::new(vec![0u8; capacity]);
     let mut n = s.len().min(capacity - 1);
     while !s.is_char_boundary(n) {

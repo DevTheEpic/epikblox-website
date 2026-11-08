@@ -3,8 +3,11 @@ pub mod clock;
 #[cfg(feature = "native")]
 pub mod display;
 pub mod input;
+pub mod join_retry;
 pub mod map;
+mod motion;
 pub mod physics;
+pub mod place_ui;
 pub mod protocol;
 pub mod service;
 pub mod session;
@@ -23,5 +26,8 @@ pub mod rig;
 pub mod site;
 pub mod terrain;
 pub mod transport;
+pub mod world;
 #[cfg(feature = "native")]
 pub mod ui;
+
+pub mod safe_chat;

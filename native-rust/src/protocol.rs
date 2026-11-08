@@ -45,6 +45,7 @@ pub fn uuid(value: &str) -> bool {
 }
 pub fn game_id(value: &str) -> bool {
     BUILT_INS.contains(&value)
+        || value.strip_prefix("preview:").is_some_and(uuid)
         || value.strip_prefix("community:").is_some_and(|v| {
             let parts: Vec<_> = v.split(':').collect();
             (parts.len() == 1 || parts.len() == 2) && parts.iter().all(|v| numeric(v))
@@ -238,9 +239,13 @@ mod tests {
         assert!(
             matches!(parse_launch(&format!("{SITE}/play/community/42/")), Ok(Launch::Play {game, ..}) if game == "community:42")
         );
+        let test_id = "preview:12345678-1234-4234-9234-123456789012";
+        assert_eq!(parse_launch(&format!("epikblox://play?game={test_id}")).unwrap(), Launch::Play { game: test_id.into(), server: None });
         for text in [
             "epikblox://play?game=crossroads&game=fencing",
             "epikblox://play?game=../x",
+            "epikblox://play?game=preview:../../etc",
+            "epikblox://play?game=preview:invalid",
             "epikblox://play?game=crossroads&token=secret",
             "https://other.example/play/test/",
             "epikblox://build?game=bad",

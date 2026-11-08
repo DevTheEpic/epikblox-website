@@ -105,6 +105,7 @@ struct Confirm {
 }
 
 pub struct Lobby {
+    pub studio: bool,
     api: Api,
     user: Value,
     epoch: u64,
@@ -207,6 +208,7 @@ impl Lobby {
             .unwrap_or(Value::Null);
         let now = Instant::now();
         Self {
+            studio: false,
             preview: Preview::default(),
             appearances: Appearances::new(api.clone(), assets.into(), dir.join("NativeAppearance")),
             frame: Frame::default(),
@@ -703,7 +705,7 @@ impl Lobby {
             self.social_at = Instant::now();
             self.invalidate("social");
         }
-        let side = if logged && self.drawer { 175. } else { 0. };
+        let side = if !self.studio && logged && self.drawer { 175. } else { 0. };
         let available = w - side - 48.;
         let content_width = available.min(970.);
         let x = side + (w - side - content_width) / 2.;
@@ -736,6 +738,7 @@ impl Lobby {
                 580.
             } else {
                 match self.page.clone() {
+                    Page::Home if self.studio => self.builds(x, y, content_width, t),
                     Page::Home => self.home(x, y, content_width, t),
                     Page::Games => self.games(x, y, content_width, t),
                     Page::Game(game) => self.game_detail(&game, x, y, content_width, t, busy),
@@ -759,7 +762,16 @@ impl Lobby {
             };
         ui::unclip();
         ui::input(self.confirmation.is_none());
-        self.header(f, t, logged);
+        if self.studio {
+            ui::fill(Rect::new(0., 0., w, 55.), 0x235886ff);
+            ui::image(&self.assets.join("studio/Tool.png"), Rect::new(18., 11., 32., 32.), 0xffffffff, false);
+            ui::label(62., 12., 25, w - 260., "EpikBlox Studio", 0xffffffff);
+            if logged && ui::outline(19600, Rect::new(w - 115., 11., 95., 32.), "Sign out", !busy) {
+                self.commands.push(Command::Logout);
+            }
+        } else {
+            self.header(f, t, logged);
+        }
         if side > 0. {
             self.sidebar(f, t);
         }
@@ -792,7 +804,7 @@ impl Lobby {
                 t.muted
             },
         );
-        if logged {
+        if logged && !self.studio {
             self.chat_panel(f, t);
         }
         ui::input(true);
@@ -840,7 +852,7 @@ impl Lobby {
         std::mem::take(&mut self.commands)
     }
     fn heartbeat(&mut self, playing: bool) {
-        if self.user["loggedIn"] == true && self.presence_at.elapsed() > Duration::from_secs(30) {
+        if !self.studio && self.user["loggedIn"] == true && self.presence_at.elapsed() > Duration::from_secs(30) {
             self.presence_at = Instant::now();
             let api = self.api.clone();
             let client = self.client_id.clone();
@@ -3045,7 +3057,7 @@ impl Lobby {
         350.
     }
     fn builds(&mut self, x: f32, y: f32, w: f32, t: Theme) -> f32 {
-        ui::label(x, y, 32, w, "Build", t.fg);
+        ui::label(x, y, 32, w, if self.studio { "My places" } else { "Build" }, t.fg);
         let data = self.data("builds", "/api/build/games");
         let dashboard = self.data("dashboard", "/api/build/dashboard");
         let mut games = rows(&data, "games");
@@ -3070,7 +3082,7 @@ impl Lobby {
             ) {
                 self.post(
                     "new-build",
-                    "/api/build/games",
+                    if self.studio { "/api/build/v2/games" } else { "/api/build/games" },
                     json!({"name":self.query.trim()}),
                     &["builds"],
                     "Game created.",

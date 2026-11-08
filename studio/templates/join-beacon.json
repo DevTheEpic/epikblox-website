@@ -1,0 +1,14 @@
+{
+  "name": "Join Beacon",
+  "version": 1,
+  "spawn": [0, 0.55, 0],
+  "parts": [
+    {"id":"baseplate","name":"Baseplate","p":[0,-0.5,0],"q":[0,0,0,1],"s":[128,1,128],"shape":1,"color":"#73777c","surface":"studs","locked":true},
+    {"id":"spawn","name":"Spawn","p":[0,0.25,0],"q":[0,0,0,1],"s":[6,0.5,6],"shape":1,"color":"#a3a2a5","surface":"studs","locked":true},
+    {"id":"beacon","name":"Join Beacon","p":[0,3,12],"q":[0,0,0,1],"s":[5,6,5],"shape":1,"color":"#a34c43","surface":"studs","locked":false}
+  ],
+  "scripts": [
+    {"id":"join-colors","name":"BeaconController","context":"server","source":"on PlayerAdded set beacon.Color = \"#45b86c\"\non PlayerAdded if players == 2 set beacon.Color = \"#0088ff\"\non PlayerRemoving set beacon.Color = \"#b54747\""},
+    {"id":"welcome-ui","name":"WelcomeMessage","context":"client","source":"on LocalPlayerAdded show \"Welcome, {player}!\""}
+  ]
+}

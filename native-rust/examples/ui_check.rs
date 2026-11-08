@@ -11,7 +11,7 @@ fn main() -> anyhow::Result<()> {
         path::PathBuf,
     };
     unsafe extern "C" {
-        fn ep_init(assets: *const c_char, w: i32, h: i32, hidden: i32) -> i32;
+        fn ep_init(assets: *const c_char, w: i32, h: i32, hidden: i32, studio: i32) -> i32;
         fn ep_poll(frame: *mut Frame);
         fn ep_begin(color: u32);
         fn ep_end();
@@ -56,6 +56,7 @@ fn main() -> anyhow::Result<()> {
                 c(assets.to_str().unwrap()).as_ptr(),
                 (1280. * scale) as i32,
                 (900. * scale) as i32,
+                0,
                 0,
             )
         } == 1,
@@ -382,7 +383,7 @@ fn main() -> anyhow::Result<()> {
             ep_world_end();
         }
         editor.world_click(&frame, &camera, &map);
-        editor.draw(&frame, false);
+        editor.draw(&frame, false, &assets, false);
         unsafe {
             ep_end();
         }
@@ -391,7 +392,7 @@ fn main() -> anyhow::Result<()> {
         }
         Ok(())
     };
-    editor_frame(&mut editor, Some((145, 70)))?;
+    editor_frame(&mut editor, Some((44, 62)))?;
     editor_frame(&mut editor, None)?;
     editor_frame(&mut editor, Some((640, 450)))?;
     editor_frame(&mut editor, None)?;
@@ -399,7 +400,7 @@ fn main() -> anyhow::Result<()> {
         editor.selected.as_deref() == Some("ui-brick"),
         "Native editor did not select the brick under the cursor"
     );
-    editor_frame(&mut editor, Some((1060, 246)))?;
+    editor_frame(&mut editor, Some((995, 519)))?;
     editor_frame(&mut editor, None)?;
     event(2, 341, 0);
     event(2, 65, 0);
@@ -416,7 +417,13 @@ fn main() -> anyhow::Result<()> {
     event(1, 86, 0);
     event(1, 341, 0);
     editor_frame(&mut editor, None)?;
-    editor_frame(&mut editor, Some((1110, 502)))?;
+    editor_frame(&mut editor, Some((1100, 693)))?; // Apply Part to the local edit document.
+    editor_frame(&mut editor, None)?;
+    let draft = api.json(reqwest::Method::GET, &format!("/api/build/games/{build_id}"), None)?;
+    ensure!(draft["world"]["parts"].as_array().unwrap().iter().any(
+        |part| part["id"] == "ui-brick" && part["p"][0] != 4.
+    ), "Applying an edit saved the draft without an explicit Save");
+    editor_frame(&mut editor, Some((444, 62)))?; // Save the edited draft.
     for _ in 0..120 {
         editor_frame(&mut editor, None)?;
     }

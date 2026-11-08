@@ -148,8 +148,28 @@ class PageApp:public CefApp,public CefRenderProcessHandler,public CefBrowserProc
  }
  IMPLEMENT_REFCOUNTING(PageApp);
 };
-class PageClient:public CefClient,public CefLifeSpanHandler,public CefLoadHandler,public CefRequestHandler,public CefKeyboardHandler,public CefContextMenuHandler,public CefDevToolsMessageObserver,public CefDisplayHandler,public CefDownloadHandler {
+// The embedded page is a child HWND. Release keyboard focus when handing the
+// window to the game, including when a protocol launch beats browser creation.
+static void applyPageVisibility(CefRefPtr<CefBrowser> browser) {
+ auto host = browser->GetHost();
+ HWND child = host->GetWindowHandle();
+ const bool foreground = GetForegroundWindow() == ui.window;
+ if (!ui.visible) host->SetFocus(false);
+ EnableWindow(child, ui.visible);
+ ShowWindow(child, ui.visible ? SW_SHOWNA : SW_HIDE);
+ host->SetAudioMuted(!ui.visible);
+ auto params = CefDictionaryValue::Create();
+ params->SetString("state", ui.visible ? "active" : "frozen");
+ host->ExecuteDevToolsMethod(0, "Page.setWebLifecycleState", params);
+ if (foreground) {
+  if (ui.visible) host->SetFocus(true);
+  else SetFocus(ui.window);
+ }
+}
+class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandler,public CefLoadHandler,public CefRequestHandler,public CefKeyboardHandler,public CefContextMenuHandler,public CefDevToolsMessageObserver,public CefDisplayHandler,public CefDownloadHandler {
  public:
+ CefRefPtr<CefFocusHandler> GetFocusHandler() override {return this;}
+ bool OnSetFocus(CefRefPtr<CefBrowser>, FocusSource) override {return !ui.visible;}
  CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override {return this;}CefRefPtr<CefLoadHandler> GetLoadHandler() override {return this;}CefRefPtr<CefRequestHandler> GetRequestHandler() override {return this;}CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override {return this;}CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override {return this;}
  CefRefPtr<CefDisplayHandler> GetDisplayHandler() override {return this;}
  CefRefPtr<CefDownloadHandler> GetDownloadHandler() override {return this;}
@@ -158,7 +178,7 @@ class PageClient:public CefClient,public CefLifeSpanHandler,public CefLoadHandle
  bool OnConsoleMessage(CefRefPtr<CefBrowser>,cef_log_severity_t level,const CefString &message,const CefString &source,int line) override {if(level>=LOGSEVERITY_WARNING&&std::getenv("EPIK_DIAGNOSTIC"))fprintf(stderr,"UI script %s:%d: %s\n",source.ToString().c_str(),line,message.ToString().c_str());return false;}
  void config(CefRefPtr<CefFrame> frame){auto m=CefProcessMessage::Create("epik-config");m->GetArgumentList()->SetString(0,ui.origin);m->GetArgumentList()->SetString(1,ui.script);frame->SendProcessMessage(PID_RENDERER,m);}
  void OnLoadStart(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,cef_transition_type_t) override {if(frame->IsMain()){ui.frame=frame;ui.event({{"kind","loading"}});config(frame);}}
- void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;ui.cookies=browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr);ui.installCookie();ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);diag("browser-created");}
+ void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {ui.browser=browser;if(!ui.visible)applyPageVisibility(browser);ui.cookies=browser->GetHost()->GetRequestContext()->GetCookieManager(nullptr);ui.installCookie();ui.observer=browser->GetHost()->AddDevToolsMessageObserver(this);diag("browser-created");}
  void OnBeforeClose(CefRefPtr<CefBrowser>) override {diag("browser-closing");ui.observer=nullptr;ui.frame=nullptr;ui.browser=nullptr;}
  bool OnBeforePopup(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,int,const CefString &url,const CefString&,cef_window_open_disposition_t,bool,const CefPopupFeatures&,CefWindowInfo&,CefRefPtr<CefClient>&,CefBrowserSettings&,CefRefPtr<CefDictionaryValue>&,bool*) override {ui.navigate(url);return true;}
  bool OnBeforeBrowse(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame> frame,CefRefPtr<CefRequest> request,bool,bool) override {
@@ -209,7 +229,12 @@ void Interface::installCookie(){
 }
 extern "C" void ep_site_tick(){if(!ui.initialized)return;CefDoMessageLoopWork();if(!ui.browser)return;if(!ui.pendingLaunches.empty()){auto url=ui.pendingLaunches.back();ui.pendingLaunches.clear();ui.session({{"action","play"},{"url",url}});}RECT next;GetClientRect(ui.window,&next);if(!EqualRect(&next,&ui.bounds)){ui.bounds=next;SetWindowPos(ui.browser->GetHost()->GetWindowHandle(),nullptr,0,0,next.right,next.bottom,SWP_NOZORDER|SWP_NOACTIVATE);ui.browser->GetHost()->NotifyMoveOrResizeStarted();}}
 extern "C" int ep_site_state(){return ui.state;}
-extern "C" void ep_site_show(int visible){if(ui.visible==(visible!=0))return;ui.visible=visible!=0;if(!ui.browser)return;auto host=ui.browser->GetHost();auto params=CefDictionaryValue::Create();params->SetString("state",visible?"active":"frozen");host->ExecuteDevToolsMethod(0,"Page.setWebLifecycleState",params);host->SetAudioMuted(!visible);ShowWindow(host->GetWindowHandle(),visible?SW_SHOW:SW_HIDE);if(GetForegroundWindow()==ui.window){if(visible)host->SetFocus(true);else SetFocus(ui.window);}}
+extern "C" void ep_site_show(int visible) {
+ const bool wanted = visible != 0;
+ if (ui.visible == wanted) return;
+ ui.visible = wanted;
+ if (ui.browser) applyPageVisibility(ui.browser);
+}
 extern "C" int ep_site_pop(char *output,int capacity){std::lock_guard<std::mutex> lock(ui.mutex);if(ui.events.empty())return 0;auto &s=ui.events.front();int n=(int)s.size();if(n+1>capacity)n=0;if(n)memcpy(output,s.c_str(),n+1);SecureZeroMemory(s.data(),s.size());ui.events.pop_front();return n;}
 extern "C" void ep_site_post(const char *value){try{auto m=json::parse(value);if(m.value("kind",std::string())=="response"&&m.value("ok",false)&&m.contains("value")&&m["value"].value("signedOut",false))ui.clearCookie();ui.execute("window.dispatchEvent(new MessageEvent('epik-native-reply',{data:"+m.dump()+"}));");}catch(...){}}
 extern "C" void ep_site_execute(const char *value){ui.execute(value);}

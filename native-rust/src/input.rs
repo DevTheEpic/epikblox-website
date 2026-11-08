@@ -1,4 +1,4 @@
-use glam::Vec2;
+use crate::motion;
 use serde::{Deserialize, Serialize};
 
 pub const W: u32 = 1;
@@ -44,16 +44,13 @@ impl InputState {
     pub fn frame(&mut self, n: u64, yaw: f32, face_camera: bool) -> InputFrame {
         let across = (self.keys & D != 0) as u8 as f32 - (self.keys & A != 0) as u8 as f32;
         let ahead = (self.keys & W != 0) as u8 as f32 - (self.keys & S != 0) as u8 as f32;
-        let v = Vec2::new(
-            across * yaw.cos() + ahead * yaw.sin(),
-            across * yaw.sin() - ahead * yaw.cos(),
-        )
-        .clamp_length_max(1.0);
+        let (mut x, mut z) = (0.0, 0.0);
+        unsafe { motion::ep_motion_direction(yaw, across, ahead, &mut x, &mut z) };
         let jump = std::mem::take(&mut self.jump);
         InputFrame {
             n,
-            x: v.x,
-            z: v.y,
+            x,
+            z,
             j: jump,
             look_yaw: face_camera.then(|| yaw.sin().atan2(-yaw.cos())),
             u: self.keys & UP != 0,

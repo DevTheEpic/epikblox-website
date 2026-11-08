@@ -1,6 +1,52 @@
 use super::*;
 use std::time::Duration;
 
+// Exercise the actual GLFW/Win32 key path after the website gives its window
+// back to gameplay. Messages go only to the focused native fixture window.
+struct WalkKey {
+    #[cfg(windows)]
+    window: *mut std::ffi::c_void,
+}
+#[cfg(windows)]
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn GetForegroundWindow() -> *mut std::ffi::c_void;
+    fn GetFocus() -> *mut std::ffi::c_void;
+    fn PostMessageW(window: *mut std::ffi::c_void, message: u32, key: usize, detail: isize) -> i32;
+}
+impl WalkKey {
+    fn press() -> Result<Self> {
+        #[cfg(windows)]
+        {
+            unsafe extern "C" {
+                fn ep_window_handle() -> *mut std::ffi::c_void;
+            }
+            let window = unsafe { ep_window_handle() };
+            ensure!(
+                !window.is_null()
+                    && unsafe { GetForegroundWindow() == window && GetFocus() == window },
+                "Native game window did not receive keyboard focus after Play."
+            );
+            // VK_W, scan code 0x11, one key press.
+            ensure!(
+                unsafe { PostMessageW(window, 0x0100, 0x57, 0x00110001) } != 0,
+                "Could not deliver fixture movement key."
+            );
+            Ok(Self { window })
+        }
+        #[cfg(not(windows))]
+        anyhow::bail!("Native window handoff requires Windows.")
+    }
+}
+impl Drop for WalkKey {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        unsafe {
+            PostMessageW(self.window, 0x0101, 0x57, 0xc0110001u32 as isize);
+        }
+    }
+}
+
 pub(super) struct Check {
     output: PathBuf,
     resume: bool,
@@ -13,6 +59,10 @@ pub(super) struct Check {
     relaunch: Option<std::process::Child>,
     relaunch_epoch: u64,
     chat_sent: bool,
+    walk_key: Option<WalkKey>,
+    client_start: Vec3,
+    server_start: Vec3,
+    presents: u8,
 }
 impl Check {
     pub(super) fn new(output: PathBuf, resume: bool, origin: &str) -> Result<Self> {
@@ -33,6 +83,10 @@ impl Check {
             relaunch: None,
             relaunch_epoch: 0,
             chat_sent: false,
+            walk_key: None,
+            client_start: Vec3::ZERO,
+            server_start: Vec3::ZERO,
+            presents: 0,
         })
     }
     pub(super) fn event(&mut self, event: &Value) -> Result<bool> {
@@ -59,6 +113,20 @@ impl Check {
         }
         Ok(false)
     }
+    // Capture after both buffers have presented the requested visual state.
+    fn buffers_presented(&mut self) -> bool {
+        self.presents += 1;
+        if self.presents < 2 {
+            return false;
+        }
+        self.presents = 0;
+        true
+    }
+    fn capture_game(&self, name: &str) {
+        unsafe {
+            ep_capture(c(self.output.join(name).to_str().unwrap()).as_ptr());
+        }
+    }
     pub(super) fn tick(&mut self, app: &mut App, site: &crate::site::Site) -> Result<bool> {
         ensure!(
             self.started.elapsed() < Duration::from_secs(100),
@@ -70,7 +138,8 @@ impl Check {
             site.page,
             site.error
         );
-        match self.phase {
+        let phase = self.phase;
+        match phase {
             0 if site.loaded && site.page == if self.resume { "/home" } else { "/signup" } => {
                 site.capture(&self.output.join("website-initial.png"));
                 if !self.resume {
@@ -188,52 +257,59 @@ impl Check {
                                 && !game.tools.is_empty(),
                             "The native game HUD did not start visible."
                         );
-                        unsafe {
-                            ep_capture(
-                                c(self
-                                    .output
-                                    .join("native-game-from-website.png")
-                                    .to_str()
-                                    .unwrap())
-                                .as_ptr(),
-                            );
+                        if !self.buffers_presented() {
+                            return Ok(false);
                         }
+                        self.capture_game("native-game-from-website.png");
                         ensure!(
                             app.session_file.is_file(),
                             "Website login was not saved for restart."
                         );
-                        app.toggle_game_gui();
-                        self.phase = 6;
+                        self.client_start = game.physics.position();
+                        self.server_start = Vec3::from(game.my_player.as_ref().unwrap().p);
+                        self.walk_key = Some(WalkKey::press()?);
+                        self.phase = 8;
+                        self.phase_at = Instant::now();
                     }
                 }
             }
-            6 => {
-                ensure!(!app.gui, "F10 did not hide the native game HUD.");
-                unsafe {
-                    ep_capture(
-                        c(self
-                            .output
-                            .join("native-game-gui-hidden.png")
-                            .to_str()
-                            .unwrap())
-                        .as_ptr(),
-                    );
+            8 => {
+                let game = app
+                    .game
+                    .as_ref()
+                    .context("Game closed during walking check.")?;
+                let client = game.physics.position() - self.client_start;
+                let server = Vec3::from(game.my_player.as_ref().context("Missing local player")?.p)
+                    - self.server_start;
+                let (client_travel, server_travel) =
+                    (client.x.hypot(client.z), server.x.hypot(server.z));
+                ensure!(
+                    self.phase_at.elapsed() < Duration::from_secs(8),
+                    "Native W input failed to move the player (client {client_travel:.2}, server {server_travel:.2} studs)."
+                );
+                if client_travel < 1.0 || server_travel < 0.5 {
+                    return Ok(false);
                 }
+                self.walk_key.take();
+                self.phase = 9;
+                println!(
+                    "Native W input moved the predicted player {client_travel:.2} studs and the server player {server_travel:.2} studs."
+                );
+            }
+            9 if self.buffers_presented() => {
+                self.capture_game("native-game-after-walk.png");
+                app.toggle_game_gui();
+                self.phase = 6;
+            }
+            6 if self.buffers_presented() => {
+                ensure!(!app.gui, "F10 did not hide the native game HUD.");
+                self.capture_game("native-game-gui-hidden.png");
                 app.toggle_game_gui();
                 self.phase = 7;
             }
-            7 => {
+            7 if self.buffers_presented() => {
                 ensure!(app.gui, "F10 did not restore the native game HUD.");
-                unsafe {
-                    ep_capture(
-                        c(self
-                            .output
-                            .join("native-game-gui-restored.png")
-                            .to_str()
-                            .unwrap())
-                        .as_ptr(),
-                    );
-                }
+                self.capture_game("native-game-gui-restored.png");
                 println!(
                     "Website sign-in and Play joined native multiplayer; clothing, accessories, chat, game HUD, GUI restore and external protocol handoff passed."
                 );

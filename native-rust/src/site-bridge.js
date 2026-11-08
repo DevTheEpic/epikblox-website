@@ -32,6 +32,10 @@
       url = appURL(original.href);
       if (url.href !== original.href) input = input instanceof Request ? new Request(url.href,input) : url.href;
     } catch {}
+    if (gameActive && url?.origin === allowed && url.pathname === '/api/presence'
+        && (options?.method || input?.method || 'GET').toUpperCase() === 'POST') {
+      return new Response(null, {status:204});
+    }
     const response = await fetchOnline(input, options);
     if (!url) return response;
     const type = response.headers?.get('Content-Type');
@@ -74,6 +78,7 @@
       clearTimeout(request.timer); pending.delete(m.id);
       m.ok ? request.resolve(m.value) : request.reject(Error(m.error || 'The player could not complete that action.'));
     } else if (m.kind === 'error') { launching = false; notice(m.message, true); }
+    else if (m.kind === 'progress') { notice(m.message); }
     else if (m.kind === 'game') { gameActive = !!m.active; launching = false; notice(''); }
     else if (m.kind === 'fullscreen') { for(const listener of fullscreenListeners)listener(!!m.fullscreen); if(!window.epikDisplayShortcuts129){notice(m.fullscreen ? 'Press F11 to exit fullscreen' : '');setTimeout(() => notice(''),4000);} }
   });

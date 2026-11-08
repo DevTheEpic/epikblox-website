@@ -25,8 +25,25 @@ unsafe extern "C" {
         tshirt: *const c_char,
     );
     fn ep_avatar_bounds(mesh: i32, low: *mut f32, high: *mut f32) -> i32;
-    fn ep_model_bounds(path: *const c_char, low: *mut f32, high: *mut f32) -> i32;
-    fn ep_attachment(path: *const c_char, matrix: *const f32);
+    fn ep_fitted_accessory(
+        path: *const c_char,
+        builtin: i32,
+        part: i32,
+        bone: *const f32,
+        bounds: *const f32,
+        units: f32,
+        fit: *const f32,
+    );
+    fn ep_held_tools(
+        slot: u32,
+        hand: *const f32,
+        torso: *const f32,
+        hold_quaternion: *const f32,
+        grip: *const f32,
+        radio_playing: i32,
+        drinking: i32,
+        first_person: i32,
+    );
     fn ep_preview_begin(w: f32, h: f32, eye: *const f32, target: *const f32, color: u32);
     fn ep_preview_end(x: f32, y: f32, w: f32, h: f32);
 }
@@ -36,29 +53,160 @@ fn c(s: &str) -> CString {
 fn file(path: &Option<PathBuf>) -> CString {
     c(path.as_ref().and_then(|p| p.to_str()).unwrap_or(""))
 }
+#[derive(serde::Deserialize)]
+struct Grip {
+    position: [f32; 3],
+    rotation: [f32; 4],
+    scale: f32,
+}
+pub struct HeldTools {
+    bones: [Mat4; 6],
+    hand: Mat4,
+    torso: Mat4,
+    hold: Quat,
+    grip: [f32; 8],
+    slot: u32,
+    radio: bool,
+    drinking: bool,
+}
+impl HeldTools {
+    pub fn body_matrices(&self) -> [Mat4; 6] {
+        self.bones
+    }
+    pub fn draw(&self, first_person: bool) {
+        unsafe {
+            ep_held_tools(
+                self.slot,
+                self.hand.to_cols_array().as_ptr(),
+                self.torso.to_cols_array().as_ptr(),
+                self.hold.to_array().as_ptr(),
+                self.grip.as_ptr(),
+                self.radio as i32,
+                self.drinking as i32,
+                first_person as i32,
+            )
+        }
+    }
+}
 pub struct Avatars {
     meshes: Vec<i32>,
+    bounds: Vec<[f32; 6]>,
+    grips: Vec<Grip>,
     rig: Rig,
     epoch: u32,
     assets: PathBuf,
 }
 impl Avatars {
+    pub fn body_mesh(&self, index: usize) -> i32 {
+        self.meshes[index]
+    }
+    pub fn body_bounds(&self, index: usize) -> [f32; 6] {
+        self.bounds[index]
+    }
     pub fn load(assets: &Path) -> Result<Self> {
         let data: Value = serde_json::from_slice(&std::fs::read(assets.join("avatar.json"))?)?;
         let mut meshes = vec![];
+        let mut bounds = vec![];
         for item in data.as_array().context("Missing avatar data.")? {
             let path = assets.join(item["file"].as_str().context("Missing avatar mesh.")?);
             let mesh = unsafe { ep_ept(c(path.to_str().context("Invalid asset path.")?).as_ptr()) };
             ensure!(mesh >= 0, "Could not load avatar.");
+            let (mut low, mut high) = ([0.; 3], [0.; 3]);
+            ensure!(
+                unsafe { ep_avatar_bounds(mesh, low.as_mut_ptr(), high.as_mut_ptr()) } != 0,
+                "Could not measure R6 mesh."
+            );
+            bounds.push([low[0], low[1], low[2], high[0], high[1], high[2]]);
             meshes.push(mesh);
         }
         ensure!(meshes.len() == 6, "Invalid R6 avatar.");
         Ok(Self {
             meshes,
+            bounds,
+            grips: serde_json::from_slice(&std::fs::read(assets.join("grips.json"))?)?,
             rig: Rig::load(&assets.join("avatar-rig.json"))?,
             epoch: unsafe { ep_scene_epoch() },
             assets: assets.into(),
         })
+    }
+    pub fn draw_body_pose(&self, player: &Player, appearance: &Appearance, bones: &[Mat4; 6]) {
+        let face = file(&appearance.face);
+        let shirt = file(&appearance.shirt);
+        let pants = file(&appearance.pants);
+        let tshirt = file(&appearance.tshirt);
+        for (i, mesh) in self.meshes.iter().enumerate() {
+            let key = [
+                "head", "torso", "rightarm", "leftarm", "rightleg", "leftleg",
+            ][i];
+            let fallback = [
+                "#f5cd30", "#0d69ac", "#f5cd30", "#f5cd30", "#4b974b", "#4b974b",
+            ][i];
+            let paint = if matches!(i, 1 | 4 | 5)
+                && player
+                    .extra
+                    .get("material")
+                    .and_then(Value::as_str)
+                    .is_none_or(|s| s == "normal")
+            {
+                player
+                    .extra
+                    .get("paintColor")
+                    .and_then(Value::as_str)
+                    .or_else(|| player.extra.get("team").and_then(Value::as_str))
+            } else {
+                None
+            };
+            let color = crate::map::parse_color(
+                paint
+                    .or_else(|| player.colors.get(key).map(String::as_str))
+                    .unwrap_or(fallback),
+                1.,
+            );
+            unsafe {
+                ep_avatar(
+                    *mesh,
+                    bones[i].to_cols_array().as_ptr(),
+                    color,
+                    i as i32,
+                    face.as_ptr(),
+                    shirt.as_ptr(),
+                    pants.as_ptr(),
+                    tshirt.as_ptr(),
+                );
+            }
+        }
+        for accessory in &appearance.accessories {
+            let index = accessory.attach.min(5);
+            let builtin = match accessory.builtin.as_str() {
+                "cheez-hat" => 1,
+                "cone" => 2,
+                "teapot-hat" => 3,
+                "2026-epikblox-visor" => 4,
+                _ => 0,
+            };
+            let mut fit = [0., 0., 0., 0., 0., 0., 1., 1., 1.];
+            for (axis, key) in ["position", "rotation", "scale"].iter().enumerate() {
+                if let Some(values) = accessory.fit[*key].as_array() {
+                    for (i, value) in values.iter().take(3).enumerate() {
+                        if let Some(v) = value.as_f64() {
+                            fit[axis * 3 + i] = v as f32;
+                        }
+                    }
+                }
+            }
+            let path = c(accessory.file.to_str().unwrap_or(""));
+            unsafe {
+                ep_fitted_accessory(
+                    path.as_ptr(),
+                    builtin,
+                    index as i32,
+                    bones[index].to_cols_array().as_ptr(),
+                    self.bounds[index].as_ptr(),
+                    1. / self.rig.model.x_axis.length(),
+                    fit.as_ptr(),
+                )
+            }
+        }
     }
     pub fn draw(
         &mut self,
@@ -66,137 +214,38 @@ impl Avatars {
         appearance: &Appearance,
         dt: f32,
         visible: bool,
-    ) -> Result<Mat4> {
+    ) -> Result<HeldTools> {
         if self.epoch != unsafe { ep_scene_epoch() } {
             *self = Self::load(&self.assets)?;
         }
-        let (bones, hand) = self.rig.advance(player, dt);
+        let (bones, hand, torso) = self.rig.advance(player, dt);
         if visible {
-            let face = file(&appearance.face);
-            let shirt = file(&appearance.shirt);
-            let pants = file(&appearance.pants);
-            let tshirt = file(&appearance.tshirt);
-            for (i, mesh) in self.meshes.iter().enumerate() {
-                let key = [
-                    "head", "torso", "rightarm", "leftarm", "rightleg", "leftleg",
-                ][i];
-                let fallback = [
-                    "#f5cd30", "#0d69ac", "#f5cd30", "#f5cd30", "#4b974b", "#4b974b",
-                ][i];
-                let color = crate::map::parse_color(
-                    player
-                        .colors
-                        .get(key)
-                        .map(String::as_str)
-                        .unwrap_or(fallback),
-                    1.,
-                );
-                unsafe {
-                    ep_avatar(
-                        *mesh,
-                        bones[i].to_cols_array().as_ptr(),
-                        color,
-                        i as i32,
-                        face.as_ptr(),
-                        shirt.as_ptr(),
-                        pants.as_ptr(),
-                        tshirt.as_ptr(),
-                    );
-                }
-            }
-            for accessory in &appearance.accessories {
-                let index = accessory.attach.min(5);
-                let mut low = [0.; 3];
-                let mut high = [0.; 3];
-                if unsafe {
-                    ep_avatar_bounds(self.meshes[index], low.as_mut_ptr(), high.as_mut_ptr())
-                } == 0
-                {
-                    continue;
-                }
-                let low = Vec3::from(low);
-                let high = Vec3::from(high);
-                let size = high - low;
-                let center = (low + high) / 2.;
-                let mut p = center;
-                let scale;
-                let mut rotation = Quat::IDENTITY;
-                match accessory.builtin.as_str() {
-                    "cheez-hat" => {
-                        scale = Vec3::splat(size.x * 0.75);
-                        p.y = high.y;
-                    }
-                    "cone" => {
-                        scale = Vec3::splat(size.x * 1.5);
-                        p.y = high.y - size.y * 0.32;
-                    }
-                    "teapot-hat" => {
-                        scale = Vec3::new(size.x * 0.65, size.y * 0.83, size.z * 0.65);
-                        p.y = center.y + size.y * 0.26;
-                    }
-                    "2026-epikblox-visor" => {
-                        scale = Vec3::new(
-                            size.x * 1.12 / 1.28793,
-                            size.x * 1.12 / 1.28793,
-                            size.z * 1.07 / 1.0158,
-                        ) * 0.92;
-                        p.y = high.y - size.y * 0.27;
-                        p.z += 0.1781 * scale.z;
-                    }
-                    _ => {
-                        let path = c(accessory.file.to_str().unwrap_or(""));
-                        let mut a = [0.; 3];
-                        let mut b = [0.; 3];
-                        if unsafe { ep_model_bounds(path.as_ptr(), a.as_mut_ptr(), b.as_mut_ptr()) }
-                            == 0
-                        {
-                            continue;
-                        }
-                        let source_size = Vec3::from(b) - Vec3::from(a);
-                        let source_center = (Vec3::from(a) + Vec3::from(b)) / 2.;
-                        let factor = if index == 0 {
-                            size.x * 1.1
-                                / source_size
-                                    .x
-                                    .max(source_size.z)
-                                    .max(source_size.y * 0.5)
-                                    .max(0.001)
-                        } else {
-                            size.y * 1.1 / source_size.max_element().max(0.001)
-                        };
-                        let fit = |key: &str, default: [f32; 3]| {
-                            serde_json::from_value::<[f32; 3]>(accessory.fit[key].clone())
-                                .unwrap_or(default)
-                        };
-                        scale = Vec3::from(fit("scale", [1.; 3])) * factor;
-                        let angles =
-                            Vec3::from(fit("rotation", [0.; 3])) * std::f32::consts::PI / 180.;
-                        rotation =
-                            Quat::from_euler(glam::EulerRot::XYZ, angles.x, angles.y, angles.z);
-                        p += Vec3::from(fit("position", [0.; 3]));
-                        if index == 0 {
-                            p.y = high.y - size.y * 0.2 + source_size.y * scale.y / 2.;
-                        }
-                        let transform = bones[index]
-                            * Mat4::from_scale_rotation_translation(scale, rotation, p)
-                            * Mat4::from_translation(-source_center);
-                        unsafe {
-                            ep_attachment(path.as_ptr(), transform.to_cols_array().as_ptr());
-                        }
-                        continue;
-                    }
-                }
-                let transform =
-                    bones[index] * Mat4::from_scale_rotation_translation(scale, rotation, p);
-                unsafe {
-                    ep_attachment(
-                        c(accessory.file.to_str().unwrap_or("")).as_ptr(),
-                        transform.to_cols_array().as_ptr(),
-                    );
-                }
-            }
+            self.draw_body_pose(player, appearance, &bones);
         }
-        Ok(hand)
+        let mut grip = [0., 0., 0., 0., 0., 0., 1., 1.];
+        if let Some(g) = player
+            .equipped
+            .checked_sub(1)
+            .and_then(|index| self.grips.get(index as usize))
+        {
+            grip[..3].copy_from_slice(&g.position);
+            grip[3..7].copy_from_slice(&g.rotation);
+            grip[7] = g.scale;
+        }
+        Ok(HeldTools {
+            bones,
+            hand,
+            torso,
+            grip,
+            hold: self.rig.hold_rotation,
+            slot: player.equipped,
+            radio: player.extra.get("boombox").is_some_and(Value::is_object),
+            drinking: player
+                .extra
+                .get("epikCola")
+                .and_then(|v| v["age"].as_f64())
+                .is_some_and(|age| (0. ..3.).contains(&age)),
+        })
     }
     pub fn retain(&mut self, ids: &[String]) {
         self.rig.retain(ids);

@@ -21,20 +21,35 @@ static void migrate_session(const WCHAR *profile){
 
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE previous,PWSTR command,int show){
  (void)instance;(void)previous;(void)show;
+#ifdef EPIK_STUDIO
+ const WCHAR *mode=L"--studio";
+ SetCurrentProcessExplicitAppUserModelID(L"EpikBlox.Studio");
+#else
+ const WCHAR *mode=L"";
  SetCurrentProcessExplicitAppUserModelID(L"EpikBlox.Client");
+#endif
  WCHAR root[32768],runtime[32768],exe[32768],profile[32768];
  if(!GetModuleFileNameW(NULL,root,32768))return 1;
  WCHAR *slash=wcsrchr(root,L'\\');if(!slash)return 1;*slash=0;
+#ifdef EPIK_STUDIO
+ // The Studio entry is distributed immediately inside the bundle's UserData.
+ slash=wcsrchr(root,L'\\');
+ if(!slash || _wcsicmp(slash+1,L"UserData")!=0){
+  MessageBoxW(NULL,L"Open EpikBloxStudio.exe from the extracted UserData folder.",L"EpikBlox Studio",MB_OK|MB_ICONERROR);
+  return 1;
+ }
+ *slash=0;
+#endif
  if(wcslen(root)>30000)return 1;
  swprintf(runtime,32768,L"%ls\\UserData\\Runtime",root);
  swprintf(exe,32768,L"%ls\\EpikBlox.exe",runtime);
  swprintf(profile,32768,L"%ls\\UserData",root);CreateDirectoryW(profile,NULL);
  swprintf(profile,32768,L"%ls\\UserData\\Profile",root);CreateDirectoryW(profile,NULL);
  migrate_session(profile);
- size_t length=wcslen(exe)+wcslen(command)+wcslen(profile)+40;
+ size_t length=wcslen(exe)+wcslen(command)+wcslen(profile)+wcslen(mode)+40;
  if(length>=32767)return 1;
  WCHAR *parameters=(WCHAR*)calloc(length,sizeof(WCHAR));if(!parameters)return 1;
- swprintf(parameters,length,L"\"%ls\" %ls --data-dir=\"%ls\"",exe,command,profile);
+ swprintf(parameters,length,L"\"%ls\" %ls %ls --data-dir=\"%ls\"",exe,mode,command,profile);
  STARTUPINFOW startup={sizeof(startup)};PROCESS_INFORMATION process={0};
  BOOL started=CreateProcessW(exe,parameters,NULL,NULL,FALSE,0,NULL,runtime,&startup,&process);
  free(parameters);

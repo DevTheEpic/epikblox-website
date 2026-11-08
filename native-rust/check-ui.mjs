@@ -69,7 +69,7 @@ const server=http.createServer(async(req,res)=>{try{
   else if(p==='/api/inventory')response=await handleInventory(request,{},getUser,database);
   else if(p==='/api/account/bio')response=await handleAccountBio(request,{},getUser,database);
   else if(p==='/api/presence')response=await handlePresence(request,{},getUser,database);
-  else if(p.startsWith('/api/build/'))response=await handleBuild(request,{},getUser,database);
+  else if(p.startsWith('/api/build/'))response=await handleBuild(request,{MULTIPLAYER_SECRET:secret},getUser,database);
   else if(p==='/api/social'||p.startsWith('/api/chat'))response=await handlePrivateChat(request,{},getUser,database);
   else if(p.startsWith('/api/community-games'))response=await handleCommunityGames(request,{ASSETS:assets},database);
   else if(p==='/api/search')response=Response.json({q:url.searchParams.get('q'),players:[{playerId:901,username:other.username,friends:1}],games:[{key:'crossroads',name:'Crossroads',visits:1}],playersTotal:1,gamesTotal:1,playersPage:1,gamesPage:1});
@@ -110,7 +110,7 @@ try{
     assert(calls.includes('POST /logout'));assert(calls.filter(c=>c==='POST /api/multiplayer-ticket').length>=2,'External launch did not join through the running app');assert(!calls.includes('POST /api/game-transport'),'Native gameplay used the Cloudflare relay');
     assert(!calls.some(c=>/^GET \/play\//.test(c)),'The app loaded website gameplay instead of the native renderer');
     assert(!calls.some(c=>/^GET \/(?:home|login)(?:$|\?)/.test(c)||/^GET .*\.(?:html|js|css|woff2?)(?:$|\?)/.test(c)),'The bundled interface fetched website pages or scripts');
-    for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png','native-game-gui-hidden.png','native-game-gui-restored.png'])assert((await fs.stat(path.join(output,file))).size>1000);
+    for(const file of ['website-pages.png','website-restored.png','native-game-from-website.png','native-game-after-walk.png','native-game-gui-hidden.png','native-game-gui-restored.png'])assert((await fs.stat(path.join(output,file))).size>1000);
     console.log('Bundled website pages loaded with live pages disabled; native gameplay, cookie handoff, restart and logout passed.');
   }else{
   const process_=spawn(executable,[origin(),output],{stdio:'inherit'});const timeout=setTimeout(()=>process_.kill('SIGTERM'),240000);const [code]=await once(process_,'exit');clearTimeout(timeout);assert.equal(code,0,'Native UI checks failed');

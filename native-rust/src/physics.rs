@@ -1,6 +1,7 @@
 use crate::{
     input::InputFrame,
     map::{Map, Part},
+    motion,
 };
 use anyhow::{Result, anyhow};
 use glam::{Quat, Vec2, Vec3};
@@ -332,15 +333,26 @@ impl Physics {
         self.refresh();
         Ok(())
     }
+    pub fn is_runtime_part(&self, index: usize) -> bool {
+        index >= self.original_parts && index < self.original_parts + 192
+    }
+
     pub fn define_part(&mut self, index: usize, part: Part) -> Result<()> {
         anyhow::ensure!(
-            index == self.map.parts.len() && index < 30000,
-            "Invalid new part index."
+            self.is_runtime_part(index) && index < 30000,
+            "Invalid dynamic part index."
         );
         part.validate()?;
-        if part.solid {
+        let shape = part.solid.then(|| part_shape(&part)).transpose()?;
+        if let Some(handle) = self.parts.remove(&index) {
+            self.colliders
+                .remove(handle, &mut self.islands, &mut self.bodies, true);
+            self.query_dirty = true;
+        }
+        self.gone.remove(&index);
+        if let Some(shape) = shape {
             let handle = self.colliders.insert(
-                ColliderBuilder::new(part_shape(&part)?)
+                ColliderBuilder::new(shape)
                     .position(pose(part.p, part.q))
                     .friction(0.5)
                     .user_data(index as u128 + 1),
@@ -348,7 +360,18 @@ impl Physics {
             self.parts.insert(index, handle);
             self.query_dirty = true;
         }
-        Arc::make_mut(&mut self.map).parts.push(part);
+        let parts = &mut Arc::make_mut(&mut self.map).parts;
+        if index > parts.len() {
+            // Coalesced deltas may introduce slot N before its neighbors.
+            // Vacant slots have neither geometry nor colliders.
+            let vacant: Part = serde_json::from_value(serde_json::json!({"alpha":0,"solid":false}))?;
+            parts.resize(index, vacant);
+        }
+        if index == parts.len() {
+            parts.push(part);
+        } else {
+            parts[index] = part;
+        }
         Ok(())
     }
     pub fn part_update(
@@ -432,6 +455,31 @@ impl Physics {
             );
         }
     }
+    pub fn projectile_clearance(
+        &self,
+        start: [f32; 3],
+        velocity: [f32; 3],
+        age: f32,
+    ) -> Option<f32> {
+        let delta = Vec3::from(velocity) * age.clamp(0., 0.25);
+        let distance = delta.length();
+        if distance < 0.00001 {
+            return None;
+        }
+        let direction = delta / distance;
+        let map_only = |_: ColliderHandle, collider: &Collider| collider.user_data != 0;
+        self.query
+            .cast_ray(
+                &self.bodies,
+                &self.colliders,
+                &Ray::new(point![start[0], start[1], start[2]], v(direction)),
+                distance,
+                true,
+                QueryFilter::default().predicate(&map_only),
+            )
+            .map(|(_, distance)| distance)
+    }
+
     fn ray(
         &self,
         origin: Vec3,
@@ -452,32 +500,36 @@ impl Physics {
             .map(|(h, hit)| (h, hit.time_of_impact, g(hit.normal)))
     }
     pub fn camera(&self, head: Vec3, wanted: Vec3) -> Vec3 {
-        let delta = wanted - head;
-        let distance = delta.length();
-        if distance < 1e-5 {
-            return head;
-        }
-        let direction = delta / distance;
-        let hit = self.query.cast_shape(
-            &self.bodies,
-            &self.colliders,
-            &Isometry::translation(head.x, head.y, head.z),
-            &v(direction),
-            &Ball::new(0.28),
-            ShapeCastOptions {
-                max_time_of_impact: distance,
-                target_distance: 0.015,
-                stop_at_penetration: true,
-                ..Default::default()
-            },
-            QueryFilter::default()
-                .exclude_rigid_body(self.actor.body)
-                .groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_1)),
-        );
-        head + direction
-            * hit
-                .map(|(_, h)| (h.time_of_impact - 0.015).max(0.0))
-                .unwrap_or(distance)
+        self.camera_with_history(head, wanted, None).0
+    }
+    pub fn camera_with_history(
+        &self,
+        head: Vec3,
+        wanted: Vec3,
+        last_safe: Option<Vec3>,
+    ) -> (Vec3, bool) {
+        let last_safe = last_safe.map(motion::Vector::from);
+        let mut safe = 0;
+        let point = unsafe {
+            motion::ep_motion_camera_obstruction(
+                std::ptr::from_ref(self).cast(),
+                camera_overlap,
+                camera_sweep,
+                head.into(),
+                wanted.into(),
+                last_safe
+                    .as_ref()
+                    .map_or(std::ptr::null(), std::ptr::from_ref),
+                &mut safe,
+            )
+        };
+        (point.into(), safe != 0)
+    }
+    fn camera_filter(&self) -> QueryFilter<'_> {
+        QueryFilter::default()
+            .exclude_sensors()
+            .exclude_rigid_body(self.actor.body)
+            .groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_1))
     }
     fn sweep(&self, a: &Actor, desired: Vec3, snap: bool) -> Sweep {
         let mut controller = self.controller;
@@ -839,53 +891,40 @@ impl Physics {
                 a.jump_cooldown = a.time + 0.2;
                 self.events.push("jump");
             }
-            a.vy = if a.fly {
-                (input.u as u8 as f32 - input.d as u8 as f32) * 40.0
-            } else if a.swimming {
-                let y = water.unwrap() - 3.2 + if input.j { 1.5 } else { 0.0 };
-                (a.vy + ((y - p.y) * 30.0 - a.vy * 9.0) * DT).clamp(-18.0, 12.0)
-            } else if a.climbing {
-                Vec2::new(input.x, input.z)
-                    .dot(a.ladder_lock.unwrap().toward)
-                    .clamp(-1.0, 1.0)
-                    * 16.0
-                    * 0.7
-            } else if a.step_target.is_some() {
-                0.0
-            } else {
-                (a.vy - GRAVITY * DT).max(-180.0)
+            let lock = a.ladder_lock;
+            let travel = unsafe {
+                motion::ep_motion_travel(
+                    &motion::TravelInput {
+                        position: p.into(),
+                        support: support.unwrap_or(Vec3::ZERO).into(),
+                        input_x: input.x,
+                        input_z: input.z,
+                        launch_x: a.launch.x,
+                        launch_z: a.launch.y,
+                        vy: a.vy,
+                        water_level: water.unwrap_or(0.0),
+                        anchor_x: lock.map_or(0.0, |l| l.position.x),
+                        anchor_z: lock.map_or(0.0, |l| l.position.y),
+                        toward_x: lock.map_or(0.0, |l| l.toward.x),
+                        toward_z: lock.map_or(0.0, |l| l.toward.y),
+                        fly: a.fly as i32,
+                        swimming: a.swimming as i32,
+                        climbing: a.climbing as i32,
+                        stepping: a.step_target.is_some() as i32,
+                        jump: input.j as i32,
+                        up: input.u as i32,
+                        down: input.d as i32,
+                    },
+                    DT,
+                )
             };
+            let desired = Vec3::from(travel.delta);
+            a.vy = travel.vy;
             let before_y = a.vy;
-            let speed = if a.fly {
-                48.0
-            } else if a.swimming {
-                11.0
-            } else {
-                16.0
-            };
-            let mut desired = Vec3::new(
-                (input.x * speed + a.launch.x) * DT,
-                a.vy * DT,
-                (input.z * speed + a.launch.y) * DT,
-            );
             if a.climbing {
-                let lock = a.ladder_lock.unwrap();
-                desired.x = lock.position.x - p.x;
-                desired.z = lock.position.y - p.z;
                 a.launch = Vec2::ZERO;
             }
-            let slope = support.filter(|n| {
-                n.y >= WALKABLE
-                    && n.y < 0.99999
-                    && a.vy <= 0.0
-                    && !a.swimming
-                    && !a.climbing
-                    && !a.fly
-                    && a.step_target.is_none()
-            });
-            if let Some(n) = slope {
-                desired.y = -(n.x * desired.x + n.z * desired.z) / n.y;
-            }
+            let slope = support.filter(|_| travel.follows_slope != 0);
             let steps = was_grounded && a.vy <= 0.0 && !a.climbing && !a.fly && !a.swimming;
             let (moved, grounded) = self.move_actor(&mut a, desired, steps, slope);
             a.grounded = !a.swimming && grounded && before_y <= 0.0;
@@ -901,13 +940,16 @@ impl Physics {
             }
             a.velocity = moved / DT;
             a.speed = a.velocity.xz().length();
-            if let Some(yaw) = input.look_yaw.filter(|n| n.is_finite()) {
-                a.yaw = yaw;
-            } else if !a.climbing && input.x.hypot(input.z) > 0.05 {
-                let goal = input.x.atan2(input.z);
-                let turn = (goal - a.yaw).sin().atan2((goal - a.yaw).cos());
-                a.yaw += turn.clamp(-20.0 * DT, 20.0 * DT);
-            }
+            a.yaw = unsafe {
+                motion::ep_motion_facing(
+                    a.yaw,
+                    input.x,
+                    input.z,
+                    a.climbing as i32,
+                    input.look_yaw.unwrap_or(f32::NAN),
+                    DT,
+                )
+            };
             let q = UnitQuaternion::from_axis_angle(&Vector::y_axis(), a.yaw);
             self.bodies[a.body].set_rotation(q, true);
             self.bodies[a.body].set_next_kinematic_rotation(q);
@@ -948,6 +990,63 @@ impl Physics {
             self.events.push("void");
         }
     }
+}
+
+// Rapier scene queries for the C camera solver. These callbacks are used only
+// synchronously by camera_with_history while its immutable Physics borrow lives.
+unsafe extern "C" fn camera_overlap(
+    world: *const std::ffi::c_void,
+    point: motion::Vector,
+    correction: *mut motion::Vector,
+) -> i32 {
+    let world = unsafe { &*world.cast::<Physics>() };
+    let pose = Isometry::translation(point.x, point.y, point.z);
+    let ball = Ball::new(0.28);
+    let Some(handle) = world.query.intersection_with_shape(
+        &world.bodies,
+        &world.colliders,
+        &pose,
+        &ball,
+        world.camera_filter(),
+    ) else {
+        return 0;
+    };
+    let Some(collider) = world.colliders.get(handle) else {
+        return -1;
+    };
+    let Ok(Some(contact)) =
+        rapier3d::parry::query::contact(collider.position(), collider.shape(), &pose, &ball, 0.0)
+    else {
+        return -1;
+    };
+    let push = g(*contact.normal1) * (0.015 - contact.dist).max(0.015);
+    unsafe {
+        *correction = push.into();
+    }
+    1
+}
+unsafe extern "C" fn camera_sweep(
+    world: *const std::ffi::c_void,
+    point: motion::Vector,
+    direction: motion::Vector,
+    distance: f32,
+) -> f32 {
+    let world = unsafe { &*world.cast::<Physics>() };
+    let hit = world.query.cast_shape(
+        &world.bodies,
+        &world.colliders,
+        &Isometry::translation(point.x, point.y, point.z),
+        &v(direction.into()),
+        &Ball::new(0.28),
+        ShapeCastOptions {
+            max_time_of_impact: distance,
+            target_distance: 0.015,
+            stop_at_penetration: true,
+            ..Default::default()
+        },
+        world.camera_filter(),
+    );
+    hit.map_or(distance, |(_, hit)| (hit.time_of_impact - 0.015).max(0.0))
 }
 
 fn part_shape(part: &Part) -> Result<SharedShape> {
@@ -1096,6 +1195,13 @@ mod tests {
             Map::read(br#"{"parts":[{"p":[0,-1,0],"s":[200,2,200]}],"spawns":[[0,0.04,0]]}"#)
                 .unwrap(),
         )
+    }
+    #[test]
+    fn camera_separates_a_head_overlapping_a_moving_wall() {
+        let world = Physics::new(map()).unwrap();
+        let head = Vec3::new(0., -0.03, 0.);
+        let (camera, safe) = world.camera_with_history(head, head + Vec3::Z * 4., None);
+        assert!(safe && camera.y >= 0.28 && camera.is_finite(), "{camera:?}");
     }
     #[test]
     fn native_controller_runs_jumps_stops_and_keeps_camera_out_of_walls() {

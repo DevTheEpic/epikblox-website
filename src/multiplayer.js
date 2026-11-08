@@ -7,6 +7,7 @@ import {gameById} from '../epikblox-blank/public/game-definitions.js';
 import {CATALOG_ITEMS} from '../epikblox-blank/public/catalog-items.js';
 import {cleanFace} from '../epikblox-blank/public/faces.js';
 import {creationIdsOf} from '../epikblox-blank/public/creations.js';
+import {findPreview,hasVersion} from './place-publications.js';
 import {buildAccessQuery} from './build-collaboration.js';
 import {communityAppClient,communityAppRequired} from './community-access.js';
 export async function handleMultiplayerTicket(request, env, getSignedInUser,useDatabase) {
@@ -64,15 +65,20 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
   if(serverId&&!/^[a-f0-9-]{36}$/.test(serverId))return reply({error:'Invalid game server.'},400);
   let appClient;
   const build=/^build:([a-f0-9-]{36})$/.exec(gameId);
-  if(build){
+  const preview=/^preview:([a-f0-9-]{36})$/.exec(gameId);
+  if(preview){
+    const allowed=useDatabase&&await useDatabase(env,db=>findPreview(db,preview[1],user.playerId,{includeWorld:false}));
+    if(!allowed)return reply({error:'This Studio play test is no longer available.'},404);
+    appClient=communityAppClient(request,env);
+  }else if(build){
     const place=useDatabase&&await useDatabase(env,db=>db.collection('privateBuildGames').findOne({id:build[1],...buildAccessQuery(user)},{projection:{id:1}}));
     if(!place)return reply({error:'You do not have editing access to this game.'},404);
   }else if(!gameById(gameId)){
     const match=/^community:([1-9][0-9]{0,14}):([1-9][0-9]{0,14})$/.exec(gameId);
     if(match){appClient=communityAppClient(request,env);if(!appClient)return communityAppRequired();}
-    const place=match&&useDatabase&&await useDatabase(env,db=>db.collection('publishedGames').findOne({placeId:Number(match[1])},{projection:{revision:1}}));
+    const place=match&&useDatabase&&await useDatabase(env,db=>hasVersion(db,Number(match[1]),Number(match[2])));
+    if(place===false)return reply({error:'This game version is unavailable. Refresh to choose a published version.'},409);
     if(!place)return reply({error:'Game not found.'},404);
-    if((place.revision||1)!==Number(match[2]))return reply({error:'This game was updated. Refresh to join the new version.'},409);
   }
 
   const defaults = {
@@ -146,7 +152,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
 
   return reply({
     token: body + '.' + encode(new Uint8Array(signature)),
-    screenSession: await issueScreenSession93(payload,env.MULTIPLAYER_SECRET),
+    ...(!preview?{screenSession:await issueScreenSession93(payload,env.MULTIPLAYER_SECRET)}:{}),
     server: server.href
   });
 }

@@ -1,6 +1,7 @@
 import {signModerationRequest} from './moderation-auth.js';
 
 export function createModerationGate({origin,secret,fetchStatus=fetch,players,onRemove,onPause=()=>{},now=Date.now}) {
+  const accountId=player=>player.accountId??player.id;
   let checking=false;
   const diagnostics={lastSuccess:0,lastFailure:null,requests:0,failures:0,paused:0};
   async function lookup(ids){
@@ -36,7 +37,8 @@ export function createModerationGate({origin,secret,fetchStatus=fetch,players,on
   return {
     diagnostics,
     async join(identity){
-      const account=(await lookup([identity.id])).get(identity.id);
+      const id=accountId(identity);
+      const account=(await lookup([id])).get(id);
       if(!account||account.banned)return 'banned';
       return account.version===(identity.authVersion||0)?null:'revoked';
     },
@@ -49,10 +51,10 @@ export function createModerationGate({origin,secret,fetchStatus=fetch,players,on
         for(let i=0;i<active.length;i+=64)batches.push(active.slice(i,i+64));
         await Promise.all(batches.map(async batch=>{
           try{
-            const accounts=await lookup(batch.map(p=>p.id));
+            const accounts=await lookup([...new Set(batch.map(accountId))]);
             for(const player of batch){
               if(players.get(player.id)!==player)continue;
-              const account=accounts.get(player.id);
+              const account=accounts.get(accountId(player));
               if(!account||account.banned)onRemove(player,'banned');
               else if(account.version!==(player.authVersion||0))onRemove(player,'revoked');
               else{player.moderationChecked=now();pause(player,false);}
@@ -67,7 +69,8 @@ export function createModerationGate({origin,secret,fetchStatus=fetch,players,on
       }
     },
     invalidate(ids,banned=false){
-      for(const id of ids){const player=players.get(id);if(player)onRemove(player,banned?'banned':'revoked');}
+      const invalid=new Set(ids);
+      for(const player of players.values())if(invalid.has(accountId(player)))onRemove(player,banned?'banned':'revoked');
     }
   };
 }
