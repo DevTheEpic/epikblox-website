@@ -29,7 +29,7 @@ function changed(a,b) {
 }
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 
-export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator,draft,publication,events,requests,resume,replicated,colors}) {
+export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator,draft,playerGameId,events,requests,resume,replicated,colors}) {
     assert(['studio','player','both'].includes(mode));
     const modes=mode==='both'?['studio','player']:[mode];
     await mkdir(out,{recursive:true});
@@ -143,7 +143,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
             cwd=await mkdtemp(join(scratch,'window-'));
             childError=null;logs='';lastFrame=null;
             const isStudio=kind==='studio';
-            const address=isStudio?'epikblox://build?game='+draft.id:'epikblox://play?game=community:'+publication.placeId+':'+publication.revision;
+            const address=isStudio?'epikblox://build?game='+draft.id:'epikblox://play?game='+playerGameId;
             resume();
             let cursor=events.length;
             child=spawn(binary,[isStudio?'--studio':'--native-pages','--service='+origin,'--data-dir='+profile,address],{

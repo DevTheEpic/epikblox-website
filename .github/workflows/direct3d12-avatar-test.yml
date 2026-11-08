@@ -1,0 +1,82 @@
+name: Verify the packaged Direct3D 12 trial
+on:
+  push:
+    branches: ['diagnostics/direct3d12-trial-qa']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gameplay:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.2', cache: npm}
+      - uses: actions/download-artifact@v4
+        with:
+          name: EpikBlox Crossroads Frame Capture
+          run-id: 42458719861
+          github-token: ${{ github.token }}
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: EpikBlox Direct3D 12 runtime
+          run-id: 42463436184
+          github-token: ${{ github.token }}
+          path: payload
+      - name: Verify and test both launchers
+        env: {LIBGL_ALWAYS_SOFTWARE: '1', GALLIUM_DRIVER: llvmpipe, EPIK_NO_AUDIO: '1'}
+        run: |
+          $zip='candidate/EpikBlox-Crossroads-Frame-Capture.zip'
+          if ((Get-FileHash $zip).Hash -ne '16512d61dfb69f93f117e6ec2e4741551d1abb5b516ca6c42779d5b26ed9db69') { throw 'Wrong candidate' }
+          Expand-Archive $zip trial
+          $m=Get-Content -Raw payload/renderer-manifest.json | ConvertFrom-Json
+          foreach($f in $m.files.PSObject.Properties){
+            if((Get-FileHash (Join-Path payload/overlay $f.Name)).Hash -ne $f.Value){throw 'Renderer package integrity failure'}
+          }
+          Copy-Item payload/overlay/* trial/ -Recurse -Force
+          $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results"
+          foreach($role in 'Player','Studio'){
+            $exe=if($role -eq 'Player'){'trial/EpikBlox.exe'}else{'trial/UserData/EpikBloxStudio.exe'}
+            $p=Start-Process $exe -ArgumentList '--offline=terrian-test','--frames=16' -PassThru
+            if(!($p.WaitForExit(45000))){$p.Kill();throw "$role launcher timed out"}
+            if($p.ExitCode){throw "$role launcher failed"}
+            $log=Get-ChildItem trial/UserData/Profile/Diagnostics -Filter "$role-*.log" | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+            Copy-Item $log.FullName "$out/launcher-$role.log"
+            if(!(Select-String -LiteralPath $log.FullName -Pattern '"renderer":"D3D12' -Quiet)){throw "$role did not select Direct3D 12"}
+          }
+      - name: Test the archived outfit through Player join and Studio Play
+        env:
+          EPIK_SOAK_REQUIRE_DIAGNOSTICS: '1'
+          EPIK_NO_AUDIO: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: d3d12
+          EPIK_SOAK_CASES: full
+          EPIK_SOAK_FULL_SECONDS: '40'
+        run: |
+          npm ci
+          if($LASTEXITCODE){throw 'Test dependency setup failed'}
+          npm ci --prefix multiplayer-server
+          if($LASTEXITCODE){throw 'Local game server setup failed'}
+          $rt=(Resolve-Path trial/UserData/Runtime).Path
+          $out="$env:RUNNER_TEMP/d3d12-results"
+          node native-rust/check-avatar-fixture.mjs --pinned "$env:RUNNER_TEMP/wardrobe" "$rt/assets"
+          if($LASTEXITCODE){throw 'Wardrobe failed verification'}
+          $failed=@()
+          foreach($role in 'player','studio'){
+            if($role -eq 'player'){ $env:EPIK_SOAK_WORLD_FILE="$rt/assets/maps/terrian-test.json" }
+            else { Remove-Item Env:EPIK_SOAK_WORLD_FILE -ErrorAction SilentlyContinue }
+            node native-rust/check-studio-game.mjs --avatar-soak "$rt/EpikBlox.exe" "$out/$role" "$env:RUNNER_TEMP/wardrobe" $role
+            if($LASTEXITCODE){$failed+=$role}
+            $logs=Get-ChildItem "$out/$role" -Filter '*.log' -ErrorAction SilentlyContinue
+            if(!$logs -or !(Select-String -LiteralPath $logs.FullName -Pattern '"renderer":"D3D12' -Quiet)){ $failed+="renderer in $role" }
+          }
+          if($failed.Count){throw ($failed -join ', ')}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Direct3D 12 Player and Studio evidence
+          path: ${{ runner.temp }}/d3d12-results
+          if-no-files-found: warn

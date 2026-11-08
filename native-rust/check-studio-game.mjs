@@ -26,6 +26,8 @@ const terrainTestHash='74f319adfc893642105c0651e414aefaf5be5842e2ec85b77070e481b
 if(worldFile)assert([buildTestHash,terrainTestHash].includes(worldHash),'Unexpected map fixture');
 const template=JSON.parse(worldBytes);
 if(worldHash===buildTestHash)template.name='Epik Build Test';
+const builtInTerrain=worldHash===terrainTestHash;
+if(builtInTerrain)assert.equal(process.argv[6],'player','Use a Studio authoring fixture to exercise Play');
 const thumbnail = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAvMB9UHSTzUAAAAASUVORK5CYII=';
 const creator = 'kaynem12', visitor = 'StudioGuest';
 const users = [creator,visitor].map((username,i)=>({_id:String(900+i),playerId:900+i,username,data:{},policyAcceptance:{version:'2026-10-12'}}));
@@ -167,11 +169,15 @@ try {
         await checkSlowClient({gameId:'community:'+pub.placeId+':'+pub.revision,creator,visitor,peer,quit,expectPeer,joined,wire});
     } else if(soak) {
         const {runAvatarSoak}=await import('./check-avatar-soak.mjs');
-        const savePath='/api/build/v2/games/'+draft.id;
-        const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});
-        // Publish also persists the exact same draft used by Studio's Play button.
-        const read=await request('/api/build/games/'+draft.id,'GET',editor);assert.deepEqual(read.world.parts.map(p=>p.id),template.parts.map(p=>p.id));
-        await runAvatarSoak({origin,binary:resolve(process.argv[3]),out:resolve(process.argv[4]),mode:process.argv[6],world:{name:template.name,sha256:worldHash,parts:template.parts.length},outfit,creator,draft,publication,events,requests,
+        let playerGameId=template.gameId;
+        if(!builtInTerrain){
+            const savePath='/api/build/v2/games/'+draft.id;
+            const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});
+            const read=await request('/api/build/games/'+draft.id,'GET',editor);
+            assert.deepEqual(read.world.parts.map(p=>p.id),template.parts.map(p=>p.id));
+            playerGameId='community:'+publication.placeId+':'+publication.revision;
+        }
+        await runAvatarSoak({origin,binary:resolve(process.argv[3]),out:resolve(process.argv[4]),mode:process.argv[6],world:{name:template.name,sha256:worldHash,parts:template.parts.length},outfit,creator,draft,playerGameId,events,requests,
             resume(){resumeCookie=editor;},replicated:()=>replicatedPlayers,
             async colors(value){users[0].data.bodyColors=value;await db.collection('users').updateOne({_id:users[0]._id},{$set:{'data.bodyColors':value}});}});
     }else if(graphics){
