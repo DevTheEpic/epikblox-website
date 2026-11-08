@@ -44,6 +44,7 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         const alive=()=>{if(!child || child.exitCode!==null || child.signalCode!==null)throw Error(`Target ${target} exited: ${child?.exitCode} ${child?.signalCode}`);};
         const result=await harness.frame({target,cwd:captures.get(target),name:filename,timeout:25000,hold:.22,alive});
         await writeFile(join(output,'native-'+filename+'.png'),result.bytes);
+        return result.bytes;
     };
     try {
         const initial=launch('studio',`epikblox://build?game=${draft.id}`,['--studio']);
@@ -55,9 +56,24 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             // The Properties dock follows the right and bottom client edges. Once
             // scrolled down, its last button is 161 logical pixels above the bottom.
             const rowY = rowsAboveLast => -161 - rowsAboveLast * 30;
-            const bottom = async () => {
-                await ui(studio, 'scroll', -130, -80, -32);
-                await delay(180);
+            const bottom = async stage => {
+                let previous;
+                for (let attempt = 0; attempt < 8; attempt++) {
+                    await ui(studio, 'scroll', -130, -80, -32);
+                    await delay(180);
+                    const frame = await photo(studio, stage);
+                    const {width, height} = await sharp(frame).metadata();
+                    // Row outlines move with scrolling. This strip excludes the caret,
+                    // viewport and status bar. Slow renderers can coalesce wheel events.
+                    const top = Math.floor(height * 0.6);
+                    const strip = await sharp(frame).extract({
+                        left: Math.floor(width * 0.985), top, width: 2,
+                        height: Math.floor(height * 0.95) - top,
+                    }).greyscale().raw().toBuffer();
+                    if (previous?.equals(strip)) return;
+                    previous = strip;
+                }
+                throw Error('Properties did not settle at the bottom for ' + stage);
             };
             const property = async row => {
                 await ui(studio, 'click', -136, rowY(row));
@@ -68,13 +84,13 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
                 await ui(studio, 'replace-field', text);
                 await delay(150);
             };
-            await bottom();await photo(studio,'part-materials');
+            await bottom('part-materials');
             await value(3,'0.42'); // Roughness
             await value(2,'0.37'); // Metalness
             await property(0); // Add Point
-            await bottom();await photo(studio,'point-light');
+            await bottom('point-light');
             await property(6); // Point to Spot
-            await bottom();await photo(studio,'spot-light');
+            await bottom('spot-light');
             await value(5,'47.5'); // Range
             await value(4,'7.25'); // Brightness
             await value(3,'83'); // Cone angle

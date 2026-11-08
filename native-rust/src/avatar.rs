@@ -70,8 +70,8 @@ pub struct HeldTools {
     drinking: bool,
 }
 impl HeldTools {
-    pub fn body_matrices(&self) -> [Mat4; 6] {
-        self.bones
+    pub fn body_matrices(&self) -> &[Mat4; 6] {
+        &self.bones
     }
     pub fn draw(&self, first_person: bool) {
         unsafe {
@@ -103,6 +103,11 @@ impl Avatars {
     pub fn body_bounds(&self, index: usize) -> [f32; 6] {
         self.bounds[index]
     }
+    pub fn head_center(&self, bones: &[Mat4; 6]) -> Vec3 {
+        let [x0, y0, z0, x1, y1, z1] = self.body_bounds(0);
+        let center = (Vec3::new(x0, y0, z0) + Vec3::new(x1, y1, z1)) * 0.5;
+        bones[0].transform_point3(center)
+    }
     pub fn load(assets: &Path) -> Result<Self> {
         let data: Value = serde_json::from_slice(&std::fs::read(assets.join("avatar.json"))?)?;
         let mut meshes = vec![];
@@ -129,12 +134,13 @@ impl Avatars {
             assets: assets.into(),
         })
     }
-    pub fn draw_body_pose(&self, player: &Player, appearance: &Appearance, bones: &[Mat4; 6]) {
+    pub fn draw_body_pose(&self, player: &Player, appearance: &Appearance, bones: &[Mat4; 6], hide_head: bool) {
         let face = file(&appearance.face);
         let shirt = file(&appearance.shirt);
         let pants = file(&appearance.pants);
         let tshirt = file(&appearance.tshirt);
         for (i, mesh) in self.meshes.iter().enumerate() {
+            if hide_head && i == 0 { continue; }
             let key = [
                 "head", "torso", "rightarm", "leftarm", "rightleg", "leftleg",
             ][i];
@@ -177,6 +183,7 @@ impl Avatars {
         }
         for accessory in &appearance.accessories {
             let index = accessory.attach.min(5);
+            if hide_head && index == 0 { continue; }
             let builtin = match accessory.builtin.as_str() {
                 "cheez-hat" => 1,
                 "cone" => 2,
@@ -215,13 +222,17 @@ impl Avatars {
         dt: f32,
         visible: bool,
     ) -> Result<HeldTools> {
+        let pose = self.pose(player, dt)?;
+        if visible {
+            self.draw_body_pose(player, appearance, pose.body_matrices(), false);
+        }
+        Ok(pose)
+    }
+    pub fn pose(&mut self, player: &Player, dt: f32) -> Result<HeldTools> {
         if self.epoch != unsafe { ep_scene_epoch() } {
             *self = Self::load(&self.assets)?;
         }
         let (bones, hand, torso) = self.rig.advance(player, dt);
-        if visible {
-            self.draw_body_pose(player, appearance, &bones);
-        }
         let mut grip = [0., 0., 0., 0., 0., 0., 1., 1.];
         if let Some(g) = player
             .equipped

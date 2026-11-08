@@ -79,9 +79,64 @@ pub(super) fn run(app:&App,assets:&Path,studio:bool,run:uuid::Uuid)->Result<()>{
         times.sort_by(f64::total_cmp);
         results.push(json!({"case":name,"parts":crossroads.physics.map.parts.len(),"frames":times.len(),"medianMs":times[times.len()/2],"p95Ms":times[(times.len()*95).div_ceil(100)-1]}));
     }
+    let head_camera = check_head_camera(&mut game, &mut scene, &out)?;
     unsafe{ep_light_override(original);}
     std::fs::write(out.join("lighting.json"),serde_json::to_vec_pretty(&json!({"role":if studio{"Studio"}else{"Player"},"targetOs":std::env::consts::OS,"run":run.to_string(),"build":diagnostics::capture_commit(),
-        "adapter":diagnostics::gpu_info(),"framebuffer":{"width":unsafe{raylib_sys::GetRenderWidth()},"height":unsafe{raylib_sys::GetRenderHeight()}},"cases":results}))?)?;
+        "adapter":diagnostics::gpu_info(),"framebuffer":{"width":unsafe{raylib_sys::GetRenderWidth()},"height":unsafe{raylib_sys::GetRenderHeight()}},"cases":results,"headCamera":head_camera}))?)?;
     println!("Lighting diagnostics: {}",out.display());
     Ok(())
+}
+
+fn check_head_camera(game: &mut GameSession, scene: &mut Scene, out: &Path) -> Result<Value> {
+    let mut camera = Camera::default();
+    let start = [-14., 0.2, 3.];
+    let spawn = [12., 0.2, 3.];
+    let snapshot = |game: &mut GameSession, p: [f32; 3], dead: bool, revision: u64| {
+        game.receive(json!({"type":"world","players":[
+            {"id":"offline","p":p,"v":if dead {[6.,2.,0.]} else {[0.;3]},"revision":revision,
+             "dead":dead,"health":if dead {0} else {100},"state":"Idle","grounded":true},
+            {"id":"other","p":[18.,0.2,-10.],"health":100,"state":"Idle","grounded":true}
+        ]}), Instant::now())
+    };
+    let sample = |game: &mut GameSession, scene: &mut Scene, cam: &mut Camera, name: &str, dead: bool| -> Result<Vec3> {
+        let now = Instant::now();
+        let players = game.render_players(now);
+        let poses = scene.prepare_characters(game, &players, 1. / 60.);
+        scene.follow_local_head(game, cam, &players, &poses);
+        let local = players.iter().position(|p| p.id == "offline").context("Missing local character")?;
+        let pose = poses[local].as_ref().context("Missing local pose")?;
+        ensure!(matches!(pose, CharacterPose::Detached(_)) == dead, "Wrong camera subject at {name}");
+        let head = scene.avatars.head_center(pose.bones());
+        ensure!(head.distance(cam.target) < 0.001, "Camera missed the visible head at {name}");
+        let viewport = glam::Vec2::new(800.,600.);
+        let pixel = cam.project(head, viewport).context("Head is behind the camera")?;
+        ensure!(pixel.distance(viewport * 0.5) < 0.01, "Head is off-center at {name}");
+        let aim = cam.aim(400.,300.,800.,600.,false);
+        ensure!(aim.dot((head-cam.position).normalize()) > 0.9999, "Cursor aim diverged at {name}");
+        unsafe {
+            ep_begin(0x303030ff);
+            ep_environment(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr(),14.,0.,0.,0.);
+            ep_world(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr());
+        }
+        scene.render_prepared(game, cam, now, &players, &poses);
+        unsafe { ep_world_end(); ep_end(); }
+        let file = out.join(format!("head-camera-{name}.png"));
+        unsafe { ep_capture(c(&file.to_string_lossy()).as_ptr()); }
+        ensure!(std::fs::metadata(file)?.len() > 1000, "Missing camera capture at {name}");
+        Ok(head)
+    };
+    snapshot(game, start, false, 1)?;
+    let alive = sample(game, scene, &mut camera, "alive", false)?;
+    snapshot(game, start, true, 1)?;
+    let released = sample(game, scene, &mut camera, "death", true)?;
+    ensure!(alive.distance(released) < 0.01, "Camera jumped as the head detached");
+    for _ in 0..90 { game.advance(1. / 60., camera.yaw, false, Instant::now()); }
+    let fallen = sample(game, scene, &mut camera, "fallen", true)?;
+    ensure!(released.y - fallen.y > 2., "Head did not fall away from the original character");
+    snapshot(game, spawn, false, 2)?;
+    let respawned = sample(game, scene, &mut camera, "respawn", false)?;
+    ensure!(game.physics.debris_pose("offline").is_none(), "Old head survived respawn");
+    ensure!(respawned.distance(Camera::rest_head(Vec3::from(spawn))) < 1., "Camera did not return to the new avatar");
+    Ok(json!({"alive":alive.to_array(),"death":released.to_array(),"fallen":fallen.to_array(),
+        "respawn":respawned.to_array(),"dropStuds":released.y-fallen.y,"respawnRevision":2}))
 }

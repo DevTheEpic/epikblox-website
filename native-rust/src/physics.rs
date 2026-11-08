@@ -831,8 +831,12 @@ impl Physics {
             false
         });
     }
+    pub(crate) fn has_debris_room(&self, local: bool) -> bool {
+        const MAX_CORPSES: usize = 24;
+        self.debris.len() < if local { MAX_CORPSES } else { MAX_CORPSES - 1 }
+    }
     pub fn break_character(&mut self, id:&str, bones:[glam::Mat4;6], bounds:[[f32;6];6], speed:Vec3) {
-        if self.debris.contains_key(id) || self.debris.len()>=24 {return;}
+        if self.debris.contains_key(id) || !self.has_debris_room(true) {return;}
         let limbs=std::array::from_fn(|i| {
             let b=bounds[i];
             let low=Vec3::new(b[0],b[1],b[2]); let high=Vec3::new(b[3],b[4],b[5]);

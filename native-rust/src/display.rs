@@ -14,7 +14,7 @@ use crate::lobby::{Command, Lobby};
 use crate::ui::{self, Frame};
 use crate::{
     appearance::{Appearances, OutfitNotice},
-    avatar::Avatars,
+    avatar::{Avatars, HeldTools},
     camera::Camera,
     clock::FrameClock,
     map::{Map, parse_color},
@@ -199,6 +199,18 @@ fn part_style(part: &crate::map::Part, mesh: i32, dynamic: bool) -> i32 {
     }
     16 + bits
 }
+enum CharacterPose {
+    Animated(HeldTools),
+    Detached([Mat4; 6]),
+}
+impl CharacterPose {
+    fn bones(&self) -> &[Mat4; 6] {
+        match self {
+            Self::Animated(pose) => pose.body_matrices(),
+            Self::Detached(bones) => bones,
+        }
+    }
+}
 pub struct Scene {
     last_bones: std::collections::HashMap<String,[Mat4;6]>,
     avatars: Avatars,
@@ -305,8 +317,46 @@ impl Scene {
             terrain_spec: map.extra.get("terrainSpec").cloned().unwrap_or(Value::Null),
         })
     }
+    fn prepare_characters(&mut self, game: &mut GameSession, players: &[protocol::Player], dt: f32) -> Vec<Option<CharacterPose>> {
+        let living: Vec<_> = players.iter().filter(|p| !p.dead).map(|p| p.id.clone()).collect();
+        self.avatars.retain(&living);
+        self.last_bones.retain(|id, _| players.iter().any(|p| &p.id == id));
+        game.physics.retain_debris(players);
+        players.iter().map(|player| {
+            if !player.dead {
+                let pose = self.avatars.pose(player, dt).ok()?;
+                self.last_bones.insert(player.id.clone(), *pose.body_matrices());
+                return Some(CharacterPose::Animated(pose));
+            }
+            if let Some(bones) = game.physics.debris_pose(&player.id) {
+                return Some(CharacterPose::Detached(bones));
+            }
+            // The local head must still spawn in a room full of remote debris.
+            let local = game.id.as_deref() == Some(player.id.as_str());
+            if !game.physics.has_debris_room(local) { return None; }
+            let bones = self.last_bones.remove(&player.id).or_else(|| {
+                // A player may first appear in a snapshot already dead.
+                self.avatars.pose(player, 0.).ok().map(|p| *p.body_matrices())
+            })?;
+            let bounds = std::array::from_fn(|i| self.avatars.body_bounds(i));
+            game.physics.break_character(&player.id, bones, bounds, player.v.into());
+            game.physics.debris_pose(&player.id).map(CharacterPose::Detached)
+        }).collect()
+    }
+    fn follow_local_head(&self, game: &GameSession, camera: &mut Camera, players: &[protocol::Player], poses: &[Option<CharacterPose>]) {
+        let local = players.iter().zip(poses).find(|(p, _)| game.id.as_deref() == Some(p.id.as_str()));
+        let head = local.and_then(|(_, pose)| pose.as_ref())
+            .map(|pose| self.avatars.head_center(pose.bones()))
+            .unwrap_or_else(|| Camera::rest_head(game.physics.position()));
+        let (revision, dead) = local.map_or((0, false), |(p, _)| (p.revision, p.dead));
+        camera.follow_head(head, revision, dead, &game.physics);
+    }
     pub fn render(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, dt: f32) {
         let players = game.render_players(now);
+        let poses = self.prepare_characters(game, &players, dt);
+        self.render_prepared(game, camera, now, &players, &poses);
+    }
+    fn render_prepared(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, players: &[protocol::Player], poses: &[Option<CharacterPose>]) {
         let changes = &game.part_updates;
         let mut batches = BTreeMap::<(i32, u32, i32,u8,u8), Vec<Mat4>>::new();
         let planes=lighting::view_planes();
@@ -356,9 +406,9 @@ impl Scene {
             }
         }
         let mut bones=Vec::new();
-        for player in &players {
-            if let Some(pose)=self.last_bones.get(&player.id){
-                for (i,bone) in pose.iter().enumerate(){bones.push((self.avatars.body_mesh(i),*bone));}
+        for pose in poses.iter().flatten() {
+            for (i, bone) in pose.bones().iter().enumerate() {
+                bones.push((self.avatars.body_mesh(i), *bone));
             }
         }
         lighting::shadows(camera,&mut lights,&casters,&self.terrain,&bones);
@@ -374,25 +424,18 @@ impl Scene {
         self.local_outfit = None;
         let mut first_person_tool=None;
         let mut shields = Vec::new();
-        self.avatars
-            .retain(&players.iter().filter(|p|!p.dead).map(|p| p.id.clone()).collect::<Vec<_>>());
-        self.last_bones.retain(|id,_|players.iter().any(|p|&p.id==id));
-        game.physics.retain_debris(&players);
         unsafe{lighting::ep_shadow_poses_begin();}
-        for player in players {
+        for (player, pose) in players.iter().zip(poses) {
             let revision = format!(
                 "{}:{}",
                 player.extra.get("equippedItems").unwrap_or(&Value::Null),
                 player.extra.get("face").unwrap_or(&Value::Null)
             );
             let appearance = self.appearances.get(&player.name, &revision);
+            let first_person = camera.first_person() && game.id.as_deref() == Some(player.id.as_str());
             if player.dead {
-                if let Some(bones)=self.last_bones.remove(&player.id) {
-                    let bounds=std::array::from_fn(|i|self.avatars.body_bounds(i));
-                    game.physics.break_character(&player.id,bones,bounds,player.v.into());
-                }
-                if let Some(pose)=game.physics.debris_pose(&player.id) {
-                    self.avatars.draw_body_pose(&player,&appearance,&pose);
+                if let Some(CharacterPose::Detached(bones)) = pose {
+                    self.avatars.draw_body_pose(player, &appearance, bones, first_person);
                 }
                 continue;
             }
@@ -400,13 +443,16 @@ impl Scene {
                 let key = format!("{}:{revision}", player.name);
                 self.local_outfit = self.appearances.notice(&key, now).map(|status| (key, status));
             }
-            let first_person=camera.first_person() && game.id.as_deref()==Some(&player.id);
             if !first_person && player.extra.get("protected") == Some(&Value::Bool(true)) {
                 shields.push(player.p);
             }
-            if let Ok(held)=self.avatars.draw(&player,&appearance,dt,!first_person) {
-                self.last_bones.insert(player.id.clone(),held.body_matrices());
-                if first_person {first_person_tool=Some(held);} else {held.draw(false);}
+            if let Some(CharacterPose::Animated(held)) = pose {
+                if first_person {
+                    first_person_tool = Some(held);
+                } else {
+                    self.avatars.draw_body_pose(player, &appearance, held.body_matrices(), false);
+                    held.draw(false);
+                }
             }
         }
         unsafe{lighting::ep_shadow_poses_end();}
@@ -1173,11 +1219,12 @@ impl App {
         diagnostics::stage(diagnostics::SIMULATION);
         game.advance(dt, self.camera.yaw, mode == 2, now);
         diagnostics::stage(diagnostics::DRAW);
-        let (head, wanted) = self.camera.desired(game.physics.position());
-        let (safe, clear) = game.physics.camera_with_history(head, wanted, self.camera.last_safe);
-        if clear { self.camera.last_safe = Some(safe); }
-        self.camera.place(game.physics.position(), safe);
         let mut hud_players = game.render_players(now);
+        let poses = self.scene.as_mut().map(|scene| {
+            let poses = scene.prepare_characters(game, &hud_players, dt);
+            scene.follow_local_head(game, &mut self.camera, &hud_players, &poses);
+            poses
+        });
         self.damage_flash = (self.damage_flash - dt * 1.7).max(0.);
         if let Some(hp) = game.my_player.as_ref().map(|p| p.health) {
             if let Some(old) = self.last_health {
@@ -1238,8 +1285,8 @@ impl App {
                 self.camera.target.to_array().as_ptr(),
             );
         }
-        if let Some(scene) = &mut self.scene {
-            scene.render(game, &self.camera, now, dt);
+        if let (Some(scene), Some(poses)) = (&mut self.scene, &poses) {
+            scene.render_prepared(game, &self.camera, now, &hud_players, poses);
             if let Some(editor) = self.editor.as_ref() {
                 if let Some(index) = editor.selected_part(&game.physics.map) {
                     let part = &game.physics.map.parts[index];
