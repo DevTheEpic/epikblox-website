@@ -71,3 +71,18 @@ test('legacy absolute API requests go directly to Render with their method and b
 test('public-site game links launch native gameplay and public login links stay internal',async()=>{
  const f=fixture();try{await settle();const play=f.w.document.getElementById('play');play.href=publicOrigin+'/play/crossroads/';play.click();await settle();assert.equal(f.sent.find(m=>m.action==='play')?.url,origin+'/play/crossroads/');const login=f.w.document.createElement('a');login.href=publicOrigin+'/login';f.w.document.body.append(login);const event=new f.w.MouseEvent('click',{bubbles:true,cancelable:true,button:0});assert.equal(login.dispatchEvent(event),true);assert.equal(login.href,origin+'/login');}finally{f.close();}
 });
+
+test('a hidden website cannot overwrite native or Studio test presence', async () => {
+  const f = fixture();
+  try {
+    await settle();
+    const active = value => f.w.dispatchEvent(new f.w.MessageEvent('epik-native-reply', {data:{kind:'game',active:value}}));
+    active(true);
+    const result = await f.w.fetch('/api/presence', {method:'POST'});
+    assert.equal(result.status, 204);
+    assert.equal(f.requests.includes('/api/presence'), false);
+    active(false);
+    await f.w.fetch('/api/presence', {method:'POST'});
+    assert.equal(f.requests.includes('/api/presence'), true);
+  } finally { f.close(); }
+});

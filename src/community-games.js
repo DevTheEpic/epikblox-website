@@ -2,7 +2,8 @@ import {loadThumbnailTextures} from './thumbnail-textures.js';
 import {renderGameThumbnail,THUMBNAIL_VERSION} from './game-thumbnail.js';
 import {communityGamePage} from './community-game-page.js';
 import {ensurePlaceIds,placeURL,placeSlug,placeGameId} from './place-ids.js';
-import {buildWorldToMap} from './build-model.js';
+import {readVersion} from './place-publications.js';
+import {buildWorldToMap,publicBuildWorld} from './build-model.js';
 import {communityAppClient} from './community-access.js';
 import {gameOwners} from './game-owners75.js';
 const thumbnailJobs=new Map(),thumbnailTextureCache=new WeakMap();
@@ -45,15 +46,22 @@ export async function handleCommunityGames(request,env,useDatabase){
   const legacy=/^\/games\/community\/([a-f0-9-]{36})\/?$/.exec(path);
   const page=/^\/(games|play\/community)\/([1-9][0-9]{0,14})(?:\/[^/]+)?\/?$/.exec(path);
   const id=api?.[1]||legacy?.[1]||page?.[2];if(!id)return reply({error:'Not found.'},404);
-  const game=await db.collection('publishedGames').findOne(/^\d+$/.test(id)?{placeId:Number(id)}:{_id:id});if(!game)return reply({error:'Game not found.'},404);
+  let game=await db.collection('publishedGames').findOne(/^\d+$/.test(id)?{placeId:Number(id)}:{_id:id});if(!game)return reply({error:'Game not found.'},404);
+  if(api && api[2]!=='thumbnail' && url.searchParams.has('revision')){
+   const raw=url.searchParams.get('revision');
+   if(!/^[1-9][0-9]{0,14}$/.test(raw))return reply({error:'Invalid game revision.'},400);
+   if(Number(raw)!==(game.revision||1)){
+    game=await readVersion(db,game,Number(raw));
+    if(!game)return reply({error:'This game version is unavailable.'},409);
+   }
+  }
   let info=metadata(game);
   if(api?.[2]==='thumbnail'){let image=game.thumbnail,fresh=false;if(request.method!=='HEAD'){try{image=await closeThumbnail(game,info,db,env);fresh=true;}catch{console.warn('Close game thumbnail will retry.');}}if(!image)return new Response(null,{status:404});return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(image),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':fresh?'public,max-age=60':'no-store','X-Content-Type-Options':'nosniff'}});}
   if(api?.[2]==='map'){
-   if(url.searchParams.has('revision')&&url.searchParams.get('revision')!==String(info.revision))return reply({error:'This game was updated. Refresh to load the new version.'},409);
    return reply(buildWorldToMap(game.world,{name:game.name,gameId:info.gameId}));
   }
   info=metadata((await gameOwners(db,[game]))[0]);
-  if(api)return reply({...info,world:game.world});
+  if(api)return reply({...info,world:publicBuildWorld(game.world)});
   const canonical=page?.[1]==='play/community'?info.playURL:info.url;
   if(path!==canonical)return new Response(null,{status:302,headers:{Location:canonical,'Cache-Control':'no-store'}});
   if(page?.[1]==='play/community'){

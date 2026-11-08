@@ -1,8 +1,10 @@
 #define WIN32_LEAN_AND_MEAN
+#define COBJMACROS
 #include <windows.h>
 #include <wincrypt.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <shlobj.h>
 #include <commdlg.h>
 #include <stdio.h>
 #include <wchar.h>
@@ -17,8 +19,8 @@ static LRESULT CALLBACK ep_window(HWND window,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_INPUT&&mode&&GetForegroundWindow()==window){RAWINPUT raw;UINT size=sizeof(raw);if(GetRawInputData((HRAWINPUT)l,RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER))!=UINT_MAX&&raw.header.dwType==RIM_TYPEMOUSE){RAWMOUSE *m=&raw.data.mouse;if(m->usFlags&MOUSE_MOVE_ABSOLUTE){if(absolute_valid){int width=GetSystemMetrics((m->usFlags&MOUSE_VIRTUAL_DESKTOP)?SM_CXVIRTUALSCREEN:SM_CXSCREEN);int height=GetSystemMetrics((m->usFlags&MOUSE_VIRTUAL_DESKTOP)?SM_CYVIRTUALSCREEN:SM_CYSCREEN);raw_x+=(m->lLastX-absolute_x)*(float)width/65535;raw_y+=(m->lLastY-absolute_y)*(float)height/65535;}absolute_x=m->lLastX;absolute_y=m->lLastY;absolute_valid=1;}else{raw_x+=m->lLastX;raw_y+=m->lLastY;absolute_valid=0;}}}
  return CallWindowProcW(previous,window,msg,w,l);
 }
-void ep_win_prepare(void){SetCurrentProcessExplicitAppUserModelID(L"EpikBlox.Client");}
-void ep_win_init(void *window){hwnd=(HWND)window;CURSORINFO visible={sizeof(visible)};if(GetCursorInfo(&visible)&&!(visible.flags&CURSOR_SHOWING)){typedef int (WINAPI *ShowSystemCursor)(BOOL);ShowSystemCursor show=(ShowSystemCursor)GetProcAddress(GetModuleHandleW(L"user32.dll"),"ShowCursor");if(show){for(int i=0;i<16&&show(TRUE)<0;i++){}}}SetCursor(LoadCursorW(NULL,IDC_ARROW));SetCurrentProcessExplicitAppUserModelID(L"EpikBlox.Client");RAWINPUTDEVICE device={1,2,0,hwnd};RegisterRawInputDevices(&device,1,sizeof(device));previous=(WNDPROC)SetWindowLongPtrW(hwnd,GWLP_WNDPROC,(LONG_PTR)ep_window);}
+void ep_win_prepare(int studio){SetCurrentProcessExplicitAppUserModelID(studio ? L"EpikBlox.Studio" : L"EpikBlox.Client");}
+void ep_win_init(void *window){hwnd=(HWND)window;CURSORINFO visible={sizeof(visible)};if(GetCursorInfo(&visible)&&!(visible.flags&CURSOR_SHOWING)){typedef int (WINAPI *ShowSystemCursor)(BOOL);ShowSystemCursor show=(ShowSystemCursor)GetProcAddress(GetModuleHandleW(L"user32.dll"),"ShowCursor");if(show){for(int i=0;i<16&&show(TRUE)<0;i++){}}}SetCursor(LoadCursorW(NULL,IDC_ARROW));RAWINPUTDEVICE device={1,2,0,hwnd};RegisterRawInputDevices(&device,1,sizeof(device));previous=(WNDPROC)SetWindowLongPtrW(hwnd,GWLP_WNDPROC,(LONG_PTR)ep_window);}
 void ep_win_mouse(int desired){if(!desired||GetForegroundWindow()!=hwnd){if(mode)unlock_mouse();return;}if(mode==desired||inhibit)return;raw_x=raw_y=0;absolute_valid=0;GetCursorPos(&anchor);mode=desired;clip_anchor();}
 void ep_win_poll(float *x,float *y,int focused,int right){if(!right)inhibit=0;if(!focused){inhibit=1;unlock_mouse();}else if(mode==1&&!right)unlock_mouse();if(mode==2)clip_anchor();*x=raw_x;*y=raw_y;raw_x=raw_y=0;}
 void ep_win_close(void){unlock_mouse();if(hwnd&&previous)SetWindowLongPtrW(hwnd,GWLP_WNDPROC,(LONG_PTR)previous);RAWINPUTDEVICE device={1,2,RIDEV_REMOVE,NULL};RegisterRawInputDevices(&device,1,sizeof(device));hwnd=NULL;previous=NULL;}
@@ -60,6 +62,39 @@ int ep_pick_file(char *output,int capacity){
 }
 
 
+// Make the editor discoverable without adding a fourth item to the player's ZIP.
+static void register_studio_shortcut(const WCHAR *root) {
+    WCHAR launcher[32768];
+    if (swprintf_s(launcher,32768,L"%ls\\UserData\\EpikBloxStudio.exe",root)<0 ||
+        GetFileAttributesW(launcher)==INVALID_FILE_ATTRIBUTES) return;
+    PWSTR programs=NULL;
+    if (FAILED(SHGetKnownFolderPath(&FOLDERID_Programs,0,NULL,&programs))) return;
+    WCHAR linkPath[32768];
+    int valid=swprintf_s(linkPath,32768,L"%ls\\EpikBlox Studio.lnk",programs);
+    CoTaskMemFree(programs);
+    if(valid<0) return;
+    HRESULT init=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
+    if(FAILED(init) && init!=RPC_E_CHANGED_MODE) return;
+    IShellLinkW *link=NULL;
+    if(SUCCEEDED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link))) {
+        IPersistFile *file=NULL;
+        if(SUCCEEDED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) {
+            // A moved bundle needs a refreshed target. An existing correct pin needs no write.
+            WCHAR old[32768]={0};
+            if(FAILED(IPersistFile_Load(file,linkPath,STGM_READ)) ||
+               FAILED(IShellLinkW_GetPath(link,old,32768,NULL,SLGP_RAWPATH)) || _wcsicmp(old,launcher)) {
+                IShellLinkW_SetPath(link,launcher);
+                IShellLinkW_SetWorkingDirectory(link,root);
+                IShellLinkW_SetDescription(link,L"EpikBlox Studio");
+                IPersistFile_Save(file,linkPath,TRUE);
+            }
+            IPersistFile_Release(file);
+        }
+        IShellLinkW_Release(link);
+    }
+    if(SUCCEEDED(init)) CoUninitialize();
+}
+
 /* Keep taskbar pins stable while the runtime lives inside UserData. */
 void ep_register_bundle(void){
  WCHAR exe[32768],root[32768],runtime[32768],marker[32768],uninstall[32768],data[32768],source[32768],stable[32768],command[32768];
@@ -69,6 +104,7 @@ void ep_register_bundle(void){
  last=wcsrchr(root,L'\\');if(!last||_wcsicmp(last+1,L"Runtime"))return;*last=0;last=wcsrchr(root,L'\\');if(!last||_wcsicmp(last+1,L"UserData"))return;*last=0;
  swprintf(exe,32768,L"%ls\\EpikBlox.exe",root);
  swprintf(uninstall,32768,L"%ls\\Uninstall.exe",root);if(GetFileAttributesW(uninstall)==INVALID_FILE_ATTRIBUTES)return;
+ register_studio_shortcut(root);
  DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",data,32768);if(!n||n>32000)return;wcscat_s(data,32768,L"\\EpikBloxClient");CreateDirectoryW(data,NULL);
  swprintf(source,32768,L"%ls\\assets\\launcher\\EpikBloxClient.exe",runtime);swprintf(stable,32768,L"%ls\\EpikBloxClient.exe",data);if(_wcsicmp(source,stable))CopyFileW(source,stable,FALSE);
  HKEY key;DWORD kind;const REGSAM access=KEY_SET_VALUE|KEY_WOW64_64KEY;
@@ -77,7 +113,7 @@ void ep_register_bundle(void){
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\epikblox\\shell\\open\\command",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){swprintf(command,32768,L"\"%ls\" \"%%1\"",stable);RegSetValueExW(key,NULL,0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegCloseKey(key);}
  RegDeleteKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",KEY_WOW64_32KEY,0);
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){
-  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.7";DWORD one=1;
+  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.8";DWORD one=1;
   RegSetValueExW(key,L"DisplayName",0,REG_SZ,(BYTE*)name,sizeof(name));RegSetValueExW(key,L"DisplayVersion",0,REG_SZ,(BYTE*)version,sizeof(version));RegSetValueExW(key,L"InstallLocation",0,REG_SZ,(BYTE*)root,(DWORD)((wcslen(root)+1)*2));
   swprintf(command,32768,L"\"%ls\"",uninstall);RegSetValueExW(key,L"UninstallString",0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegSetValueExW(key,L"DisplayIcon",0,REG_SZ,(BYTE*)exe,(DWORD)((wcslen(exe)+1)*2));RegSetValueExW(key,L"NoModify",0,REG_DWORD,(BYTE*)&one,4);RegSetValueExW(key,L"NoRepair",0,REG_DWORD,(BYTE*)&one,4);RegCloseKey(key);
  }

@@ -406,6 +406,22 @@ pub fn prepare_game(
     target: GameRequest,
     assets: &std::path::Path,
 ) -> Result<PreparedGame> {
+    prepare_game_with_cancel(api, target, assets, Arc::new(AtomicBool::new(false)), |_| {})
+}
+
+pub(crate) fn prepare_game_with_cancel(
+    api: &Api,
+    target: GameRequest,
+    assets: &std::path::Path,
+    cancel: Arc<AtomicBool>,
+    progress: impl Fn(&'static str),
+) -> Result<PreparedGame> {
+    let stage = |label| -> Result<()> {
+        ensure!(!cancel.load(Ordering::Relaxed), "Game join cancelled.");
+        progress(label);
+        Ok(())
+    };
+    stage("Opening place…")?;
     let mut game = if target.game.starts_with("build:") {
         target.game
     } else {
@@ -422,32 +438,30 @@ pub fn prepare_game(
         tools.clear();
         build = Some(document);
         map
-    } else if game.starts_with("community:") {
-        let id = game.split(':').nth(1).unwrap_or("").to_owned();
-        ensure!(
-            id.bytes().all(|c| c.is_ascii_digit()) && !id.is_empty(),
-            "Invalid community game."
-        );
-        let data = api.json(Method::GET, &format!("/api/community-games/{id}"), None)?;
-        game = data
-            .get("gameId")
-            .and_then(Value::as_str)
-            .ok_or_else(|| anyhow!("The game is unavailable."))?
-            .into();
-        name = data
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or("Community game")
-            .into();
-        let revision = data["revision"]
-            .as_u64()
+    } else if let Some(id) = game.strip_prefix("preview:") {
+        stage("Loading Studio test snapshot…")?;
+        let data = api.json(Method::GET, &format!("/api/build/previews/{id}"), None)?;
+        ensure!(data["gameId"] == game, "The service returned a different Studio test.");
+        name = data["name"].as_str().unwrap_or("Studio play test").into();
+        let map = Map::read(&serde_json::to_vec(&data["map"])?)?;
+        ensure!(map.game_id.is_empty() || map.game_id == game, "The Studio test map does not match this session.");
+        map
+    } else if let Some(place) = game.strip_prefix("community:") {
+        let (id, pinned) = place.split_once(':').map_or((place, None), |(id, rev)| (id, Some(rev)));
+        let path = format!("/api/community-games/{id}");
+        let metadata = pinned.map_or_else(|| path.clone(), |rev| format!("{path}?revision={rev}"));
+        let data = api.json(Method::GET, &metadata, None)?;
+        let revision = data["revision"].as_u64().filter(|r| *r > 0)
             .ok_or_else(|| anyhow!("Missing game revision."))?;
-        let value = api.json(
-            Method::GET,
-            &format!("/api/community-games/{id}/map?revision={revision}"),
-            None,
-        )?;
-        Map::read(&serde_json::to_vec(&value)?)?
+        let resolved = format!("community:{id}:{revision}");
+        ensure!(data["gameId"] == resolved && pinned.is_none_or(|r| r == revision.to_string()), "The service returned a different place version.");
+        name = data["name"].as_str().unwrap_or("Community game").into();
+        stage("Loading published map…")?;
+        let value = api.json(Method::GET, &format!("{path}/map?revision={revision}"), None)?;
+        let map = Map::read(&serde_json::to_vec(&value)?)?;
+        ensure!(map.game_id == resolved, "The published map does not match the requested version.");
+        game = resolved;
+        map
     } else {
         ensure!(
             crate::protocol::BUILT_INS.contains(&game.as_str()),
@@ -477,8 +491,13 @@ pub fn prepare_game(
             assets.join("maps").join(format!("{game}.json")),
         )?)?
     };
+    if (game.starts_with("preview:") || game.starts_with("community:"))
+        && let Some(list) = map.extra.get("tools").and_then(Value::as_array) {
+        tools = list.iter().filter_map(Value::as_u64).filter(|slot| (1..=12).contains(slot)).map(|slot| slot as u32).collect();
+    }
     map.game_id = game.clone();
     map.validate()?;
+    stage("Map ready. Requesting game ticket…")?;
     let mut path = api.url("/api/multiplayer-ticket")?;
     path.query_pairs_mut().append_pair("game", &game);
     if let Some(server) = target.server {
@@ -486,7 +505,16 @@ pub fn prepare_game(
         path.query_pairs_mut().append_pair("serverId", &server);
     }
     let request_path = format!("{}?{}", path.path(), path.query().unwrap_or(""));
-    let ticket = api.json(Method::POST, &request_path, None)?;
+    ensure!(!cancel.load(Ordering::Relaxed), "Game join cancelled.");
+    let reply = api.request(Method::POST, &request_path, None)?;
+    if !(200..300).contains(&reply.status) {
+        return Err(crate::transport::JoinFailure {
+            message: error_message(reply.status, &reply.value),
+            retryable: matches!(reply.status, 408 | 502 | 504),
+        }
+        .into());
+    }
+    let ticket = reply.value;
     let token = ticket
         .get("token")
         .and_then(Value::as_str)
@@ -494,7 +522,8 @@ pub fn prepare_game(
     let server = ticket["server"]
         .as_str()
         .ok_or_else(|| anyhow!("The game server address is missing."))?;
-    let transport = Transport::connect(api, token.into(), server)?;
+    stage("Ticket ready. Connecting to game server…")?;
+    let transport = Transport::connect_with_cancel(api, token.into(), server, cancel)?;
     Ok(PreparedGame {
         map: Arc::new(map),
         game,
@@ -552,6 +581,38 @@ mod tests {
         copy.forget_session();
         assert!(api.cookie().is_none());
         assert!(copy.cookie().is_none());
+    }
+    #[test]
+    fn joins_the_requested_published_revision_and_reports_real_stages() {
+        use std::{cell::RefCell, io::{BufRead, BufReader, Write}, net::TcpListener};
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let api = Api::at(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let server = std::thread::spawn(move || {
+            for (expected, status, data) in [
+                ("GET /api/community-games/123?revision=1 ", 200, json!({"gameId":"community:123:1","revision":1,"name":"Saved place"})),
+                ("GET /api/community-games/123/map?revision=1 ", 200, json!({"gameId":"community:123:1","parts":[]})),
+                ("POST /api/multiplayer-ticket?game=community%3A123%3A1 ", 403, json!({"error":"Test admission denied"})),
+            ] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                assert!(line.starts_with(expected), "Unexpected request {line}");
+                loop {
+                    line.clear();
+                    if reader.read_line(&mut line).unwrap() == 0 || line.trim().is_empty() { break; }
+                }
+                let body = data.to_string();
+                write!(stream, "HTTP/1.1 {status} Response\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            }
+        });
+        let target = GameRequest { game: "community:123:1".into(), server: None };
+        let stages = RefCell::new(Vec::new());
+        let result = prepare_game_with_cancel(&api, target, std::path::Path::new("."),
+            Arc::new(AtomicBool::new(false)), |stage| stages.borrow_mut().push(stage));
+        assert_eq!(result.err().unwrap().to_string(), "Test admission denied");
+        assert_eq!(stages.into_inner(), ["Opening place…", "Loading published map…", "Map ready. Requesting game ticket…"]);
+        server.join().unwrap();
     }
     #[test]
     fn account_requests_cannot_escape_to_another_origin() {

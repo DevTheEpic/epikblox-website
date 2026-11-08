@@ -25,13 +25,31 @@ pub struct Accessory {
     pub fit: Value,
 }
 struct Job {
+    progressive: bool,
     key: String,
     name: String,
 }
 struct LoadedAppearance {
+    finished: bool,
     value: Appearance,
     incomplete: bool,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutfitNotice {
+    Loading,
+    Partial,
+    Failed,
+}
+impl OutfitNotice {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Loading => "Your outfit is still loading…",
+            Self::Partial => "Part of your outfit couldn't load.",
+            Self::Failed => "Your outfit couldn't load.",
+        }
+    }
+}
+
 pub struct Appearances {
     tx: Sender<Job>,
     rx: Receiver<(String, Result<LoadedAppearance, String>)>,
@@ -81,23 +99,33 @@ pub fn valid_glb(bytes: &[u8]) -> bool {
     }
     true
 }
+fn valid_asset(bytes: &[u8], extension: &str) -> bool {
+    if extension == "glb" { return valid_glb(bytes); }
+    if bytes.len() < 33 || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") { return false; }
+    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Png);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(2048);
+    limits.max_image_height = Some(2048);
+    limits.max_alloc = Some(64 * 1024 * 1024);
+    reader.limits(limits);
+    reader.decode().is_ok()
+}
 fn file(api: &Api, dir: &Path, url: &str, extension: &str) -> Result<PathBuf> {
     let path = dir.join(format!("{:x}.{extension}", Sha256::digest(url.as_bytes())));
-    if path.is_file() {
-        return Ok(path);
+    if let Ok(meta) = path.metadata() {
+        if meta.len() <= 8*1024*1024 && std::fs::read(&path).is_ok_and(|bytes| valid_asset(&bytes, extension)) {
+            return Ok(path);
+        }
+        // Recover from truncated caches left by an interrupted install or an older client.
+        if let Err(error) = std::fs::remove_file(&path) {
+            if error.kind() != std::io::ErrorKind::NotFound { return Err(error.into()); }
+        }
     }
     let mut bytes = api.bytes(url, 8 * 1024 * 1024)?;
     if extension == "png" {
         bytes = crate::images::normalize_png(bytes)?;
     }
-    ensure!(
-        if extension == "glb" {
-            valid_glb(&bytes)
-        } else {
-            bytes.len() >= 33 && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
-        },
-        "Invalid appearance asset."
-    );
+    ensure!(valid_asset(&bytes, extension), "Invalid appearance asset.");
     // Different players can request the same texture concurrently.
     let temporary = path.with_extension(format!("{}.part", uuid::Uuid::new_v4()));
     std::fs::write(&temporary, &bytes)?;
@@ -109,7 +137,7 @@ fn file(api: &Api, dir: &Path, url: &str, extension: &str) -> Result<PathBuf> {
     }
     Ok(path)
 }
-fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<LoadedAppearance> {
+fn load(api: &Api, assets: &Path, dir: &Path, name: &str, mut progress: impl FnMut(&Appearance)) -> Result<LoadedAppearance> {
     let encoded = url::form_urlencoded::byte_serialize(name.as_bytes()).collect::<String>();
     let v = api.json(
         reqwest::Method::GET,
@@ -127,26 +155,17 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<LoadedAppear
         }
     };
     let face = profile["face"].as_str().unwrap_or("Smile");
-    result.face = if face == "Smile" {
-        Some(assets.join("face.png"))
-    } else if face == "Frown" {
-        Some(assets.join("frown.png"))
-    } else {
-        asset(
-            &format!(
-                "/api/faces/{}/image",
-                url::form_urlencoded::byte_serialize(face.as_bytes()).collect::<String>()
-            ),
-            "png",
-        )
-    };
-    for equipped in profile["equippedItems"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .take(64)
-    {
+    result.face = Some(assets.join(if face == "Frown" { "frown.png" } else { "face.png" }));
+    let mut equipped_items: Vec<_> = profile["equippedItems"].as_array().into_iter()
+        .flatten().filter_map(Value::as_str).take(64).collect();
+    let items = v["items"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    // Show bundled gear first, then clothes, before waiting on downloaded models.
+    equipped_items.sort_by_key(|id| match items.iter().find(|item| item["_id"] == *id) {
+        None => 0,
+        Some(item) if item["kind"] == "accessory" => 2,
+        Some(_) => 1,
+    });
+    for equipped in equipped_items {
         if ["2026-epikblox-visor", "cone", "cheez-hat", "teapot-hat"].contains(&equipped) {
             result.accessories.push(Accessory {
                 file: assets.join("accessories").join(format!("{equipped}.glb")),
@@ -154,6 +173,7 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<LoadedAppear
                 attach: 0,
                 fit: Value::Null,
             });
+            progress(&result);
             continue;
         }
         let Some(item) = v["items"]
@@ -198,8 +218,14 @@ fn load(api: &Api, assets: &Path, dir: &Path, name: &str) -> Result<LoadedAppear
             }
             _ => {}
         }
+        progress(&result);
+    }
+    if face != "Smile" && face != "Frown" {
+        let encoded_face = url::form_urlencoded::byte_serialize(face.as_bytes()).collect::<String>();
+        if let Some(custom) = asset(&format!("/api/faces/{encoded_face}/image"), "png") { result.face = Some(custom); }
     }
     Ok(LoadedAppearance {
+        finished: true,
         value: result,
         incomplete,
     })
@@ -217,7 +243,12 @@ impl Appearances {
             let replies = replies.clone();
             std::thread::spawn(move || {
                 for job in jobs {
-                    let value = load(&api, &assets, &dir, &job.name).map_err(|e| e.to_string());
+                    let value = load(&api, &assets, &dir, &job.name, |value| {
+                        if job.progressive {
+                            let update = LoadedAppearance { finished: false, value: value.clone(), incomplete: false };
+                            let _ = replies.try_send((job.key.clone(), Ok(update)));
+                        }
+                    }).map_err(|e| e.to_string());
                     if replies.send((job.key, value)).is_err() {
                         break;
                     }
@@ -232,8 +263,32 @@ impl Appearances {
             failed: HashMap::new(),
         }
     }
+    pub fn notice(&self, key: &str, now: Instant) -> Option<OutfitNotice> {
+        if let Some(start) = self.pending.get(key) {
+            return (now.saturating_duration_since(*start) >= Duration::from_secs(4))
+                .then_some(OutfitNotice::Loading);
+        }
+        self.failed.get(key).map(|_| {
+            if self.ready.contains_key(key) { OutfitNotice::Partial } else { OutfitNotice::Failed }
+        })
+    }
+    pub fn retry(&mut self, key: &str) {
+        if !self.pending.contains_key(key) {
+            if let Some(failure) = self.failed.get_mut(key) {
+                if let Some(expired) = Instant::now().checked_sub(Duration::from_secs(31)) {
+                    *failure = expired;
+                }
+            }
+        }
+    }
     pub fn get(&mut self, name: &str, revision: &str) -> Appearance {
         for (key, result) in self.rx.try_iter() {
+            if let Ok(update) = &result {
+                if !update.finished {
+                    self.ready.insert(key, update.value.clone());
+                    continue;
+                }
+            }
             self.pending.remove(&key);
             match result {
                 Ok(value) => {
@@ -260,6 +315,7 @@ impl Appearances {
             && self
                 .tx
                 .try_send(Job {
+                    progressive: !self.ready.contains_key(&key),
                     key: key.clone(),
                     name: name.into(),
                 })
@@ -325,14 +381,20 @@ mod tests {
         let directory =
             std::env::temp_dir().join(format!("epik-appearance-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).unwrap();
+        let corrupt = directory.join(format!("{:x}.png", Sha256::digest(b"/api/catalog/creations/shirt/image")));
+        std::fs::write(&corrupt, b"damaged").unwrap();
+        let mut progress = Vec::new();
         let loaded = load(
             &Api::at(&origin).unwrap(),
             &directory,
             &directory,
             "OutfitUser",
+            |appearance| progress.push((appearance.accessories.len(), appearance.shirt.is_some())),
         )
         .unwrap();
         server.join().unwrap();
+        assert_eq!(progress.first(),Some(&(1,false)), "Bundled gear should appear before the downloads");
+        assert!(valid_asset(&std::fs::read(corrupt).unwrap(), "png"));
         assert!(loaded.incomplete);
         assert!(loaded.value.shirt.as_ref().unwrap().is_file());
         assert!(loaded.value.pants.as_ref().unwrap().is_file());
@@ -350,12 +412,12 @@ mod tests {
         replies.send(("OutfitUser:r1".into(), Ok(loaded))).unwrap();
         assert!(appearances.get("OutfitUser", "r1").shirt.is_some());
         assert!(jobs.is_empty(), "A partial outfit retried every frame.");
-        appearances.failed.insert(
-            "OutfitUser:r1".into(),
-            Instant::now() - Duration::from_secs(31),
-        );
+        assert_eq!(appearances.notice("OutfitUser:r1", Instant::now()), Some(OutfitNotice::Partial));
+        appearances.retry("OutfitUser:r1");
         assert!(appearances.get("OutfitUser", "r1").shirt.is_some());
         assert_eq!(jobs.try_recv().unwrap().name, "OutfitUser");
+        assert_eq!(appearances.notice("OutfitUser:r1", Instant::now()), None);
+        assert_eq!(appearances.notice("OutfitUser:r1", Instant::now() + Duration::from_secs(5)), Some(OutfitNotice::Loading));
         std::fs::remove_dir_all(directory).unwrap();
     }
     #[test]

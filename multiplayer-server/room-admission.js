@@ -48,12 +48,12 @@ export function createRoomAdmission({rooms,players,createRoom,send,maxRooms=72,m
   }else{
    const previous=players.get(identity.id);
    if(previous&&gameOf(previous.room)===identity.gameId)room=previous.room;
-   else if(template.build)room=template;
+   else if(template.build||template.preview)room=template;
    else room=[...rooms.values()].filter(r=>!r.build&&gameOf(r)===identity.gameId&&!queueFor(r).length&&available(r,identity.id)).sort((a,b)=>occupied(b)-occupied(a))[0];
    if(!room){
     if(rooms.size>=maxRooms)return Promise.reject(error('All game servers are busy. Please retry.'));
     const id=identity.gameId+'@'+randomUUID();
-    room=createRoom(id,structuredClone(template.sourceMap||template.map));
+    room=createRoom(id,structuredClone(template.sourceMap||template.map),template.sourceScripts);
     room.gameId=identity.gameId;room.community=template.community;room.instance=true;room.lastUsed=now();
    }
   }
@@ -73,7 +73,7 @@ export function createRoomAdmission({rooms,players,createRoom,send,maxRooms=72,m
   claim,drain,
   release(socket){const entry=leases.get(socket)||[...accounts.values()].find(e=>e.socket===socket);if(entry)remove(entry,error('Join cancelled.'));drain();},
   busy(room){return occupied(room)>0||queueFor(room).length>0;},
-  snapshot(gameId){return [...rooms.values()].filter(r=>!r.build&&gameOf(r)===gameId).map(room=>{
+  snapshot(gameId){return [...rooms.values()].filter(r=>!r.build&&!r.preview&&gameOf(r)===gameId).map(room=>{
    const members=[...room.players.values()].filter(p=>p.socket.readyState===1);
    return {id:room.serverId,gameId,players:members.length,maxPlayers:MAX_ROOM_PLAYERS,reserved:Math.max(0,occupied(room)-members.length),waiting:queueFor(room).length,members:members.filter(p=>Number.isSafeInteger(p.playerId)&&p.playerId>0).map(p=>({playerId:p.playerId,name:p.name}))};
   });},

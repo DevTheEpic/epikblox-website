@@ -1,8 +1,16 @@
 #include <windows.h>
+#ifdef EPIK_STUDIO
+1 ICON "studio-icons/Studio.ico"
+#define EPIK_NAME "EpikBlox Studio\0"
+#define EPIK_EXE "EpikBloxStudio.exe\0"
+#else
 1 ICON "assets/icon.ico"
+#define EPIK_NAME "EpikBlox\0"
+#define EPIK_EXE "EpikBlox.exe\0"
+#endif
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,4,6,0
- PRODUCTVERSION 0,4,6,0
+ FILEVERSION 0,4,8,0
+ PRODUCTVERSION 0,4,8,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -14,12 +22,12 @@ BEGIN
   BLOCK "040904b0"
   BEGIN
    VALUE "CompanyName", "EpikBlox\0"
-   VALUE "FileDescription", "EpikBlox\0"
-   VALUE "FileVersion", "0.4.7\0"
-   VALUE "InternalName", "EpikBlox\0"
-   VALUE "OriginalFilename", "EpikBlox.exe\0"
-   VALUE "ProductName", "EpikBlox\0"
-   VALUE "ProductVersion", "0.4.7\0"
+   VALUE "FileDescription", EPIK_NAME
+   VALUE "FileVersion", "0.4.8\0"
+   VALUE "InternalName", EPIK_NAME
+   VALUE "OriginalFilename", EPIK_EXE
+   VALUE "ProductName", EPIK_NAME
+   VALUE "ProductVersion", "0.4.8\0"
   END
  END
  BLOCK "VarFileInfo"

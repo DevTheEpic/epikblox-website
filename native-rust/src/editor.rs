@@ -2,7 +2,7 @@ use crate::{
     camera::Camera,
     map::Map,
     service::Api,
-    ui::{self, Frame, Rect, Theme},
+    ui::{self, Frame},
 };
 use anyhow::{Result, ensure};
 use base64::Engine;
@@ -10,6 +10,16 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{Quat, Vec3};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
+mod gizmo;
+mod panels;
+mod workspace;
+use panels::Tab;
+
+pub enum StudioAction {
+    Preview(String),
+    Close,
+}
+const JOIN_BEACON: &str = include_str!("../../studio/templates/join-beacon.json");
 
 #[derive(Clone, Debug)]
 pub struct Edit {
@@ -31,7 +41,9 @@ impl Edit {
 }
 enum Operation {
     Poll,
-    Change(Edit, u8),
+    Save,
+    Preview,
+    Stop,
     Publish,
     Invite,
 }
@@ -42,9 +54,14 @@ struct Reply {
 pub struct Editor {
     api: Api,
     pub document: Value,
+    saved_world: Value,
+    pub redraw: bool,
+    close_confirm: bool,
     pub selected: Option<String>,
     before: Value,
     tool: u8,
+    grid: f32,
+    drag: Option<gizmo::Drag>,
     values: [String; 9],
     name: String,
     invite: String,
@@ -55,12 +72,25 @@ pub struct Editor {
     poll_at: Instant,
     tx: Sender<Reply>,
     rx: Receiver<Reply>,
-    undo: Vec<Edit>,
-    redo: Vec<Edit>,
+    undo: Vec<Vec<Edit>>,
+    redo: Vec<Vec<Edit>>,
+    pub thumbnail_requested: bool,
     publish_confirm: bool,
     terrain_confirm: bool,
     pub typing: bool,
     property_scroll: f32,
+    tree_scroll: f32,
+    tab: Tab,
+    workspace: workspace::Workspace,
+    source: String,
+    object_name: String,
+    color: String,
+    pub camera: Camera,
+
+    pub preview_id: Option<String>,
+    action: Option<StudioAction>,
+    pub rotating: bool,
+    expanded: [bool; 3],
 }
 pub fn pick(map: &Map, origin: Vec3, direction: Vec3) -> Option<(usize, Vec3)> {
     let mut nearest = None;
@@ -102,14 +132,31 @@ impl Editor {
                 && document["world"]["parts"].is_array(),
             "Invalid private game."
         );
+        // A queued Studio write must stay bound to the account that opened this draft.
+        let session = Api::at(&api.origin())?;
+        if let Some(cookie) = api.cookie() {
+            session.browser_cookie(&cookie)?;
+        }
         let (tx, rx) = unbounded();
         let name = document["name"].as_str().unwrap_or("My Game").into();
+        let feet: [f32; 3] = serde_json::from_value(document["world"]["spawn"].clone())?;
+        let mut camera = Camera::default();
+        camera.yaw = 0.5;
+        camera.pitch = -0.42;
+        camera.position = Vec3::from(feet) - camera.forward() * 34.;
+        camera.target = camera.position + camera.forward();
+
         Ok(Self {
-            api,
+            api: session,
+            saved_world: document["world"].clone(),
+            redraw: false,
+            close_confirm: false,
             document,
             selected: None,
             before: Value::Null,
-            tool: 0,
+            tool: 1,
+            grid: 1.,
+            drag: None,
             values: Default::default(),
             name,
             invite: String::new(),
@@ -122,16 +169,37 @@ impl Editor {
             rx,
             undo: vec![],
             redo: vec![],
+            thumbnail_requested: false,
             publish_confirm: false,
             terrain_confirm: false,
             typing: false,
             property_scroll: 0.,
+            tree_scroll: 0.,
+            tab: Tab::Home,
+            workspace: Default::default(),
+            source: String::new(),
+            object_name: String::new(),
+            color: String::new(),
+            camera,
+            preview_id: None,
+            action: None,
+            rotating: false,
+            expanded: [true; 3],
         })
     }
     pub fn id(&self) -> &str {
         self.document["id"].as_str().unwrap_or("")
     }
     fn send(&mut self, path: String, body: Value, operation: Operation) {
+        self.request(reqwest::Method::POST, path, body, operation);
+    }
+    fn request(
+        &mut self,
+        method: reqwest::Method,
+        path: String,
+        body: Value,
+        operation: Operation,
+    ) {
         if self.busy {
             return;
         }
@@ -141,21 +209,230 @@ impl Editor {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             let result = api
-                .json(reqwest::Method::POST, &path, Some(&body))
+                .json(method, &path, Some(&body))
                 .map_err(|e| e.to_string());
-            let _ = tx.send(Reply { operation, result });
+            if let Err(orphaned) = tx.send(Reply { operation, result }) {
+                let reply = orphaned.0;
+                if matches!(reply.operation, Operation::Preview) {
+                    if let Some(id) = reply
+                        .result
+                        .ok()
+                        .and_then(|v| v["id"].as_str().map(str::to_owned))
+                        .filter(|v| crate::protocol::uuid(v))
+                    {
+                        let _ = api.json(
+                            reqwest::Method::POST,
+                            &format!("/api/build/previews/{id}/stop"),
+                            Some(&json!({})),
+                        );
+                    }
+                }
+            }
         });
     }
     pub fn apply(&mut self, edit: Edit, mode: u8) {
-        let path = format!("/api/build/games/{}/edits", self.id());
-        self.send(
-            path,
-            json!({"operationId":uuid::Uuid::new_v4().to_string(),"edits":[edit.json()]}),
-            Operation::Change(edit, mode),
-        );
+        self.apply_batch(vec![edit], mode);
+    }
+    fn apply_batch(&mut self, edits: Vec<Edit>, mode: u8) {
+        if self.busy {
+            return;
+        }
+        let world = &mut self.document["world"];
+        for edit in &edits {
+            match edit.id.as_str() {
+                "$scripts" => world["scripts"] = edit.after.clone(),
+                "$terrain" => {
+                    if edit.after.is_null() {
+                        world.as_object_mut().unwrap().remove("terrain");
+                    } else {
+                        world["terrain"] = edit.after.clone();
+                    }
+                }
+                "$spawn" => {
+                    world["spawn"] = edit.after.clone();
+                    if let Some(marker) = world["parts"]
+                        .as_array_mut()
+                        .and_then(|a| a.iter_mut().find(|p| p["id"] == "spawn"))
+                    {
+                        marker["p"] = json!([
+                            edit.after[0],
+                            edit.after[1].as_f64().unwrap_or(0.)
+                                - marker["s"][1].as_f64().unwrap_or(0.5) / 2.
+                                - 0.05,
+                            edit.after[2]
+                        ]);
+                    }
+                }
+                id => {
+                    let parts = world["parts"].as_array_mut().unwrap();
+                    if let Some(i) = parts.iter().position(|p| p["id"] == id) {
+                        if edit.after.is_null() {
+                            parts.remove(i);
+                        } else {
+                            parts[i] = edit.after.clone();
+                        }
+                    } else if !edit.after.is_null() {
+                        parts.push(edit.after.clone());
+                    }
+                }
+            }
+        }
+        if mode == 0 {
+            self.undo.push(edits.clone());
+            self.redo.clear();
+        } else if mode == 1 {
+            self.undo.pop();
+            self.redo.push(edits.iter().map(Edit::reverse).collect());
+        } else {
+            self.redo.pop();
+            self.undo.push(edits.clone());
+        }
+        if self.undo.len() > 100 {
+            self.undo.remove(0);
+        }
+        self.redraw |= edits.iter().any(|edit| edit.id != "$scripts");
+        self.status = "Draft changed.".into();
+        self.error.clear();
+        let next = self
+            .selected
+            .as_deref()
+            .and_then(|id| self.object(id))
+            .cloned()
+            .or_else(|| {
+                edits
+                    .iter()
+                    .find(|e| !e.id.starts_with('$') && !e.after.is_null())
+                    .map(|e| e.after.clone())
+            })
+            .unwrap_or(Value::Null);
+        self.select(next);
+    }
+    fn dirty(&self) -> bool {
+        self.before["source"].is_string()
+            && (self.before["source"] != self.source || self.before["name"] != self.object_name)
+            || self.saved_world != self.document["world"]
+            || self.document["name"].as_str() != Some(&self.name)
+    }
+    fn supports_place_writes(&mut self) -> bool {
+        if self.document["studioFormat"].as_u64() == Some(2) {
+            return true;
+        }
+        self.error = "Update the game backend before saving this Studio format.".into();
+        false
+    }
+    fn commit_script_buffer(&mut self) {
+        if self.before["source"].is_string()
+            && (self.before["source"] != self.source || self.before["name"] != self.object_name)
+        {
+            let id = self.before["id"].as_str().unwrap_or("").to_owned();
+            let mut script = self.before.clone();
+            script["source"] = json!(self.source);
+            script["name"] = json!(self.object_name);
+            self.script_edit(&id, Some(script));
+        }
+    }
+    fn save(&mut self) {
+        if !self.supports_place_writes() {
+            return;
+        }
+        self.commit_script_buffer();
+        if self.document["canPublish"] == true {
+            self.request(reqwest::Method::PUT,format!("/api/build/v2/games/{}",self.id()),
+                         json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"]}),Operation::Save);
+        } else {
+            let world = &self.document["world"];
+            let mut edits = vec![];
+            for (key, prop) in [
+                ("$scripts", "scripts"),
+                ("$terrain", "terrain"),
+                ("$spawn", "spawn"),
+            ] {
+                if self.saved_world[prop] != world[prop] {
+                    edits.push(Edit {
+                        id: key.into(),
+                        before: self.saved_world[prop].clone(),
+                        after: world[prop].clone(),
+                    });
+                }
+            }
+            let parts = |doc: &Value| {
+                doc["parts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|p| (p["id"].as_str().unwrap_or("").to_owned(), p.clone()))
+                    .collect::<std::collections::BTreeMap<_, _>>()
+            };
+            let old = parts(&self.saved_world);
+            let new = parts(world);
+            let mut ids = old.keys().chain(new.keys()).collect::<Vec<_>>();
+            ids.sort_unstable();
+            ids.dedup();
+            for id in ids {
+                if matches!(id.as_str(), "spawn" | "baseplate") {
+                    continue;
+                }
+                if old.get(id) != new.get(id) {
+                    edits.push(Edit {
+                        id: id.clone(),
+                        before: old.get(id).cloned().unwrap_or_default(),
+                        after: new.get(id).cloned().unwrap_or_default(),
+                    });
+                }
+            }
+            if !edits.is_empty() {
+                self.send(format!("/api/build/v2/games/{}/edits",self.id()),
+                json!({"operationId":uuid::Uuid::new_v4().to_string(),"edits":edits.iter().map(Edit::json).collect::<Vec<_>>()}),Operation::Save);
+            }
+        }
+    }
+    pub fn begin_preview(&mut self) {
+        if !self.supports_place_writes() {
+            return;
+        }
+        self.commit_script_buffer();
+        self.send(format!("/api/build/games/{}/preview", self.id()),
+                  json!({"name":self.name,"revision":self.document["revision"],"world":self.document["world"]}), Operation::Preview);
+    }
+    pub fn stop_preview(&mut self) {
+        if let Some(id) = self.preview_id.take() {
+            self.send(
+                format!("/api/build/previews/{id}/stop"),
+                json!({}),
+                Operation::Stop,
+            );
+        }
+    }
+    pub fn report(&mut self, message: String) {
+        self.error = message;
+    }
+    pub fn frame(&mut self, f: &Frame) {
+        let scale = ui::display_scale();
+        let viewport = self.workspace.dock.inside_view(f, scale) && !self.recovery_pending();
+        if viewport && (f.left != 0 || f.right != 0) {
+            ui::focus(0);
+            self.typing = false;
+        }
+        self.rotating = f.focused != 0 && f.right != 0 && (self.rotating || viewport);
+        if self.rotating {
+            self.camera.turn(f.dx, f.dy, 1., f.height as f32);
+        }
+        if !self.typing && f.focused != 0 && (viewport || self.rotating) {
+            let key = |bit| (f.keys & (1u32 << bit) != 0) as u8 as f32;
+            let direction = self.camera.forward() * (key(0u32) - key(1u32))
+                + self.camera.right() * (key(3u32) - key(2u32))
+                + Vec3::Y * (key(4u32) - key(5u32));
+            self.camera.position += direction.normalize_or_zero() * 32. * f.dt.clamp(0., 0.1)
+                + self.camera.forward() * f.wheel * 2.;
+        }
+        self.camera.target = self.camera.position + self.camera.forward();
     }
     fn select(&mut self, value: Value) {
         self.selected = value["id"].as_str().map(str::to_owned);
+        self.object_name = value["name"].as_str().unwrap_or("").to_owned();
+        self.color = value["color"].as_str().unwrap_or("").to_owned();
+        self.source = value["source"].as_str().unwrap_or("").to_owned();
+        self.property_scroll = 0.;
         self.before = value;
         let p: Vec3 = serde_json::from_value(self.before["p"].clone()).unwrap_or(Vec3::ZERO);
         let s: Vec3 = serde_json::from_value(self.before["s"].clone()).unwrap_or(Vec3::ONE);
@@ -186,38 +463,57 @@ impl Editor {
             match reply.result {
                 Ok(value) => match reply.operation {
                     Operation::Poll => {
-                        if value["changed"] != false
+                        if !self.busy
+                            && !self.dirty()
+                            && value["changed"] != false
                             && value["world"].is_object()
                             && value["revision"].as_u64().unwrap_or(0)
                                 >= self.document["revision"].as_u64().unwrap_or(0)
                         {
+                            self.name = value["name"].as_str().unwrap_or("My Game").into();
+                            self.saved_world = value["world"].clone();
                             self.document = value;
-                        }
-                    }
-                    Operation::Change(edit, mode) => {
-                        self.document = value;
-                        self.status = "Saved.".into();
-                        if mode == 0 {
-                            self.undo.push(edit.clone());
+                            self.redraw = true;
+                            self.undo.clear();
                             self.redo.clear();
-                        } else if mode == 1 {
-                            self.undo.pop();
-                            self.redo.push(edit.reverse());
-                        } else {
-                            self.redo.pop();
-                            self.undo.push(edit.clone());
-                        }
-                        if self.undo.len() > 100 {
-                            self.undo.remove(0);
-                        }
-                        if !edit.after.is_null() && edit.id != "$terrain" {
-                            self.select(edit.after);
-                        } else {
-                            self.selected = None;
-                            self.before = Value::Null;
+                            if let Some(obj) = self
+                                .selected
+                                .as_deref()
+                                .and_then(|id| self.object(id))
+                                .cloned()
+                            {
+                                self.select(obj);
+                            } else {
+                                self.select(Value::Null);
+                            }
                         }
                     }
+                    Operation::Save => {
+                        if value["world"].is_object() {
+                            self.document = value;
+                            self.name = self.document["name"].as_str().unwrap_or("My Game").into();
+                            self.redraw = true;
+                        } else {
+                            self.document["name"] = json!(self.name);
+                            self.document["revision"] = value["revision"].clone();
+                        }
+                        self.saved_world = self.document["world"].clone();
+                        self.status = "Draft saved.".into();
+                    }
+                    Operation::Preview => {
+                        if let Some(id) =
+                            value["id"].as_str().filter(|id| crate::protocol::uuid(id))
+                        {
+                            self.preview_id = Some(id.to_owned());
+                            self.action = Some(StudioAction::Preview(format!("preview:{id}")));
+                        } else {
+                            self.error = "The play-test server returned an invalid ID.".into();
+                        }
+                    }
+                    Operation::Stop => self.status = "Play test stopped.".into(),
                     Operation::Publish => {
+                        self.saved_world = self.document["world"].clone();
+                        self.document["name"] = json!(self.name);
                         self.document["revision"] = value["revision"].clone();
                         self.status = format!("Published. {}", value["url"].as_str().unwrap_or(""));
                         self.publish_confirm = false;
@@ -230,7 +526,12 @@ impl Editor {
                 Err(e) => self.error = e,
             }
         }
-        if !self.busy && !self.polling && self.poll_at.elapsed() > Duration::from_secs(3) {
+        if !self.busy
+            && !self.polling
+            && !self.dirty()
+            && self.preview_id.is_none()
+            && self.poll_at.elapsed() > Duration::from_secs(3)
+        {
             self.polling = true;
             self.poll_at = Instant::now();
             let path = format!(
@@ -251,17 +552,32 @@ impl Editor {
             });
         }
     }
+    fn object(&self, id: &str) -> Option<&Value> {
+        ["parts", "scripts"]
+            .iter()
+            .flat_map(|key| {
+                self.document["world"][*key]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+            })
+            .find(|p| p["id"] == id)
+    }
     pub fn world_click(&mut self, f: &Frame, camera: &Camera, map: &Map) {
         let scale = ui::display_scale();
-        if self.tool == 0
-            || self.busy
+        if self.busy
+            || self.preview_id.is_some()
+            || self.close_confirm
+            || self.publish_confirm
+            || self.terrain_confirm
             || self.typing
             || f.left == 0
-            || f.my < 104. * scale
-            || f.mx > f.width as f32 - 276. * scale
+            || self.recovery_pending()
+            || !self.workspace.dock.inside_view(f, scale)
         {
             return;
         }
+        ui::focus(0);
         let hit = pick(
             map,
             camera.position,
@@ -293,6 +609,7 @@ impl Editor {
                     .find(|p| p["id"] == id)
                     .cloned()
                 {
+                    self.commit_script_buffer();
                     self.select(part);
                 }
             }
@@ -304,260 +621,11 @@ impl Editor {
             .iter()
             .position(|p| p.extra.get("id").and_then(Value::as_str) == Some(selected))
     }
-    pub fn draw(&mut self, f: &Frame, dark: bool) -> bool {
-        let logical = ui::begin(f);
-        let f = &logical;
-        self.poll();
-        let t = Theme::new(dark);
-        ui::theme(dark);
-        self.typing = false;
-        let w = f.width as f32;
-        let h = f.height as f32;
-        ui::fill(Rect::new(0., 48., w, 48.), t.panel);
-        for (i, label) in ["Walk", "Select", "Brick"].iter().enumerate() {
-            let r = Rect::new(12. + i as f32 * 88., 56., 80., 32.);
-            if ui::outline(2000 + i as i32, r, label, !self.busy) {
-                self.tool = i as u8;
-                ui::focus(0);
-            }
-            if self.tool == i as u8 {
-                ui::fill(Rect::new(r.x, r.y + 30., r.w, 2.), t.fg);
-            }
+    pub fn publish(&mut self) {
+        if !self.supports_place_writes() {
+            return;
         }
-        if ui::outline(
-            2004,
-            Rect::new(290., 56., 80., 32.),
-            "Undo",
-            !self.busy && !self.undo.is_empty(),
-        ) {
-            self.apply(self.undo.last().unwrap().reverse(), 1);
-        }
-        if ui::outline(
-            2005,
-            Rect::new(380., 56., 80., 32.),
-            "Redo",
-            !self.busy && !self.redo.is_empty(),
-        ) {
-            self.apply(self.redo.last().unwrap().clone(), 2);
-        }
-        if ui::outline(2006, Rect::new(470., 56., 110., 32.), "Terrain", !self.busy) {
-            self.terrain_confirm = !self.terrain_confirm;
-        }
-        let px = w - 266.;
-        if f.mx >= px && f.my >= 96. {
-            self.property_scroll =
-                (self.property_scroll - f.wheel * 38.).clamp(0., (860. - h).max(0.));
-        }
-        let offset = self.property_scroll;
-        ui::fill(Rect::new(px, 96., 266., h - 96.), t.panel);
-        ui::fill(Rect::new(px, 96., 1., h - 96.), t.line);
-        ui::clip(Rect::new(px, 96., 266., h - 96.));
-        ui::label(px + 16., 110. - offset, 23, 234., "Properties", t.fg);
-        let locked = self.before["locked"] == true
-            || self.before["id"] == "baseplate"
-            || self.before["id"] == "spawn";
-        if self.selected.is_some() {
-            ui::label(
-                px + 16.,
-                150.,
-                18,
-                234.,
-                self.before["name"].as_str().unwrap_or("Brick"),
-                t.muted,
-            );
-            for (row, label) in ["Position", "Size", "Rotation"].iter().enumerate() {
-                let y = 198. + row as f32 * 88. - offset;
-                ui::label(px + 16., y, 17, 234., label, t.fg);
-                for axis in 0..3 {
-                    let index = row * 3 + axis;
-                    self.typing |= ui::field(
-                        2020 + index as i32,
-                        Rect::new(px + 16. + axis as f32 * 80., y + 28., 72., 36.),
-                        &mut self.values[index],
-                        0,
-                        16,
-                    );
-                }
-            }
-            if ui::button(
-                2030,
-                Rect::new(px + 16., 484. - offset, 234., 36.),
-                "Apply",
-                !self.busy && !locked,
-            ) {
-                let values: Result<Vec<f32>, _> =
-                    self.values.iter().map(|v| v.parse::<f32>()).collect();
-                match values {
-                    Ok(v) if v.iter().all(|n| n.is_finite()) => {
-                        let mut after = self.before.clone();
-                        after["p"] = json!([v[0], v[1], v[2]]);
-                        after["s"] = json!([v[3], v[4], v[5]]);
-                        after["q"] = json!(
-                            Quat::from_euler(
-                                glam::EulerRot::XYZ,
-                                v[6].to_radians(),
-                                v[7].to_radians(),
-                                v[8].to_radians()
-                            )
-                            .to_array()
-                        );
-                        self.apply(
-                            Edit {
-                                id: self.selected.clone().unwrap(),
-                                before: self.before.clone(),
-                                after,
-                            },
-                            0,
-                        );
-                    }
-                    _ => self.error = "Enter a valid number for each axis.".into(),
-                }
-            }
-            if ui::outline(
-                2031,
-                Rect::new(px + 16., 536. - offset, 234., 34.),
-                "Delete Brick",
-                !self.busy && !locked,
-            ) {
-                self.apply(
-                    Edit {
-                        id: self.selected.clone().unwrap(),
-                        before: self.before.clone(),
-                        after: Value::Null,
-                    },
-                    0,
-                );
-            }
-            if locked {
-                ui::label(
-                    px + 16.,
-                    584. - offset,
-                    17,
-                    234.,
-                    "This part is locked.",
-                    t.muted,
-                );
-            }
-        } else {
-            ui::label(
-                px + 16.,
-                154. - offset,
-                19,
-                234.,
-                "Choose Select, then click a brick to move, scale or rotate it.",
-                t.muted,
-            );
-        }
-        let bottom = 620. - offset;
-        self.typing |= ui::field(
-            2040,
-            Rect::new(px + 16., bottom, 234., 36.),
-            &mut self.name,
-            0,
-            60,
-        );
-        if ui::button(
-            2041,
-            Rect::new(px + 16., bottom + 50., 234., 38.),
-            if self.publish_confirm {
-                "Confirm Publish"
-            } else {
-                "Publish"
-            },
-            !self.busy && self.document["canPublish"] == true,
-        ) {
-            if self.publish_confirm {
-                self.publish();
-            } else {
-                self.publish_confirm = true;
-            }
-        }
-        self.typing |= ui::field(
-            2042,
-            Rect::new(px + 16., bottom + 112., 234., 34.),
-            &mut self.invite,
-            0,
-            20,
-        );
-        if self.invite.is_empty() {
-            ui::label(
-                px + 26.,
-                bottom + 120.,
-                17,
-                214.,
-                "Editor username",
-                t.muted,
-            );
-        }
-        if ui::outline(
-            2043,
-            Rect::new(px + 16., bottom + 158., 234., 34.),
-            "Invite Editor",
-            !self.busy && !self.invite.is_empty() && self.document["canPublish"] == true,
-        ) {
-            self.send(
-                "/api/build/invite".into(),
-                json!({"gameId":self.id(),"username":self.invite}),
-                Operation::Invite,
-            );
-        }
-        ui::unclip();
-        if self.terrain_confirm {
-            ui::panel(Rect::new(18., 112., 430., 170.), t);
-            ui::label(34., 126., 23, 398., "Generate 3000 × 3000 Terrain?", t.fg);
-            ui::label(
-                34.,
-                164.,
-                18,
-                398.,
-                "Existing bricks stay in your game.",
-                t.muted,
-            );
-            if ui::button(
-                2050,
-                Rect::new(34., 214., 180., 38.),
-                "Generate",
-                !self.busy,
-            ) {
-                let before = self.document["world"]["terrain"].clone();
-                let seed = (uuid::Uuid::new_v4().as_u128() & 0xffffffff) as u32;
-                self.apply(
-                    Edit {
-                        id: "$terrain".into(),
-                        before,
-                        after: json!({"version":2,"size":3000,"cell":4,"seed":seed}),
-                    },
-                    0,
-                );
-                self.terrain_confirm = false;
-            }
-            if ui::outline(2051, Rect::new(230., 214., 180., 38.), "Cancel", true) {
-                self.terrain_confirm = false;
-            }
-        }
-        ui::fill(Rect::new(0., h - 36., px, 36.), t.panel);
-        ui::label(
-            14.,
-            h - 27.,
-            17,
-            px - 28.,
-            if !self.error.is_empty() {
-                &self.error
-            } else if self.busy {
-                "Saving…"
-            } else {
-                &self.status
-            },
-            if self.error.is_empty() {
-                t.muted
-            } else {
-                0xc4281cff
-            },
-        );
-        ui::end();
-        self.tool != 0 || self.typing
-    }
-    fn publish(&mut self) {
+        self.commit_script_buffer();
         unsafe extern "C" {
             fn ep_thumbnail(bytes: *mut u8, capacity: i32) -> i32;
         }
@@ -572,12 +640,54 @@ impl Editor {
             "data:image/png;base64,{}",
             base64::engine::general_purpose::STANDARD.encode(bytes)
         );
-        self.send(format!("/api/build/games/{}/publish",self.id()),json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"],"thumbnail":image}),Operation::Publish);
+        self.send(format!("/api/build/v2/games/{}/publish",self.id()),json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"],"thumbnail":image}),Operation::Publish);
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn authoring_keeps_undo_source_and_draft_separate_from_runtime() {
+        let template: Value = serde_json::from_str(JOIN_BEACON).unwrap();
+        let mut initial = template.clone();
+        initial["scripts"] = json!([]);
+        initial["parts"].as_array_mut().unwrap().pop();
+        let api = Api::at("http://127.0.0.1:1").unwrap();
+        let mut studio=Editor::new(api,json!({"id":uuid::Uuid::new_v4().to_string(),"name":"Example","world":initial,"revision":3,"studioFormat":2})).unwrap();
+        studio.sample();
+        assert!(studio.dirty());
+        assert!(!studio.busy);
+        assert_eq!(studio.document["world"], template);
+        assert_eq!(studio.saved_world, initial);
+        let mut test_scene = crate::service::map_from_build(&studio.document["world"]).unwrap();
+        test_scene.parts[2].color = "#0088ff".into();
+        assert_eq!(studio.object("beacon").unwrap()["color"], "#a34c43");
+        studio.apply_batch(
+            studio
+                .undo
+                .last()
+                .unwrap()
+                .iter()
+                .map(Edit::reverse)
+                .collect(),
+            1,
+        );
+        assert_eq!(studio.document["world"], initial);
+        studio.apply_batch(studio.redo.last().unwrap().clone(), 2);
+        let script = studio.object("welcome-ui").unwrap().clone();
+        studio.select(script);
+        studio.source = "on LocalPlayerAdded show \"Hello, {player}!\"".into();
+        studio.commit_script_buffer();
+        assert_eq!(
+            studio.document["world"]["scripts"][1]["source"],
+            "on LocalPlayerAdded show \"Hello, {player}!\""
+        );
+        assert_eq!(studio.saved_world, initial);
+        studio.document["studioFormat"] = Value::Null;
+        studio.save();
+        assert!(!studio.busy);
+        assert!(studio.error.contains("backend"));
+    }
     #[test]
     fn editor_picks_rotated_bricks_and_reverses_edits() {
         let map=Map::read(br##"{"parts":[{"id":"one","p":[0,2,0],"s":[4,4,2],"q":[0,0.70710678,0,0.70710678]}],"spawns":[[0,0,0]]}"##).unwrap();

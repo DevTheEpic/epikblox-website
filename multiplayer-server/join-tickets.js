@@ -47,7 +47,7 @@ function verify(token,requirePortable=false,consume=true,allowConsumed=false) {
      data.name.length>40||
      typeof data.jti!=='string'||
      (!allowConsumed&&usedTickets.has(data.jti))||
-     (/^community:/.test(data.gameId||'')&&!['desktop','android'].includes(data.appClient))||
+     (/^(community|preview):/.test(data.gameId||'')&&!['desktop','android'].includes(data.appClient))||
      !hasGame(data.gameId||'crossroads')) {
     throw new Error();
   }
@@ -65,7 +65,11 @@ function verify(token,requirePortable=false,consume=true,allowConsumed=false) {
   if(consume)usedTickets.set(data.jti,data.exp);
 
   return {
-    id:data.sub,
+    // A test character may coexist with this account's live character.
+    // Keep authentication keyed to the signed account, independently of actors.
+    ...(data.gameId?.startsWith('preview:')
+      ? {id:data.gameId+':'+data.playerId,accountId:data.sub}
+      : {id:data.sub}),
     playerId:Number.isSafeInteger(data.playerId)?data.playerId:0,
     authVersion:Number.isSafeInteger(data.authVersion)?data.authVersion:0,
     gameId:data.gameId||'crossroads',

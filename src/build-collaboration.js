@@ -1,3 +1,4 @@
+import {publicBuildWorld} from './build-model.js';
 import {activeBan} from './moderation.js';
 import {canBuild} from './build-access.js';
 import {verifyModerationRequest} from '../multiplayer-server/moderation-auth.js';
@@ -119,6 +120,6 @@ export async function handleBuildStatus(request,env,useDatabase,readBody){
     const changed=meta.filter(g=>data.games.some(r=>r.id===g.id&&r.revision!==g.revision));
     const worlds=changed.length?await games.find({id:{$in:changed.map(g=>g.id)}},{projection:{id:1,name:1,world:1,revision:1,owner:1,collaborators:1}}).toArray():[];
     const found=new Map(meta.map(g=>[g.id,g]));for(const g of worlds)found.set(g.id,g);
-    return reply({games:data.games.map(r=>{const g=found.get(r.id);return g?{id:g.id,name:g.name,revision:g.revision,allowed:r.players.filter(p=>p===g.owner||g.collaborators?.includes(p)),...(g.world?{world:g.world}:{})}:{id:r.id,allowed:[],missing:true};})});
+    return reply({games:data.games.map(r=>{const g=found.get(r.id);return g?{id:g.id,name:g.name,revision:g.revision,allowed:r.players.filter(p=>p===g.owner||g.collaborators?.includes(p)),...(g.world?{world:publicBuildWorld(g.world)}:{})}:{id:r.id,allowed:[],missing:true};})});
   });
 }

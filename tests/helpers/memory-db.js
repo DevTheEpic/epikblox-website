@@ -14,7 +14,9 @@ function matches(row,q){return Object.entries(q).every(([k,v])=>{
  });
  return v===null?value==null:Array.isArray(value)?value.includes(v):got===scalar(v);
 });}
-function project(row,p){if(!p)return clone(row);const out={_id:row._id};for(const [k,v] of Object.entries(p))if(v&&at(row,k)!==undefined)set(out,k,at(row,k));return out;}
+function project(row,p){if(!p)return clone(row);
+ if(Object.values(p).every(v=>!v)){const out=clone(row);for(const k of Object.keys(p)){const parts=k.split('.'),leaf=parts.pop();const parent=parts.reduce((v,key)=>v?.[key],out);if(parent)delete parent[leaf];}return out;}
+ const out={_id:row._id};for(const [k,v] of Object.entries(p))if(v&&at(row,k)!==undefined)set(out,k,at(row,k));return out;}
 export function memoryDB(seed){
  let committed=clone(seed),tail=Promise.resolve();const indexes=[];
  const db={get rows(){return committed;},failWrite:null,client:{startSession(){return {store:null,async withTransaction(fn){let release;const previous=tail;tail=new Promise(r=>release=r);await previous;this.store=clone(committed);try{const result=await fn();committed=this.store;return result;}finally{this.store=null;release();}},async endSession(){}};}},collection(name){

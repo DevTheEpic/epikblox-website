@@ -2,6 +2,7 @@ use crate::{
     input::{InputFrame, InputState},
     map::Map,
     physics::{Physics, STEP},
+    world::{CombatVisuals, PartMotion, Pose, Projectile},
     protocol::{Player, VERSION},
     service::{PreparedGame, Transport},
 };
@@ -43,6 +44,8 @@ pub struct PartUpdate {
     pub gone: bool,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
+    #[serde(skip)]
+    motion: Option<PartMotion>,
 }
 
 pub struct GameSession {
@@ -53,6 +56,8 @@ pub struct GameSession {
     pub id: Option<String>,
     pub status: String,
     pub failure: Option<String>,
+    pub(crate) retry_after_disconnect: Option<Duration>,
+    welcomed_at: Option<Instant>,
     pub joined: bool,
     pub offline: bool,
     pub input: InputState,
@@ -61,10 +66,12 @@ pub struct GameSession {
     pub world_reset: bool,
     pub render_rebuild: bool,
     build_revision: u64,
-    pub projectiles: Vec<Value>,
+    pub projectiles: BTreeMap<u64, Projectile>,
+    pub visuals: CombatVisuals,
     pub effects: Vec<Value>,
     pub dropped: Vec<Value>,
     pub hint: String,
+    pub place_ui: crate::place_ui::PlaceUi,
     pub clock_hour: f32,
     pub my_player: Option<Player>,
     players: HashMap<String, Remote>,
@@ -104,6 +111,8 @@ impl GameSession {
             id: None,
             status: "Joining the game…".into(),
             failure: None,
+            retry_after_disconnect: None,
+            welcomed_at: None,
             joined: false,
             offline: false,
             input: InputState::default(),
@@ -112,10 +121,12 @@ impl GameSession {
             world_reset: false,
             render_rebuild: false,
             build_revision: 0,
-            projectiles: vec![],
+            projectiles: BTreeMap::new(),
+            visuals: CombatVisuals::default(),
             effects: vec![],
             dropped: vec![],
             hint: String::new(),
+            place_ui: Default::default(),
             clock_hour: 14.0,
             my_player: None,
             players: HashMap::new(),
@@ -132,6 +143,10 @@ impl GameSession {
             last_send: now,
         })
     }
+    /// The editor's scene has no network transport, spawned player, or active simulation.
+    pub fn draft(map: Arc<Map>, name: String) -> Result<Self> {
+        Self::base(map, "studio".into(), name, vec![])
+    }
     pub fn offline(map: Arc<Map>, name: String) -> Result<Self> {
         let game = map.game_id.clone();
         let p = map.spawn().to_array();
@@ -146,13 +161,16 @@ impl GameSession {
         self.joined && self.failure.is_none()
     }
     pub fn fail(&mut self, message: String) {
-        if let Some(t) = &self.transport {
-            t.close();
-        }
+        self.transport.take();
+        self.retry_after_disconnect = None;
         self.input.clear();
         self.outgoing.clear();
         self.failure = Some(message);
         self.joined = false;
+    }
+    fn transient_disconnect(&mut self, message: String, now: Instant) {
+        self.fail(message);
+        self.retry_after_disconnect = Some(self.welcomed_at.map_or(Duration::ZERO, |at| now.saturating_duration_since(at)));
     }
     pub fn poll(&mut self, now: Instant) {
         // A burst of snapshots must leave time for input and drawing. Keep
@@ -174,7 +192,11 @@ impl GameSession {
                     }
                 }
                 Err(error) => {
-                    self.fail(error);
+                    if error.retryable {
+                        self.transient_disconnect(error.message, now);
+                    } else {
+                        self.fail(error.message);
+                    }
                     break;
                 }
             }
@@ -182,6 +204,8 @@ impl GameSession {
                 break;
             }
         }
+        self.visuals.expire(now);
+        self.projectiles.retain(|_, shot| now.saturating_duration_since(shot.received_at).as_secs_f32() <= 8.);
         // Collision-changing packets share one query update. Chat, audio and
         // identical snapshots leave the collision tree untouched.
         self.physics.refresh();
@@ -190,7 +214,7 @@ impl GameSession {
                 > Duration::from_secs(if self.joined { 30 } else { 65 })
             && self.failure.is_none()
         {
-            self.fail("The game server stopped responding. Rejoin to reconnect.".into());
+            self.transient_disconnect("The game server stopped responding.".into(), now);
         }
         while self
             .chat
@@ -260,11 +284,14 @@ impl GameSession {
                 );
                 self.id = Some(id);
                 self.joined = true;
+                self.welcomed_at = Some(now);
                 self.status = "Connected".into();
-                self.apply_world(&value["world"], true)?;
+                self.apply_world(&value["world"], true, now)?;
                 for player in players {
                     self.apply_player(serde_json::from_value(player.clone())?, now, true)?;
                 }
+                let local = self.my_player.as_ref().ok_or_else(|| anyhow!("Missing local character."))?;
+                self.place_ui = crate::place_ui::PlaceUi::on_local_player_added(&value["clientScripts"], &local.name)?;
             }
             "queued" => {
                 self.status = format!(
@@ -273,7 +300,7 @@ impl GameSession {
                 )
             }
             "world" if self.joined => {
-                self.apply_world(&value, false)?;
+                self.apply_world(&value, false, now)?;
                 if let Some(players) = value["players"].as_array() {
                     ensure!(players.len() <= 64, "Too many game players.");
                     let mut seen = std::collections::HashSet::new();
@@ -304,11 +331,12 @@ impl GameSession {
                 }
             }
             "chat" | "safechat" => {
-                let text = value
-                    .get("text")
-                    .or(value.get("message"))
-                    .and_then(Value::as_str)
-                    .unwrap_or("");
+                let text = if value["type"] == "safechat" {
+                    value["phrase"].as_str().and_then(crate::safe_chat::text)
+                } else {
+                    value.get("text").or_else(|| value.get("message")).and_then(Value::as_str)
+                };
+                let Some(text) = text.filter(|s| !s.is_empty()) else { return Ok(()); };
                 let name = value
                     .get("name")
                     .or(value.get("username"))
@@ -326,6 +354,7 @@ impl GameSession {
                 }
             }
             "combat" | "sound" => {
+                if value["type"] == "combat" { self.visuals.apply(&mut self.projectiles, &value, now); }
                 if value["type"] == "sound" && self.id.as_deref() == value["id"].as_str() {
                     return Ok(());
                 }
@@ -347,7 +376,7 @@ impl GameSession {
         }
         Ok(())
     }
-    fn apply_world(&mut self, value: &Value, initial: bool) -> Result<()> {
+    fn apply_world(&mut self, value: &Value, initial: bool, now: Instant) -> Result<()> {
         if value.is_null() {
             return Ok(());
         }
@@ -355,6 +384,9 @@ impl GameSession {
         if initial || epoch.is_some() && epoch != self.epoch {
             self.physics.reset_parts()?;
             self.world_reset = true;
+            self.projectiles.clear();
+            self.visuals = CombatVisuals::default();
+            self.dropped.clear();
             self.part_updates.clear();
         }
         self.epoch = epoch.or(self.epoch);
@@ -369,10 +401,15 @@ impl GameSession {
             ensure!(parts.len() <= 30000, "Invalid world update.");
             for value in parts {
                 let mut part: PartUpdate = serde_json::from_value(value.clone())?;
-                if part.id == self.physics.map.parts.len() {
+                // The server recycles bounded slots for moving hazards and built parts.
+                let mut replaced = false;
+                if self.physics.is_runtime_part(part.id) {
                     if let Some(definition) = part.extra.get("definition") {
-                        self.physics
-                            .define_part(part.id, serde_json::from_value(definition.clone())?)?;
+                        if self.part_updates.get(&part.id).and_then(|u| u.extra.get("definition")) != Some(definition) {
+                            self.physics.define_part(part.id, serde_json::from_value(definition.clone())?)?;
+                            self.part_updates.remove(&part.id);
+                            replaced = true;
+                        }
                     }
                 }
                 if part.id >= self.physics.map.parts.len()
@@ -385,22 +422,44 @@ impl GameSession {
                     continue;
                 }
                 self.physics.part_update(part.id, part.p, part.q, part.gone);
-                if let Some(previous) = self.part_updates.get(&part.id) {
+                let base = &self.physics.map.parts[part.id];
+                let old_pose = self.visual_part_pose(part.id, now).unwrap_or((base.p, base.q));
+                let mut restart = part.p.is_some() || part.q.is_some();
+                if let Some(mut previous) = self.part_updates.remove(&part.id) {
                     part.p = part.p.or(previous.p);
                     part.q = part.q.or(previous.q);
+                    restart = part.p != previous.p || part.q != previous.q;
+                    part.motion = previous.motion;
+                    previous.extra.append(&mut part.extra);
+                    part.extra = previous.extra;
+                }
+                if !initial && !replaced && restart && !part.gone {
+                    part.motion = Some(PartMotion { from: old_pose, at: now });
                 }
                 self.part_updates.insert(part.id, part);
             }
         }
         if let Some(projectiles) = value["projectiles"].as_array() {
             ensure!(projectiles.len() <= 4096, "Invalid projectiles.");
-            self.projectiles = projectiles.clone();
+            self.projectiles.clear();
+            for value in projectiles {
+                if let Some(shot) = Projectile::read(value, now) {
+                    self.projectiles.insert(shot.id, shot);
+                }
+            }
         }
         if let Some(dropped) = value["dropped"].as_array() {
             self.dropped = dropped.iter().take(256).cloned().collect();
         }
         Ok(())
     }
+    pub fn visual_part_pose(&self, id: usize, now: Instant) -> Option<Pose> {
+        let part = self.physics.map.parts.get(id)?;
+        let update = self.part_updates.get(&id)?;
+        let target = (update.p.unwrap_or(part.p), update.q.unwrap_or(part.q));
+        Some(update.motion.map_or(target, |motion| motion.sample(target, now)))
+    }
+
     fn apply_player(&mut self, player: Player, now: Instant, force: bool) -> Result<()> {
         player.validate()?;
         if Some(player.id.as_str()) != self.id.as_deref() {
@@ -494,7 +553,7 @@ impl GameSession {
                 self.history.insert(input.n, self.physics.position());
                 self.outgoing.push(input);
                 if self.history.len() > 1024 {
-                    self.fail("Movement acknowledgements stopped. Rejoin to resynchronize.".into());
+                    self.transient_disconnect("Movement acknowledgements stopped.".into(), now);
                     return;
                 }
             } else if self.physics.position().y < -100.0 {
@@ -584,6 +643,11 @@ impl GameSession {
             t.send(value)?;
         }
         Ok(())
+    }
+    pub fn send_safe_chat(&mut self, id: &str) -> Result<()> {
+        let label = crate::safe_chat::text(id).ok_or_else(|| anyhow!("Unknown Safe Chat phrase."))?;
+        if self.offline { return self.send_chat(label); }
+        self.action(json!({"type":"safechat","phrase":id}))
     }
     pub fn send_chat(&mut self, text: &str) -> Result<()> {
         ensure!(
@@ -742,6 +806,25 @@ mod tests {
                 .z,
             20.
         );
+    }
+    #[test]
+    fn dynamic_definitions_reuse_slots_and_visual_poses_keep_paint() {
+        let map = Arc::new(Map::read(br#"{"gameId":"teapots-of-doom","parts":[{"p":[0,-1,0],"s":[50,2,50]}],"spawns":[[0,0.04,0]]}"#).unwrap());
+        let mut game = GameSession::offline(map,"Teapots".into()).unwrap();
+        let now = Instant::now();
+        game.receive(json!({"type":"world","epoch":1,"parts":[{"id":2,"definition":{"p":[0,4,6],"s":[3,3,3],"name":"Teapot","group":"Teapots"},"p":[0,4,6]}]}),now).unwrap();
+        assert!(!game.physics.map.parts[1].solid);
+        game.receive(json!({"type":"world","epoch":1,"parts":[{"id":2,"p":[10,4,6],"color":"#aa22cc"}]}),now).unwrap();
+        let x = game.visual_part_pose(2,now + Duration::from_millis(40)).unwrap().0[0];
+        assert!((x-6.3212).abs()<0.001);
+        game.receive(json!({"type":"world","epoch":1,"parts":[{"id":2,"q":[0,1,0,0]}]}),now).unwrap();
+        assert_eq!(game.part_updates[&2].extra["color"],"#aa22cc");
+        game.receive(json!({"type":"world","epoch":1,"parts":[{"id":2,"gone":true}]}),now).unwrap();
+        game.receive(json!({"type":"world","epoch":1,"parts":[{"id":2,"definition":{"p":[20,4,6],"s":[4,5,2],"name":"Brick"},"p":[20,4,6]}]}),now).unwrap();
+        assert_eq!(game.physics.map.parts[2].s,[4.,5.,2.]);
+        assert_eq!(game.visual_part_pose(2,now).unwrap().0,[20.,4.,6.]);
+        assert!(game.part_updates[&2].extra.get("color").is_none());
+        assert!(game.physics.projectile_clearance([20.,4.,0.],[0.,0.,60.],0.25).is_some());
     }
     #[test]
     fn local_mode_is_explicit_and_network_snapshots_keep_their_own_clock() {

@@ -1,3 +1,4 @@
+import {cleanPlaceScripts} from './place-scripts.js';
 import {cleanTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
 export const MAX_PARTS = 1500;
 export const MAX_BUILD_BYTES = 1500000;
@@ -6,7 +7,7 @@ const vector = (value, count, min, max) => Array.isArray(value) && value.length 
 const fail = message => { throw new Error(message); };
 export function cleanBuildName(name) {
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) fail('Use a game name between 1 and 60 characters.');
-  return name.trim();
+  return name.trim().toWellFormed();
 }
 export function newBuildWorld() {
   return {version:1,spawn:[0,.55,0],parts:[
@@ -25,12 +26,21 @@ export function cleanBuildWorld(value) {
     const length=Math.hypot(...part.q);
     if(length<.99||length>1.01)fail('Invalid brick rotation.');
     if(![0,1,3].includes(part.shape)||!/^#[0-9a-f]{6}$/i.test(part.color)||!['studs','smooth'].includes(part.surface)) fail('Invalid brick appearance.');
-    return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60):'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='baseplate'||part.id==='spawn'};
+    return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60).toWellFormed():'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='baseplate'||part.id==='spawn'};
   });
   const terrain=cleanTerrainSpec(value.terrain);
-  return {version:1,spawn:[...value.spawn],parts,...(terrain?{terrain}:{})};
+  const scripts=cleanPlaceScripts(value.scripts,parts);
+  return {version:1,spawn:[...value.spawn],parts,...(terrain?{terrain}:{}),...(scripts.length?{scripts}:{})};
 }
 
+
+// Publish only the player-facing part of a place. The canonical editor document
+// can also contain trusted server-side behavior.
+export function publicBuildWorld(value) {
+  const {scripts = [], ...world} = cleanBuildWorld(value);
+  const client = scripts.filter(script => script.context === 'client');
+  return client.length ? {...world,scripts:client} : world;
+}
 
 // Both the editor and published places feed the same map format to the game engine.
 export function buildWorldToMap(value,{name='My game',gameId='build'}={}){

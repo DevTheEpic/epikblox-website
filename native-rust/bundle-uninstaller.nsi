@@ -70,6 +70,7 @@ Section "Uninstall"
  SetRegView 64
  Delete "$DESKTOP\EpikBlox.lnk"
  Delete "$SMPROGRAMS\EpikBlox.lnk"
+ Delete "$SMPROGRAMS\EpikBlox Studio.lnk"
  Delete "$SMPROGRAMS\EpikBlox\EpikBlox.lnk"
  Delete "$SMPROGRAMS\EpikBlox\Private gameplay test.lnk"
  RMDir "$SMPROGRAMS\EpikBlox"

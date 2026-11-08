@@ -31,11 +31,14 @@ shutil.copy2(root.parent/'epikblox-blank/public/new/fonts/OFL.txt',app/'licenses
 for name in ['LICENSE.txt','CREDITS.html']:
  if not (sdk/name).is_file():raise RuntimeError('CEF license notice is missing: '+name)
  shutil.copy2(sdk/name,app/'licenses'/('CEF-'+name))
-(app/'EpikBlox.ini').write_text('[EpikBlox]\nbundle=1\nversion=0.4.7\n')
+(app/'EpikBlox.ini').write_text('[EpikBlox]\nbundle=1\nversion=0.4.8\n')
 subprocess.run(['rc','/nologo','/I'+str(root),'/fo'+str(out/'launcher.res'),str(root/'c/app.rc')],check=True)
 (app/'assets/launcher').mkdir(parents=True,exist_ok=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/launcher.c'),'/Fo'+str(out/'launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','advapi32.lib','/OUT:'+str(app/'assets/launcher/EpikBloxClient.exe')],check=True)
 subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE',str(root/'c/bundle-launcher.c'),'/Fo'+str(out/'bundle-launcher.obj'),str(out/'launcher.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(bundle/'EpikBlox.exe')],check=True)
+# Both launchers select a mode of exactly the same engine and encrypted profile.
+subprocess.run(['rc','/nologo','/dEPIK_STUDIO','/I'+str(root),'/fo'+str(out/'studio.res'),str(root/'c/app.rc')],check=True)
+subprocess.run(['cl','/nologo','/O2','/MT','/std:c11','/DUNICODE','/D_UNICODE','/DEPIK_STUDIO',str(root/'c/bundle-launcher.c'),'/Fo'+str(out/'studio-launcher.obj'),str(out/'studio.res'),'/link','/SUBSYSTEM:WINDOWS','/ENTRY:wWinMainCRTStartup','shell32.lib','ole32.lib','user32.lib','/OUT:'+str(bundle/'UserData/EpikBloxStudio.exe')],check=True)
 files=sorted(f for f in bundle.rglob('*') if f.is_file())
 lines=[]
 for file in files:

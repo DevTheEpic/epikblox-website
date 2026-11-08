@@ -11,7 +11,7 @@ use std::{
     io::ErrorKind,
     net::TcpStream,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -30,6 +30,81 @@ use tungstenite::{
 use url::Url;
 
 type GameSocket = WebSocket<MaybeTlsStream<TcpStream>>;
+
+#[derive(Clone, Debug)]
+pub struct JoinFailure {
+    pub message: String,
+    pub retryable: bool,
+}
+impl std::fmt::Display for JoinFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+impl std::error::Error for JoinFailure {}
+impl JoinFailure {
+    pub fn from_error(error: anyhow::Error) -> Self {
+        if let Some(failure) = error.downcast_ref::<Self>() {
+            return failure.clone();
+        }
+        let retryable = if let Some(error) = error.downcast_ref::<reqwest::Error>() {
+            error.is_timeout() || error.is_connect() || error.is_body()
+        } else if let Some(error) = error.downcast_ref::<SocketError>() {
+            matches!(
+                error,
+                SocketError::Io(_)
+                    | SocketError::ConnectionClosed
+                    | SocketError::Protocol(
+                        tungstenite::error::ProtocolError::ResetWithoutClosingHandshake
+                    )
+            )
+        } else {
+            error.downcast_ref::<std::io::Error>().is_some_and(|e| {
+                matches!(
+                    e.kind(),
+                    ErrorKind::BrokenPipe
+                        | ErrorKind::ConnectionReset
+                        | ErrorKind::ConnectionAborted
+                        | ErrorKind::UnexpectedEof
+                        | ErrorKind::TimedOut
+                        | ErrorKind::NotConnected
+                )
+            })
+        };
+        Self {
+            message: error.to_string(),
+            retryable,
+        }
+    }
+    fn closed(code: u16, reason: &str) -> Self {
+        Self {
+            message: if reason.is_empty() {
+                "The game connection closed.".into()
+            } else {
+                reason.chars().take(256).collect()
+            },
+            retryable: crate::join_retry::transient_close(code),
+        }
+    }
+}
+
+// Mirrors the browser's five-minute HTTPS preference on networks that accept
+// an upgrade but never deliver game data. A fresh game ticket is still required.
+static HTTPS_PREFERENCE: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+fn remember_https(endpoint: &Endpoint) {
+    if let Ok(mut preference) = HTTPS_PREFERENCE.lock() {
+        *preference = Some((
+            endpoint.https.to_string(),
+            Instant::now() + Duration::from_secs(300),
+        ));
+    }
+}
+fn prefers_https(endpoint: &Endpoint) -> bool {
+    HTTPS_PREFERENCE.lock().is_ok_and(|p| {
+        p.as_ref()
+            .is_some_and(|(url, until)| url == endpoint.https.as_str() && *until > Instant::now())
+    })
+}
 
 struct Endpoint {
     websocket: Url,
@@ -131,12 +206,12 @@ impl Endpoint {
 
 pub struct Transport {
     outgoing: Sender<Value>,
-    pub incoming: Receiver<Result<Value, String>>,
+    pub incoming: Receiver<Result<Value, JoinFailure>>,
     stop: Arc<AtomicBool>,
 }
 impl Transport {
     #[cfg(test)]
-    pub(crate) fn test_channels() -> (Self, Sender<Result<Value, String>>, Receiver<Value>) {
+    pub(crate) fn test_channels() -> (Self, Sender<Result<Value, JoinFailure>>, Receiver<Value>) {
         let (outgoing, messages) = bounded(256);
         let (events, incoming) = bounded(512);
         (
@@ -150,6 +225,15 @@ impl Transport {
         )
     }
     pub fn connect(api: &Api, token: String, server: &str) -> Result<Self> {
+        Self::connect_with_cancel(api, token, server, Arc::new(AtomicBool::new(false)))
+    }
+    pub(crate) fn connect_with_cancel(
+        api: &Api,
+        token: String,
+        server: &str,
+        stop: Arc<AtomicBool>,
+    ) -> Result<Self> {
+        ensure!(!stop.load(Ordering::Relaxed), "Game join cancelled.");
         ensure!(
             token.len() <= 16384
                 && token.split('.').count() == 2
@@ -159,10 +243,13 @@ impl Transport {
             "Invalid game ticket."
         );
         let endpoint = Endpoint::new(&api.origin(), server)?;
-        let join = websocket_join(&token);
+        let join = if prefers_https(&endpoint) {
+            None
+        } else {
+            websocket_join(&token)
+        };
         let (outgoing, messages) = bounded(256);
         let (events, incoming) = bounded(512);
-        let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         // The worker owns an endpoint and a short-lived join ticket, never Api
         // or its cookie jar. A blocked WebSocket may fall back to HTTPS on the
@@ -172,11 +259,35 @@ impl Transport {
             .spawn(move || {
                 let result = if let Some(join) = join {
                     match endpoint.websocket() {
-                        Ok(socket) => run_websocket(socket, &join, &messages, &events, &stopped),
+                        Ok(socket) => {
+                            let mut acknowledged = false;
+                            let result = run_websocket(
+                                socket,
+                                &join,
+                                &messages,
+                                &events,
+                                &stopped,
+                                &mut acknowledged,
+                            );
+                            if !acknowledged {
+                                result.map_err(|error| {
+                                    let failure = JoinFailure::from_error(error);
+                                    if failure.retryable {
+                                        remember_https(&endpoint);
+                                    }
+                                    anyhow::Error::new(failure)
+                                })
+                            } else {
+                                result
+                            }
+                        }
                         Err(error) if refused(&error) => {
                             Err(error.context("The game server refused the connection."))
                         }
-                        Err(_) => run_https(&endpoint, &token, &messages, &events, &stopped),
+                        Err(_) => {
+                            remember_https(&endpoint);
+                            run_https(&endpoint, &token, &messages, &events, &stopped)
+                        }
                     }
                 } else {
                     // Larger avatar tickets exceed the WebSocket server's
@@ -184,7 +295,7 @@ impl Transport {
                     run_https(&endpoint, &token, &messages, &events, &stopped)
                 };
                 if let Err(error) = result {
-                    let _ = events.try_send(Err(error.to_string()));
+                    let _ = events.send(Err(JoinFailure::from_error(error)));
                 }
             })?;
         Ok(Self {
@@ -219,7 +330,7 @@ fn websocket_join(token: &str) -> Option<String> {
     let join = json!({"type":"join","version":VERSION,"token":token}).to_string();
     (join.len() <= 4096).then_some(join)
 }
-fn deliver(events: &Sender<Result<Value, String>>, value: Value) -> Result<()> {
+fn deliver(events: &Sender<Result<Value, JoinFailure>>, value: Value) -> Result<()> {
     events
         .send_timeout(Ok(value), Duration::from_secs(1))
         .map_err(|_| anyhow!("The game is not consuming network data."))
@@ -228,31 +339,40 @@ fn run_websocket(
     mut socket: GameSocket,
     join: &str,
     outgoing: &Receiver<Value>,
-    events: &Sender<Result<Value, String>>,
+    events: &Sender<Result<Value, JoinFailure>>,
     stopped: &AtomicBool,
+    acknowledged: &mut bool,
 ) -> Result<()> {
     if stopped.load(Ordering::Relaxed) {
         let _ = socket.close(None);
         return Ok(());
     }
     socket.send(Message::Text(join.to_owned().into()))?;
+    let deadline = Instant::now() + Duration::from_secs(20);
     let result = (|| -> Result<()> {
         while !stopped.load(Ordering::Relaxed) {
+            if !*acknowledged && Instant::now() >= deadline {
+                return Err(JoinFailure::closed(4005, "Direct join timed out.").into());
+            }
             for value in outgoing.try_iter().take(24) {
                 socket.send(Message::Text(value.to_string().into()))?;
             }
             match socket.read() {
-                Ok(Message::Text(text)) => deliver(events, serde_json::from_str(&text)?)?,
+                Ok(Message::Text(text)) => {
+                    let message: Value = serde_json::from_str(&text)?;
+                    *acknowledged |= matches!(message["type"].as_str(), Some("welcome" | "queued"));
+                    deliver(events, message)?;
+                }
                 Ok(Message::Binary(_)) => bail!("The game server returned invalid binary data."),
-                Ok(Message::Close(close)) => bail!(
-                    "{}",
-                    close
-                        .map(|c| c.reason.to_string())
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(
-                            || "The game connection closed. Rejoin to reconnect.".into()
-                        )
-                ),
+                Ok(Message::Close(close)) => {
+                    let failure = match close {
+                        Some(frame) => {
+                            JoinFailure::closed(frame.code.into(), frame.reason.as_str())
+                        }
+                        None => JoinFailure::closed(1005, ""),
+                    };
+                    return Err(failure.into());
+                }
                 Ok(_) => {}
                 Err(SocketError::Io(error))
                     if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
@@ -286,21 +406,23 @@ fn https_message(
         .send()
         .context("The game connection was interrupted.")?;
     let status = response.status().as_u16();
+    if !(200..300).contains(&status) {
+        let bytes = read_bounded(response, 64 * 1024).unwrap_or_default();
+        let value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        return Err(JoinFailure {
+            message: error_message(status, &value),
+            retryable: matches!(status, 408 | 502 | 504),
+        }
+        .into());
+    }
     let bytes = read_bounded(response, 8 * 1024 * 1024)?;
-    let value: Value =
-        serde_json::from_slice(&bytes).context("The game server returned invalid data.")?;
-    ensure!(
-        (200..300).contains(&status),
-        "{}",
-        error_message(status, &value)
-    );
-    Ok(value)
+    serde_json::from_slice(&bytes).context("The game server returned invalid data.")
 }
 fn run_https(
     endpoint: &Endpoint,
     token: &str,
     outgoing: &Receiver<Value>,
-    events: &Sender<Result<Value, String>>,
+    events: &Sender<Result<Value, JoinFailure>>,
     stopped: &AtomicBool,
 ) -> Result<()> {
     let client = Client::builder()
@@ -327,12 +449,18 @@ fn run_https(
                         break;
                     }
                     Err(error) => {
-                        failure = Some(error);
-                        thread::sleep(Duration::from_millis(200 * (attempt + 1)));
+                        let error = JoinFailure::from_error(error);
+                        if !error.retryable {
+                            return Err(error.into());
+                        }
+                        failure = Some(anyhow::Error::new(error));
+                        if attempt < 2 {
+                            thread::sleep(Duration::from_millis(200 * (attempt + 1)));
+                        }
                     }
                 }
             }
-            if stopped.load(Ordering::Relaxed) {
+            if stopped.load(Ordering::Relaxed) && received.is_none() {
                 break;
             }
             let response = received
@@ -349,6 +477,11 @@ fn run_https(
                     "Invalid game session."
                 );
                 session = Some(id.into());
+            }
+            // A cancelled join may already have been admitted. Keep its ID
+            // so the normal close path below releases its seat immediately.
+            if stopped.load(Ordering::Relaxed) {
+                break;
             }
             let values = response["messages"]
                 .as_array()
@@ -368,7 +501,14 @@ fn run_https(
                 .get("closed")
                 .is_some_and(|v| !v.is_null() && v != false)
             {
-                bail!("The game session closed. Rejoin to reconnect.");
+                let close = &response["closed"];
+                let code = close["code"]
+                    .as_u64()
+                    .and_then(|n| u16::try_from(n).ok())
+                    .unwrap_or(1000);
+                return Err(
+                    JoinFailure::closed(code, close["reason"].as_str().unwrap_or("")).into(),
+                );
             }
             thread::sleep(Duration::from_millis(35));
             let mut messages = vec![];
@@ -398,6 +538,96 @@ fn run_https(
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn read_request(socket: &mut TcpStream) -> (String, Value) {
+        use std::io::{BufRead, BufReader, Read};
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut reader = BufReader::new(socket);
+        let mut size = 0;
+        let mut auth = String::new();
+        for header in reader.by_ref().lines() {
+            let header = header.unwrap();
+            if header.is_empty() {
+                break;
+            }
+            if let Some((name, value)) = header.split_once(':') {
+                if name.eq_ignore_ascii_case("content-length") {
+                    size = value.trim().parse::<usize>().unwrap();
+                }
+                if name.eq_ignore_ascii_case("authorization") {
+                    auth = value.trim().to_owned();
+                }
+            }
+        }
+        let mut bytes = vec![0; size];
+        reader.read_exact(&mut bytes).unwrap();
+        (auth, serde_json::from_slice(&bytes).unwrap())
+    }
+    fn reply(socket: &mut TcpStream, status: &str, value: Value) {
+        use std::io::Write;
+        let body = value.to_string();
+        write!(socket, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+    }
+    #[test]
+    fn refused_https_join_reaches_session_as_terminal_without_replaying_request() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            read_request(&mut socket);
+            reply(
+                &mut socket,
+                "403 Forbidden",
+                json!({"error":"Access revoked"}),
+            );
+        });
+        let api = Api::at(&format!("http://{address}")).unwrap();
+        let ticket = format!("{}.b", "a".repeat(5000));
+        let transport = Transport::connect(&api, ticket, &format!("ws://{address}/")).unwrap();
+        let failure = transport
+            .incoming
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap()
+            .unwrap_err();
+        assert!(!failure.retryable);
+        assert!(failure.message.contains("Access revoked"));
+        server.join().unwrap();
+    }
+    #[test]
+    fn cancelled_http_join_closes_a_seat_admitted_while_request_was_in_flight() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let (accepted, wait_for_request) = bounded(1);
+        let (resume, wait_for_cancel) = bounded(1);
+        let (closed, wait_for_close) = bounded(1);
+        let limit = Duration::from_secs(5);
+        let server = std::thread::spawn(move || {
+            let id = "s".repeat(43);
+            let (mut join, _) = listener.accept().unwrap();
+            assert!(read_request(&mut join).1["join"].is_object());
+            accepted.send(()).unwrap();
+            wait_for_cancel.recv_timeout(limit).unwrap();
+            reply(&mut join, "200 OK", json!({"id":id, "messages":[]}));
+            let (mut close, _) = listener.accept().unwrap();
+            let (auth, value) = read_request(&mut close);
+            assert_eq!(auth, format!("Bearer {id}"));
+            assert_eq!(value, json!({"session":id,"close":true}));
+            reply(&mut close, "200 OK", json!({"messages":[]}));
+            closed.send(()).unwrap();
+        });
+        let api = Api::at(&format!("http://{address}")).unwrap();
+        let ticket = format!("{}.b", "a".repeat(5000));
+        let transport = Transport::connect(&api, ticket, &format!("ws://{address}/")).unwrap();
+        wait_for_request.recv_timeout(limit).unwrap();
+        drop(transport);
+        resume.send(()).unwrap();
+        wait_for_close.recv_timeout(limit).unwrap();
+        server.join().unwrap();
+    }
+
     #[test]
     fn large_avatar_tickets_use_the_direct_https_join() {
         let overhead = websocket_join("").unwrap().len();

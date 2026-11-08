@@ -1,4 +1,8 @@
+use crate::motion;
 use glam::Vec3;
+
+// Rest-pose bounding-box center of the R6 head mesh.
+const HEAD_HEIGHT: f32 = 4.5;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Camera {
@@ -6,6 +10,8 @@ pub struct Camera {
     pub pitch: f32,
     pub distance: f32,
     pub shift_lock: bool,
+    pub last_safe: Option<Vec3>,
+    pub clipped_first_person: bool,
     pub position: Vec3,
     pub target: Vec3,
 }
@@ -13,40 +19,44 @@ pub struct Camera {
 impl Default for Camera {
     fn default() -> Self {
         Self {
-            yaw: 0.0,
-            pitch: -0.22,
-            distance: 14.0,
+            yaw: std::f32::consts::PI,
+            pitch: -4.0f32.atan2(14.0),
+            distance: 4.0f32.hypot(14.0),
             shift_lock: false,
-            position: Vec3::new(0.0, 8.0, 14.0),
-            target: Vec3::new(0.0, 5.0, 0.0),
+            last_safe: None,
+            clipped_first_person: false,
+            position: Vec3::new(0.0, HEAD_HEIGHT + 4.0, -14.0),
+            target: Vec3::new(0.0, HEAD_HEIGHT, 0.0),
         }
     }
 }
 
 impl Camera {
-    pub fn turn(&mut self, x: f32, y: f32, sensitivity: f32) {
-        if !x.is_finite() || !y.is_finite() {
-            return;
-        }
-        let speed = 0.003 * sensitivity.clamp(0.05, 5.0);
-        self.yaw = (self.yaw + x * speed).rem_euclid(std::f32::consts::TAU);
-        self.pitch = (self.pitch - y * speed).clamp(-1.48, 1.48);
+    pub fn turn(&mut self, x: f32, y: f32, sensitivity: f32, height: f32) {
+        let locked = self.first_person() || self.shift_lock;
+        unsafe {
+            motion::ep_motion_turn(
+                &mut self.yaw,
+                &mut self.pitch,
+                x,
+                y,
+                height,
+                sensitivity,
+                locked as i32,
+            )
+        };
     }
-    pub fn zoom(&mut self, steps: f32) {
-        if !steps.is_finite() || steps == 0.0 {
-            return;
-        }
-        let factor = (-steps.clamp(-10.0, 10.0) * 0.18).exp();
-        let mut distance = self.distance * factor;
-        if self.first_person() && factor > 1.0 {
-            distance = 3.0;
-        } else if !self.first_person() && factor < 1.0 && distance < 1.5 {
-            distance = 0.05;
-        }
-        self.distance = distance.clamp(0.05, 160.0);
+    pub fn orbit_keys(&mut self, turn: i32, tilt: i32, dt: f32) {
+        unsafe { motion::ep_motion_orbit_keys(&mut self.yaw, &mut self.pitch, turn, tilt, dt) };
+    }
+    pub fn zoom(&mut self, wheel: f32) {
+        self.distance = unsafe { motion::ep_motion_zoom(self.distance, wheel, 0) };
+    }
+    pub fn zoom_key(&mut self, step: i32) {
+        self.distance = unsafe { motion::ep_motion_zoom(self.distance, 0., step) };
     }
     pub fn first_person(&self) -> bool {
-        self.distance <= 0.7
+        self.distance <= 0.7 || self.clipped_first_person
     }
     pub fn forward(&self) -> Vec3 {
         Vec3::new(
@@ -62,7 +72,7 @@ impl Camera {
         self.yaw.sin().atan2(-self.yaw.cos())
     }
     pub fn desired(&self, feet: Vec3) -> (Vec3, Vec3) {
-        let head = feet + Vec3::Y * 5.0;
+        let head = feet + Vec3::Y * HEAD_HEIGHT;
         let shoulder = if self.shift_lock && !self.first_person() {
             self.right() * 1.75
         } else {
@@ -71,7 +81,7 @@ impl Camera {
         (head, head + shoulder - self.forward() * self.distance)
     }
     pub fn place(&mut self, feet: Vec3, safe: Vec3) {
-        let _ = feet;
+        self.clipped_first_person = safe.distance(feet + Vec3::Y * HEAD_HEIGHT) <= 0.7;
         self.position = safe;
         self.target = safe + self.forward();
     }
@@ -95,13 +105,35 @@ mod tests {
     #[test]
     fn native_mouse_uses_pixels_and_center_aim_matches_the_drawn_camera() {
         let mut c = Camera::default();
-        c.turn(100.0, 0.0, 1.0);
-        assert!((c.yaw - 0.3).abs() < 1e-6);
+        c.turn(100.0, 0.0, 1.0, 800.0);
+        let turn = std::f32::consts::TAU * 1.2 / 8.0;
+        assert!((c.yaw - std::f32::consts::PI - turn).abs() < 1e-6);
         for (w, h) in [(800.0, 600.0), (1920.0, 1080.0)] {
             assert!(c.aim(w / 2.0, h / 2.0, w, h, false).distance(c.forward()) < 1e-6);
         }
-        c.turn(f32::NAN, 0.0, 1.0);
+        c.turn(f32::NAN, 0.0, 1.0, 800.0);
         assert!(c.yaw.is_finite());
+    }
+    #[test]
+    fn entry_pivot_and_drag_match_browser_at_both_viewport_heights() {
+        let start = Camera::default();
+        let feet = Vec3::new(8., 2., -3.);
+        let (head, eye) = start.desired(feet);
+        assert!(head.distance(feet + Vec3::Y * 4.5) < 1e-5);
+        assert!((eye - head).distance(Vec3::new(0., 4., -14.)) < 1e-5);
+        let mut a = start;
+        let mut b = start;
+        a.turn(90., 45., 1., 900.);
+        b.turn(60., 30., 1., 600.);
+        assert!((a.yaw - b.yaw).abs() < 1e-6 && (a.pitch - b.pitch).abs() < 1e-6);
+        let mut locked = start;
+        locked.shift_lock = true;
+        locked.turn(90., 45., 1., 900.);
+        assert!((locked.yaw - start.yaw - 0.6 * (a.yaw - start.yaw)).abs() < 1e-6);
+        a.place(feet, head + Vec3::X * 0.3);
+        assert!(a.first_person());
+        a.place(feet, eye);
+        assert!(!a.first_person());
     }
     #[test]
     fn zoom_keeps_first_person_entry_and_exit_distinct() {

@@ -24,7 +24,7 @@ import {appealsPage,handleAppeals,handleAdminAppeals} from './appeals.js';
 import {canBuild} from './build-access.js';
 import {handleGameTransport} from './game-transport.js';
 import {isBotName} from './username-policy.js';
-import {applyAccountNetwork} from './account-access.js';
+import {applyAccountNetwork,readOnlyRuntimeRequest} from './account-access.js';
 import {TRUSTED_NETWORK_KEY,networkKey,findNetworkBan,networkBlockedResponse} from './network-bans.js';
 import {handleCommunityGames} from './community-games.js';
 import {handleBotCleanup} from './bot-cleanup.js';
@@ -239,7 +239,7 @@ function safeLogError(error) {
 
 const REQUEST_DATABASE=Symbol('request-database');
 async function useDatabase(env,callback){
- const withBeta=async database=>{await ensureBetaBadges(database);return callback(database);};
+ const withBeta=async database=>{if(!env[REQUEST_DATABASE]?.runtimeRead)await ensureBetaBadges(database);return callback(database);};
  if(typeof env.USE_DATABASE==='function')return env.USE_DATABASE(withBeta);
  if(!env.MONGODB_URI)throw Error('MONGODB_URI secret is missing');
  const scope=env[REQUEST_DATABASE];
@@ -902,7 +902,7 @@ const worker={async fetch(request,env,context){
    catch(error){safeLogError(error);return isSignupPath(path)?signupClosedResponse(request,{unavailable:true,portable:env.PORTABLE_CLIENT}):json({error:'The server is temporarily unavailable. Please retry.',code:'API_UNAVAILABLE'},503);}
   }
  }
- const scope={client:null,promise:null};
+ const scope={client:null,promise:null,runtimeRead:readOnlyRuntimeRequest(request)};
  try{return await dispatch(request,{...env,[REQUEST_DATABASE]:scope},typeof env.USE_DATABASE==='function'?context:undefined);}
  finally{await scope.client?.close().catch(()=>{});}
 },async scheduled(_event,env){
@@ -930,4 +930,5 @@ export class EpikApi {
  async alarm(){await this.database.alarm();}
 }
 export default worker;
+
 
