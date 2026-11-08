@@ -15,7 +15,7 @@ const driver=fileURLToPath(new URL(windows?'./check-studio-win32.py':'./check-st
 
 // This lane drives the production executable and reads back the frames it draws. It is
 // separate from the headless protocol lane so both work on non-graphical hosts.
-export async function checkWindows({origin,editor,draft,request,resume,observed,out,binary}) {
+export async function checkWindows({origin,editor,draft,request,creator,replicated,resume,observed,out,binary}) {
     const dir=await mkdtemp(join(tmpdir(),'epik-studio-gui-'));
     const output=resolve(out);await mkdir(output,{recursive:true});
     const path=`/api/build/games/${draft.id}`;
@@ -29,9 +29,12 @@ export async function checkWindows({origin,editor,draft,request,resume,observed,
         const cwd=mkdtempSync(join(dir,name+'-frames-'));
         const proc=spawn(binary,[...options,`--service=${origin}`,`--data-dir=${join(dir,name)}`,address],{cwd,stdio:['ignore','pipe','pipe'],env:{...process.env,EPIK_NO_AUDIO:'1',LIBGL_ALWAYS_SOFTWARE:'1'}});
         captures.set(name==='studio'?studio:`EpikBlox#${proc.pid}`,cwd);
+        proc.fixtureRole=name;
+        console.log(`Launched ${name} pid ${proc.pid}`);
+        proc.once('exit',(code,signal)=>console.log(`Exited ${name} pid ${proc.pid}: ${code===null?signal:'0x'+(code>>>0).toString(16)}`));
         children.push(proc);for(const stream of [proc.stdout,proc.stderr])stream.on('data',data=>logs=(logs+data).slice(-32000));return proc;
     };
-    const wait=async(fn,why)=>{const until=Date.now()+25000;while(Date.now()<until){if(await fn())return;const died=children.find(p=>p.exitCode!==null);if(died)throw Error(`Native app exited ${died.exitCode}: ${logs}`);await delay(100);}throw Error(`${why}: ${logs}`);};
+    const wait=async(fn,why)=>{const until=Date.now()+25000;while(Date.now()<until){if(await fn())return;const died=children.find(p=>p.exitCode!==null);if(died)throw Error(`${why}: ${died.fixtureRole} pid ${died.pid} exited 0x${(died.exitCode>>>0).toString(16)}: ${logs}`);await delay(100);}throw Error(`${why}: ${logs}`);};
     const ui=async(name,...args)=>exec(windows?'python':'python3',[driver,name,...args.map(String)]);
     // On headless Windows, the desktop compositor can return a black client
     // rectangle. F12 uses raylib's real framebuffer readback on both platforms.
@@ -123,8 +126,18 @@ export async function checkWindows({origin,editor,draft,request,resume,observed,
         await wait(async()=>{await photo(first,'published-two-players');return await countPixels('published-two-players','blue')>500;},'First player never rendered the second join');
         const blueFirst=await countPixels('published-two-players','blue');const blueSecond=await countPixels('observer','blue');
         assert(blueFirst>500 && blueSecond>500,'Both real native windows must show the server script change');
-        await ui(first,'key','s',.9);await photo(first,'published-after-walk');
         console.log(JSON.stringify({greenPixels:green,bluePixelsInTwoWindows:[blueFirst,blueSecond]}));
+        const authoritative=()=>replicated().find(p=>p.name===creator)?.p;
+        await wait(()=>Array.isArray(authoritative()),'No two-player server snapshot before walking');
+        const before=authoritative();let distance=0;
+        await ui(first,'key','s',.9);
+        await wait(()=>{
+            const current=authoritative();
+            if (current) distance=Math.hypot(current[0]-before[0],current[2]-before[2]);
+            return distance>1;
+        },'Movement was not replicated with two players connected');
+        console.log(JSON.stringify({authoritativeWalkStuds:distance}));
+        await photo(first,'published-after-walk');
         console.log(JSON.stringify({graphicalStudio:true,reopenedSavedRevision:saved.revision,graphicalSeparatePlayer:true,game:address,captures:output}));
     } finally {
         await Promise.all(children.map(async proc=>{if(proc.exitCode===null&&proc.signalCode===null){const end=once(proc,'exit');proc.kill();await end;}}));

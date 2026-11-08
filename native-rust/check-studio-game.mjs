@@ -32,6 +32,7 @@ let resumeCookie;
 let roomPort;
 let game;
 let gameLogs = '';
+let replicatedPlayers = [];
 let db = memoryDB(seed), mongo;
 const database = (_env,run)=>run(db);
 const env = {MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/',MULTIPLAYER_SECRET:secret};
@@ -86,7 +87,8 @@ async function waitFor(predicate,message,diagnostics=()=>'',timeout=12000) {
 async function startGame() {
     gameLogs='';
     const reserve=http.createServer();roomPort=await listen(reserve);await new Promise(r=>reserve.close(r));
-    game=spawn(process.execPath,['server.js'],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe'],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    game=spawn(process.execPath,[...(graphics?['--import',new URL('./check-studio-world-tap.mjs',import.meta.url).href]:[]),'server.js'],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe',...(graphics?['ipc']:[])],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    if (graphics) game.on('message', message=>{replicatedPlayers=message.players;});
     for(const stream of [game.stdout,game.stderr]) stream.on('data',part=>{gameLogs=(gameLogs+part).slice(-24000);});
     await waitFor(()=>{if(game.exitCode!==null)throw Error(gameLogs);return gameLogs.includes('is ready');},'Game server failed to start',()=>gameLogs);
 }
@@ -136,7 +138,7 @@ try {
         const {checkWindows}=await import('./check-studio-window.mjs');
         const observed=(key,pattern)=>key||pattern?events.find(e=>key?e.key===key:pattern.test(e.key)):events;
         const visitorCookie=await login(visitor);
-        await checkWindows({origin,editor,draft,request,resume:other=>{resumeCookie=other?visitorCookie:editor;},observed,binary:resolve(process.argv[3]),out:process.argv[4]});
+        await checkWindows({origin,editor,draft,request,creator,replicated:()=>replicatedPlayers,resume:other=>{resumeCookie=other?visitorCookie:editor;},observed,binary:resolve(process.argv[3]),out:process.argv[4]});
     }else{
     const path=`/api/build/games/${draft.id}`;
     const writePath=`/api/build/v2/games/${draft.id}`;

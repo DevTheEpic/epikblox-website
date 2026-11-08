@@ -25,7 +25,7 @@ The milestone does not include a general Lua interpreter, arbitrary model hierar
 
 ## Try the candidate locally
 
-The public backend and download stay on their current release while the candidate is reviewed. To build and publish private games on your computer, use Node.js 22 or newer, a local MongoDB replica-set primary, this source checkout and the extracted Windows candidate. Install the repository dependencies with `npm ci` and `npm ci --prefix multiplayer-server`.
+To build and publish games on your computer in an isolated environment, use Node.js 22 or newer, a local MongoDB replica-set primary, this source checkout and the extracted Windows candidate. Install the repository dependencies with `npm ci` and `npm ci --prefix multiplayer-server`.
 
 From the repository root, start the local service with the address of your local MongoDB primary and the extracted runtime path. This example assumes the replica set is named `rs0`.
 

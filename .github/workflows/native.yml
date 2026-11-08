@@ -115,7 +115,7 @@ jobs:
           }
           if ($verified -and (Test-Path native-rust/target/release/EpikBlox.exe)) {
             $changed=@(git diff --name-only $parent $current)
-            $qaOnly=@('.github/workflows/native.yml','native-rust/check-studio-window.mjs','native-rust/check-studio-win32.py')
+            $qaOnly=@('.github/workflows/native.yml','native-rust/check-studio-window.mjs','native-rust/check-studio-win32.py','native-rust/check-studio-game.mjs','native-rust/check-studio-world-tap.mjs','native-rust/check-studio-dump.py','native-rust/check-studio-crash.ps1','studio/README.md')
             if ($LASTEXITCODE -eq 0 -and $changed.Count -gt 0 -and -not ($changed | Where-Object { $_ -notin $qaOnly })) {
               'unchanged=true' >> $env:GITHUB_OUTPUT
             }
@@ -204,8 +204,21 @@ jobs:
       - name: Test Studio and published players on Windows
         env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
         run: |
-          node native-rust/check-studio-game.mjs --gui native-rust/release/bundle/UserData/Runtime/EpikBlox.exe "$env:RUNNER_TEMP/native-site"
-          if ($LASTEXITCODE -ne 0) { throw 'Studio test session or published players failed' }
+          $dumpDir=Join-Path $env:RUNNER_TEMP 'epik-native-crashes'
+          New-Item -ItemType Directory -Path $dumpDir -Force | Out-Null
+          $wer='HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\EpikBlox.exe'
+          New-Item -Path (Split-Path $wer) -Force | Out-Null
+          New-Item -Path $wer -Force | Out-Null
+          New-ItemProperty -Path $wer -Name DumpFolder -PropertyType ExpandString -Value $dumpDir -Force | Out-Null
+          New-ItemProperty -Path $wer -Name DumpCount -PropertyType DWord -Value 6 -Force | Out-Null
+          New-ItemProperty -Path $wer -Name DumpType -PropertyType DWord -Value 1 -Force | Out-Null
+          1..3 | ForEach-Object {
+            node native-rust/check-studio-game.mjs --gui native-rust/release/bundle/UserData/Runtime/EpikBlox.exe "$env:RUNNER_TEMP/native-site"
+            if ($LASTEXITCODE -ne 0) { throw "Studio test session or published players failed on run $_" }
+          }
+      - name: Record native Windows crash diagnostics
+        if: always()
+        run: ./native-rust/check-studio-crash.ps1 -DumpDirectory "$env:RUNNER_TEMP/epik-native-crashes" -OutputDirectory "$env:RUNNER_TEMP/native-site"
       - name: Check complete uninstall
         run: ./native-rust/check-uninstall.ps1
       - uses: actions/upload-artifact@v4
