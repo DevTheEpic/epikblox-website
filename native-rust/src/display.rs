@@ -1976,6 +1976,7 @@ pub fn run() -> Result<()> {
     }
     let frame_limit = option("--frames=").map(|v| v.parse::<u64>()).transpose()?;
     let capture = option("--capture=");
+    let mut lobby_capture_started: Option<Instant> = None;
     #[cfg(target_os = "windows")]
     let mut website =
         if !studio && option("--offline=").is_none() && !args.iter().any(|a| a == "--native-pages") {
@@ -2216,8 +2217,18 @@ pub fn run() -> Result<()> {
         }
         if frame_limit.is_some_and(|n| frames >= n) {
             if let Some(path) = &capture {
-                unsafe {
-                    ep_capture(c(path).as_ptr());
+                if let Some(site) = website.as_ref().filter(|s| !s.native_lobby && app.game.is_none()) {
+                    if lobby_capture_started.is_none() {
+                        site.capture(Path::new(path));
+                        lobby_capture_started=Some(Instant::now());
+                        continue;
+                    }
+                    if !std::fs::metadata(path).is_ok_and(|m|m.len()>1000) {
+                        ensure!(lobby_capture_started.unwrap().elapsed().as_secs()<8, "Website lobby image was unavailable");
+                        continue;
+                    }
+                } else {
+                    unsafe { ep_capture(c(path).as_ptr()); }
                 }
             }
             if let Some(path) = &capture {

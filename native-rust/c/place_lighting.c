@@ -28,12 +28,15 @@ static Vector4 planes[6];
 static Vector3 sunlight={.4f,.8f,.2f};
 static Vector4 positions[MAX_LIGHTS],colors[MAX_LIGHTS],directions[MAX_LIGHTS],tangents[MAX_LIGHTS],shapes[MAX_LIGHTS];
 static Vector2 surface={.68f,0};
-static Vector3 shadowCenter;
+static Vector3 shadowCenter,cachedCenter,cachedSun;
+static double nextVoxelUpdate;
+static int cachedCount=-1,cachedQuality=-1;
+static EpPlaceLight cachedLights[MAX_LIGHTS];
 static char profile[4096];
 static const char *depth_vs="#version 330\nin vec3 vertexPosition;in mat4 instanceTransform;uniform mat4 matModel,lightVP;uniform int singleDraw;void main(){gl_Position=lightVP*(singleDraw!=0?matModel:instanceTransform)*vec4(vertexPosition,1.);}";
 static const char *depth_fs="#version 330\nout vec4 finalColor;void main(){float d=min(gl_FragCoord.z,.999999);vec3 e=fract(d*vec3(1.,255.,65025.));e.xy-=e.yz/255.;finalColor=vec4(e,1.);}";
 static Vector3 vec(const float *p){return (Vector3){p[0],p[1],p[2]};}
-void ep_light_override(int value){quality=(int)Clamp(value,0,2);}
+void ep_light_override(int value){quality=(int)Clamp(value,0,2);nextVoxelUpdate=0.;}
 int ep_light_quality(void){return quality;}
 void ep_light_set_quality(int value){
     int next=(int)Clamp((float)value,0,2);
@@ -119,7 +122,7 @@ static void bakeVoxels(void){
     EndShaderMode();EndTextureMode();
 }
 static void resetAtlas(void){if(atlas.id)UnloadRenderTexture(atlas);atlas=(RenderTexture2D){0};side=atlasGrid=0;}
-void ep_light_close(void){closeVoxels();resetAtlas();if(depth.maps){UnloadShader(depth.shader);MemFree(depth.maps);}depth=(Material){0};memset(bindings,0,sizeof(bindings));}
+void ep_light_close(void){cachedCount=-1;nextVoxelUpdate=0.;closeVoxels();resetAtlas();if(depth.maps){UnloadShader(depth.shader);MemFree(depth.maps);}depth=(Material){0};memset(bindings,0,sizeof(bindings));}
 static bool ensureAtlas(int needed){
     if(!quality){resetAtlas();return false;}
     int targetSide=quality==2?768:512;
@@ -141,18 +144,32 @@ static Matrix cameraVP(Vector3 eye,Vector3 dir,Vector3 up,Matrix projection){
 }
 static Vector3 safeUp(Vector3 dir){return fabsf(dir.y)>.98f?(Vector3){0,0,1}:(Vector3){0,1,0};}
 int ep_light_begin(const EpPlaceLight *lights,int count,const float *eye,const float *forward){
-    tileCount=0;lightCount=(int)Clamp((float)count,0,quality==2?8:quality==1?4:2);
+    const int active=(int)Clamp((float)count,0,quality==2?8:quality==1?4:2);
+    const float cell=quality==2?2.f:3.f;
+    shadowCenter=Vector3Add(vec(eye),Vector3Scale(vec(forward),quality==2?24.f:18.f));
+    const double now=GetTime();
+    if(quality && tileCount && now<nextVoxelUpdate && quality==cachedQuality && active==cachedCount
+        && Vector3DistanceSqr(shadowCenter,cachedCenter)<cell*cell
+        && Vector3DotProduct(sunlight,cachedSun)>.9999f
+        && !memcmp(lights,cachedLights,(size_t)active*sizeof(*lights))){
+        return 0;
+    }
+    cachedQuality=quality;cachedCount=active;cachedCenter=shadowCenter;cachedSun=sunlight;
+    if(active)memcpy(cachedLights,lights,(size_t)active*sizeof(*lights));
+    // The grid stays fixed in world space between updates. Moving casters refresh
+    // at least 15 times per second on Balanced and 24 on High if frames allow.
+    nextVoxelUpdate=now+(quality==2?1./24.:1./15.);
+    tileCount=0;lightCount=active;
     int budget=quality==2?2:1;
     int needed=1;
     for(int i=0, left=budget;i<lightCount && left>0;i++){
         if(lights[i].shadows){needed+=lights[i].kind==0?6:1;left--;}
     }
-    shadowCenter=Vector3Add(vec(eye),Vector3Scale(vec(forward),quality==2?24.f:18.f));
     bool shadows=ensureAtlas(needed) && prepareVoxels();
     if(quality&&!shadows){quality=0;lightCount=lightCount>2?2:lightCount;ep_diag_event("shadow_atlas_unavailable",needed,0);}
     if(shadows){
         const float span=quality==2?208.f:136.f,step=span/side;
-        Vector3 center=Vector3Add(vec(eye),Vector3Scale(vec(forward),span*.25f));
+        Vector3 center=Vector3Add(voxelOrigin,(Vector3){voxelLayout.x*cell*.5f,voxelLayout.y*cell*.5f,voxelLayout.x*cell*.5f});
         Vector3 right=Vector3Normalize(Vector3CrossProduct(sunlight,safeUp(sunlight)));
         Vector3 up=Vector3Normalize(Vector3CrossProduct(right,sunlight));
         float x=Vector3DotProduct(center,right),y=Vector3DotProduct(center,up);

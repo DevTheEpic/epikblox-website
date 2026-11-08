@@ -225,7 +225,7 @@ class PageClient:public CefClient,public CefFocusHandler,public CefLifeSpanHandl
   auto text=message->GetArgumentList()->GetString(0).ToString();if(text.size()>16384)return true;
   try{auto m=json::parse(text);if(!m.is_object())return true;auto action=m.value("action",std::string());if(action=="logout"){ui.loggingOut=true;ui.clearSaved();}if(action=="play"||action=="session"||action=="logout")ui.session(m);else ui.event({{"kind","request"},{"message",m}});}catch(...){}return true;
  }
- bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent &event,CefEventHandle,bool*) override {if(event.windows_key_code!=VK_F11||event.modifiers&(EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN|EVENTFLAG_SHIFT_DOWN))return false;if(event.type==KEYEVENT_RAWKEYDOWN&&!(event.modifiers&EVENTFLAG_IS_REPEAT))ui.event({{"kind","request"},{"message",{{"action","fullscreen"}}}});return true;}
+ bool OnPreKeyEvent(CefRefPtr<CefBrowser>,const CefKeyEvent &event,CefEventHandle,bool*) override {if(event.windows_key_code==VK_F7 && event.type==KEYEVENT_RAWKEYDOWN && !(event.modifiers&EVENTFLAG_IS_REPEAT)){ui.event({{"kind","native-lobby"}});return true;}if(event.windows_key_code!=VK_F11||event.modifiers&(EVENTFLAG_CONTROL_DOWN|EVENTFLAG_ALT_DOWN|EVENTFLAG_SHIFT_DOWN))return false;if(event.type==KEYEVENT_RAWKEYDOWN&&!(event.modifiers&EVENTFLAG_IS_REPEAT))ui.event({{"kind","request"},{"message",{{"action","fullscreen"}}}});return true;}
  void OnBeforeContextMenu(CefRefPtr<CefBrowser>,CefRefPtr<CefFrame>,CefRefPtr<CefContextMenuParams>,CefRefPtr<CefMenuModel> model) override {model->Clear();}
  void OnDevToolsMethodResult(CefRefPtr<CefBrowser>,int id,bool success,const void *data,size_t size) override {
   if(id==ui.paintRequest && id>0){

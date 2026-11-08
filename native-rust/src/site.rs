@@ -111,6 +111,7 @@ impl Site {
                 }
                 if let Ok(value) = serde_json::from_slice::<Value>(&bytes[..n as usize]) {
                     match value["kind"].as_str() {
+                        Some("native-lobby") => self.native_lobby = true,
                         Some("lobby-painted") => {
                             self.paint_verified = true;
                             crate::diagnostics::event("website_lobby_painted",0,1);

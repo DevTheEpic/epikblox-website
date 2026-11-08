@@ -93,6 +93,29 @@ jobs:
           if($LASTEXITCODE){throw 'Shadow comparisons failed'}
           python native-rust/check-preview-performance.py "$env:RUNNER_TEMP/d3d12-results/baseline" $out.FullName
           if($LASTEXITCODE){throw 'Previous-preview pixel comparison failed'}
+      - name: Verify visible public lobby and native startup recovery
+        timeout-minutes: 5
+        env: {EPIK_NO_AUDIO: '1'}
+        run: |
+          $app=(Resolve-Path 'staging/native-rust/release/bundle/UserData/Runtime').Path
+          $out=(New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/startup").FullName
+          $manifest=Join-Path $app 'ui/manifest.json'
+          $held=Join-Path $app 'ui/manifest.startup-test'
+          foreach ($mode in 'normal','recovery') {
+            $profile=Join-Path $out $mode
+            $image=Join-Path $out ("lobby-"+$mode+".png")
+            $env:EPIK_DIAGNOSTIC=Join-Path $out ($mode+"-error.txt")
+            try {
+              if ($mode -eq 'recovery') { Move-Item -LiteralPath $manifest -Destination $held }
+              $p=Start-Process -FilePath (Join-Path $app 'EpikBlox.exe') -ArgumentList @("--data-dir=`"$profile`"",'--frames=350',"--capture=`"$image`"") -WorkingDirectory $app -PassThru
+              if(!$p.WaitForExit(105000)){ $p.Kill(); throw "Startup timed out for $mode" }
+              if($p.ExitCode -ne 0){ if(Test-Path $env:EPIK_DIAGNOSTIC){Get-Content $env:EPIK_DIAGNOSTIC}; throw "Startup failed for $mode" }
+              $tag=if($mode -eq 'normal'){'website_lobby_painted'}else{'website_lobby_native_fallback'}
+              if(!(Select-String -Path "$profile/Diagnostics/Player-*.log" -Pattern $tag -Quiet)){throw "Missing state $tag"}
+              python -c "import sys;from PIL import Image,ImageStat;im=Image.open(sys.argv[1]).convert('RGB');assert max(ImageStat.Stat(im.resize((64,48))).stddev)>8,'Blank lobby image'" $image
+              if($LASTEXITCODE){throw "Empty $mode lobby"}
+            } finally { if(Test-Path -LiteralPath $held){Move-Item -LiteralPath $held -Destination $manifest} }
+          }
       - name: Launch both generations from the same Windows shortcut
         run: ./native-rust/check-updated-shortcut.ps1 staging/native-rust/release/bundle
       - name: Exercise the Player lobby and Crossroads
