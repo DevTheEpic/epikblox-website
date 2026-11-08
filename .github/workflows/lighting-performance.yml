@@ -31,12 +31,22 @@ jobs:
           if ($LASTEXITCODE) { throw 'Root dependencies failed' }
           npm ci --prefix multiplayer-server
           if ($LASTEXITCODE) { throw 'Server dependencies failed' }
+      - name: Record native faults on this disposable runner
+        run: |
+          $dir=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/studio-dumps"
+          $key='HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\EpikBlox.exe'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -Value $dir.FullName -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
       - name: Edit, reload, play and publish a local fixture
         env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_CHECK_LIGHT_CONTROLS: '1', EPIK_NO_AUDIO: '1'}
         run: |
           $binary=(Resolve-Path candidate/UserData/Runtime/EpikBlox.exe).Path
           node native-rust/check-studio-game.mjs --gui $binary "$env:RUNNER_TEMP/studio-check"
           exit $LASTEXITCODE
+      - name: Read faulting modules and native stacks
+        if: always()
+        run: ./native-rust/check-studio-crash.ps1 "$env:RUNNER_TEMP/studio-dumps" "$env:RUNNER_TEMP/studio-check"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,4 +54,6 @@ jobs:
           path: |
             ${{ runner.temp }}/studio-check/native-*.png
             ${{ runner.temp }}/studio-check/capture-driver.json
+            ${{ runner.temp }}/studio-check/windows-crash-analysis.txt
+            ${{ runner.temp }}/studio-check/*-runtime.log
           retention-days: 3

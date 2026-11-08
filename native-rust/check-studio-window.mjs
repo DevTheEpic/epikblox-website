@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,rm,readdir,copyFile} from 'node:fs/promises';
 import {mkdtempSync} from 'node:fs';
 import sharp from 'sharp';
 import {tmpdir} from 'node:os';
@@ -183,6 +183,13 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         const guest=launch('visitor',address,['--native-pages']);
         const second=`EpikBlox#${guest.pid}`;
         await wait(async()=>{await photo(second,'observer');return await countPixels('observer','blue')>500;},'Late joiner did not draw the blue beacon');
+        // Compare both clients while the visitor is still connected. Keep the
+        // other window out of the foreground when handing the input driver back.
+        if (windows) {
+            await delay(1500);
+            if (player.exitCode !== null) throw Error('Player exited after the second join: ' + player.exitCode);
+            await ui(second, 'minimize');
+        }
         await wait(async()=>{await photo(first,'published-two-players');return await countPixels('published-two-players','blue')>500;},'First player never rendered the second join');
         const blueFirst=await countPixels('published-two-players','blue');const blueSecond=await countPixels('observer','blue');
         assert(blueFirst>500 && blueSecond>500,'Both real native windows must show the server script change');
@@ -201,6 +208,12 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         console.log(JSON.stringify({graphicalStudio:true,reopenedSavedRevision:saved.revision,graphicalSeparatePlayer:true,game:address,captures:output}));
     } finally {
         await Promise.all(children.map(async proc=>{if(proc.exitCode===null&&proc.signalCode===null){const end=once(proc,'exit');proc.kill();await end;}}));
+        for (const name of ['studio', 'player', 'visitor']) {
+            const diagnostics = join(dir, name, 'Diagnostics');
+            for (const file of await readdir(diagnostics).catch(() => [])) {
+                if (/^(Player|Studio)-\d+\.log$/.test(file)) await copyFile(join(diagnostics,file),join(output,name+'-'+file+'-runtime.log'));
+            }
+        }
         await rm(dir,{force:true,recursive:true});
     }
 }
