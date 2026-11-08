@@ -74,7 +74,7 @@ attached=[]
 try:
     for tid in set([target_thread,fg_thread])-{current,0}:
         if user.AttachThreadInput(current,tid,True):attached.append(tid)
-    if user.IsIconic(hwnd): user.ShowWindow(hwnd,9)
+    user.ShowWindow(hwnd,9)
     user.BringWindowToTop(hwnd);user.SetForegroundWindow(hwnd)
     if target_thread==current or target_thread in attached:user.SetFocus(hwnd)
     foreground=user.GetForegroundWindow();focus=user.GetFocus()
