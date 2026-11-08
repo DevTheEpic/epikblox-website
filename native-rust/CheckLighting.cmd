@@ -6,6 +6,8 @@ if not exist "UserData\EpikBloxStudio.exe" goto failed
 set "EPIK_LIGHTING_RUN="
 for /f %%G in ('powershell.exe -NoProfile -Command "[Guid]::NewGuid().ToString()"') do set "EPIK_LIGHTING_RUN=%%G"
 if not defined EPIK_LIGHTING_RUN goto failed
+if not exist "UserData\Profile\Diagnostics" mkdir "UserData\Profile\Diagnostics"
+if not defined EPIK_DIAGNOSTIC set "EPIK_DIAGNOSTIC=%CD%\UserData\Profile\Diagnostics\Lighting-Error-%EPIK_LIGHTING_RUN%.txt"
 echo Checking Player. The test window closes when its measurements are complete.
 start "" /wait ".\EpikBlox.exe" --lighting-test --lighting-run=%EPIK_LIGHTING_RUN%
 if errorlevel 1 goto failed
@@ -20,6 +22,7 @@ if /i not "%~1"=="--quiet" start "" explorer.exe /select,"%CD%\%EPIK_LIGHTING_RE
 popd
 exit /b 0
 :failed
+if defined EPIK_DIAGNOSTIC if exist "%EPIK_DIAGNOSTIC%" type "%EPIK_DIAGNOSTIC%"
 echo The lighting check did not finish. Extract the full ZIP and open CheckLighting.cmd from UserData.
 if /i not "%~1"=="--quiet" pause
 popd

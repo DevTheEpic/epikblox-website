@@ -89,12 +89,13 @@ pub(super) fn run(app:&App,assets:&Path,studio:bool,run:uuid::Uuid)->Result<()>{
 
 fn check_head_camera(game: &mut GameSession, scene: &mut Scene, out: &Path) -> Result<Value> {
     let mut camera = Camera::default();
-    let start = [-14., 0.2, 3.];
+    // Start above the floor so the detached head has open space below it.
+    let start = [-14., 12., 3.];
     let spawn = [12., 0.2, 3.];
     let snapshot = |game: &mut GameSession, p: [f32; 3], dead: bool, revision: u64| {
         game.receive(json!({"type":"world","players":[
             {"id":"offline","p":p,"v":if dead {[6.,2.,0.]} else {[0.;3]},"revision":revision,
-             "dead":dead,"health":if dead {0} else {100},"state":"Idle","grounded":true},
+             "dead":dead,"health":if dead {0} else {100},"state":if p[1]>1. {"Fall"} else {"Idle"},"grounded":p[1]<=1.},
             {"id":"other","p":[18.,0.2,-10.],"health":100,"state":"Idle","grounded":true}
         ]}), Instant::now())
     };
@@ -113,13 +114,16 @@ fn check_head_camera(game: &mut GameSession, scene: &mut Scene, out: &Path) -> R
         ensure!(pixel.distance(viewport * 0.5) < 0.01, "Head is off-center at {name}");
         let aim = cam.aim(400.,300.,800.,600.,false);
         ensure!(aim.dot((head-cam.position).normalize()) > 0.9999, "Cursor aim diverged at {name}");
-        unsafe {
-            ep_begin(0x303030ff);
-            ep_environment(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr(),14.,0.,0.,0.);
-            ep_world(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr());
+        // Keep the pose fixed across buffer swaps so the readback shows this stage.
+        for _ in 0..3 {
+            unsafe {
+                ep_begin(0x303030ff);
+                ep_environment(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr(),14.,0.,0.,0.);
+                ep_world(cam.position.to_array().as_ptr(),cam.target.to_array().as_ptr());
+            }
+            scene.render_prepared(game, cam, now, &players, &poses);
+            unsafe { ep_world_end(); ep_end(); }
         }
-        scene.render_prepared(game, cam, now, &players, &poses);
-        unsafe { ep_world_end(); ep_end(); }
         let file = out.join(format!("head-camera-{name}.png"));
         unsafe { ep_capture(c(&file.to_string_lossy()).as_ptr()); }
         ensure!(std::fs::metadata(file)?.len() > 1000, "Missing camera capture at {name}");
@@ -132,7 +136,7 @@ fn check_head_camera(game: &mut GameSession, scene: &mut Scene, out: &Path) -> R
     ensure!(alive.distance(released) < 0.01, "Camera jumped as the head detached");
     for _ in 0..90 { game.advance(1. / 60., camera.yaw, false, Instant::now()); }
     let fallen = sample(game, scene, &mut camera, "fallen", true)?;
-    ensure!(released.y - fallen.y > 2., "Head did not fall away from the original character");
+    ensure!(released.y - fallen.y > 2., "Head did not fall away from the original character: {released:?} to {fallen:?}");
     snapshot(game, spawn, false, 2)?;
     let respawned = sample(game, scene, &mut camera, "respawn", false)?;
     ensure!(game.physics.debris_pose("offline").is_none(), "Old head survived respawn");
