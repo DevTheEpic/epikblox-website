@@ -11,6 +11,7 @@ void ep_ui_finish(void);
 float ep_ui_pixel_scale(void);
 void ep_ui_close(void);
 void ep_ui_begin(void);
+void ep_ui_finish_pointer(void);
 void ep_audio_init(const char *assets);
 void ep_audio_close(void);
 void ep_audio_stop(void);

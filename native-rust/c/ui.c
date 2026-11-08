@@ -119,7 +119,15 @@ void ep_ui_init(const void *font) { ui_font=*(const Font *)font; enabled=1; clip
 void ep_ui_close(void) { for(int i=0;i<IMAGE_CACHE;i++){if(pictures[i].texture.id)UnloadTexture(pictures[i].texture);memset(&pictures[i],0,sizeof(Picture));}if(navigation.id)UnloadTexture(navigation);if(currency.id)UnloadTexture(currency); }
 void ep_ui_theme(int value) { dark=value; }
 void ep_ui_input(int value) { enabled=value; }
+static int pointer_hand, previous_hand;
+void ep_ui_finish_pointer(void) {
+    if (previous_hand!=pointer_hand) {
+        SetMouseCursor(pointer_hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
+        previous_hand=pointer_hand;
+    }
+}
 void ep_ui_begin(void) {
+    pointer_hand=0;
     last_count=field_count;memcpy(last_fields,fields,(size_t)field_count*sizeof(int));field_count=0;
     if(ep_key_pressed(KEY_TAB) && last_count && (edit_id!=source_id || !source_id || (ep_key_mods(KEY_TAB)&EP_MOD_CONTROL))){
         int current=-1;
@@ -135,7 +143,11 @@ void ep_ui_suspend(void) {EndScissorMode();if(ui_mode)EndMode2D();}
 void ep_ui_resume(void) {if(ui_mode)BeginMode2D(ui_camera());scissor();}
 void ep_focus(int id) { edit_id=id;caret=select_at=0x7fffffff;while(GetCharPressed()>0){} }
 float ep_measure(float size,const char *s) { return MeasureTextEx(ui_font,s,size,0).x; }
-int ep_hit(float x,float y,float w,float h) { return left_press_in((Rectangle){x,y,w,h}); }
+int ep_hit(float x,float y,float w,float h) {
+    Rectangle bounds={x,y,w,h};
+    if(hit(bounds)) pointer_hand=1;
+    return left_press_in(bounds);
+}
 
 static int layout_label(float x,float y,float size,float width,const char *s,unsigned int tint,int draw) {
     if(width<=0)return 0;
@@ -156,18 +168,18 @@ static void centered(Rectangle r,const char *s,float size,Color tint) {
     DrawTextEx(ui_font,s,(Vector2){r.x+(r.width-v.x)/2,r.y+(r.height-v.y)/2},size,0,tint);
 }
 int ep_button(int id,float x,float y,float w,float h,const char *s,int active) {
-    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r);
+    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r); if(hover)pointer_hand=1;
     Color bg=active?(Color){0,116,189,255}:(dark?(Color){52,52,52,255}:(Color){224,224,224,255});
     if(hover)bg=(Color){0,96,160,255};
     DrawRectangleRec(r,bg);centered(r,s,18,active?WHITE:(Color){130,130,130,255});
     return active && left_press_in(r);
 }
 int ep_outline(int id,float x,float y,float w,float h,const char *s,int active) {
-    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r);
+    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r); if(hover)pointer_hand=1;
     DrawRectangleRec(r,hover?(dark?(Color){40,40,40,255}:(Color){240,240,240,255}):background());DrawRectangleLinesEx(r,1,border());centered(r,s,18,active?foreground():(Color){130,130,130,255});return active && left_press_in(r);
 }
 int ep_link(int id,float x,float y,float w,float h,const char *s) {
-    (void)id;Rectangle r={x,y,w,h};int hover=hit(r);
+    (void)id;Rectangle r={x,y,w,h};int hover=hit(r); if(hover)pointer_hand=1;
     if(hover)DrawRectangleRec(r,dark?(Color){38,38,38,255}:(Color){238,238,238,255});
     centered(r,s,18,foreground());return left_press_in(r);
 }

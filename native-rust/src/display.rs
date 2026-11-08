@@ -64,6 +64,7 @@ unsafe extern "C" {
     fn ep_transparency(enabled: i32);
     fn ep_begin(color: u32);
     fn ep_end();
+    fn ep_character_casters(feet:*const f32,count:i32);
     fn ep_world(eye: *const f32, target: *const f32);
     fn ep_world_end();
     fn ep_mesh(vertices: *const f32, count: i32) -> i32;
@@ -100,7 +101,8 @@ unsafe extern "C" {
     fn ep_audio_event(op:*const c_char, kind:*const c_char, sound:*const c_char, slot:i32, lunge:i32, distance:f32, pan:f32);
     fn ep_audio_step(actor:*const c_char, speed:f32, distance:f32, pan:f32);
     fn ep_audio_rocket(id:u64, distance:f32, pan:f32);
-    fn ep_hud_toolbar(width:f32, game:*const c_char, player:*const c_char, health:f32, chat:i32, pack:i32, unread:i32) -> i32;
+    fn ep_damage_edges(w:f32, h:f32, amount:f32);
+    fn ep_hud_toolbar(width:f32, player:*const c_char, health:f32, chat:i32, pack:i32, unread:i32) -> i32;
     fn ep_hud_slot(x:f32,y:f32,width:f32,height:f32,slot:i32,key:i32,label:*const c_char,selected:i32) -> i32;
     fn ep_hud_fade(seconds:f32,delay:f32) -> f32;
     fn ep_hud_open(help:i32);
@@ -195,6 +197,7 @@ fn part_style(part: &crate::map::Part, mesh: i32, dynamic: bool) -> i32 {
     16 + bits
 }
 pub struct Scene {
+    last_bones: std::collections::HashMap<String,[Mat4;6]>,
     avatars: Avatars,
     appearances: Appearances,
     local_outfit: Option<(String, OutfitNotice)>,
@@ -290,6 +293,7 @@ impl Scene {
             }
         }
         Ok(Self {
+            last_bones: Default::default(),
             avatars,
             appearances,
             local_outfit: None,
@@ -299,6 +303,15 @@ impl Scene {
         })
     }
     pub fn render(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, dt: f32) {
+        let players = game.render_players(now);
+        let mut nearby:Vec<_> = players.iter().filter(|p| !p.dead)
+            .map(|p|(Vec3::from(p.p).distance_squared(camera.position),p.p))
+            .filter(|(d,_)| *d<144.*144.).collect();
+        nearby.sort_by(|a,b|a.0.total_cmp(&b.0));
+        let mut feet=[[0.;3];8];
+        let count=nearby.len().min(feet.len());
+        for (out,(_,p)) in feet.iter_mut().zip(nearby){*out=p;}
+        unsafe {ep_character_casters(feet.as_ptr().cast(),count as i32);}
         let changes = &game.part_updates;
         let mut batches = BTreeMap::<(i32, u32, i32), Vec<Mat4>>::new();
         let mut transparent = Vec::new();
@@ -339,22 +352,30 @@ impl Scene {
         for (mesh, color) in &self.terrain {
             draw_style(*mesh, &[Mat4::IDENTITY], *color, 2);
         }
-        let players = game.render_players(now);
         self.local_outfit = None;
         let mut first_person_tool=None;
         let mut shields = Vec::new();
         self.avatars
             .retain(&players.iter().filter(|p|!p.dead).map(|p| p.id.clone()).collect::<Vec<_>>());
+        self.last_bones.retain(|id,_|players.iter().any(|p|&p.id==id));
+        game.physics.retain_debris(&players);
         for player in players {
-            if player.dead {
-                continue;
-            }
             let revision = format!(
                 "{}:{}",
                 player.extra.get("equippedItems").unwrap_or(&Value::Null),
                 player.extra.get("face").unwrap_or(&Value::Null)
             );
             let appearance = self.appearances.get(&player.name, &revision);
+            if player.dead {
+                if let Some(bones)=self.last_bones.remove(&player.id) {
+                    let bounds=std::array::from_fn(|i|self.avatars.body_bounds(i));
+                    game.physics.break_character(&player.id,bones,bounds,player.v.into());
+                }
+                if let Some(pose)=game.physics.debris_pose(&player.id) {
+                    self.avatars.draw_body_pose(&player,&appearance,&pose);
+                }
+                continue;
+            }
             if !game.offline && game.id.as_deref() == Some(&player.id) {
                 let key = format!("{}:{revision}", player.name);
                 self.local_outfit = self.appearances.notice(&key, now).map(|status| (key, status));
@@ -364,6 +385,7 @@ impl Scene {
                 shields.push(player.p);
             }
             if let Ok(held)=self.avatars.draw(&player,&appearance,dt,!first_person) {
+                self.last_bones.insert(player.id.clone(),held.body_matrices());
                 if first_person {first_person_tool=Some(held);} else {held.draw(false);}
             }
         }
@@ -431,9 +453,10 @@ struct App {
     menu: bool,
     chat_open: bool,
     chat_visible: bool,
-    safe_chat: crate::safe_chat::Menu,
     players_visible: bool,
     chat_message_at: Option<Instant>,
+    damage_flash: f32,
+    last_health: Option<f32>,
     chat_active_at: Instant,
     unread_chat: i32,
     capture_frames: u8,
@@ -514,9 +537,10 @@ impl App {
             menu: false,
             chat_open: false,
             chat_visible: true,
-            safe_chat: Default::default(),
             players_visible: true,
             chat_message_at: None,
+            damage_flash: 0.,
+            last_health: None,
             chat_active_at: Instant::now(),
             unread_chat: 0,
             capture_frames: 0,
@@ -728,12 +752,13 @@ impl App {
                             self.menu = false;
                             self.chat_open = false;
                             self.chat_visible = true;
-                            self.safe_chat = Default::default();
                             self.players_visible = true;
                             self.chat_message_at = None;
                             self.chat_active_at = Instant::now();
                             self.unread_chat = 0;
                             self.capture_frames = 0;
+                            self.damage_flash = 0.;
+                            self.last_health = None;
                             self.menu_request = None;
                             self.menu_status.clear();
                             unsafe { ep_audio_stop(); }
@@ -1131,6 +1156,13 @@ impl App {
         if clear { self.camera.last_safe = Some(safe); }
         self.camera.place(game.physics.position(), safe);
         let mut hud_players = game.render_players(now);
+        self.damage_flash = (self.damage_flash - dt * 1.7).max(0.);
+        if let Some(hp) = game.my_player.as_ref().map(|p| p.health) {
+            if let Some(old) = self.last_health {
+                if hp < old { self.damage_flash = self.damage_flash.max((0.3 + (old-hp)/75.).min(1.)); }
+            }
+            self.last_health = Some(hp);
+        }
         let spatial = |source: Vec3| {
             let delta = source - self.camera.position;
             (delta.length(), delta.normalize_or_zero().dot(self.camera.right()))
@@ -1236,7 +1268,6 @@ impl App {
                 && (my < 36.
                     || self.scene.as_ref().is_some_and(|s| s.local_outfit.is_some())
                         && outfit_notice_rect(logical_w, logical_h).contains(mx, my)
-                    || crate::safe_chat::contains(&self.safe_chat, logical_w, logical_h, mx, my)
                     || self.chat_visible
                         && ui::Rect::new(10., 46., chat_width, chat_bottom - 46.).contains(mx, my)
                     || self.players_visible
@@ -1261,8 +1292,9 @@ impl App {
                             .contains(mx, my));
             if f.left != 0 && !over_gui && self.editor.is_none() {
                 let aim = self.camera.aim(f.mx, f.my, w, h, mode == 2);
+                let target = game.physics.cursor_target(self.camera.position, aim);
                 let op = if game.equipped() == 12 { "cola" } else { "use" };
-                if let Err(e)=game.action(json!({"type":"tool","op":op,"aim":aim.to_array(),"rayOrigin":self.camera.position.to_array()})){self.error=e.to_string();}
+                if let Err(e)=game.action(json!({"type":"tool","op":op,"aim":aim.to_array(),"target":target.to_array(),"rayOrigin":self.camera.position.to_array()})){self.error=e.to_string();}
             }
         }
         if self.gui {
@@ -1270,11 +1302,30 @@ impl App {
             let w = logical.width as f32;
             let h = logical.height as f32;
             ui::input(!self.menu);
+            unsafe { ep_damage_edges(w,h,self.damage_flash); }
+            if !self.menu {
+                for actor in hud_players.iter().filter(|p|!p.dead) {
+                    let pos = Vec3::from(actor.p) + Vec3::Y * 6.3;
+                    if self.camera.position.distance_squared(pos) > 100.*100. {continue;}
+                    let Some(line) = game.chat.iter().rev().take_while(|l| now.saturating_duration_since(l.at).as_secs_f32()<5.)
+                        .find(|l| l.name == actor.name) else {continue};
+                    let Some(p) = self.camera.project(pos,glam::Vec2::new(w,h)) else {continue};
+                    let width = (ui::measure(16,&line.text)+16.).clamp(36.,200.);
+                    let height = ui::text_height(16.,width-16.,&line.text).min(68.)+10.;
+                    let x=p.x-width/2.; let y=p.y-height;
+                    if x+width<0. || x>w || y+height<0. || y>h {continue;}
+                    rect(x,y,width,height,0xfafafaf0);
+                    rect(p.x-3.,p.y,6.,3.,0xfafafaf0);
+                    ui::clip(ui::Rect::new(x,y,width,height));
+                    ui::label(x+8.,y+4.,16,width-16.,&line.text,0x202020ff);
+                    ui::unclip();
+                }
+            }
             let health = game.my_player.as_ref()
                 .filter(|p| p.max_health > 0.)
                 .map_or(0., |p| (p.health/p.max_health).clamp(0.,1.));
             let username = game.my_player.as_ref().map_or("", |p| p.name.as_str());
-            match unsafe { ep_hud_toolbar(w, c(&game.name).as_ptr(), c(username).as_ptr(), health,
+            match unsafe { ep_hud_toolbar(w, c(username).as_ptr(), health,
                 self.chat_visible as i32, self.backpack_open as i32, self.unread_chat) } {
                 1 => { self.menu=true; unsafe { ep_hud_open(0); } },
                 2 => {
@@ -1467,11 +1518,6 @@ impl App {
                             ep_focus(200);
                         }
                     }
-                }
-            }
-            if !self.menu {
-                if let Some(id) = crate::safe_chat::draw(&mut self.safe_chat, w, h) {
-                    if let Err(e) = game.send_safe_chat(id) { self.error=e.to_string(); }
                 }
             }
             if let Some(scene) = self.scene.as_mut() {

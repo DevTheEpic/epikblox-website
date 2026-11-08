@@ -20,7 +20,7 @@ export function partProperties(part) {
     if(typeof part.parent!=='string'||!idPattern.test(part.parent))throw Error('Invalid parent model ID.');
     fields.parent=part.parent;
   }
-  if((part.id==='baseplate'||part.id==='spawn') && Object.keys(fields).length)throw Error('The baseplate and spawn marker are locked.');
+  if(part.id==='spawn' && Object.keys(fields).length)throw Error('The spawn marker is locked.');
   return fields;
 }
 export function sceneProperties(value,parts,scripts) {

@@ -64,7 +64,16 @@ static unsigned int health_color(float percent) {
     }
     return ((unsigned)roundf(sum[0]/weights)<<24) | ((unsigned)roundf(sum[1]/weights)<<16) | ((unsigned)roundf(sum[2]/weights)<<8) | 255;
 }
-int ep_hud_toolbar(float width, const char *game, const char *player, float health,
+void ep_damage_edges(float w,float h,float amount) {
+    if (amount<=0) return;
+    int edge=(int)fminf(w*.07f,h*.09f);
+    Color red={130,9,18,(unsigned char)(145*fminf(1,amount))}, clear={130,9,18,0};
+    DrawRectangleGradientV(0,0,(int)w,edge,red,clear);
+    DrawRectangleGradientV(0,(int)h-edge,(int)w,edge,clear,red);
+    DrawRectangleGradientH(0,0,edge,(int)h,red,clear);
+    DrawRectangleGradientH((int)w-edge,0,edge,(int)h,clear,red);
+}
+int ep_hud_toolbar(float width, const char *player, float health,
                    int chat, int pack, int unread) {
     const char *icons[] = {"ui-2017/Menu/Hamburger.png",
         chat ? "ui-2017/Chat/ChatDown.png":"ui-2017/Chat/Chat.png",
@@ -84,9 +93,6 @@ int ep_hud_toolbar(float width, const char *game, const char *player, float heal
         ep_rect(81,0,19,17,0x1f1f1fff);
         ep_text(82,0,14,label,0xffffffff);
     }
-    ep_ui_clip(158,1,fmaxf(0,width-349),34);
-    ep_text(158,7,19,game,0xffffffff);
-    ep_ui_unclip();
     if (width > 530) {
         float x=width-163;
         ep_ui_clip(x,1,156,23);

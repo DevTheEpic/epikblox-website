@@ -23,7 +23,7 @@ export function applyBuildChanges(value,edits){
   if(!Array.isArray(edits)||!edits.length||edits.length>1506)throw Error('Invalid brick changes.');
   const parts=new Map(world.parts.map(p=>[p.id,p])),seen=new Set();
   for(const edit of edits){
-    if(!edit||typeof edit.id!=='string'||seen.has(edit.id)||edit.id==='baseplate'||edit.id==='spawn')throw Error('That brick cannot be edited.');
+    if(!edit||typeof edit.id!=='string'||seen.has(edit.id)||edit.id==='spawn')throw Error('That brick cannot be edited.');
     seen.add(edit.id);
     if(['$scripts','$spawn','$models','$sounds','$lighting'].includes(edit.id)){
       const key=edit.id.slice(1), fallback=key==='lighting'?null:[];

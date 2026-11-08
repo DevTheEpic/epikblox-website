@@ -30,7 +30,7 @@ fn change_parent(object: &mut Value, target: &str) {
     }
 }
 fn locked(object: &Value) -> bool {
-    object["locked"] == true || matches!(id(object), "spawn" | "baseplate")
+    id(object) == "spawn" || (object["locked"] == true && id(object) != "baseplate")
 }
 pub(super) fn enhanced(world: &Value) -> bool {
     !items(world, "models").is_empty()
@@ -233,7 +233,7 @@ impl Objects {
         };
         ensure!(
             !objects.parts.iter().any(locked),
-            "Baseplate, Spawn and locked parts cannot be changed as a group."
+            "Spawn and locked parts cannot be changed as a group."
         );
         Ok((objects, roots))
     }
@@ -482,7 +482,7 @@ impl Editor {
                 let before = *scene.by_id.get(key.as_str()).unwrap();
                 ensure!(
                     !locked(before),
-                    "Baseplate and Spawn must stay in Workspace."
+                    "Spawn and locked parts must stay in Workspace."
                 );
                 if let Some(m) = models.iter_mut().find(|m| id(m) == key) {
                     change_parent(m, &model_id);
@@ -523,7 +523,7 @@ impl Editor {
             let original = scene.by_id[key.as_str()];
             ensure!(
                 !locked(original),
-                "Baseplate and Spawn must stay in Workspace."
+                "Spawn and locked parts must stay in Workspace."
             );
             if parent(original) == target {
                 continue;

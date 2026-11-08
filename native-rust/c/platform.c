@@ -20,6 +20,7 @@ static Shader lit,sky_shader;static Texture2D sky_day,sky_night;static int rende
 static Texture2D sun_mask,moon_disc;
 static struct { int eye, sun, daylight, underwater, waterFog, waterFogRange, style, singleDraw, bodyMin, bodySize, bodyPart, apparel; } world_uniforms;
 static struct { int forward, right, up, screen, sun, nightAmount, underwater, waterFog, nightSky, sunMask, moonDisc; } sky_uniforms;
+static int caster_loc, caster_count_loc;
 static float night_amount = -1.0f;
 static int mouse_mode; static Vector2 anchor;
 static Color rgba(uint32_t c) {return (Color){c>>24,(c>>16)&255,(c>>8)&255,c&255};}
@@ -75,12 +76,26 @@ static const char *fragment_shader =
     "uniform float daylight;\n"
     "uniform vec3 eye,sun,waterFog;\n"
     "uniform vec2 waterFogRange;\n"
+    "uniform vec3 casterFeet[8]; uniform int casterCount;\n"
+    "float characterShadow(vec3 p,vec3 light){\n"
+    "    float shade=0.;\n"
+    "    for(int i=0;i<casterCount;i++){\n"
+    "        vec3 d=casterFeet[i]+vec3(0.,2.5,0.)-p;\n"
+    "        if(dot(d,d)>256. || dot(d,light)<=0.)continue;\n"
+    "        vec3 radii=vec3(1.18,2.45,.92); vec3 l=light/radii; vec3 v=d/radii;\n"
+    "        float t=clamp(dot(v,l)/dot(l,l),0.,16.);\n"
+    "        shade=max(shade,(1.-smoothstep(.7,1.2,length(v-t*l)))*(1.-smoothstep(8.,16.,t)));\n"
+    "    } return shade;\n"
+    "}\n"
     "out vec4 finalColor;\n"
-    "vec4 cloth(sampler2D tex,vec3 p,vec3 n){vec3 a=abs(n);int face=0;vec2 uv=p.xy+.5;if(a.z>=a.x&&a.z>=a.y){if(n.z<0.){face=1;uv.x=.5-p.x;}}else if(a.x>=a.y){if(n.x<0.){face=2;uv.x=p.z+.5;}else{face=3;uv.x=.5-p.z;}}else if(n.y>0.){face=4;uv.y=.5-p.z;}else{face=5;uv.y=p.z+.5;}vec4 r;if(bodyPart==1){vec4 rs[6]=vec4[6](vec4(231,74,128,128),vec4(427,74,128,128),vec4(165,74,64,128),vec4(361,74,64,128),vec4(231,8,128,64),vec4(231,204,128,64));r=rs[face];}else if(bodyPart==2||bodyPart==4){vec4 rs[6]=vec4[6](vec4(217,355,64,128),vec4(85,355,64,128),vec4(151,355,64,128),vec4(19,355,64,128),vec4(217,289,64,64),vec4(217,485,64,64));r=rs[face];}else{vec4 rs[6]=vec4[6](vec4(308,355,64,128),vec4(440,355,64,128),vec4(506,355,64,128),vec4(374,355,64,128),vec4(308,289,64,64),vec4(308,485,64,64));r=rs[face];}uv=clamp(uv,0.,1.);return texture(tex,vec2((r.x+1.5+uv.x*(r.z-3.))/585.,(r.y+1.5+(1.-uv.y)*(r.w-3.))/559.));}\n"
+    "vec4 cloth(sampler2D tex,vec3 p,vec3 n){vec3 a=abs(n);int face=0;vec2 uv=p.xy+.5;if(a.z>=a.x&&a.z>=a.y){if(n.z<0.){face=1;uv.x=.5-p.x;}}else if(a.x>=a.y){if(n.x<0.){face=2;uv.x=p.z+.5;}else{face=3;uv.x=.5-p.z;}}else if(n.y>0.){face=4;uv.y=.5-p.z;}else{face=5;uv.y=p.z+.5;}vec4 r;if(bodyPart==1){vec4 rs[6]=vec4[6](vec4(231,74,128,128),vec4(427,74,128,128),vec4(165,74,64,128),vec4(361,74,64,128),vec4(231,8,128,64),vec4(231,204,128,64));r=rs[face];}else if(bodyPart==2||bodyPart==4){vec4 rs[6]=vec4[6](vec4(217,355,64,128),vec4(85,355,64,128),vec4(151,355,64,128),vec4(19,355,64,128),vec4(217,289,64,64),vec4(217,485,64,64));r=rs[face];}else{vec4 rs[6]=vec4[6](vec4(308,355,64,128),vec4(440,355,64,128),vec4(506,355,64,128),vec4(374,355,64,128),vec4(308,289,64,64),vec4(308,485,64,64));r=rs[face];}vec2 footprint=max(abs(dFdx(p.xy)),abs(dFdy(p.xy)));float lod=clamp(log2(max(1.,max(footprint.x*r.z,footprint.y*r.w))),0.,3.);float inset=1.5+exp2(lod);uv=clamp(uv,0.,1.);return textureLod(tex,(r.xy+inset+vec2(uv.x,1.-uv.y)*(r.zw-2.*inset))/vec2(585.,559.),lod);}\n"
     "\n"
     "void main(){\n"
-    "    vec3 n=normalize(normal),c=colDiffuse.rgb;\n"
+    "    float opacity=colDiffuse.a; vec3 n=normalize(normal),c=colDiffuse.rgb;\n"
     "    if(style==0)c*=color.rgb;\n"
+    "    if(style==4){vec4 texel=texture(texture0,uv); opacity*=texel.a;if(opacity<.01)discard; c*=texel.rgb*color.rgb;}\n"
+    "    vec3 lightDir=sun.y>=0.?sun:-sun;\n"
+    "    float shade=(style==3||style==4||daylight<.04)?0.:characterShadow(world,lightDir);\n"
     "    int surface=0;\n"
     "    if(style>=16)surface=((style-16)>>(2*faceIndex))&3;\n"
     "    else if(style==1)surface=faceIndex==2?1:faceIndex==3?2:0;\n"
@@ -90,21 +105,21 @@ static const char *fragment_shader =
     "        vec2 tile=vec2(fract(uv.x),(float(surface-1)+fract(uv.y))*.1);\n"
     "        vec2 dx=dFdx(uv)*vec2(1.,.1),dy=dFdy(uv)*vec2(1.,.1);\n"
     "        c*=textureGrad(texture0,tile,dx,dy).rgb*2.;\n"
+    "        if(daylight>.12 && shade<.8 && dot(n,lightDir)>.02){\n"
     "        vec3 relief=textureGrad(texture0,tile+vec2(0.,.5),dx,dy).rgb*2.-1.;\n"
-    "        n=normalize(normalize(tangent)*relief.x+normalize(bitangent)*relief.y+n*relief.z);\n"
+    "        n=normalize(normalize(tangent)*relief.x+normalize(bitangent)*relief.y+n*relief.z);}\n"
     "    }\n"
     "    if(style==2){\n"
     "        vec2 tile=world.xz/12.;\n"
     "        c=texture(grass,tile).rgb*color.r+texture(sand,tile).rgb*color.g+texture(rock,tile).rgb*color.b;\n"
     "    }\n"
     "if(style==3){vec3 p=bodyPoint;vec3 en=normalize(localNormal);vec4 ink;if((apparel&2)!=0&&(bodyPart==1||bodyPart>=4)){ink=cloth(rock,p,en);c=mix(c,ink.rgb,ink.a);}if((apparel&1)!=0&&(bodyPart==1||bodyPart==2||bodyPart==3)){ink=cloth(grass,p,en);c=mix(c,ink.rgb,ink.a);}if(en.z>.5&&p.z>.25){vec2 v=p.xy+vec2(.5);if(bodyPart==0){v=p.xy/vec2(.45,.9)+.5;if(all(greaterThanEqual(v,vec2(0)))&&all(lessThanEqual(v,vec2(1)))){ink=texture(texture0,vec2(v.x,1.-v.y));c=mix(c,ink.rgb,ink.a);}}else if(bodyPart==1){if((apparel&4)!=0){ink=texture(sand,vec2(v.x,1.-v.y));c=mix(c,ink.rgb,ink.a);}else if((apparel&3)==0){v=(p.xy-vec2(.12,.15))/vec2(.28,.18);if(all(greaterThanEqual(v,vec2(0)))&&all(lessThanEqual(v,vec2(1)))){ink=texture(texture0,vec2(v.x,1.-v.y));c=mix(c,ink.rgb,ink.a);}}}}}\n"
-    "    vec3 lightDir=sun.y>=0.?sun:-sun;\n"
-    "    float diffuse=max(dot(n,lightDir),0.);\n"
+    "    float diffuse=max(dot(n,lightDir),0.)*(1.-.83*shade);\n"
     "    c*=mix(.24+.2*diffuse,.47+.53*diffuse,daylight);\n"
     "    float distanceToEye=distance(world,eye);\n"
     "    if(underwater!=0)c=mix(c,waterFog,smoothstep(waterFogRange.x,waterFogRange.y,distanceToEye));\n"
     "    else c=mix(c,mix(vec3(.04,.06,.15),vec3(.66,.8,.91),daylight),smoothstep(450.,1400.,distanceToEye));\n"
-    "    finalColor=vec4(c,colDiffuse.a);\n"
+    "    finalColor=vec4(c,opacity);\n"
     "}\n";
 static const char *sky_fragment =
     "#version 330\n"
@@ -144,7 +159,7 @@ int ep_init(const char *assets,int width,int height,int hidden,int studio){
 #endif
  SetTraceLogLevel(LOG_WARNING);SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_WINDOW_HIGHDPI|FLAG_MSAA_4X_HINT|(hidden?FLAG_WINDOW_HIDDEN:0));
  InitWindow(width,height,studio ? "EpikBlox Studio" : "EpikBlox");if(!IsWindowReady())return 0;ep_input_edges_init();ep_render_probe_init();SetWindowMinSize(800,600);SetExitKey(KEY_NULL);SetTargetFPS(120);
- char path[4096];snprintf(path,sizeof(path),"%s/%s",assets,studio ? "studio/Tool.png" : "app-icon.png");if(FileExists(path)){Image icon=LoadImage(path);SetWindowIcon(icon);UnloadImage(icon);}
+ char path[4096];snprintf(path,sizeof(path),"%s/%s",assets,studio ? "studio/Studio.png" : "app-icon.png");if(FileExists(path)){Image icon=LoadImage(path);SetWindowIcon(icon);UnloadImage(icon);}
  font=GetFontDefault();snprintf(path,sizeof(path),"%s/font.ttf",assets);if(FileExists(path)){int points[1100],count=0;for(int cp=32;cp<592;cp++)points[count++]=cp;for(int cp=0x370;cp<0x500;cp++)points[count++]=cp;for(int cp=0x2010;cp<=0x2026;cp++)points[count++]=cp;font=LoadFontEx(path,40,points,count);font_owned=font.texture.id>0;SetTextureFilter(font.texture,TEXTURE_FILTER_BILINEAR);}
  ep_ui_init(&font);ep_ui_assets(assets);
  lit=LoadShaderFromMemory(vertex_shader,fragment_shader);
@@ -155,6 +170,7 @@ int ep_init(const char *assets,int width,int height,int hidden,int studio){
  world_uniforms.waterFog=GetShaderLocation(lit,"waterFog");
  world_uniforms.waterFogRange=GetShaderLocation(lit,"waterFogRange");
  world_uniforms.style=GetShaderLocation(lit,"style");
+ caster_loc=GetShaderLocation(lit,"casterFeet[0]");caster_count_loc=GetShaderLocation(lit,"casterCount");
  world_uniforms.singleDraw=GetShaderLocation(lit,"singleDraw");
  world_uniforms.bodyMin=GetShaderLocation(lit,"bodyMin");
  world_uniforms.bodySize=GetShaderLocation(lit,"bodySize");
@@ -252,6 +268,7 @@ void ep_begin(uint32_t color){
     ClearBackground(rgba(color));
 }
 void ep_end_flushed(void){
+    ep_ui_finish_pointer();
     EndDrawing();
     ep_render_probe_presented();
 }
@@ -356,7 +373,22 @@ int ep_secret_save(const char *path,const unsigned char *data,int size){(void)pa
 int ep_secret_load(const char *path,unsigned char *data,int capacity){(void)path;(void)data;(void)capacity;return 0;}
 #endif
 void ep_style(int style){render_style=style;}
+void ep_character_casters(const float *feet,int count) {
+    SetShaderValue(lit,caster_count_loc,&count,SHADER_UNIFORM_INT);
+    if(count)SetShaderValueV(lit,caster_loc,feet,SHADER_UNIFORM_VEC3,count);
+}
+void ep_draw_lit_attachment(Model *model) {
+    const int style=4, single=1;
+    SetShaderValue(lit,world_uniforms.singleDraw,&single,SHADER_UNIFORM_INT);
+    SetShaderValue(lit,world_uniforms.style,&style,SHADER_UNIFORM_INT);
+    for(int i=0;i<model->meshCount;i++){
+        Material mat=model->materials[model->meshMaterial[i]];
+        mat.shader=lit;
+        DrawMesh(model->meshes[i],mat,model->transform);
+    }
+}
 void ep_preview_light(const float *eye) {
+    ep_character_casters(NULL,0);
     Vector3 sun = Vector3Normalize((Vector3){-.5f,.69282f,.45f});
     int underwater=0;
     float daylight=1.0f;

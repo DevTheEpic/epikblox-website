@@ -26,16 +26,35 @@ pub(super) struct Drag {
     pixels_per_unit: Vec2,
     first_vector: Option<Vec3>,
 }
-fn screen(cam: &Camera, p: Vec3, viewport: Vec2) -> Option<Vec2> {
-    let delta = p - cam.position;
-    let forward = cam.forward();
-    let right = cam.right();
-    let depth = delta.dot(forward);
-    if depth < 0.1 {
-        return None;
+/// A Select-tool drag follows a horizontal plane through the grabbed point.
+pub(super) struct DirectDrag {
+    index: usize,
+    original: Value,
+    hit: Vec3,
+    normal: Vec3,
+    start: Vec2,
+    activated: bool,
+}
+impl DirectDrag {
+    pub(super) fn new(index:usize, original:Value, hit:Vec3, cam:&Camera, f:&Frame)->Self {
+        let dir=(hit-cam.position).normalize_or_zero();
+        let normal=if dir.y.abs()>0.15 {Vec3::Y} else {cam.forward()};
+        Self{index,original,hit,normal,start:Vec2::new(f.mx,f.my),activated:false}
     }
-    let scale = viewport.y / (2. * (65f32.to_radians() / 2.).tan() * depth);
-    Some(viewport / 2. + Vec2::new(delta.dot(right), -delta.dot(right.cross(forward))) * scale)
+    fn position(&self,cam:&Camera,f:&Frame,grid:f32)->Option<Vec3>{
+        let ray=cam.aim(f.mx,f.my,f.width as f32,f.height as f32,false);
+        let denom=ray.dot(self.normal);
+        if denom.abs()<0.025{return None;}
+        let distance=(self.hit-cam.position).dot(self.normal)/denom;
+        if !(0.0..=3000.0).contains(&distance){return None;}
+        let delta=cam.position+distance*ray-self.hit;
+        let start:Vec3=serde_json::from_value(self.original["p"].clone()).ok()?;
+        let p=start+Vec3::new(snap(delta.x,grid),snap(delta.y,grid),snap(delta.z,grid));
+        (p.is_finite() && p.abs().max_element()<=2048.).then_some(p)
+    }
+}
+fn screen(cam: &Camera, p: Vec3, viewport: Vec2) -> Option<Vec2> {
+    cam.project(p,viewport)
 }
 fn segment_distance(cursor: Vec2, a: Vec2, b: Vec2) -> f32 {
     let ab = b - a;
@@ -152,6 +171,31 @@ fn segment(a: Vec2, b: Vec2, width: f32, color: u32) {
 impl Editor {
     /// Only the displayed copy changes during a drag. Release records one undoable edit.
     pub fn manipulate(&mut self, f: &Frame, cam: &Camera, map: &mut Arc<Map>) -> bool {
+        if let Some(mut drag)=self.direct_drag.take(){
+            if f.focused==0 || f.pressed & (1<<1)!=0 || self.tool!=1 || self.busy
+                || self.selected.as_deref()!=drag.original["id"].as_str() || self.preview_id.is_some()
+                || map.parts.get(drag.index).and_then(|p|p.extra.get("id"))!=drag.original.get("id") {
+                self.redraw=drag.activated;
+                return true;
+            }
+            drag.activated |= drag.start.distance(Vec2::new(f.mx,f.my))>=3.;
+            let released=f.keys&(1<<10)==0;
+            if drag.activated {
+                if let Some(p)=drag.position(cam,f,self.grid){
+                    if released {
+                        let mut after=drag.original.clone();after["p"]=json!(p);
+                        if after!=drag.original {
+                            self.apply(Edit{id:super::hierarchy::id(&after).into(),before:drag.original,after},0);
+                        }
+                        self.redraw=true;
+                        return true;
+                    }
+                    Arc::make_mut(map).parts[drag.index].p=p.to_array();
+                }
+            }
+            if released { self.redraw |= drag.activated; } else {self.direct_drag=Some(drag);}
+            return true;
+        }
         let in_view = self
             .workspace
             .dock
@@ -175,7 +219,7 @@ impl Editor {
             || self.selected.as_ref().is_some_and(|s| self.is_model(s));
         if indices
             .iter()
-            .any(|i| map.parts[*i].extra.get("locked") == Some(&Value::Bool(true)))
+            .any(|i| map.parts[*i].extra.get("locked") == Some(&Value::Bool(true)) && map.parts[*i].extra.get("id").and_then(Value::as_str)!=Some("baseplate"))
         {
             return false;
         }

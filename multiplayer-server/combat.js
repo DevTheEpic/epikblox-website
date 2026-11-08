@@ -17,6 +17,7 @@ const point=body=>{const p=body.translation();return [p.x,p.y,p.z];};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // Server minimums are independent of account overrides and mutable tool metadata.
+const weaponTarget=c=>c.userData?.player!=null ? !!c.userData.limb : !c.isSensor();
 const minimumUseDelay=Object.freeze([3,.45,.25,2,6,.5,5,.25,.25,.25]);
 
 export class Combat {
@@ -24,7 +25,7 @@ export class Combat {
 
   #usage(player) {
     let state=this.#timing.get(player);
-    if(!state){state={ready:Array(13).fill(0),swordAt:-Infinity,swordAction:null,cola:null};this.#timing.set(player,state);}
+    if(!state){state={ready:Array(13).fill(0),swordAt:-Infinity,swordAction:null,contacts:new WeakMap(),cola:null};this.#timing.set(player,state);}
     return state;
   }
 
@@ -116,19 +117,7 @@ export class Combat {
       player.lastSwing=this.time;
       player.attackName=lunge?'ToolLunge':'ToolSlash';player.attack++;
       this.event('sword',{id:player.id,p:origin,lunge,attack:player.attack});
-      const reach=lunge?8:6;
-      for(const other of this.players.values()) {
-        if(other===player||other.dead||!this.place.classic.canDamage(other))continue;
-        const target=add(point(other.actor.body),[0,3,0]),delta=sub(target,origin),d=length(delta);
-        if(d>reach+1||d<.001)continue;
-        const horizontal=Math.hypot(delta[0],delta[2]);
-        const facing=Math.hypot(aim[0],aim[2]);
-        if(horizontal>.1&&facing>.1&&(delta[0]*aim[0]+delta[2]*aim[2])/(horizontal*facing)<.3)continue;
-        if(Math.abs(delta[1])>4)continue;
-        const hit=this.physics.ray(vec(origin),vec(unit(delta)),d,player.actor,c=>!!c.userData?.map);
-        if(hit&&hit.timeOfImpact<d-.3)continue;
-        this.damage(other,lunge?(this.physics.map.gameId==='fencing'?35:30):10,player.id,mul(aim,lunge?22:8));
-      }
+      this.swordContact(player,lunge);
       return;
     }
     const expected=TOOL_GRIPS[slot-1].origin;
@@ -141,7 +130,14 @@ export class Combat {
     origin=block?add(origin,mul(unit(path),Math.max(0,block.timeOfImpact-(slot===1?.56:1.035)))):muzzle;
     if(this.projectiles.size>=96)return;
     this.#commitUse(player,slot,this.cooldown(player,TOOL_GRIPS[slot-1].cooldown));
-    const direction=aim;
+    let direction=aim;
+    if(Array.isArray(data.rayOrigin) && data.rayOrigin.length===3 && data.rayOrigin.every(Number.isFinite)
+      && length(sub(data.rayOrigin,add(p,[0,4.5,0])))<=165){
+      const cameraHit=this.physics.world.castRay(new this.physics.R.Ray(vec(data.rayOrigin),vec(aim)),1000,true,undefined,undefined,undefined,player.actor.body,weaponTarget);
+      const target=add(data.rayOrigin,mul(aim,cameraHit?.timeOfImpact??1000));
+      const fromMuzzle=sub(target,origin);
+      if(length(fromMuzzle)>.05)direction=unit(fromMuzzle);
+    }
     const projectile={id:++this.serial,owner:player.id,kind:slot===1?'rocket':slot===4?'superball':slot===5?'bomb':slot===6?'paintball':'pellet',
       p:origin,v:mul(direction,slot===1?75:slot===4?200:slot===5?0:slot===6?100:95),born:this.time,life:slot===1?6:slot===4?5:slot===6?8:3,bounces:0};
     if(slot===5){projectile.life=3.08493;projectile.tickAt=this.time+.4;projectile.interval=.4;projectile.color='#c4281c';}
@@ -250,7 +246,7 @@ export class Combat {
     const travel=rocket?add(delta,mul(dir,2)):delta;
     const shape=new R.Ball(rocket||projectile.kind==='paintball'?.5:1);
     const hit=this.physics.world.castShape(vec(start),{x:0,y:0,z:0,w:1},vec(travel),shape,0,1,true,
-      undefined,undefined,undefined,owner?.body,c=>!c.isSensor());
+      undefined,undefined,undefined,owner?.body,weaponTarget);
     if(hit) {
       const at=add(start,mul(travel,Math.max(0,hit.time_of_impact)));
       const victim=this.players.get(hit.collider?.userData?.player);
@@ -311,6 +307,21 @@ export class Combat {
     const tx=2*(y*p[2]-z*p[1]),ty=2*(z*p[0]-x*p[2]),tz=2*(x*p[1]-y*p[0]);
     const local=[p[0]+w*tx+y*tz-z*ty,p[1]+w*ty+z*tx-x*tz,p[2]+w*tz+x*ty-y*tx];
     return Math.abs(local[0])<=part.s[0]/2+padding&&Math.abs(local[1])<=part.s[1]/2+2.6&&Math.abs(local[2])<=part.s[2]/2+padding;
+  }
+
+  swordContact(player,lunge=false) {
+    if(player.dead||player.equipped!==2||!this.tools.includes(2))return;
+    const state=this.#usage(player),actor=player.actor,yaw=actor.yaw;
+    const f=[Math.sin(yaw),0,Math.cos(yaw)],r=[Math.cos(yaw),0,-Math.sin(yaw)];
+    const hand=add(add(point(actor.body),[-1.65*r[0],3.15,-1.65*r[2]]),mul(f,.4));
+    const reach=lunge?6.2:3.8;
+    const hit=this.physics.world.castShape(vec(hand),{x:0,y:0,z:0,w:1},vec(mul(f,reach)),new this.physics.R.Ball(.48),0,1,true,
+      undefined,undefined,undefined,actor.body,weaponTarget);
+    const victim=this.players.get(hit?.collider?.userData?.player);
+    if(!victim||victim.dead||!this.place.classic.canDamage(victim)||(state.contacts.get(victim)??-Infinity)>this.time)return;
+    const swinging=this.time-state.swordAt<.3;
+    if(this.damage(victim,lunge?(this.physics.map.gameId==='fencing'?35:30):swinging?10:5,player.id,mul(f,lunge?22:8)))
+      state.contacts.set(victim,this.time+.45);
   }
 
   behaviors() {
@@ -377,7 +388,11 @@ export class Combat {
     for(const e of this.physics.events)if(e.name==='void') {
       const p=this.players.get(e.id);if(p)this.kill(p);
     }
-    for(const p of this.players.values())this.tickCola(p);
+    for(const p of this.players.values()){
+      this.tickCola(p);
+      if(p.equipped===2 && Math.round(this.time/STEP)%3===0)
+        this.swordContact(p,this.#usage(p).swordAction==='lunge'&&this.time-this.#usage(p).swordAt<.3);
+    }
     for(const p of this.projectiles.values())this.stepProjectile(p);
     if(Math.round(this.time/STEP)%5===0)this.behaviors();
   }

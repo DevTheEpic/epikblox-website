@@ -26,6 +26,7 @@ pub struct InputFrame {
 pub struct InputState {
     keys: u32,
     jump: bool,
+    direction: Option<f32>,
 }
 
 impl InputState {
@@ -40,13 +41,31 @@ impl InputState {
     pub fn clear(&mut self) {
         self.keys = 0;
         self.jump = false;
+        self.direction = None;
     }
     pub fn frame(&mut self, n: u64, yaw: f32, face_camera: bool) -> InputFrame {
         let across = (self.keys & D != 0) as u8 as f32 - (self.keys & A != 0) as u8 as f32;
         let ahead = (self.keys & W != 0) as u8 as f32 - (self.keys & S != 0) as u8 as f32;
         let (mut x, mut z) = (0.0, 0.0);
         unsafe { motion::ep_motion_direction(yaw, across, ahead, &mut x, &mut z) };
-        let jump = std::mem::take(&mut self.jump);
+        // Send the same curved path to prediction and the authoritative server.
+        // Starting, stopping and reversing must still take effect on this tick.
+        if x != 0. || z != 0. {
+            let target = x.atan2(z);
+            let mut heading = target;
+            if let Some(previous) = self.direction {
+                let delta = (target - previous).sin().atan2((target - previous).cos());
+                if delta.abs() < std::f32::consts::PI - 0.001 {
+                    let step = 12. * crate::physics::STEP;
+                    heading = previous + delta.clamp(-step, step);
+                }
+            }
+            self.direction = Some(heading);
+            (x, z) = (heading.sin(), heading.cos());
+        } else {
+            self.direction = None;
+        }
+        let jump = std::mem::take(&mut self.jump) || self.keys & UP != 0;
         InputFrame {
             n,
             x,
@@ -74,4 +93,23 @@ mod tests {
         let a = s.frame(3, 0.0, false);
         assert_eq!((a.x, a.z), (0.0, 0.0));
     }
+    #[test]
+    fn held_jump_and_diagonal_transition_use_fixed_simulation_ticks() {
+        let mut input=InputState::default();
+        input.sample(W|UP,true,true,false);
+        let first=input.frame(1,0.,false);
+        input.sample(W|D|UP,false,true,false);
+        let mut previous=first.x;
+        for tick in 2..=5 {
+            let frame=input.frame(tick,0.,false);
+            assert!(frame.j && frame.x>previous);
+            assert!((frame.x.hypot(frame.z)-1.).abs()<0.0001);
+            previous=frame.x;
+        }
+        assert!((previous-0.5_f32.sqrt()).abs()<0.0001);
+        input.sample(0,false,true,false);
+        let stopped=input.frame(6,0.,false);
+        assert_eq!((stopped.x,stopped.z,stopped.j),(0.,0.,false));
+    }
+
 }

@@ -212,6 +212,19 @@ export class Physics {
       input:{x:0,z:0,j:false,u:false,d:false}
     };
 
+    // Local R6 bounds measured from avatar-hulls.json. Sensors follow the
+    // authoritative body and stay out of locomotion and rigid-body contacts.
+    if (this.parts.authoritative) {
+      for (const [name,x,y,w,h,d] of [
+        ['head',0,5.275,1.44,1.45,1.44],['torso',0,3.515,2.34,2.35,1.18],
+        ['rightArm',-1.755,3.515,1.17,2.35,1.18],['leftArm',1.755,3.515,1.17,2.35,1.18],
+        ['rightLeg',-.585,1.17,1.17,2.34,1.18],['leftLeg',.585,1.17,1.17,2.34,1.18]
+      ]) {
+        const shape=this.R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,0).setSensor(true).setCollisionGroups(0);
+        const limb=this.world.createCollider(shape,body);
+        limb.userData={player:id,limb:name,cosmetic:true};a.colliders.push(limb);
+      }
+    }
     collider.userData={player:id};
     this.players.set(id,a);
     this.world.step();
@@ -238,7 +251,7 @@ export class Physics {
     a.body.setRotation(yawQuaternion(a.yaw),true);
     a.body.setNextKinematicRotation(yawQuaternion(a.yaw));
 
-    a.dead=false; a.collider.setEnabled(true);a.ladderLock=null;
+    a.dead=false; for(const c of a.colliders)c.setEnabled(true);a.ladderLock=null;
     a.voidSent=false; a.groundTime=0; a.climbing=false;
     a.vy=0;
     a.stepTarget=null;
@@ -320,7 +333,7 @@ export class Physics {
          desired.x*hit.normal1.x+desired.z*hit.normal1.z<-.00001) {
         obstacles.push({point:{...hit.witness1},normal:{...hit.normal1}});
         if(Math.hypot(a.input.x,a.input.z)>.1&&desired.y<=0) {
-          this.parts.push(hit.collider.userData.part,a.input.x,a.input.z);
+          this.parts.push(hit.collider.userData.part,a.input.x,a.input.z,hit.witness1);
         }
       }
     }
@@ -462,7 +475,7 @@ export class Physics {
   }
 
   setDead(a,dead) {
-    a.dead=dead; a.collider.setEnabled(!dead);
+    a.dead=dead; for(const c of a.colliders)c.setEnabled(!dead);
     if(dead) {a.input={x:0,z:0,j:false};a.vy=0;a.speed=0;a.state='Dead';a.stepTarget=null;a.inWater=false;a.swimming=false;a.ladderLock=null;}
   }
 

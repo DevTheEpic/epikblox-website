@@ -94,6 +94,7 @@ struct Sweep {
 }
 
 pub struct Physics {
+    debris: HashMap<String, [(RigidBodyHandle, glam::Mat4);6]>,
     pub map: Arc<Map>,
     pub actor: Actor,
     bodies: RigidBodySet,
@@ -194,6 +195,7 @@ impl Physics {
             bodies,
             colliders,
             query: QueryPipeline::new(),
+            debris: HashMap::new(),
             query_dirty: true,
             #[cfg(test)]
             query_refreshes: 0,
@@ -478,6 +480,11 @@ impl Physics {
                 QueryFilter::default().predicate(&map_only),
             )
             .map(|(_, distance)| distance)
+    }
+
+    pub fn cursor_target(&self, origin: Vec3, direction: Vec3) -> Vec3 {
+        let distance = self.ray(origin, direction, 1000.).map_or(1000., |(_, t, _)| t);
+        origin + direction * distance
     }
 
     fn ray(
@@ -795,9 +802,80 @@ impl Physics {
             .then_some(index)
         })
     }
+    fn step_world(&mut self) {
+            self.pipeline.step(
+                &vector![0.0, -GRAVITY, 0.0],
+                &self.integration,
+                &mut self.islands,
+                &mut self.broad,
+                &mut self.narrow,
+                &mut self.bodies,
+                &mut self.colliders,
+                &mut self.impulse,
+                &mut self.multibody,
+                &mut self.ccd,
+                Some(&mut self.query),
+                &(),
+                &(),
+            );
+            self.query_dirty = false;
+    }
+
+    pub fn retain_debris(&mut self, players: &[crate::protocol::Player]) {
+        self.debris.retain(|id,limbs| {
+            if players.iter().any(|p|p.dead && &p.id==id){return true;}
+            for (h,_) in limbs.iter() {
+                self.bodies.remove(*h,&mut self.islands,&mut self.colliders,&mut self.impulse,&mut self.multibody,true);
+            }
+            self.query_dirty=true;
+            false
+        });
+    }
+    pub fn break_character(&mut self, id:&str, bones:[glam::Mat4;6], bounds:[[f32;6];6], speed:Vec3) {
+        if self.debris.contains_key(id) || self.debris.len()>=24 {return;}
+        let limbs=std::array::from_fn(|i| {
+            let b=bounds[i];
+            let low=Vec3::new(b[0],b[1],b[2]); let high=Vec3::new(b[3],b[4],b[5]);
+            let middle=(low+high)*0.5;
+            let (scale,rot,_)=bones[i].to_scale_rotation_translation();
+            let at=bones[i].transform_point3(middle);
+            let half=((high-low)*scale.abs()*0.48).max(Vec3::splat(0.05));
+            let side = [0.,0.,1.,-1.,0.6,-0.6][i];
+            let impulse=rot*Vec3::new(side*3.,if i==0{3.}else{1.},(i as f32-2.)*0.5);
+            let body=RigidBodyBuilder::dynamic().translation(v(at)).rotation(v(rot.to_scaled_axis()))
+                .linvel(v(speed.clamp_length_max(80.)+impulse)).angvel(vector![1.2,side,2.*side])
+                .ccd_enabled(true).angular_damping(0.7);
+            let h=self.bodies.insert(body);
+            let shape=ColliderBuilder::cuboid(half.x,half.y,half.z).friction(0.65).restitution(0.08)
+                .collision_groups(InteractionGroups::new(Group::GROUP_3,Group::GROUP_1 | Group::GROUP_3));
+            self.colliders.insert_with_parent(shape,h,&mut self.bodies);
+            (h,glam::Mat4::from_scale(scale)*glam::Mat4::from_translation(-middle))
+        });
+        self.debris.insert(id.to_owned(),limbs);
+    }
+    pub fn debris_pose(&self,id:&str)->Option<[glam::Mat4;6]> {
+        let limbs=self.debris.get(id)?;
+        Some(std::array::from_fn(|i|{
+            let (handle,offset)=limbs[i];
+            let body=&self.bodies[handle];
+            let q=body.rotation().quaternion();
+            glam::Mat4::from_rotation_translation(glam::Quat::from_xyzw(q.i,q.j,q.k,q.w),g(*body.translation()))*offset
+        }))
+    }
+
+    pub fn launch_up(&mut self, speed: f32) {
+        let a=&mut self.actor;
+        a.vy=speed;
+        a.grounded=false;
+        a.last_ground=-100.;
+        a.step_target=None;
+        a.ground_time=0.;
+    }
     pub fn step(&mut self, input: InputFrame) {
         self.events.clear();
         if self.actor.dead {
+            // Keep local cosmetic bodies simulating during the respawn countdown.
+            if !self.debris.is_empty() {self.step_world(); self.step_world();}
             return;
         }
         let mut a = self.actor;
@@ -968,22 +1046,7 @@ impl Physics {
             } else {
                 "Fall"
             };
-            self.pipeline.step(
-                &vector![0.0, -GRAVITY, 0.0],
-                &self.integration,
-                &mut self.islands,
-                &mut self.broad,
-                &mut self.narrow,
-                &mut self.bodies,
-                &mut self.colliders,
-                &mut self.impulse,
-                &mut self.multibody,
-                &mut self.ccd,
-                Some(&mut self.query),
-                &(),
-                &(),
-            );
-            self.query_dirty = false;
+            self.step_world();
         }
         self.actor = a;
         if self.position().y < -100.0 {

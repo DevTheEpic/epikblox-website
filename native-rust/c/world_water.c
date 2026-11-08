@@ -51,7 +51,7 @@ static const char *water_fragment =
     "  vec3 base=mix(color*.58,color,exp(-depth*.07))*light*(.97+ripple.y*.045);\n"
     "  base+=vec3(.9,.95,1.)*pow(max(0.,dot(reflect(-sun,n),view)),160.)*.4*light;\n"
     "  float alpha=mix(mix(.62,.92,1.-exp(-depth*.16)),1.,fresnel);\n"
-    "  if(underwater!=0){base=mix(base,color*.75,.55);alpha=1.;}\n"
+    "  float d=distance(eye,surface); if(underwater!=0){vec3 fog=revival!=0?vec3(35,127,174)/255.:vec3(55,139,171)/255.;vec2 range=revival!=0?vec2(-89.8*.58/.42,89.8):vec2(2.,65.);base=mix(base,fog,smoothstep(range.x,range.y,d));alpha=1.;}else{base=mix(base,mix(vec3(.04,.06,.15),vec3(.66,.8,.91),daylight),smoothstep(450.,1400.,d));}\n"
     "  finalColor=vec4(base,alpha);\n"
     "}\n";
 

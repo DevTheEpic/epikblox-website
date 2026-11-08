@@ -85,6 +85,17 @@ impl Camera {
         self.position = safe;
         self.target = safe + self.forward();
     }
+    pub fn project(&self, p: Vec3, viewport: glam::Vec2) -> Option<glam::Vec2> {
+    let delta = p - self.position;
+    let forward = self.forward();
+    let right = self.right();
+    let depth = delta.dot(forward);
+    if depth < 0.1 {
+        return None;
+    }
+    let scale = viewport.y / (2. * (65f32.to_radians() / 2.).tan() * depth);
+    Some(viewport / 2. + glam::Vec2::new(delta.dot(right), -delta.dot(right.cross(forward))) * scale)
+    }
     pub fn aim(&self, x: f32, y: f32, width: f32, height: f32, locked: bool) -> Vec3 {
         if locked {
             return self.forward();

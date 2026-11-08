@@ -454,8 +454,8 @@ impl Editor {
     }
     pub(super) fn editable_part(&self) -> bool {
         self.before["s"].is_array()
-            && self.before["locked"] != true
-            && !matches!(self.selected.as_deref(), Some("baseplate" | "spawn"))
+            && (self.before["locked"] != true || self.selected.as_deref() == Some("baseplate"))
+            && self.selected.as_deref() != Some("spawn")
     }
     pub(super) fn action_enabled(&self, c: Command, pending: bool) -> bool {
         use Command::*;

@@ -70,6 +70,7 @@ pub struct Editor {
     tool: u8,
     grid: f32,
     drag: Option<gizmo::Drag>,
+    direct_drag: Option<gizmo::DirectDrag>,
     values: [String; 9],
     original_values: [String; 9],
     inspector_preview: Option<Value>,
@@ -172,6 +173,7 @@ impl Editor {
             tool: 1,
             grid: 1.,
             drag: None,
+            direct_drag: None,
             values: Default::default(),
             original_values: Default::default(),
             inspector_preview: None,
@@ -455,7 +457,7 @@ impl Editor {
             ids.sort_unstable();
             ids.dedup();
             for id in ids {
-                if matches!(id.as_str(), "spawn" | "baseplate") {
+                if id == "spawn" {
                     continue;
                 }
                 if old.get(id) != new.get(id) {
@@ -541,7 +543,7 @@ impl Editor {
                 self.camera.position = p - self.camera.forward() * d;
             }
         }
-        if !self.typing && f.focused != 0 && (viewport || self.rotating) {
+        if !self.typing && f.focused != 0 && !self.explorer.choosing_parent && self.explorer.menu.is_none() {
             let key = |bit| (f.keys & (1u32 << bit) != 0) as u8 as f32;
             let direction = self.camera.forward() * (key(0u32) - key(1u32))
                 + self.camera.right() * (key(3u32) - key(2u32))
@@ -552,7 +554,7 @@ impl Editor {
                 32.
             };
             self.camera.position += direction.normalize_or_zero() * speed * f.dt.clamp(0., 0.1)
-                + self.camera.forward() * f.wheel * 2.;
+                + self.camera.forward() * (if viewport { f.wheel * 2. } else { 0. });
         }
         self.camera.target = self.camera.position + self.camera.forward();
     }
@@ -755,7 +757,7 @@ impl Editor {
             self.commit_script_buffer();
             self.select(Value::Null);
         }
-        if let Some((index, _)) = hit {
+        if let Some((index, hit_point)) = hit {
             if let Some(id) = map.parts[index].extra.get("id").and_then(Value::as_str) {
                 if let Some(part) = self.document["world"]["parts"]
                     .as_array()
@@ -764,7 +766,10 @@ impl Editor {
                     .find(|p| p["id"] == id)
                     .cloned()
                 {
-                    self.selected_object(part, explorer::multi_key());
+                    self.selected_object(part.clone(), explorer::multi_key());
+                    if self.tool==1 && !explorer::multi_key() && (part["locked"]!=true || id=="baseplate") {
+                        self.direct_drag=Some(gizmo::DirectDrag::new(index,part,hit_point,camera,f));
+                    }
                 }
             }
         }
