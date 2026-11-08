@@ -1,4 +1,5 @@
 use crate::editor::Editor;
+use crate::diagnostics;
 mod site_check;
 use crate::lobby::{Command, Lobby};
 use crate::ui::{self, Frame};
@@ -43,6 +44,7 @@ unsafe extern "C" {
     fn ep_init(assets: *const c_char, width: i32, height: i32, hidden: i32, studio: i32) -> i32;
     fn ep_close();
     fn ep_poll(f: *mut Frame);
+    fn ep_render_ready() -> i32;
     fn ep_mouse_mode(mode: i32);
     fn ep_cursor_test() -> i32;
     #[cfg(target_os = "windows")]
@@ -86,6 +88,7 @@ unsafe extern "C" {
     fn ep_secret_save(path: *const c_char, data: *const u8, size: i32) -> i32;
     fn ep_secret_load(path: *const c_char, data: *mut u8, capacity: i32) -> i32;
     fn ep_audio_begin();
+    fn ep_place_sound(clip:i32,id:*const c_char,distance:f32,radius:f32,gain:f32,pan:f32);
     fn ep_audio_end();
     fn ep_audio_event(op:*const c_char, kind:*const c_char, sound:*const c_char, slot:i32, lunge:i32, distance:f32, pan:f32);
     fn ep_audio_step(actor:*const c_char, speed:f32, distance:f32, pan:f32);
@@ -561,6 +564,7 @@ impl App {
         self.busy = false;
     }
     fn join(&mut self, target: GameRequest, assets: &Path) {
+        diagnostics::event("join_requested", 0, 0);
         let current_preview=self.editor.as_ref().and_then(|e|e.preview_id.as_deref())
             .or_else(||self.preview_editor.as_ref().and_then(|(e,_)|e.preview_id.as_deref()));
         if !target.game.strip_prefix("preview:").is_some_and(|id|Some(id)==current_preview) {
@@ -700,6 +704,8 @@ impl App {
                     }
                 }
                 Reply::Game(_, _, Ok(prepared)) => {
+                    diagnostics::event("join_prepared",0,0);
+                    diagnostics::stage(diagnostics::LOADING);
                     let is_studio_preview=self.editor.as_ref().and_then(|e| e.preview_id.as_deref())==prepared.game.strip_prefix("preview:") && prepared.game.starts_with("preview:");
                     match GameSession::new(prepared).and_then(|session| {
                         Scene::load(assets, &session.physics.map, self.api.clone())
@@ -959,17 +965,16 @@ impl App {
         }
         editor.frame(f);
         unsafe{ep_mouse_mode(editor.rotating as i32);}
+        editor.preview_form(&mut game.physics.map);
         let cam=editor.camera;
         let eye=cam.position.to_array();let target=cam.target.to_array();
         let terrain=game.physics.map.terrain.as_deref();
         unsafe{
-            ep_environment(eye.as_ptr(),target.as_ptr(),game.clock_hour,0.,terrain.map_or(0.,|t|t.depth(eye[0],eye[2])),terrain.and_then(|t|t.water_level).unwrap_or(0.));
+            ep_environment(eye.as_ptr(),target.as_ptr(),game.physics.map.lighting.as_ref().map_or(game.clock_hour,|v|v.hour),f.dt,terrain.map_or(0.,|t|t.depth(eye[0],eye[2])),terrain.and_then(|t|t.water_level).unwrap_or(0.));
             ep_world(eye.as_ptr(),target.as_ptr());
         }
         if let Some(scene)=self.scene.as_mut(){scene.render(game,&cam,now,0.);}
-        if let Some(i)=editor.selected_part(&game.physics.map){
-            let p=&game.physics.map.parts[i];unsafe{ ep_selected(p.p.as_ptr(),p.s.as_ptr()); }
-        }
+        editor.draw_selection(&game.physics.map);
         unsafe{ep_world_end();}
         if editor.thumbnail_requested {
             editor.thumbnail_requested=false;
@@ -1110,7 +1115,9 @@ impl App {
         }
         game.input
             .sample(f.keys, f.pressed & 1 != 0, f.focused != 0, blocked);
+        diagnostics::stage(diagnostics::SIMULATION);
         game.advance(dt, self.camera.yaw, mode == 2, now);
+        diagnostics::stage(diagnostics::DRAW);
         let (head, wanted) = self.camera.desired(game.physics.position());
         let (safe, clear) = game.physics.camera_with_history(head, wanted, self.camera.last_safe);
         if clear { self.camera.last_safe = Some(safe); }
@@ -1121,6 +1128,13 @@ impl App {
             (delta.length(), delta.normalize_or_zero().dot(self.camera.right()))
         };
         unsafe { ep_audio_begin(); }
+        for sound in game.physics.map.sounds.iter().filter(|s|s.enabled) {
+            let (distance,pan)=spatial(Vec3::from(sound.p));
+            if distance<sound.radius {
+                let index=match sound.asset.as_str() {"tick"=>0,"boing"=>1,"bass"=>2,"impact"=>3,_=>continue};
+                unsafe{ep_place_sound(index,c(&sound.id).as_ptr(),distance,sound.radius,sound.volume,pan);}
+            }
+        }
         for player in &hud_players {
             if !player.dead && matches!(player.state.as_str(), "Walk" | "Run") {
                 let (distance, pan) = spatial(Vec3::from(player.p) + Vec3::Y * 3.);
@@ -1155,7 +1169,7 @@ impl App {
             let terrain = game.physics.map.terrain.as_deref();
             let eye = self.camera.position;
             ep_environment(eye.to_array().as_ptr(),self.camera.target.to_array().as_ptr(),
-                game.clock_hour,dt,terrain.map_or(0.,|t| t.depth(eye.x,eye.z)),
+                game.physics.map.lighting.as_ref().map_or(game.clock_hour,|v|v.hour),dt,terrain.map_or(0.,|t| t.depth(eye.x,eye.z)),
                 terrain.and_then(|t| t.water_level).unwrap_or(0.));
             ep_world(
                 self.camera.position.to_array().as_ptr(),
@@ -1750,7 +1764,18 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     let data_dir = option("--data-dir=").map(PathBuf::from);
+    if args.iter().any(|arg| arg=="--local-test-peer") {
+        ensure!(crate::site::local_origin(&api.origin()) && matches!(&launch,Some(Launch::Play{game,..}) if game.strip_prefix("preview:").is_some_and(protocol::uuid)), "Local test peer requires a private loopback preview.");
+        let file=data_dir.as_deref().context("Missing private test profile.")?.join("local-peer-once");
+        let token=Zeroizing::new(std::fs::read_to_string(&file)?);
+        ensure!(token.len()==48 && token.bytes().all(|b|b.is_ascii_hexdigit()), "Invalid local test session.");
+        std::fs::remove_file(file)?;
+        api.restore_cookie(&format!("fixture={}",token.as_str()))?;
+    }
     let mut app = App::new(api, launch, &assets, data_dir)?;
+    let _diagnostics = diagnostics::Session::start(
+        app.session_file.parent().context("Missing profile folder.")?, studio
+    ).map_err(|error|eprintln!("Could not open the local diagnostic log: {error}"));
     app.lobby.studio = studio;
     ensure!(
         unsafe {
@@ -1840,14 +1865,21 @@ pub fn run() -> Result<()> {
         "Website checks require the Windows page renderer."
     );
     loop {
+        diagnostics::begin_frame();
         let mut frame = Frame::default();
         unsafe {
             ep_poll(&mut frame);
         }
+        diagnostics::input(frame.keys != 0 || frame.pressed != 0 || frame.left != 0 || frame.right != 0 || frame.dx != 0. || frame.dy != 0. || frame.wheel != 0.);
+        diagnostics::stage(diagnostics::MESSAGES);
         if frame.close != 0 {
             app.leave_studio();
             break;
         }
+        ensure!(
+            unsafe { ep_render_ready() } != 0,
+            "The graphics context could not be restored. Restart EpikBlox and attach the diagnostics log."
+        );
         let now = Instant::now();
         frame.dt = clock.step(frame.dt as f64) as f32;
         app.replies(&assets);
@@ -1928,6 +1960,22 @@ pub fn run() -> Result<()> {
         }
         if frame.pressed & (1 << 5) != 0 && app.game.is_some() {
             app.toggle_game_gui();
+        }
+        let scene = match &app.game {
+            None => 0,
+            Some(_) if app.editor.is_some() => 1,
+            Some(game) if game.game.starts_with("preview:") => 2,
+            Some(game) if game.offline => 4,
+            Some(_) => 3,
+        };
+        diagnostics::scene(scene);
+        diagnostics::stage(diagnostics::DRAW);
+        // The embedded page pumps native events on this thread too.
+        if website.is_some() {
+            ensure!(
+                unsafe { ep_render_ready() } != 0,
+                "The graphics context could not be restored after updating the page. Attach the diagnostics log."
+            );
         }
         unsafe {
             ep_begin(if app.game.is_some() {

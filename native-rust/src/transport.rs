@@ -331,6 +331,7 @@ fn websocket_join(token: &str) -> Option<String> {
     (join.len() <= 4096).then_some(join)
 }
 fn deliver(events: &Sender<Result<Value, JoinFailure>>, value: Value) -> Result<()> {
+    if value["type"] == "world" {crate::diagnostics::world_packet();}
     events
         .send_timeout(Ok(value), Duration::from_secs(1))
         .map_err(|_| anyhow!("The game is not consuming network data."))

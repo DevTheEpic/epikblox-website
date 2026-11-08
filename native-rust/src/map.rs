@@ -235,7 +235,19 @@ impl Terrain {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct PlaceSound {
+    pub id:String, pub p:[f32;3], pub asset:String, pub volume:f32, pub radius:f32, pub enabled:bool,
+    #[serde(flatten)] pub properties:BTreeMap<String, Value>,
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct PlaceLighting { pub hour:f32 }
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Map {
+    #[serde(default, skip_serializing_if="Vec::is_empty")]
+    pub sounds:Vec<PlaceSound>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub lighting:Option<PlaceLighting>,
     #[serde(default, rename = "gameId")]
     pub game_id: String,
     pub parts: Vec<Part>,
@@ -260,6 +272,12 @@ impl Map {
         Ok(map)
     }
     pub fn validate(&self) -> Result<()> {
+        ensure!(self.lighting.as_ref().is_none_or(|v|(0.0..24.0).contains(&v.hour)), "Invalid world lighting hour.");
+        ensure!(self.sounds.len()<=8 && self.sounds.iter().all(|s|
+            !s.id.is_empty() && s.id.len()<=64 && s.id.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-')
+            && s.p.iter().all(|n|n.is_finite()&&n.abs()<=2048.) && (0.0..=1.0).contains(&s.volume)
+            && (1.0..=512.0).contains(&s.radius) && matches!(s.asset.as_str(),"tick"|"boing"|"bass"|"impact")
+        ),"Invalid world sound.");
         ensure!(self.parts.len() <= 30000, "This map has too many parts.");
         for part in &self.parts {
             part.validate()?;

@@ -25,23 +25,34 @@ const secret = randomBytes(40).toString('hex');
 const sessions = new Map();
 const ticketIds = new Set();
 const roomStarts = [];
-const graphics=process.argv[2]==='--gui';
-assert(process.argv.length === (graphics?5:process.argv[2]?3:2), 'Usage: node check-studio-game.mjs [studio_peer | --gui EpikBlox output-directory]');
+const soak=process.argv[2]==='--avatar-soak';
+const graphics=soak || process.argv[2]==='--gui';
+const outfit=soak?await (await import('./check-avatar-fixture.mjs')).avatarFixture(resolve(process.argv[5])):null;
+assert(process.argv.length === (soak?7:graphics?5:process.argv[2]?3:2), 'Usage: node check-studio-game.mjs [studio_peer | --gui EpikBlox output-directory | --avatar-soak EpikBlox output-directory fixture-directory studio/player/both]');
 const events=[];
+const requests=[];
+let requestSequence=0;
 let resumeCookie;
 let roomPort;
 let game;
 let gameLogs = '';
+let replicatedPlayers = [];
 let db = memoryDB(seed), mongo;
 const database = (_env,run)=>run(db);
 const env = {MULTIPLAYER_URL:'wss://epikblox-website.onrender.com/',MULTIPLAYER_SECRET:secret};
 const peers = new Set();
 const service = http.createServer(async (req,res)=>{
+    let audit;
     try {
         let body='';
         for await (const chunk of req) {body+=chunk;assert(body.length<1600000);}
         const request = new Request(origin+req.url,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body})});
         const path = new URL(request.url).pathname;
+        if(soak){
+            // Route templates only. Never include a cookie, query, ticket or response body.
+            audit={seq:++requestSequence,method:req.method,path:path.replace(/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi,':id'),status:0};
+            requests.push(audit);if(requests.length>96)requests.shift();
+        }
         const resumed=path==='/api/me'&&!req.headers.cookie&&resumeCookie;
         if(resumed)resumeCookie=null;
         const user = sessions.get(/(?:^|;\s*)fixture=([\da-f]+)/.exec(req.headers.cookie||resumed||'')?.[1]);
@@ -54,6 +65,7 @@ const service = http.createServer(async (req,res)=>{
             result=new Response(null,{status:303,headers:{location:'/home','set-cookie':`fixture=${cookie}; HttpOnly; Path=/`}});
         } else if (path==='/api/me') result=Response.json(user?{loggedIn:true,username:user.username}:{loggedIn:false});
         else if(path==='/api/account/session/persist') result=Response.json({saved:!!user},{status:user?200:401});
+        else if(outfit && (path==='/api/avatar-profile'||path.startsWith('/api/catalog/creations/'))) result=await outfit.respond(path)||Response.json({error:'Missing archived item'},{status:404});
         else if(path==='/api/avatar-profile' && graphics) result=Response.json({profile:{username:new URL(request.url).searchParams.get('user'),face:'Smile',equippedItems:[]},items:[]});
         else if(path.startsWith('/api/build/')) {
             result = await handleBuild(request,env,async()=>user,database);
@@ -70,11 +82,12 @@ const service = http.createServer(async (req,res)=>{
         } else if(path==='/api/internal/moderation' && await verifyModerationRequest(secret,body,request.headers,'status')) {
             result=Response.json({accounts:JSON.parse(body).ids.map(id=>({id,banned:false,version:0}))});
         } else result=Response.json({error:'Unknown fixture route'},{status:404});
+        if(audit)audit.status=result.status;
         if(resumed) result.headers.set('Set-Cookie',resumed+'; HttpOnly; Path=/');
         const bytes=Buffer.from(await result.arrayBuffer());
         if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:/^(PUT|GET) \/api\/build\/(?:v2\/)?games\/[\da-f-]+$/.test(key)||key.endsWith('/publish')?JSON.parse(bytes):null});}
         res.writeHead(result.status,Object.fromEntries(result.headers));res.end(bytes);
-    } catch(error) {res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error('Fixture error',req.method,req.url,error);}
+    } catch(error) {if(audit)audit.status=500;res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error('Fixture error',req.method,req.url,error);}
 });
 let origin;
 const listen=async server=>{server.listen(0,'127.0.0.1');await once(server,'listening');return server.address().port;};
@@ -86,7 +99,11 @@ async function waitFor(predicate,message,diagnostics=()=>'',timeout=12000) {
 async function startGame() {
     gameLogs='';
     const reserve=http.createServer();roomPort=await listen(reserve);await new Promise(r=>reserve.close(r));
-    game=spawn(process.execPath,['server.js'],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe'],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    game=spawn(process.execPath,[...(graphics?['--import',new URL('./check-studio-world-tap.mjs',import.meta.url).href]:[]),'server.js',...(soak?['--avatar-soak']:[])],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe',...(graphics?['ipc']:[])],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    if (graphics) game.on('message', message=>{
+        if(message.closed){events.push({key:'WS close'});replicatedPlayers=[];}
+        else if(Array.isArray(message.players))replicatedPlayers=message.players;
+    });
     for(const stream of [game.stdout,game.stderr]) stream.on('data',part=>{gameLogs=(gameLogs+part).slice(-24000);});
     await waitFor(()=>{if(game.exitCode!==null)throw Error(gameLogs);return gameLogs.includes('is ready');},'Game server failed to start',()=>gameLogs);
 }
@@ -132,11 +149,20 @@ try {
     origin='http://127.0.0.1:'+await listen(service);await startGame();
     const editor=await login(creator);
     const draft=await request('/api/build/v2/games','POST',editor,{name:template.name},201);
-    if(graphics){
+    if(soak) {
+        const {runAvatarSoak}=await import('./check-avatar-soak.mjs');
+        const savePath='/api/build/v2/games/'+draft.id;
+        const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});
+        // Publish also persists the exact same draft used by Studio's Play button.
+        const read=await request('/api/build/games/'+draft.id,'GET',editor);assert.deepEqual(read.world.parts.map(p=>p.id),template.parts.map(p=>p.id));
+        await runAvatarSoak({origin,binary:resolve(process.argv[3]),out:resolve(process.argv[4]),mode:process.argv[6],outfit,creator,draft,publication,events,requests,
+            resume(){resumeCookie=editor;},replicated:()=>replicatedPlayers,
+            async colors(value){users[0].data.bodyColors=value;await db.collection('users').updateOne({_id:users[0]._id},{$set:{'data.bodyColors':value}});}});
+    }else if(graphics){
         const {checkWindows}=await import('./check-studio-window.mjs');
         const observed=(key,pattern)=>key||pattern?events.find(e=>key?e.key===key:pattern.test(e.key)):events;
         const visitorCookie=await login(visitor);
-        await checkWindows({origin,editor,draft,request,resume:other=>{resumeCookie=other?visitorCookie:editor;},observed,binary:resolve(process.argv[3]),out:process.argv[4]});
+        await checkWindows({origin,editor,draft,request,creator,replicated:()=>replicatedPlayers,resume:other=>{resumeCookie=other?visitorCookie:editor;},observed,binary:resolve(process.argv[3]),out:process.argv[4]});
     }else{
     const path=`/api/build/games/${draft.id}`;
     const writePath=`/api/build/v2/games/${draft.id}`;

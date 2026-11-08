@@ -3,6 +3,7 @@ import test from 'node:test';
 import {MongoClient} from 'mongodb';
 import {memoryDatabase} from './helpers/memory-database.js';
 import {handleBuild} from '../src/build.js';
+import {LOCAL_PREVIEW_SEAT} from '../src/place-publications.js';
 import {handleCommunityGames} from '../src/community-games.js';
 import {handleMultiplayerTicket} from '../src/multiplayer.js';
 import {POLICY_VERSION} from '../src/community-policy.js';
@@ -16,7 +17,7 @@ const secretScript='// This comment is private to the game server.';
 const script={id:'onJoin',name:'Join script',context:'server',source:secretScript+'\non PlayerAdded set spawn.Color = "#2277cc"'};
 const ui={id:'hud',name:'Greeting',context:'client',source:'on LocalPlayerAdded show "Hello {player}!"'};
 
-async function fixture(t) {
+async function fixture(t, localEnv=env) {
   let db, client;
   if(process.env.EPIK_TEST_MONGODB_URI){
     const uri = new URL(process.env.EPIK_TEST_MONGODB_URI);
@@ -29,9 +30,9 @@ async function fixture(t) {
   async function call(path, {method='GET',body,actor=owner,headers={}}={}) {
     const request=new Request(origin+path,{method,headers:{Origin:origin,'Content-Type':'application/json','User-Agent':'EpikbloxApp/Desktop/0.4.8',...headers},...(body?{body:JSON.stringify(body)}:{})});
     const database=(_env,callback)=>callback(db);
-    if(path.startsWith('/api/build/'))return handleBuild(request,env,()=>actor,database);
+    if(path.startsWith('/api/build/'))return handleBuild(request,localEnv,()=>actor,database);
     if(path.startsWith('/api/community-games'))return handleCommunityGames(request,env,database);
-    return handleMultiplayerTicket(request,env,()=>actor,database);
+    return handleMultiplayerTicket(request,localEnv,()=>actor,database);
   }
   async function internal(path,purpose,body) {
     const headers=await signModerationRequest(env.MULTIPLAYER_SECRET,JSON.stringify(body),purpose);
@@ -199,5 +200,59 @@ test('Studio v2 writes require an explicit route and acknowledge the supported f
   assert.equal((await (await call(path)).json()).world.scripts[0].source,script.source);
   result=await call(path+'/publish',{method:'POST',body:{name:draft.name,revision:2,world:draft.world,thumbnail}});
   assert.equal(result.status,200);assert.equal((await result.json()).studioFormat,2);
-  assert.equal((await call('/api/build/v3/games/'+draft.id,{method:'PUT',body:{}})).status,404);
+  assert.equal((await call('/api/build/v4/games/'+draft.id,{method:'PUT',body:{}})).status,404);
+});
+
+test('Studio 3 preserves model hierarchy, part physics, lighting and emitters across publish and old editor writes', async t=>{
+  const {call,draft}=await fixture(t);
+  const path='/api/build/v3/games/'+draft.id, legacy='/api/build/v2/games/'+draft.id;
+  const world={...draft.world,models:[{id:'map',name:'Map'},{id:'tower',name:'Tower',parent:'map'}],
+    lighting:{hour:19.5},sounds:[{id:'bell',name:'Bell',parent:'tower',asset:'bass',p:[0,3,9],volume:.45,radius:40,enabled:true}]};
+  world.parts=[...world.parts,{...world.parts[1],id:'ball',name:'Ball',parent:'tower',anchored:false,solid:false,alpha:.4}];
+  const put=(route,revision,world)=>call(route,{method:'PUT',body:{name:draft.name,revision,world}});
+  const ok=await put(path,1,world);assert.equal(ok.status,200);assert.equal((await ok.json()).studioFormat,3);
+  let state=await (await call(path)).json();
+  assert.deepEqual(state.world.models,world.models);assert.deepEqual(state.world.sounds,world.sounds);
+  assert.deepEqual(state.world.lighting,world.lighting);
+  assert.equal((await put(legacy,state.revision,draft.world)).status,409);
+  assert.equal((await call(legacy+'/publish',{method:'POST',body:{revision:state.revision,world:draft.world,name:draft.name,thumbnail}})).status,409);
+  assert.equal((await call(legacy+'/preview',{method:'POST',body:{world:draft.world,name:draft.name}})).status,409);
+  for (const invalid of [{...world,models:[{id:'map',name:'Map',parent:'tower'},{id:'tower',name:'Tower',parent:'map'}]},
+     {...world,models:[]},{...world,sounds:[{...world.sounds[0],asset:'https://untrusted.test/track'}]},
+     {...world,sounds:[{...world.sounds[0],id:'ball'}]},{...world,lighting:{hour:24}},
+     {...world,parts:[...world.parts.slice(0,2),{...world.parts[2],alpha:1.1}] }]) {
+     assert.equal((await put(path,state.revision,invalid)).status,400);
+  }
+  const pub=await call(path+'/publish',{method:'POST',body:{revision:state.revision,name:draft.name,world:state.world,thumbnail}});
+  assert.equal(pub.status,200);
+  const version=await pub.json();
+  const map=await (await call('/api/community-games/'+version.placeId+'/map?revision='+version.revision)).json();
+  assert.equal(map.parts[2].anchored,false);assert.equal(map.parts[2].solid,false);assert.equal(map.parts[2].alpha,.4);
+  assert.equal(map.parts[2].parent,'tower');assert.deepEqual(map.lighting,world.lighting);assert.deepEqual(map.sounds,world.sounds);
+  assert.equal(map.studioDynamics,true);
+  assert.equal((await put(path,version.revision,draft.world)).status,200);
+  assert.equal((await put(legacy,version.revision+1,draft.world)).status,200);
+});
+
+test('local second player gets one preview seat without edit rights or a grant on the next test',async t=>{
+  let active;
+  const local={...env,[LOCAL_PREVIEW_SEAT]:(id,playerId)=>id===active && playerId===other.playerId};
+  const {db,call,internal,draft,route}=await fixture(t,local);
+  const start=()=>call(route+'/preview',{method:'POST',body:{name:draft.name,revision:draft.revision,world:{...draft.world,scripts:[script,ui]}}});
+  const first=await (await start()).json();
+  const uri='/api/build/previews/'+first.id;
+  const ticket=()=>call('/api/multiplayer-ticket?game='+first.gameId,{method:'POST',actor:other});
+  assert.equal((await ticket()).status,404);
+  active=first.id;
+  assert.equal((await ticket()).status,200);
+  const map=await call(uri,{actor:other});assert.equal(map.status,200);assert(!(await map.text()).includes(secretScript));
+  assert.equal((await call(route,{actor:other})).status,404);
+  assert.deepEqual((await (await internal('preview','preview-room',{id:first.id,playerIds:[owner.playerId,other.playerId,555],checkOnly:true})).json()).allowed,[owner.playerId,other.playerId]);
+  assert.equal((await call(uri+'/stop',{method:'POST',actor:other})).status,404);
+  assert.equal((await call(uri+'/stop',{method:'POST'})).status,200);
+  assert.equal((await ticket()).status,404);
+  const second=await (await start()).json();
+  assert.equal((await call('/api/build/previews/'+second.id,{actor:other})).status,404);
+  const original=await db.collection('privateBuildGames').findOne({id:draft.id});
+  assert.deepEqual(original.collaborators,[teammate.playerId]);assert.deepEqual(original.world,draft.world);
 });

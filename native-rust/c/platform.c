@@ -1,4 +1,5 @@
 #include "platform.h"
+#include "ep_diagnostics.h"
 #include "world_water.h"
 #include "world-effects.h"
 #include "raylib.h"
@@ -14,7 +15,7 @@ static int instance_capacity;
 static Mesh meshes[MAX_MESHES]; static int mesh_count;static unsigned int scene_epoch;
 static Shader lit,sky_shader;static Texture2D sky_day,sky_night;static int render_style;static Material material; static Font font; static int font_owned;
 static Texture2D sun_mask,moon_disc;
-static struct { int eye, sun, daylight, underwater, waterFog, waterFogRange, style, bodyMin, bodySize, bodyPart, apparel; } world_uniforms;
+static struct { int eye, sun, daylight, underwater, waterFog, waterFogRange, style, singleDraw, bodyMin, bodySize, bodyPart, apparel; } world_uniforms;
 static struct { int forward, right, up, screen, sun, nightAmount, underwater, waterFog, nightSky, sunMask, moonDisc; } sky_uniforms;
 static float night_amount = -1.0f;
 static int mouse_mode; static Vector2 anchor;
@@ -25,21 +26,23 @@ static const char *vertex_shader =
     "in vec2 vertexTexCoord;\n"
     "in vec4 vertexColor;\n"
     "in mat4 instanceTransform;\n"
-    "uniform mat4 mvp;\n"
+    "uniform mat4 mvp,matModel;\n"
+    "uniform int singleDraw;\n"
     "uniform vec3 bodyMin,bodySize;\n"
     "out vec3 bodyPoint,normal,world,localNormal,tangent,bitangent;\n"
     "out vec2 surfaceUV,uv;\n"
     "out vec4 color;\n"
     "flat out int faceIndex;\n"
     "void main(){\n"
-    "    vec4 p=instanceTransform*vec4(vertexPosition,1.);\n"
+    "    mat4 transform=singleDraw!=0?matModel:instanceTransform;\n"
+    "    vec4 p=transform*vec4(vertexPosition,1.);\n"
     "    world=p.xyz;\n"
-    "    vec3 extent=vec3(length(instanceTransform[0].xyz),length(instanceTransform[1].xyz),length(instanceTransform[2].xyz));\n"
+    "    vec3 extent=vec3(length(transform[0].xyz),length(transform[1].xyz),length(transform[2].xyz));\n"
     "    vec3 local=vertexPosition*extent;\n"
     "    bodyPoint=(vertexPosition-bodyMin)/max(bodySize,vec3(.00001))-.5;\n"
     "    localNormal=vertexNormal;\n"
-    "    normal=normalize(mat3(instanceTransform)*(vertexNormal/max(extent*extent,vec3(.00001))));\n"
-    "    vec3 axisX=normalize(instanceTransform[0].xyz),axisY=normalize(instanceTransform[1].xyz),axisZ=normalize(instanceTransform[2].xyz);\n"
+    "    normal=normalize(mat3(transform)*(vertexNormal/max(extent*extent,vec3(.00001))));\n"
+    "    vec3 axisX=normalize(transform[0].xyz),axisY=normalize(transform[1].xyz),axisZ=normalize(transform[2].xyz);\n"
     "    // map.js face order: +X, -X, +Y, -Y, +Z, -Z. One atlas strip covers 2 by 4 studs.\n"
     "    if(abs(vertexNormal.x)>.9){\n"
     "        faceIndex=vertexNormal.x>0.?0:1;\n"
@@ -55,7 +58,7 @@ static const char *vertex_shader =
     "        surfaceUV=vec2((faceIndex==4?local.x:-local.x)+extent.x*.5,local.y+extent.y*.5);\n"
     "    }\n"
     "    surfaceUV/=vec2(2.,4.);\n"
-    "    uv=vertexTexCoord; color=vertexColor; gl_Position=mvp*p;\n"
+    "    uv=vertexTexCoord; color=vertexColor; gl_Position=mvp*(singleDraw!=0?vec4(vertexPosition,1.):p);\n"
     "}\n";
 static const char *fragment_shader =
     "#version 330\n"
@@ -137,11 +140,11 @@ int ep_init(const char *assets,int width,int height,int hidden,int studio){
  ep_win_prepare(studio);
 #endif
  SetTraceLogLevel(LOG_WARNING);SetConfigFlags(FLAG_WINDOW_RESIZABLE|FLAG_WINDOW_HIGHDPI|FLAG_MSAA_4X_HINT|(hidden?FLAG_WINDOW_HIDDEN:0));
- InitWindow(width,height,studio ? "EpikBlox Studio" : "EpikBlox");if(!IsWindowReady())return 0;SetWindowMinSize(800,600);SetExitKey(KEY_NULL);SetTargetFPS(120);
+ InitWindow(width,height,studio ? "EpikBlox Studio" : "EpikBlox");if(!IsWindowReady())return 0;ep_render_probe_init();SetWindowMinSize(800,600);SetExitKey(KEY_NULL);SetTargetFPS(120);
  char path[4096];snprintf(path,sizeof(path),"%s/%s",assets,studio ? "studio/Tool.png" : "app-icon.png");if(FileExists(path)){Image icon=LoadImage(path);SetWindowIcon(icon);UnloadImage(icon);}
  font=GetFontDefault();snprintf(path,sizeof(path),"%s/font.ttf",assets);if(FileExists(path)){int points[1100],count=0;for(int cp=32;cp<592;cp++)points[count++]=cp;for(int cp=0x370;cp<0x500;cp++)points[count++]=cp;for(int cp=0x2010;cp<=0x2026;cp++)points[count++]=cp;font=LoadFontEx(path,40,points,count);font_owned=font.texture.id>0;SetTextureFilter(font.texture,TEXTURE_FILTER_BILINEAR);}
  ep_ui_init(&font);ep_ui_assets(assets);
- lit=LoadShaderFromMemory(vertex_shader,fragment_shader);lit.locs[SHADER_LOC_MATRIX_MODEL]=GetShaderLocationAttrib(lit,"instanceTransform");
+ lit=LoadShaderFromMemory(vertex_shader,fragment_shader);
  world_uniforms.eye=GetShaderLocation(lit,"eye");
  world_uniforms.sun=GetShaderLocation(lit,"sun");
  world_uniforms.daylight=GetShaderLocation(lit,"daylight");
@@ -149,12 +152,13 @@ int ep_init(const char *assets,int width,int height,int hidden,int studio){
  world_uniforms.waterFog=GetShaderLocation(lit,"waterFog");
  world_uniforms.waterFogRange=GetShaderLocation(lit,"waterFogRange");
  world_uniforms.style=GetShaderLocation(lit,"style");
+ world_uniforms.singleDraw=GetShaderLocation(lit,"singleDraw");
  world_uniforms.bodyMin=GetShaderLocation(lit,"bodyMin");
  world_uniforms.bodySize=GetShaderLocation(lit,"bodySize");
  world_uniforms.bodyPart=GetShaderLocation(lit,"bodyPart");
  world_uniforms.apparel=GetShaderLocation(lit,"apparel");
 
- if(!IsShaderValid(lit)||lit.locs[SHADER_LOC_MATRIX_MODEL]<0||world_uniforms.style<0){TraceLog(LOG_ERROR,"Native world shader failed to compile or link.");CloseWindow();return 0;}
+ if(!IsShaderValid(lit)||lit.locs[SHADER_LOC_VERTEX_INSTANCETRANSFORM]<0||lit.locs[SHADER_LOC_MATRIX_MODEL]<0||world_uniforms.style<0||world_uniforms.singleDraw<0){TraceLog(LOG_ERROR,"Native world shader failed to compile or link.");CloseWindow();return 0;}
  material=LoadMaterialDefault();material.shader=lit;
  const float preview_eye[]={0,4,12};
  ep_preview_light(preview_eye);
@@ -196,6 +200,18 @@ if(sky_uniforms.forward<0){TraceLog(LOG_ERROR,"Native sky shader failed to compi
 unsigned int ep_scene_epoch(void){return scene_epoch;}
 void ep_reset_scene(void){ep_water_reset();night_amount=-1.0f;scene_epoch++;for(int i=4;i<mesh_count;i++)UnloadMesh(meshes[i]);mesh_count=4;}
 void ep_close(void){
+ // Context loss is fatal to this process. Avoid deleting EpikBlox GPU names
+ // through a different context; the operating system reclaims them on exit.
+ if (!ep_render_ready()) {
+     ep_avatar_abandon_context();
+     ep_audio_close();
+#ifdef _WIN32
+     ep_win_close();
+#endif
+     ep_render_probe_close();
+     return;
+ }
+ ep_render_probe_close();
  MemFree(instance_buffer);instance_buffer=NULL;instance_capacity=0;
 ep_water_close();ep_world_effects_close();if(sun_mask.id)UnloadTexture(sun_mask);if(moon_disc.id)UnloadTexture(moon_disc);ep_mouse_mode(0);ep_ui_close();ep_audio_close();ep_avatar_close();
 #ifdef _WIN32
@@ -209,7 +225,7 @@ void ep_mouse_mode(int mode){
  if(mode!=mouse_mode){if(mode){anchor=GetMousePosition();if(mode==2)anchor=(Vector2){GetScreenWidth()/2,GetScreenHeight()/2};}else SetMousePosition((int)anchor.x,(int)anchor.y);}
 #endif
  mouse_mode=mode;}
-void ep_poll(EpFrame *f){memset(f,0,sizeof(*f));f->dt=GetFrameTime();f->width=GetScreenWidth();f->height=GetScreenHeight();f->focused=IsWindowFocused()&&!IsWindowMinimized();f->close=WindowShouldClose();Vector2 m=GetMousePosition();f->mouse_x=m.x;f->mouse_y=m.y;f->wheel=GetMouseWheelMove();f->left=IsMouseButtonPressed(MOUSE_BUTTON_LEFT);f->right=IsMouseButtonDown(MOUSE_BUTTON_RIGHT);ep_ui_begin();
+void ep_poll(EpFrame *f){memset(f,0,sizeof(*f));f->dt=GetFrameTime();f->width=GetScreenWidth();f->height=GetScreenHeight();f->focused=IsWindowFocused()&&!IsWindowMinimized();f->close=WindowShouldClose();ep_diag_window(IsWindowMinimized(),f->focused,f->width,f->height);Vector2 m=GetMousePosition();f->mouse_x=m.x;f->mouse_y=m.y;f->wheel=GetMouseWheelMove();f->left=IsMouseButtonPressed(MOUSE_BUTTON_LEFT);f->right=IsMouseButtonDown(MOUSE_BUTTON_RIGHT);ep_ui_begin();
 #ifdef _WIN32
  ep_win_poll(&f->dx,&f->dy,f->focused,f->right);
 #else
@@ -224,27 +240,77 @@ void ep_poll(EpFrame *f){memset(f,0,sizeof(*f));f->dt=GetFrameTime();f->width=Ge
  if(IsKeyPressed(KEY_O))f->pressed|=1u<<21;
  for(int i=0;i<10;i++)if(IsKeyPressed(i==9?KEY_ZERO:KEY_ONE+i))f->pressed|=1u<<(10+i);
 }
-void ep_begin(uint32_t color){BeginDrawing();ClearBackground(rgba(color));}
-void ep_end(void){EndDrawing();}
+void ep_begin(uint32_t color){
+    ep_render_probe_begin();
+    ep_avatar_upload_frame();
+    BeginDrawing();
+    ClearBackground(rgba(color));
+}
+void ep_end(void){
+    ep_render_probe_flush();
+    EndDrawing();
+    ep_render_probe_presented();
+}
 void *ep_window_handle(void){return GetWindowHandle();}
-void ep_world(const float *eye,const float *target){Camera3D c={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=65,.projection=CAMERA_PERSPECTIVE};BeginMode3D(c);}
-void ep_world_end(void){EndMode3D();}
+void ep_world(const float *eye,const float *target){ep_diag_stage(EP_DIAG_DRAW_WORLD);Camera3D c={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=65,.projection=CAMERA_PERSPECTIVE};BeginMode3D(c);}
+void ep_world_end(void){EndMode3D();ep_diag_stage(EP_DIAG_DRAW);}
 int ep_mesh(const float *v,int count){if(count<3||count>60000||count%3)return -1;Mesh m={0};m.vertexCount=count;m.triangleCount=count/3;m.vertices=MemAlloc(count*3*sizeof(float));m.normals=MemAlloc(count*3*sizeof(float));m.texcoords=MemAlloc(count*2*sizeof(float));m.colors=MemAlloc(count*4);for(int i=0;i<count;i++){memcpy(m.vertices+i*3,v+i*21,12);memcpy(m.normals+i*3,v+i*21+3,12);memcpy(m.texcoords+i*2,v+i*21+6,8);int colored=fabsf(v[i*21+18])+fabsf(v[i*21+19])+fabsf(v[i*21+20])>0.0001f;for(int k=0;k<3;k++)m.colors[i*4+k]=colored?(unsigned char)(fminf(1,fmaxf(0,v[i*21+18+k]))*255):255;m.colors[i*4+3]=255;}UploadMesh(&m,false);return store_mesh(m);}
 int ep_ept(const char *path){FILE *file=fopen(path,"rb");if(!file)return -1;unsigned char header[8];if(fread(header,1,8,file)!=8||memcmp(header,"EPT1",4)){fclose(file);return -1;}uint32_t n=header[4]|header[5]<<8|header[6]<<16|header[7]<<24;if(n>60000||n<3||n%3){fclose(file);return -1;}float *v=malloc(n*84);if(!v){fclose(file);return -1;}int result=-1;if(fread(v,84,n,file)==n)result=ep_mesh(v,n);free(v);fclose(file);return result;}
-void ep_instances(int mesh,const float *matrices,int count,uint32_t color){if(mesh<0||mesh>=mesh_count||count<1||count>30000)return;if(count>instance_capacity){
-     Matrix *larger=MemRealloc(instance_buffer,(unsigned int)(count*sizeof(Matrix)));
-     if(!larger)return;
-     instance_buffer=larger;
-     instance_capacity=count;
- }
- Matrix *m=instance_buffer;
- for(int i=0;i<count;i++){const float *p=matrices+i*16;m[i]=(Matrix){p[0],p[4],p[8],p[12],p[1],p[5],p[9],p[13],p[2],p[6],p[10],p[14],p[3],p[7],p[11],p[15]};}SetShaderValue(lit,world_uniforms.style,&render_style,SHADER_UNIFORM_INT);material.maps[MATERIAL_MAP_DIFFUSE].color=rgba(color);DrawMeshInstanced(meshes[mesh],material,m,count);}
+static Matrix world_matrix(const float *p) {
+    return (Matrix){p[0],p[4],p[8],p[12],p[1],p[5],p[9],p[13],
+                    p[2],p[6],p[10],p[14],p[3],p[7],p[11],p[15]};
+}
+void ep_instances(int mesh,const float *matrices,int count,uint32_t color) {
+    if (!matrices || mesh<0 || mesh>=mesh_count || count<1 || count>30000) return;
+    int single_draw=(count==1);
+    SetShaderValue(lit,world_uniforms.singleDraw,&single_draw,SHADER_UNIFORM_INT);
+    SetShaderValue(lit,world_uniforms.style,&render_style,SHADER_UNIFORM_INT);
+    material.maps[MATERIAL_MAP_DIFFUSE].color=rgba(color);
+    // raylib creates and deletes a transform VBO per DrawMeshInstanced call.
+    // A single actor limb or isolated part only needs a model uniform.
+    if (single_draw) {
+        DrawMesh(meshes[mesh],material,world_matrix(matrices));
+        return;
+    }
+    if (count>instance_capacity) {
+        Matrix *larger=MemRealloc(instance_buffer,(unsigned int)(count*sizeof(Matrix)));
+        if (!larger) { ep_diag_event("matrix_allocation_failed",mesh,count); return; }
+        instance_buffer=larger;
+        instance_capacity=count;
+    }
+    for (int i=0;i<count;i++) instance_buffer[i]=world_matrix(matrices+i*16);
+    DrawMeshInstanced(meshes[mesh],material,instance_buffer,count);
+}
 void ep_sphere(const float *p,float r,uint32_t c){DrawSphere((Vector3){p[0],p[1],p[2]},r,rgba(c));}
 void ep_text(float x,float y,float size,const char *text,uint32_t color){DrawTextEx(font,text,(Vector2){x,y},size,1,rgba(color));}
 void ep_rect(float x,float y,float w,float h,uint32_t c){DrawRectangleRec((Rectangle){x,y,w,h},rgba(c));}
-static Vector2 window_position;static int window_width,window_height,window_maximized;
-int ep_fullscreen(void){if(IsWindowFullscreen()){ToggleFullscreen();RestoreWindow();if(window_width>0&&window_height>0){SetWindowSize(window_width,window_height);SetWindowPosition((int)window_position.x,(int)window_position.y);}if(window_maximized)MaximizeWindow();}else{window_position=GetWindowPosition();window_width=GetScreenWidth();window_height=GetScreenHeight();window_maximized=IsWindowMaximized();int monitor=GetCurrentMonitor();SetWindowSize(GetMonitorWidth(monitor),GetMonitorHeight(monitor));ToggleFullscreen();}return IsWindowFullscreen();}
-void ep_capture(const char *path){Image image=LoadImageFromScreen();ExportImage(image,path);UnloadImage(image);}
+// SetWindowSize uses GLFW window coordinates. GetScreenWidth gives raylib
+// logical units, which diverge on Windows and X11 when high-DPI is enabled.
+typedef struct GLFWwindow GLFWwindow;
+extern GLFWwindow *glfwGetCurrentContext(void);
+extern void glfwGetWindowSize(GLFWwindow *window, int *width, int *height);
+static Vector2 window_position;
+static int window_width, window_height, window_maximized;
+int ep_fullscreen(void) {
+    if (IsWindowFullscreen()) {
+        ToggleFullscreen();
+        RestoreWindow();
+        if (window_width > 0 && window_height > 0) {
+            SetWindowSize(window_width, window_height);
+            SetWindowPosition((int)window_position.x, (int)window_position.y);
+        }
+        if (window_maximized) MaximizeWindow();
+    } else {
+        GLFWwindow *window = glfwGetCurrentContext();
+        if (!window) return 0;
+        window_position = GetWindowPosition();
+        glfwGetWindowSize(window, &window_width, &window_height);
+        window_maximized = IsWindowMaximized();
+        ToggleFullscreen();
+    }
+    return IsWindowFullscreen();
+}
+void ep_capture(const char *path){ep_diag_stage(EP_DIAG_CAPTURE);Image image=LoadImageFromScreen();ExportImage(image,path);UnloadImage(image);}
 int ep_thumbnail(unsigned char *bytes,int capacity){Image image=LoadImageFromScreen();if(!image.data)return 0;ImageResize(&image,480,270);int size=0;unsigned char *data=ExportImageToMemory(image,".png",&size);int result=0;if(data&&size>0&&size<=capacity){memcpy(bytes,data,(size_t)size);result=size;}if(data)MemFree(data);UnloadImage(image);return result;}
 void ep_selected(const float *p,const float *s){DrawCubeWiresV((Vector3){p[0],p[1],p[2]},(Vector3){s[0]+.04f,s[1]+.04f,s[2]+.04f},(Color){255,218,68,255});}
 void ep_open(const char *url){if(strncmp(url,"https://epikblox-website.justusguy421.workers.dev/",strlen("https://epikblox-website.justusguy421.workers.dev/"))==0||strncmp(url,"https://discord.com/oauth2/authorize?",strlen("https://discord.com/oauth2/authorize?"))==0)OpenURL(url);}

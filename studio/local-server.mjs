@@ -4,13 +4,14 @@ import http from 'node:http';
 import {randomBytes, timingSafeEqual} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp, mkdir, rm, stat} from 'node:fs/promises';
+import {mkdtemp, mkdir, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createInterface} from 'node:readline';
 import {MongoClient} from 'mongodb';
 import {handleBuild} from '../src/build.js';
+import {LOCAL_PREVIEW_SEAT,stopPreview} from '../src/place-publications.js';
 import {LOCAL_STUDIO_CREATOR,canBuild} from '../src/build-access.js';
 import {handleCommunityGames} from '../src/community-games.js';
 import {handleMultiplayerTicket} from '../src/multiplayer.js';
@@ -37,6 +38,8 @@ const mongo=new MongoClient(mongoURI,{directConnection:true,serverSelectionTimeo
 const json=(body,status=200,headers={})=>Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}});
 const sessions=new Map(),accounts=new Map();
 const env={MULTIPLAYER_SECRET:secret,MULTIPLAYER_URL:'wss://127.0.0.1:'+roomPort+'/'};
+const guestPreviews=new Map();
+env[LOCAL_PREVIEW_SEAT]=(preview,player)=>guestPreviews.get(preview)?.playerId===player;
 const children=new Set();
 let server,game,consoleInput,profileRoot,shutdownPromise;
 function shutdown(){
@@ -81,8 +84,76 @@ try{
     if(user?.username==='StudioCreator')user[LOCAL_STUDIO_CREATOR]=true;
     return user;
   };
+  // Only StudioCreator can start a guest process, and only inside this host's
+  // dedicated loopback DB. The guest receives a short-lived preview session,
+  // never the creator's cookie or the multiplayer signing secret.
+  let previewQueue=Promise.resolve();
+  function serializePreview(action){
+    const result=previewQueue.then(action);
+    previewQueue=result.catch(()=>{});
+    return result;
+  }
+  async function releaseGuest(id){
+    const guest=guestPreviews.get(id);
+    if(!guest)return;
+    guestPreviews.delete(id);sessions.delete(guest.token);clearTimeout(guest.expiry);
+    if(guest.app && guest.app.exitCode===null && guest.app.signalCode===null){
+      const ended=once(guest.app,'exit').catch(()=>{});
+      guest.app.kill();
+      const kill=setTimeout(()=>guest.app.kill('SIGKILL'),2000);
+      try{await ended;}finally{clearTimeout(kill);}
+    }
+    await rm(guest.profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});
+  }
+  async function studioBuild(req,path){
+    const preview= /^\/api\/build\/(?:v[23]\/)?games\/([a-f\d-]{36})\/preview$/.exec(path);
+    const stop=/^\/api\/build\/previews\/([a-f\d-]{36})\/stop$/.exec(path);
+    if(req.method==='POST'&&(preview||stop))return serializePreview(async()=>{
+      const owner=await findUser(req);
+      const two=preview && (await req.clone().json()).localPlayers===2;
+      if(two && (!owner?.[LOCAL_STUDIO_CREATOR] || !runtime || !profileRoot))
+        return json({error:'Two players require the signed-in local creator and a running local runtime.'},403);
+      const result=await handleBuild(req,env,findUser,database);
+      if(!result.ok)return result;
+      if(stop){await releaseGuest(stop[1]);return result;}
+      for(const [id,seat] of guestPreviews)if(seat.owner===owner.playerId)await releaseGuest(id);
+      if(!two)return result;
+      const {id,expiresAt}=await result.clone().json();
+      try{
+        const account=await db.collection('users').findOne({usernameKey:accounts.get('StudioGuest').usernameKey});
+        if(!account || activeBan(account))throw Error('Local test peer unavailable.');
+        const profile=await mkdtemp(join(profileRoot,'guest-preview-'));
+        const token=randomBytes(24).toString('hex');
+        const seat={owner:owner.playerId,playerId:account.playerId,token,profile,app:null};
+        guestPreviews.set(id,seat);sessions.set(token,account.usernameKey);
+        seat.expiry=setTimeout(()=>void releaseGuest(id),Math.max(1,new Date(expiresAt).getTime()-Date.now()));seat.expiry.unref();
+        await writeFile(join(profile,'local-peer-once'),token,{flag:'wx',mode:0o600});
+        seat.app=launchApp('epikblox://play?game=preview:'+id,profile,['--local-test-peer']);
+        seat.app.once('exit',()=>void releaseGuest(id));
+        await once(seat.app,'spawn');
+      }catch{
+        await releaseGuest(id);await stopPreview(db,id,owner.playerId);
+        return json({error:'Could not launch the local test player. Verify the --runtime path.'},503);
+      }
+      return result;
+    });
+    const result=await handleBuild(req,env,findUser,database);
+    if(runtime && req.method==='GET' && /^\/api\/build\/(?:v[23]\/)?games\/[a-f\d-]{36}$/.test(path) && result.ok && (await findUser(req))?.[LOCAL_STUDIO_CREATOR]){
+      const doc=await result.json();return json({...doc,localTestPlayers:2},result.status);
+    }
+    return result;
+  }
   async function dispatch(req){
     const url=new URL(req.url),path=url.pathname;
+    const cookie=/(?:^|;\s*)fixture=([a-f0-9]{48})(?:;|$)/.exec(req.headers.get('cookie')||'')?.[1];
+    const guest=[...guestPreviews].find(([,seat])=>seat.token===cookie);
+    if(guest){
+      const [id]=guest;
+      const readable=req.method==='GET' && (path==='/api/me' || path==='/api/avatar-profile' || path==='/api/build/previews/'+id);
+      const joinPreview=req.method==='POST' && path==='/api/multiplayer-ticket' && url.searchParams.get('game')==='preview:'+id;
+      const session=req.method==='POST' && (path==='/logout' || path==='/api/account/session/persist');
+      if(!readable && !joinPreview && !session)return json({error:'Local test session is limited to its preview.'},403);
+    }
     if(path==='/login'&&req.method==='POST'){
       if(req.headers.get('Origin')!==origin)return json({error:'Forbidden.'},403);
       const fields=new URLSearchParams(await req.text()),account=accounts.get(fields.get('identifier'));
@@ -101,7 +172,7 @@ try{
       const user=await findUser(req);return json(user&&!activeBan(user)?{loggedIn:true,username:user.username,playerId:user.playerId,canBuild:canBuild(user),data:user.data}:{loggedIn:false});
     }
     if(path==='/api/account/session/persist'&&req.method==='POST')return await findUser(req)?json({saved:true}):json({error:'Sign in.'},401);
-    if(path.startsWith('/api/build/'))return handleBuild(req,env,findUser,database);
+    if(path.startsWith('/api/build/'))return studioBuild(req,path);
     if(path==='/api/community-games'||path.startsWith('/api/community-games/'))return handleCommunityGames(req,env,database);
     if(path==='/api/avatar-profile')return handleAvatarImage(req,env,database);
     if(path==='/api/internal/moderation')return handleModerationStatus(req,env,database);
@@ -145,6 +216,12 @@ try{
   profileRoot=await mkdtemp(join(tmpdir(),'epikblox-local-'));
   const help='Commands: studio | peer community:<placeId> | peer preview:<uuid> | list | quit';
   console.log(help);
+  function launchApp(launch,profile,extra=[]){
+    const uiEnv=Object.fromEntries(['HOME','USERPROFILE','DISPLAY','XAUTHORITY','XDG_RUNTIME_DIR','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS','LANG','LC_ALL','LC_CTYPE','SYSTEMDRIVE','PROGRAMFILES','PROGRAMFILES(X86)','ProgramData','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','DRI_PRIME','LIBGL_ALWAYS_SOFTWARE'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
+    const app=spawn(runtime,[launch,...extra,'--native-pages','--service='+origin,'--data-dir='+profile],{stdio:'inherit',env:{...osEnv,...uiEnv,XDG_CONFIG_HOME:profile,XDG_CACHE_HOME:profile,APPDATA:profile,LOCALAPPDATA:profile,NO_PROXY:'127.0.0.1,localhost',no_proxy:'127.0.0.1,localhost'}});
+    children.add(app);app.once('exit',()=>children.delete(app));app.once('error',err=>{children.delete(app);console.error('Could not launch the runtime:',err.code);});
+    return app;
+  }
   async function command(input){
     const [action,target,...rest]=input.trim().split(/\s+/);
     if(action==='quit'){await shutdown();return;}
@@ -159,9 +236,7 @@ try{
     else {console.log(help);return;}
     if(!runtime){console.log('Supply --runtime with the path to the native runtime to open a window.');return;}
     const profile=join(profileRoot,action);await mkdir(profile,{recursive:true});
-    const uiEnv=Object.fromEntries(['HOME','USERPROFILE','DISPLAY','XAUTHORITY','XDG_RUNTIME_DIR','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS','LANG','LC_ALL','LC_CTYPE','SYSTEMDRIVE','PROGRAMFILES','PROGRAMFILES(X86)','ProgramData','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','DRI_PRIME','LIBGL_ALWAYS_SOFTWARE'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
-    const app=spawn(runtime,[launch,'--native-pages','--service='+origin,'--data-dir='+profile],{stdio:'inherit',env:{...osEnv,...uiEnv,XDG_CONFIG_HOME:profile,XDG_CACHE_HOME:profile,APPDATA:profile,LOCALAPPDATA:profile,NO_PROXY:'127.0.0.1,localhost',no_proxy:'127.0.0.1,localhost'}});
-    children.add(app);app.once('exit',()=>children.delete(app));app.once('error',err=>{children.delete(app);console.error('Could not launch the runtime:',err.code);});
+    launchApp(launch,profile);
   }
   consoleInput=createInterface({input:process.stdin});consoleInput.on('line',line=>command(line).catch(err=>console.error('Command failed:',err.message)));
   if(runtime)await command('studio');

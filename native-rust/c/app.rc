@@ -9,8 +9,8 @@
 #define EPIK_EXE "EpikBlox.exe\0"
 #endif
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,4,8,0
- PRODUCTVERSION 0,4,8,0
+ FILEVERSION 0,4,9,0
+ PRODUCTVERSION 0,4,9,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -23,11 +23,11 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "EpikBlox\0"
    VALUE "FileDescription", EPIK_NAME
-   VALUE "FileVersion", "0.4.8\0"
+   VALUE "FileVersion", "0.4.9\0"
    VALUE "InternalName", EPIK_NAME
    VALUE "OriginalFilename", EPIK_EXE
    VALUE "ProductName", EPIK_NAME
-   VALUE "ProductVersion", "0.4.8\0"
+   VALUE "ProductVersion", "0.4.9\0"
   END
  END
  BLOCK "VarFileInfo"

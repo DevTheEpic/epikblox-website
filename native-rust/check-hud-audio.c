@@ -3,6 +3,22 @@
 #include "c/audio.c"
 #include <assert.h>
 
+static unsigned int recorded_frames;
+static int recorded_signal;
+void ep_diag_audio(unsigned int frames, int signal) {
+    recorded_frames += frames;
+    recorded_signal = signal;
+}
+static void check_mix_diagnostics(void) {
+    float stereo[32] = {0};
+    diagnostic_mix(stereo,16);
+    assert(recorded_frames==16 && recorded_signal==0);
+    stereo[1]=.15f;
+    diagnostic_mix(stereo,16);
+    assert(recorded_frames==32 && recorded_signal==1);
+    assert(stereo[1]==.15f);
+}
+
 static unsigned int next_alias;
 static bool playing[25], minimized;
 static float last_pan, last_volume;
@@ -87,10 +103,25 @@ static void check_loop_lifetime(void) {
     ep_audio_idle();
     assert(!playing[1] && !audible);
 }
+static void check_placed_sound(void) {
+    ready=true; minimized=false;
+    clips[BUILD].source=(Sound){.frameCount=1};
+    ep_audio_begin();
+    ep_place_sound(2,"emitter",10,20,.5f,-.6f);
+    assert(fabsf(last_volume-.25f)<.0001f && fabsf(last_pan+.6f)<.0001f);
+    int index=-1;
+    for(int i=0;i<24;i++)if(!strcmp(voices[i].owner,"sound:emitter"))index=i;
+    assert(index>=0 && IsSoundPlaying(voices[index].sound));
+    ep_audio_end();ep_audio_begin();
+    ep_place_sound(2,"emitter",21,20,.5f,-.6f);
+    ep_audio_end();
+    assert(!voices[index].owner[0] && !IsSoundPlaying(voices[index].sound));
+}
 int main(void) {
+    check_mix_diagnostics();
     check_hud();
     check_cues();
-    check_loop_lifetime();
+    check_loop_lifetime();check_placed_sound();
     puts("2017 HUD colors and fade, positional cues, and loop ownership passed.");
     return 0;
 }

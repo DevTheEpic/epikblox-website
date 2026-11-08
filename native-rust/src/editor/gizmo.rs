@@ -14,14 +14,17 @@ unsafe extern "C" {
 }
 
 pub(super) struct Drag {
-    before: Value,
+    before: Vec<(usize, Value)>,
+    sounds: Vec<Value>,
+    multi: bool,
+    extent: f32,
+    primary: String,
     axis: usize,
     handle_axis: Vec3,
     center: Vec3,
     start: Vec2,
     pixels_per_unit: Vec2,
     first_vector: Option<Vec3>,
-    part: usize,
 }
 fn screen(cam: &Camera, p: Vec3, viewport: Vec2) -> Option<Vec2> {
     let delta = p - cam.position;
@@ -91,6 +94,55 @@ fn transform(before: &Value, tool: u8, axis: usize, delta: f32, grid: f32) -> Op
     }
     Some(part)
 }
+// World-space group positions are preserved when parenting. Rotation uses a
+// shared pivot; scaling a rotated assembly uniformly avoids shearing its parts.
+fn group_transform(
+    before: &Value,
+    tool: u8,
+    axis: usize,
+    delta: f32,
+    grid: f32,
+    center: Vec3,
+    extent: f32,
+) -> Option<Value> {
+    let original: Vec3 = serde_json::from_value(before["p"].clone()).ok()?;
+    let mut part = before.clone();
+    let offset = original - center;
+    let pos = match tool {
+        MOVE => original + AXES[axis] * snap(delta, grid),
+        ROTATE => {
+            let angle = if grid > 0. {
+                snap(delta.to_degrees(), 15.).to_radians()
+            } else {
+                delta
+            };
+            let rotation = Quat::from_axis_angle(AXES[axis], angle);
+            if before["q"].is_array() {
+                let q: Quat = serde_json::from_value(before["q"].clone()).ok()?;
+                part["q"] = json!((rotation * q).normalize());
+            }
+            center + rotation * offset
+        }
+        SCALE => {
+            let ratio = (1. + snap(delta, grid) / extent.max(0.25)).max(0.);
+            if before["s"].is_array() {
+                let size: Vec3 = serde_json::from_value(before["s"].clone()).ok()?;
+                let scaled = size * ratio;
+                if scaled.min_element() < 0.25 || scaled.max_element() > 256. {
+                    return None;
+                }
+                part["s"] = json!(scaled);
+            }
+            center + offset * ratio
+        }
+        _ => return None,
+    };
+    if !pos.is_finite() || pos.abs().max_element() > 2048. {
+        return None;
+    }
+    part["p"] = json!(pos);
+    Some(part)
+}
 fn segment(a: Vec2, b: Vec2, width: f32, color: u32) {
     unsafe {
         ep_studio_segment(a.x, a.y, b.x, b.y, width, color);
@@ -111,14 +163,19 @@ impl Editor {
         if !matches!(self.tool, MOVE | ROTATE | SCALE) || self.busy || self.thumbnail_requested {
             return false;
         }
-        let Some(i) = self.selected_part(map) else {
+        if self.explorer.menu.is_some() || self.explorer.choosing_parent {
             return false;
-        };
-        if self.before["locked"] == true
-            || self
-                .selected
-                .as_deref()
-                .is_some_and(|id| matches!(id, "spawn" | "baseplate"))
+        }
+        let indices = self.selected_part_indices(map);
+        if indices.is_empty() && self.before["asset"].is_null() {
+            return false;
+        }
+        let multi = indices.len() != 1
+            || !self.secondary.is_empty()
+            || self.selected.as_ref().is_some_and(|s| self.is_model(s));
+        if indices
+            .iter()
+            .any(|i| map.parts[*i].extra.get("locked") == Some(&Value::Bool(true)))
         {
             return false;
         }
@@ -126,7 +183,9 @@ impl Editor {
         let cursor = Vec2::new(f.mx, f.my);
         let mut handled = self.drag.is_some();
         if let Some(drag) = self.drag.as_ref() {
-            let cancel = f.focused == 0 || f.pressed & (1 << 1) != 0 || i != drag.part;
+            let cancel = f.focused == 0
+                || f.pressed & (1 << 1) != 0
+                || self.selected.as_deref() != Some(&drag.primary);
             if cancel {
                 self.redraw = true;
                 self.drag = None;
@@ -142,37 +201,135 @@ impl Editor {
                 (cursor - drag.start).dot(drag.pixels_per_unit)
                     / drag.pixels_per_unit.length_squared().max(0.001)
             };
-            if let Some(after) = transform(&drag.before, self.tool, drag.axis, delta, self.grid) {
-                if f.keys & (1 << 10) == 0 {
-                    let before = self.drag.take().unwrap().before;
+            let result = |before: &Value| {
+                if drag.multi {
+                    group_transform(
+                        before,
+                        self.tool,
+                        drag.axis,
+                        delta,
+                        self.grid,
+                        drag.center,
+                        drag.extent,
+                    )
+                } else {
+                    transform(before, self.tool, drag.axis, delta, self.grid)
+                }
+            };
+            let updated: Option<Vec<_>> = drag
+                .before
+                .iter()
+                .map(|(i, part)| result(part).map(|after| (*i, after)))
+                .collect();
+            let points: Option<Vec<_>> = drag
+                .sounds
+                .iter()
+                .map(|s| {
+                    group_transform(
+                        s,
+                        self.tool,
+                        drag.axis,
+                        delta,
+                        self.grid,
+                        drag.center,
+                        drag.extent,
+                    )
+                })
+                .collect();
+            let released = f.keys & (1 << 10) == 0;
+            if let (Some(updated), Some(points)) = (updated, points) {
+                if released {
+                    let drag = self.drag.take().unwrap();
                     self.redraw = true;
-                    if delta.abs() > 1e-4 && before != after {
-                        self.apply(
-                            Edit {
-                                id: self.selected.clone().unwrap(),
+                    if delta.abs() > 1e-4 {
+                        let mut edits: Vec<_> = drag
+                            .before
+                            .into_iter()
+                            .zip(updated)
+                            .filter(|((_, before), (_, after))| before != after)
+                            .map(|((_, before), (_, after))| Edit {
+                                id: super::hierarchy::id(&before).into(),
                                 before,
                                 after,
-                            },
-                            0,
-                        );
+                            })
+                            .collect();
+                        if !points.is_empty() {
+                            let mut sounds =
+                                super::hierarchy::items(&self.document["world"], "sounds").to_vec();
+                            for point in points {
+                                if let Some(original) =
+                                    sounds.iter_mut().find(|s| s["id"] == point["id"])
+                                {
+                                    *original = point;
+                                }
+                            }
+                            if sounds != super::hierarchy::items(&self.document["world"], "sounds")
+                            {
+                                edits.push(self.sounds_edit(sounds));
+                            }
+                        }
+                        if !edits.is_empty() {
+                            self.apply_batch(edits, 0);
+                        }
                     }
                 } else {
-                    let part = &mut Arc::make_mut(map).parts[i];
-                    if let (Ok(p), Ok(q), Ok(s)) = (
-                        serde_json::from_value(after["p"].clone()),
-                        serde_json::from_value(after["q"].clone()),
-                        serde_json::from_value(after["s"].clone()),
-                    ) {
-                        part.p = p;
-                        part.q = q;
-                        part.s = s;
+                    let map = Arc::make_mut(map);
+                    for (i, after) in updated {
+                        if let (Ok(p), Ok(q), Ok(s)) = (
+                            serde_json::from_value(after["p"].clone()),
+                            serde_json::from_value(after["q"].clone()),
+                            serde_json::from_value(after["s"].clone()),
+                        ) {
+                            map.parts[i].p = p;
+                            map.parts[i].q = q;
+                            map.parts[i].s = s;
+                        }
                     }
                 }
+            } else if released {
+                self.drag = None;
+                self.redraw = true;
+                self.error = "The transform exceeds the supported position or size limits.".into();
             }
         }
-        let part = &map.parts[i];
-        let center = Vec3::from(part.p);
-        let q = Quat::from_array(part.q);
+        let sound_ids = if multi {
+            self.selected_sound_ids()
+        } else {
+            Default::default()
+        };
+        let sounds: Vec<_> = super::hierarchy::items(&self.document["world"], "sounds")
+            .iter()
+            .filter(|s| sound_ids.contains(super::hierarchy::id(s)))
+            .collect();
+        let mut min = Vec3::splat(f32::INFINITY);
+        let mut max = -min;
+        for &index in &indices {
+            let p = &map.parts[index];
+            let pos = Vec3::from(p.p);
+            let size = Vec3::from(p.s) * 0.5;
+            let rot = Quat::from_array(p.q);
+            let ext = (rot * Vec3::X).abs() * size.x
+                + (rot * Vec3::Y).abs() * size.y
+                + (rot * Vec3::Z).abs() * size.z;
+            min = min.min(pos - ext);
+            max = max.max(pos + ext);
+        }
+        for sound in &sounds {
+            if let Ok(pos) = serde_json::from_value::<Vec3>(sound["p"].clone()) {
+                min = min.min(pos);
+                max = max.max(pos);
+            }
+        }
+        if !min.is_finite() {
+            return handled;
+        }
+        let center = (min + max) * 0.5;
+        let extent = max - min;
+        let q = if !multi {
+            Quat::from_array(map.parts[indices[0]].q)
+        } else {
+            Quat::IDENTITY
+        };
         let Some(origin) = screen(cam, center, vp) else {
             return handled;
         };
@@ -232,15 +389,26 @@ impl Editor {
         }
         if self.drag.is_none() && in_view && !self.typing && f.focused != 0 && f.left != 0 {
             if let Some((axis, handle, pixels, first)) = candidate {
+                let by_id = super::hierarchy::SceneIndex::new(&self.document["world"]);
+                let before: Vec<_> = indices
+                    .iter()
+                    .filter_map(|i| {
+                        let key = map.parts[*i].extra.get("id")?.as_str()?;
+                        Some((*i, (*by_id.by_id.get(key)?).clone()))
+                    })
+                    .collect();
                 self.drag = Some(Drag {
-                    before: self.before.clone(),
+                    before,
+                    sounds: sounds.into_iter().cloned().collect(),
+                    multi,
+                    extent: extent[axis].max(1.),
+                    primary: self.selected.clone().unwrap_or_default(),
                     axis,
                     handle_axis: handle,
                     center,
                     start: cursor,
                     pixels_per_unit: pixels,
                     first_vector: first,
-                    part: i,
                 });
                 handled = true;
             }

@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "ep_diagnostics.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -40,11 +41,28 @@ void ep_audio_volume(float volume) {
     master_volume=fmaxf(0,fminf(1,volume));
     if(ready) SetMasterVolume(master_volume);
 }
+// This runs on the device mixer thread even when the render thread is blocked.
+// Sample the mixed signal without allocating, locking or modifying audio.
+static void diagnostic_mix(void *buffer, unsigned frames) {
+    const float *samples = buffer;
+    int signal = 0;
+    if (samples && frames) {
+        unsigned stride = frames / 16 + 1;
+        for (unsigned i=0; i<frames; i+=stride) {
+            if (fabsf(samples[2*i]) > 0.0001f || fabsf(samples[2*i+1]) > 0.0001f) { signal = 1; break; }
+        }
+    }
+    ep_diag_audio(frames,signal);
+}
+static bool mixer_probe;
 void ep_audio_init(const char *assets) {
-    if(getenv("EPIK_NO_AUDIO")) return;
+    if(getenv("EPIK_NO_AUDIO")) {ep_diag_event("audio_disabled",0,0); return;}
     InitAudioDevice();
     ready=IsAudioDeviceReady();
+    ep_diag_event("audio_device",0,ready);
     if(!ready) return;
+    mixer_probe = ep_diag_enabled()!=0;
+    if (mixer_probe) AttachAudioMixedProcessor(diagnostic_mix);
     SetMasterVolume(master_volume);
     for(int i=0;i<CUE_COUNT;i++) {
         char path[4096];
@@ -58,9 +76,8 @@ static float gain_at(const Clip *clip,float distance) {
     float excess=fmaxf(0,distance-clip->reference);
     return clip->gain * clip->reference / (clip->reference + clip->rolloff*excess);
 }
-static void play(Cue cue,const char *owner,float distance,float pan,float pitch) {
+static void play_gain(Cue cue,const char *owner,float gain,float pan,float pitch) {
     if(!ready || !audible || !IsSoundValid(clips[cue].source)) return;
-    float gain=gain_at(&clips[cue],distance);
     if(gain<=0) return;
     Voice *voice=NULL;
     for(size_t i=0;i<sizeof(voices)/sizeof(voices[0]);i++) {
@@ -84,6 +101,15 @@ static void play(Cue cue,const char *owner,float distance,float pan,float pitch)
     SetSoundPan(voice->sound,fmaxf(-1,fminf(1,pan)));
     SetSoundPitch(voice->sound,pitch);
     if(!IsSoundPlaying(voice->sound)) PlaySound(voice->sound);
+}
+static void play(Cue cue,const char *owner,float distance,float pan,float pitch) {
+    play_gain(cue,owner,gain_at(&clips[cue],distance),pan,pitch);
+}
+void ep_place_sound(int clip,const char *id,float distance,float radius,float gain,float pan) {
+    static const Cue choices[]={TICK,BOING,BUILD,EXPLOSION};
+    if(clip<0||clip>=4||radius<=0||distance>=radius||gain<=0)return;
+    char owner[96];snprintf(owner,sizeof(owner),"sound:%s",id);
+    play_gain(choices[clip],owner,gain*(1-distance/radius),pan,1);
 }
 void ep_audio_stop(void) {
     if(!ready) return;
@@ -148,6 +174,7 @@ void ep_audio_event(const char *op,const char *kind,const char *sound,int slot,i
 }
 void ep_audio_close(void) {
     if(!ready) return;
+    if(mixer_probe) {DetachAudioMixedProcessor(diagnostic_mix);mixer_probe=false;}
     ep_audio_stop();
     for(size_t i=0;i<sizeof(voices)/sizeof(voices[0]);i++) {
         if(IsSoundValid(voices[i].sound)) UnloadSoundAlias(voices[i].sound);

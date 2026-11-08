@@ -9,10 +9,42 @@
 #include <stdio.h>
 #include <wchar.h>
 #include "platform.h"
+#include "ep_diagnostics.h"
 static int inhibit;static HWND hwnd;static WNDPROC previous;static int mode;static POINT anchor;static float raw_x,raw_y;static int absolute_valid;static LONG absolute_x,absolute_y;
+typedef HGLRC (WINAPI *EpGetContext)(void);
+typedef HDC (WINAPI *EpGetDC)(void);
+static EpGetContext get_context;
+static EpGetDC get_dc;
+static HGLRC renderer_context;
+static HDC renderer_dc;
+
+void ep_win_store_render_context(void) {
+    HMODULE gl=GetModuleHandleW(L"opengl32.dll");
+    get_context=gl?(EpGetContext)GetProcAddress(gl,"wglGetCurrentContext"):NULL;
+    get_dc=gl?(EpGetDC)GetProcAddress(gl,"wglGetCurrentDC"):NULL;
+    renderer_context=get_context?get_context():NULL;
+    renderer_dc=get_dc?get_dc():NULL;
+}
+int ep_win_render_context_matches(void) {
+    if (!renderer_context || !renderer_dc) return 1; // Non-WGL backend.
+    return get_context()==renderer_context && get_dc()==renderer_dc;
+}
 static void unlock_mouse(void){if(mode)ClipCursor(NULL);mode=0;raw_x=raw_y=0;absolute_valid=0;}
 static void clip_anchor(void){POINT p=anchor;if(mode==2){RECT client;GetClientRect(hwnd,&client);p.x=(client.left+client.right)/2;p.y=(client.top+client.bottom)/2;ClientToScreen(hwnd,&p);anchor=p;}RECT bounds={p.x,p.y,p.x+1,p.y+1};ClipCursor(&bounds);}
 static LRESULT CALLBACK ep_window(HWND window,UINT msg,WPARAM w,LPARAM l){
+ switch(msg) {
+ case WM_SIZE:
+   ep_diag_window(w==SIZE_MINIMIZED,GetFocus()==window,(int)LOWORD(l),(int)HIWORD(l));
+   break;
+ case WM_POWERBROADCAST: ep_diag_event("window_power",0,(int64_t)w); break;
+ case WM_DISPLAYCHANGE: ep_diag_event("window_display",w,(int64_t)(uint32_t)l); break;
+ case WM_DPICHANGED: ep_diag_event("window_dpi",0,LOWORD(w)); break;
+ case WM_ACTIVATEAPP: ep_diag_event("window_activation",0,w!=0); break;
+ case WM_SHOWWINDOW: ep_diag_event("window_visible",0,w!=0); break;
+ case WM_ENTERSIZEMOVE: ep_diag_event("window_size_move",0,1); break;
+ case WM_EXITSIZEMOVE: ep_diag_event("window_size_move",0,0); break;
+ }
+
  if(msg==WM_KILLFOCUS||(msg==WM_ACTIVATEAPP&&!w)||(msg==WM_SIZE&&w==SIZE_MINIMIZED)||msg==WM_DESTROY){inhibit=1;unlock_mouse();}
  if((msg==WM_MOVE||msg==WM_SIZE)&&mode){inhibit=1;unlock_mouse();}
  if(msg==WM_RBUTTONUP&&mode==1)unlock_mouse();
@@ -113,7 +145,7 @@ void ep_register_bundle(void){
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Classes\\epikblox\\shell\\open\\command",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){swprintf(command,32768,L"\"%ls\" \"%%1\"",stable);RegSetValueExW(key,NULL,0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegCloseKey(key);}
  RegDeleteKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",KEY_WOW64_32KEY,0);
  if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\EpikBloxClient",0,NULL,0,access,NULL,&key,&kind)==ERROR_SUCCESS){
-  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.8";DWORD one=1;
+  const WCHAR name[]=L"EpikBlox",version[]=L"0.4.9";DWORD one=1;
   RegSetValueExW(key,L"DisplayName",0,REG_SZ,(BYTE*)name,sizeof(name));RegSetValueExW(key,L"DisplayVersion",0,REG_SZ,(BYTE*)version,sizeof(version));RegSetValueExW(key,L"InstallLocation",0,REG_SZ,(BYTE*)root,(DWORD)((wcslen(root)+1)*2));
   swprintf(command,32768,L"\"%ls\"",uninstall);RegSetValueExW(key,L"UninstallString",0,REG_SZ,(BYTE*)command,(DWORD)((wcslen(command)+1)*2));RegSetValueExW(key,L"DisplayIcon",0,REG_SZ,(BYTE*)exe,(DWORD)((wcslen(exe)+1)*2));RegSetValueExW(key,L"NoModify",0,REG_DWORD,(BYTE*)&one,4);RegSetValueExW(key,L"NoRepair",0,REG_DWORD,(BYTE*)&one,4);RegCloseKey(key);
  }

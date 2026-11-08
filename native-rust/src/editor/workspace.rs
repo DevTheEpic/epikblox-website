@@ -210,6 +210,11 @@ impl Editor {
         }
         let source = self.unsaved_source();
         let dirty = self.dirty() || source.is_some();
+        let form = if self.form_changed() {
+            self.part_form().ok()
+        } else {
+            None
+        };
         let doc = &self.document;
         let storage = self.workspace.storage.as_mut().unwrap();
         storage.last_save = Instant::now();
@@ -225,10 +230,24 @@ impl Editor {
                 }
                 return Ok(());
             }
+            let mut world = doc["world"].clone();
+            if let Some(part) = form {
+                let field = if part["s"].is_array() {
+                    "parts"
+                } else {
+                    "models"
+                };
+                if let Some(obj) = world[field]
+                    .as_array_mut()
+                    .and_then(|v| v.iter_mut().find(|o| o["id"] == part["id"]))
+                {
+                    *obj = part;
+                }
+            }
             let journal = Journal {
                 revision: doc["revision"].as_u64().unwrap_or(0),
                 name: self.name.clone(),
-                world: doc["world"].clone(),
+                world,
                 source,
             };
             let bytes = serde_json::to_vec(&journal)?;

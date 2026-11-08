@@ -43,9 +43,7 @@ static void image(const char *relative, float x, float y, float w, float h) {
     ep_picture(file, x, y, w, h, 0xffffffff, 0);
 }
 static int button(float x, float y, float w, float h, const char *label, int selected) {
-    Vector2 mouse = GetMousePosition();
-    float scale = ep_ui_pixel_scale();
-    bool hover = CheckCollisionPointRec((Vector2){mouse.x/scale,mouse.y/scale},(Rectangle){x,y,w,h});
+    bool hover = ep_ui_hover(x,y,w,h);
     ep_rect(x, y, w, h, hover || selected ? 0x66686ddd : 0x45474bcc);
     ep_text(x + fmaxf(3, (w - ep_measure(18, label))/2), y + (h-18)/2, 18, label, 0xffffffff);
     return ep_hit(x, y, w, h);
