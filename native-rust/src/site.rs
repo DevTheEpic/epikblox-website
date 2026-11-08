@@ -23,6 +23,7 @@ unsafe extern "C" {
         cookie: *const c_char,
     ) -> i32;
     fn ep_site_tick();
+    fn ep_site_probe_paint();
     fn ep_site_state() -> i32;
     fn ep_site_show(visible: i32);
     fn ep_site_pop(output: *mut c_char, capacity: i32) -> i32;
@@ -42,6 +43,9 @@ pub struct Site {
     visible: bool,
     pub loaded: bool,
     pub page: String,
+    startup: std::time::Instant,
+    paint_verified: bool,
+    pub native_lobby: bool,
 }
 impl Site {
     pub fn new(dir: &Path, origin: &str, cookie: &str) -> Result<Self> {
@@ -85,6 +89,9 @@ impl Site {
             visible: true,
             loaded: false,
             page: String::new(),
+            startup: std::time::Instant::now(),
+            paint_verified: false,
+            native_lobby: false,
         })
     }
     pub fn tick(&mut self) -> Vec<Value> {
@@ -95,6 +102,7 @@ impl Site {
         #[cfg(target_os = "windows")]
         unsafe {
             ep_site_tick();
+            if !self.paint_verified && !self.native_lobby { ep_site_probe_paint(); }
             for _ in 0..64 {
                 let mut bytes = Zeroizing::new(vec![0u8; 65536]);
                 let n = ep_site_pop(bytes.as_mut_ptr().cast(), bytes.len() as i32);
@@ -103,6 +111,11 @@ impl Site {
                 }
                 if let Ok(value) = serde_json::from_slice::<Value>(&bytes[..n as usize]) {
                     match value["kind"].as_str() {
+                        Some("native-lobby") => self.native_lobby = true,
+                        Some("lobby-painted") => {
+                            self.paint_verified = true;
+                            crate::diagnostics::event("website_lobby_painted",0,1);
+                        }
                         Some("loading") => self.loaded = false,
                         Some("loaded") => {
                             self.loaded = true;
@@ -123,6 +136,10 @@ impl Site {
                     events.push(value);
                 }
             }
+        }
+        if self.visible && !self.native_lobby && !self.paint_verified && self.startup.elapsed() >= std::time::Duration::from_secs(9) {
+            self.native_lobby = true;
+            crate::diagnostics::event("website_lobby_native_fallback",0,1);
         }
         events
     }
@@ -206,8 +223,10 @@ impl Site {
 impl Drop for Site {
     fn drop(&mut self) {
         #[cfg(target_os = "windows")]
-        unsafe {
-            ep_site_close();
+        {
+            crate::diagnostics::shutdown_stage(crate::diagnostics::BROWSER_SHUTDOWN);
+            unsafe { ep_site_close(); }
+            crate::diagnostics::shutdown_stage(crate::diagnostics::CLOSE);
         }
     }
 }

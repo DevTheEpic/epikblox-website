@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {once} from 'node:events';
 import {readFile} from 'node:fs/promises';
 import http from 'node:http';
@@ -15,7 +15,27 @@ import {verifyModerationRequest} from '../multiplayer-server/moderation-auth.js'
 import {memoryDB} from '../tests/helpers/memory-db.js';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
-const template = JSON.parse(await readFile(new URL('../studio/templates/join-beacon.json',import.meta.url)));
+const soak=process.argv[2]==='--avatar-soak';
+const worldFile=soak && process.env.EPIK_SOAK_WORLD_FILE;
+const worldBytes=await readFile(worldFile || new URL('../studio/templates/join-beacon.json',import.meta.url));
+// Overrides must be a known archived scene or the bundled Terrain Test.
+// The hash covers geometry, spawn and terrain only. Authoring data never enters the fixture.
+const worldHash=createHash('sha256').update(worldBytes).digest('hex');
+const buildTestHash='d782fc64db2a611c5f6a67a4718238912614b0cf21ffcae050d25a3b8799bf73';
+const terrainTestHash='74f319adfc893642105c0651e414aefaf5be5842e2ec85b77070e481b9773515';
+if(worldFile)assert([buildTestHash,terrainTestHash].includes(worldHash),'Unexpected map fixture');
+const template=JSON.parse(worldBytes);
+const lightingTest=process.env.EPIK_TEST_LIGHTS==='1';
+const testVersion=lightingTest?'v4':'v2';
+if(lightingTest){
+    assert(!worldFile,'Lighting fixture uses its own authoring scene');
+    const beacon=template.parts.find(p=>p.id==='beacon');
+    beacon.light={kind:'Spot',color:'#ffd1a1',range:48,brightness:10,angle:90,face:'Bottom',shadows:true};
+    beacon.roughness=.25;beacon.metalness=.4;
+}
+if(worldHash===buildTestHash)template.name='Epik Build Test';
+const builtInTerrain=worldHash===terrainTestHash;
+if(builtInTerrain)assert.equal(process.argv[6],'player','Use a Studio authoring fixture to exercise Play');
 const thumbnail = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAvMB9UHSTzUAAAAASUVORK5CYII=';
 const creator = 'kaynem12', visitor = 'StudioGuest';
 const users = [creator,visitor].map((username,i)=>({_id:String(900+i),playerId:900+i,username,data:{},policyAcceptance:{version:'2026-10-12'}}));
@@ -25,7 +45,8 @@ const secret = randomBytes(40).toString('hex');
 const sessions = new Map();
 const ticketIds = new Set();
 const roomStarts = [];
-const soak=process.argv[2]==='--avatar-soak';
+const slow=process.env.EPIK_SLOW_CLIENT==='1';
+const wire=[];
 const graphics=soak || process.argv[2]==='--gui';
 const outfit=soak?await (await import('./check-avatar-fixture.mjs')).avatarFixture(resolve(process.argv[5])):null;
 assert(process.argv.length === (soak?7:graphics?5:process.argv[2]?3:2), 'Usage: node check-studio-game.mjs [studio_peer | --gui EpikBlox output-directory | --avatar-soak EpikBlox output-directory fixture-directory studio/player/both]');
@@ -85,7 +106,7 @@ const service = http.createServer(async (req,res)=>{
         if(audit)audit.status=result.status;
         if(resumed) result.headers.set('Set-Cookie',resumed+'; HttpOnly; Path=/');
         const bytes=Buffer.from(await result.arrayBuffer());
-        if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:/^(PUT|GET) \/api\/build\/(?:v2\/)?games\/[\da-f-]+$/.test(key)||key.endsWith('/publish')?JSON.parse(bytes):null});}
+        if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:/^(PUT|GET) \/api\/build\/(?:v[234]\/)?games\/[\da-f-]+$/.test(key)||key.endsWith('/publish')?JSON.parse(bytes):null});}
         res.writeHead(result.status,Object.fromEntries(result.headers));res.end(bytes);
     } catch(error) {if(audit)audit.status=500;res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error('Fixture error',req.method,req.url,error);}
 });
@@ -99,7 +120,8 @@ async function waitFor(predicate,message,diagnostics=()=>'',timeout=12000) {
 async function startGame() {
     gameLogs='';
     const reserve=http.createServer();roomPort=await listen(reserve);await new Promise(r=>reserve.close(r));
-    game=spawn(process.execPath,[...(graphics?['--import',new URL('./check-studio-world-tap.mjs',import.meta.url).href]:[]),'server.js',...(soak?['--avatar-soak']:[])],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe',...(graphics?['ipc']:[])],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    game=spawn(process.execPath,[...(graphics?['--import',new URL('./check-studio-world-tap.mjs',import.meta.url).href]:[]),...(slow?['--import',new URL('./check-slow-wire.mjs',import.meta.url).href]:[]),'server.js',...(soak?['--avatar-soak']:[])],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe',...((graphics||slow)?['ipc']:[])],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    if(slow)game.on('message',m=>{if(m.wire){wire.push(m.wire);console.log(JSON.stringify(m));}});
     if (graphics) game.on('message', message=>{
         if(message.closed){events.push({key:'WS close'});replicatedPlayers=[];}
         else if(Array.isArray(message.players))replicatedPlayers=message.players;
@@ -119,10 +141,10 @@ async function request(path,method,cookie,body,expected=200){
 const binary=process.argv[2]?resolve(process.argv[2]):resolve(root,'native-rust/target/release/examples/studio_peer'+(process.platform==='win32'?'.exe':''));
 function peer(account,gameId){
     const child=spawn(binary,[origin,account,gameId],{stdio:['pipe','pipe','pipe']});
-    const state={child,latest:null,stderr:'',error:null,seq:0};peers.add(state);
+    const state={child,history:[],latest:null,stderr:'',error:null,seq:0};peers.add(state);
     child.on('error',e=>state.error=e);
     child.stderr.on('data',s=>state.stderr=(state.stderr+s).slice(-4000));
-    createInterface({input:child.stdout}).on('line',line=>{try{state.latest=JSON.parse(line);state.seq++;}catch{state.stderr+=line;}});
+    createInterface({input:child.stdout}).on('line',line=>{try{state.latest=JSON.parse(line);state.seq++;if(slow){const label=state.latest.color || state.latest.failure;if(label && state.history.at(-1)!==label)state.history.push(label);}}catch{state.stderr+=line;}});
     return state;
 }
 async function expectPeer(p,predicate,message){
@@ -149,13 +171,21 @@ try {
     origin='http://127.0.0.1:'+await listen(service);await startGame();
     const editor=await login(creator);
     const draft=await request('/api/build/v2/games','POST',editor,{name:template.name},201);
-    if(soak) {
+    if(slow) {
+        const pub=await request('/api/build/v2/games/'+draft.id+'/publish','POST',editor,{name:template.name,world:template,revision:draft.revision,thumbnail});
+        const {checkSlowClient}=await import('./check-slow-client.mjs');
+        await checkSlowClient({gameId:'community:'+pub.placeId+':'+pub.revision,creator,visitor,peer,quit,expectPeer,joined,wire});
+    } else if(soak) {
         const {runAvatarSoak}=await import('./check-avatar-soak.mjs');
-        const savePath='/api/build/v2/games/'+draft.id;
-        const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});
-        // Publish also persists the exact same draft used by Studio's Play button.
-        const read=await request('/api/build/games/'+draft.id,'GET',editor);assert.deepEqual(read.world.parts.map(p=>p.id),template.parts.map(p=>p.id));
-        await runAvatarSoak({origin,binary:resolve(process.argv[3]),out:resolve(process.argv[4]),mode:process.argv[6],outfit,creator,draft,publication,events,requests,
+        let playerGameId=template.gameId;
+        if(!builtInTerrain){
+            const savePath='/api/build/'+testVersion+'/games/'+draft.id;
+            const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});
+            const read=await request('/api/build/games/'+draft.id,'GET',editor);
+            assert.deepEqual(read.world.parts.map(p=>p.id),template.parts.map(p=>p.id));
+            playerGameId='community:'+publication.placeId+':'+publication.revision;
+        }
+        await runAvatarSoak({origin,binary:resolve(process.argv[3]),out:resolve(process.argv[4]),mode:process.argv[6],world:{name:template.name,sha256:worldHash,parts:template.parts.length},outfit,creator,draft,playerGameId,events,requests,
             resume(){resumeCookie=editor;},replicated:()=>replicatedPlayers,
             async colors(value){users[0].data.bodyColors=value;await db.collection('users').updateOne({_id:users[0]._id},{$set:{'data.bodyColors':value}});}});
     }else if(graphics){
@@ -165,12 +195,12 @@ try {
         await checkWindows({origin,editor,draft,request,creator,replicated:()=>replicatedPlayers,resume:other=>{resumeCookie=other?visitorCookie:editor;},observed,binary:resolve(process.argv[3]),out:process.argv[4]});
     }else{
     const path=`/api/build/games/${draft.id}`;
-    const writePath=`/api/build/v2/games/${draft.id}`;
+    const writePath=`/api/build/${testVersion}/games/${draft.id}`;
     const edits=[{id:'beacon',before:null,after:template.parts.find(p=>p.id==='beacon')},{id:'$scripts',before:[],after:template.scripts}];
     const saved=await request(writePath+'/edits','POST',editor,{operationId:'create-join-beacon',edits});
     assert.equal(saved.world.parts.length,3);assert.deepEqual(saved.world.scripts,template.scripts);
     const pristine=structuredClone(saved.world);
-    const preview=await request(path+'/preview','POST',editor,{name:template.name,world:pristine},201);
+    const preview=await request((lightingTest?writePath:path)+'/preview','POST',editor,{name:template.name,world:pristine},201);
     const test=peer(creator,preview.gameId);await expectPeer(test,joined(green,1,creator),'Studio Play test did not run the published controller and scripts');
     await request(`/api/build/previews/${preview.id}/stop`,'POST',editor,{});
     await waitFor(()=>test.latest?.failure||test.child.exitCode!==null,'Stopped preview remained connected',()=>JSON.stringify(test.latest),30000);await quit(test);
@@ -178,7 +208,8 @@ try {
     const published=await request(writePath+'/publish','POST',editor,{name:template.name,revision:saved.revision,thumbnail,world:pristine});
     const publicPath=`/api/community-games/${published.placeId}`;
     const gameId=`community:${published.placeId}:${published.revision}`;
-    verifyPrivate(await request(publicPath,'GET',''));verifyPrivate(await request(publicPath+`/map?revision=${published.revision}`,'GET',''));
+    verifyPrivate(await request(publicPath,'GET',''));const playerMap=await request(publicPath+`/map?revision=${published.revision}`,'GET','');verifyPrivate(playerMap);
+    if(lightingTest){const beacon=playerMap.parts.find(p=>p.id==='beacon');assert.deepEqual(beacon.light,pristine.parts.find(p=>p.id==='beacon').light);assert.equal(beacon.roughness,.25);}
     const a=peer(creator,gameId);const first=await expectPeer(a,joined(green,1,creator),'First player did not see the first join event');
     assert(Math.hypot(first.position[0],first.position[2])<1.2 && Math.abs(first.position[1]-.55)<1,'Player missed the Studio spawn');
     a.child.stdin.write('forward\n');await expectPeer(a,s=>s.authority[2]>7.3 && s.position[2]>7.3 && s.ack>10,'Controller did not move the server character');

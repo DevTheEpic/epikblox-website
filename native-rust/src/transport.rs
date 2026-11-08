@@ -1,4 +1,6 @@
 //! Game traffic goes directly to Render. Account cookies never enter this client.
+mod delivery;
+use delivery::Delivery;
 use crate::{
     protocol::{ACCOUNT_SERVICE, AGENT, SITE, VERSION},
     service::{Api, error_message, read_bounded},
@@ -249,7 +251,7 @@ impl Transport {
             websocket_join(&token)
         };
         let (outgoing, messages) = bounded(256);
-        let (events, incoming) = bounded(512);
+        let (events, incoming) = bounded(8);
         let stopped = stop.clone();
         // The worker owns an endpoint and a short-lived join ticket, never Api
         // or its cookie jar. A blocked WebSocket may fall back to HTTPS on the
@@ -257,6 +259,7 @@ impl Transport {
         thread::Builder::new()
             .name("epik-game".into())
             .spawn(move || {
+                let mut delivery = Delivery::new(events);
                 let result = if let Some(join) = join {
                     match endpoint.websocket() {
                         Ok(socket) => {
@@ -265,7 +268,7 @@ impl Transport {
                                 socket,
                                 &join,
                                 &messages,
-                                &events,
+                                &mut delivery,
                                 &stopped,
                                 &mut acknowledged,
                             );
@@ -286,16 +289,16 @@ impl Transport {
                         }
                         Err(_) => {
                             remember_https(&endpoint);
-                            run_https(&endpoint, &token, &messages, &events, &stopped)
+                            run_https(&endpoint, &token, &messages, &mut delivery, &stopped)
                         }
                     }
                 } else {
                     // Larger avatar tickets exceed the WebSocket server's
                     // 4 KiB frame limit. The direct HTTPS join accepts them.
-                    run_https(&endpoint, &token, &messages, &events, &stopped)
+                    run_https(&endpoint, &token, &messages, &mut delivery, &stopped)
                 };
                 if let Err(error) = result {
-                    let _ = events.send(Err(JoinFailure::from_error(error)));
+                    delivery.finish(JoinFailure::from_error(error), &stopped);
                 }
             })?;
         Ok(Self {
@@ -330,17 +333,11 @@ fn websocket_join(token: &str) -> Option<String> {
     let join = json!({"type":"join","version":VERSION,"token":token}).to_string();
     (join.len() <= 4096).then_some(join)
 }
-fn deliver(events: &Sender<Result<Value, JoinFailure>>, value: Value) -> Result<()> {
-    if value["type"] == "world" {crate::diagnostics::world_packet();}
-    events
-        .send_timeout(Ok(value), Duration::from_secs(1))
-        .map_err(|_| anyhow!("The game is not consuming network data."))
-}
 fn run_websocket(
     mut socket: GameSocket,
     join: &str,
     outgoing: &Receiver<Value>,
-    events: &Sender<Result<Value, JoinFailure>>,
+    delivery: &mut Delivery,
     stopped: &AtomicBool,
     acknowledged: &mut bool,
 ) -> Result<()> {
@@ -352,6 +349,7 @@ fn run_websocket(
     let deadline = Instant::now() + Duration::from_secs(20);
     let result = (|| -> Result<()> {
         while !stopped.load(Ordering::Relaxed) {
+            delivery.flush()?;
             if !*acknowledged && Instant::now() >= deadline {
                 return Err(JoinFailure::closed(4005, "Direct join timed out.").into());
             }
@@ -362,7 +360,7 @@ fn run_websocket(
                 Ok(Message::Text(text)) => {
                     let message: Value = serde_json::from_str(&text)?;
                     *acknowledged |= matches!(message["type"].as_str(), Some("welcome" | "queued"));
-                    deliver(events, message)?;
+                    delivery.accept(message, text.len())?;
                 }
                 Ok(Message::Binary(_)) => bail!("The game server returned invalid binary data."),
                 Ok(Message::Close(close)) => {
@@ -423,7 +421,7 @@ fn run_https(
     endpoint: &Endpoint,
     token: &str,
     outgoing: &Receiver<Value>,
-    events: &Sender<Result<Value, JoinFailure>>,
+    delivery: &mut Delivery,
     stopped: &AtomicBool,
 ) -> Result<()> {
     let client = Client::builder()
@@ -438,6 +436,7 @@ fn run_https(
     let mut sequence = 0u64;
     let result = (|| -> Result<()> {
         while !stopped.load(Ordering::Relaxed) {
+            delivery.flush()?;
             let mut received = None;
             let mut failure = None;
             for attempt in 0..3 {
@@ -489,14 +488,11 @@ fn run_https(
                 .ok_or_else(|| anyhow!("Missing game data."))?;
             ensure!(values.len() <= 512, "Too many game messages.");
             for value in values {
-                deliver(
-                    events,
-                    if let Some(text) = value.as_str() {
-                        serde_json::from_str(text)?
-                    } else {
-                        value.clone()
-                    },
-                )?;
+                if let Some(text) = value.as_str() {
+                    delivery.accept(serde_json::from_str(text)?, text.len())?;
+                } else {
+                    delivery.accept(value.clone(), serde_json::to_vec(value)?.len())?;
+                }
             }
             if response
                 .get("closed")

@@ -354,6 +354,12 @@ impl GameSession {
                 }
             }
             "combat" | "sound" => {
+                if value["type"] == "combat" && value["op"] == "launch" &&
+                    self.id.is_some() && value["id"].as_str()==self.id.as_deref() {
+                    if let Some(vy)=value["vy"].as_f64().filter(|v|v.is_finite() && *v>0. && *v<=250.) {
+                        self.physics.launch_up(vy as f32);
+                    }
+                }
                 if value["type"] == "combat" { self.visuals.apply(&mut self.projectiles, &value, now); }
                 if value["type"] == "sound" && self.id.as_deref() == value["id"].as_str() {
                     return Ok(());

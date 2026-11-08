@@ -69,7 +69,9 @@ fn main() {
     build
         .file("c/platform.c")
         .file("c/render_probe.c")
+        .file("c/paired_gl.c")
         .file("c/ui.c")
+        .file("c/input_edges.c")
         .file("c/source_editor.c")
         .file("c/audio.c")
         .file("c/avatar.c")
@@ -79,6 +81,7 @@ fn main() {
             "c/studio_ui.c",
             "c/world-effects.c",
             "c/world_water.c",
+            "c/place_lighting.c",
             "c/safe_chat_menu.c",
         ])
         .include("c")
@@ -94,8 +97,20 @@ fn main() {
         );
         build
             .file("c/windows.c")
+            .file("c/observed_swap.c")
             .define("UNICODE", None)
             .define("_UNICODE", None);
+        cc::Build::new()
+            .cpp(true)
+            .file("c/desktop_capture.cpp")
+            .flag_if_supported("/std:c++17")
+            .flag_if_supported("/EHsc")
+            .define("UNICODE", None)
+            .define("_UNICODE", None)
+            .compile("epik_desktop_capture");
+        for lib in ["d3d11", "dxgi", "dwmapi"] {
+            println!("cargo:rustc-link-lib=dylib={lib}");
+        }
         cc::Build::new()
             .cpp(true)
             .file("c/site.cpp")

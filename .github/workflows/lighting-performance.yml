@@ -1,0 +1,175 @@
+name: Compare Windows rendering performance
+on:
+  push:
+    branches: ['work/lighting-render-performance','release/epikblox-windows']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 48
+    env:
+      EPIK_CAPTURE_COMMIT: ${{ github.sha }}
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.22.2', cache: npm}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native-rust/target
+            native-rust/site-tools
+          key: ${{ runner.os }}-capture-${{ hashFiles('native-rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-native-${{ hashFiles('native-rust/Cargo.lock') }}-
+            ${{ runner.os }}-native-
+      - uses: actions/download-artifact@v4
+        with:
+          name: EpikBlox Direct3D 12 Windows trial
+          run-id: 42464292958
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Build and package the Windows candidate
+        run: |
+          $zip='previous/EpikBlox-Direct3D12-Windows.zip'
+          python -c "from pathlib import Path; from zipfile import ZipFile; p=Path('native-rust/assets/icon.ico');p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(ZipFile('$zip').read('UserData/Runtime/assets/icon.ico'))"
+          if($LASTEXITCODE){throw 'Missing base icon'}
+          python native-rust/prepare-site.py
+          if($LASTEXITCODE){throw 'CEF SDK unavailable'}
+          cargo fetch --locked --manifest-path native-rust/Cargo.toml
+          if($LASTEXITCODE){throw 'Cargo dependencies unavailable'}
+          $cfg=python native-rust/prepare-paired-wgl.py "$env:RUNNER_TEMP/paired-raylib"
+          if($LASTEXITCODE){throw 'WGL patch preparation failed'}
+          cargo build --locked --release --config $cfg --manifest-path native-rust/Cargo.toml --bin EpikBlox
+          if($LASTEXITCODE){throw 'Windows build failed'}
+          if (!(Test-Path "${env:ProgramFiles(x86)}/NSIS/makensis.exe") -and !(Get-Command makensis -ErrorAction SilentlyContinue)){choco install nsis -y --no-progress; if ($LASTEXITCODE) {throw 'NSIS unavailable'}}
+          python native-rust/package-gameplay-preview.py $zip staging preview
+          if($LASTEXITCODE){throw 'Packaging failed'}
+          $rt='staging/native-rust/release/bundle/UserData/Runtime'
+          Get-AuthenticodeSignature "$rt/EpikBlox.exe" | Select-Object Status,StatusMessage
+      - uses: actions/upload-artifact@v4
+        with: {name: EpikBlox performance preview, path: preview, if-no-files-found: error, retention-days: 14}
+      - uses: actions/download-artifact@v4
+        with: {name: EpikBlox gameplay preview, run-id: 42471189055, github-token: '${{ github.token }}', path: prior-preview}
+      - name: Profile the previous Windows build on this adapter
+        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $zip = 'prior-preview/EpikBlox-Player-Studio-Preview.zip'
+          if ((Get-FileHash $zip).Hash -ne 'cc5ef1911329aea973b84977f5121b501c08fdc83d3c2d524782e037f7bd6313'){throw 'Wrong baseline package'}
+          Expand-Archive $zip baseline
+          $app=(Resolve-Path baseline).Path
+          $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/baseline"
+          foreach ($entry in 'EpikBlox.exe','UserData/EpikBloxStudio.exe'){
+            $process=Start-Process (Join-Path $app $entry) -ArgumentList '--lighting-test' -PassThru
+            if(!$process.WaitForExit(240000)){ $process.Kill();throw "Baseline timeout: $entry" }
+            if($process.ExitCode){ throw "Baseline failed: $entry"}
+          }
+          Get-ChildItem "$app/UserData/Profile/Diagnostics/Lighting-*" -Directory | Copy-Item -Destination $out.FullName -Recurse
+      - name: Compare lighting and profile each shipping entry point
+        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $app=(Resolve-Path staging/native-rust/release/bundle).Path
+          $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/lighting"
+          & "$app/UserData/CheckLighting.cmd" --quiet
+          if($LASTEXITCODE){throw 'One-click lighting check failed'}
+          $summary=@(Get-ChildItem "$app/UserData/Profile/Diagnostics/Lighting-Results-*.json")
+          if($summary.Length -ne 1){throw 'Expected a single paired report'}
+          $result=Get-Content -Raw $summary[0].FullName | ConvertFrom-Json
+          foreach($role in 'Player','Studio'){
+            if($result.$role.adapter.renderer -notmatch 'D3D12' -or $result.$role.build -ne $env:GITHUB_SHA -or $result.$role.framebuffer.width -lt 800){throw "Missing GPU or build details in $role report"}
+          }
+          if($result.Player.run -ne $result.Studio.run){throw 'Mismatched lighting runs'}
+          Get-ChildItem "$app/UserData/Profile/Diagnostics/Lighting-*" -Directory | Copy-Item -Destination $out.FullName -Recurse
+          python -m pip install Pillow --disable-pip-version-check
+          if($LASTEXITCODE){throw 'Image comparisons unavailable'}
+          python native-rust/check-lighting-pixels.py $out.FullName
+          if($LASTEXITCODE){throw 'Shadow comparisons failed'}
+          python native-rust/check-preview-performance.py "$env:RUNNER_TEMP/d3d12-results/baseline" $out.FullName
+          if($LASTEXITCODE){throw 'Previous-preview pixel comparison failed'}
+      - name: Verify visible public lobby and native startup recovery
+        timeout-minutes: 5
+        env: {EPIK_NO_AUDIO: '1'}
+        run: |
+          $app=(Resolve-Path 'staging/native-rust/release/bundle/UserData/Runtime').Path
+          $out=(New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/startup").FullName
+          $manifest=Join-Path $app 'ui/manifest.json'
+          $held=Join-Path $app 'ui/manifest.startup-test'
+          foreach ($mode in 'normal','recovery') {
+            $profile=Join-Path $out $mode
+            $image=Join-Path $out ("lobby-"+$mode+".png")
+            $env:EPIK_DIAGNOSTIC=Join-Path $out ($mode+"-error.txt")
+            try {
+              if ($mode -eq 'recovery') { Move-Item -LiteralPath $manifest -Destination $held }
+              $p=Start-Process -FilePath (Join-Path $app 'EpikBlox.exe') -ArgumentList @("--data-dir=`"$profile`"",'--frames=350',"--capture=`"$image`"") -WorkingDirectory $app -PassThru
+              if(!$p.WaitForExit(105000)){ $p.Kill(); throw "Startup timed out for $mode" }
+              if($p.ExitCode -ne 0){ if(Test-Path $env:EPIK_DIAGNOSTIC){Get-Content $env:EPIK_DIAGNOSTIC}; throw "Startup failed for $mode" }
+              $tag=if($mode -eq 'normal'){'website_lobby_painted'}else{'website_lobby_native_fallback'}
+              if(!(Select-String -Path "$profile/Diagnostics/Player-*.log" -Pattern $tag -Quiet)){throw "Missing state $tag"}
+              python -c "import sys;from PIL import Image,ImageStat;im=Image.open(sys.argv[1]).convert('RGB');assert max(ImageStat.Stat(im.resize((64,48))).stddev)>8,'Blank lobby image'" $image
+              if($LASTEXITCODE){throw "Empty $mode lobby"}
+            } finally { if(Test-Path -LiteralPath $held){Move-Item -LiteralPath $held -Destination $manifest} }
+          }
+      - name: Launch both generations from the same Windows shortcut
+        run: ./native-rust/check-updated-shortcut.ps1 staging/native-rust/release/bundle
+      - name: Exercise the Player lobby and Crossroads
+        if: ${{ !cancelled() && hashFiles('preview/manifest.json') != '' }}
+        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          npm ci
+          if($LASTEXITCODE){throw 'Test dependency setup failed'}
+          npm ci --prefix multiplayer-server
+          if($LASTEXITCODE){throw 'Game server setup failed'}
+          $rt=(Resolve-Path 'staging/native-rust/release/bundle/UserData/Runtime').Path
+          $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/lobby"
+          node native-rust/check-ui.mjs "$rt/EpikBlox.exe" "$out" site
+          if($LASTEXITCODE){throw 'Lobby or Crossroads test failed'}
+      - name: Save and playtest numeric lighting edits in Studio
+        env: {GALLIUM_DRIVER: d3d12, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_CHECK_LIGHT_CONTROLS: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $rt=(Resolve-Path 'staging/native-rust/release/bundle/UserData/Runtime').Path
+          $out=New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/d3d12-results/authoring"
+          node native-rust/check-studio-game.mjs --gui "$rt/EpikBlox.exe" $out.FullName
+          if($LASTEXITCODE){throw 'Studio lighting controls failed'}
+      - name: Test the archived outfit through Player join and Studio Play
+        if: ${{ !cancelled() && hashFiles('preview/manifest.json') != '' }}
+        env:
+          EPIK_SOAK_REQUIRE_DIAGNOSTICS: '1'
+          EPIK_NO_AUDIO: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: d3d12
+          EPIK_SOAK_CASES: full
+          EPIK_SOAK_FULL_SECONDS: '180'
+          EPIK_TEST_LIGHTS: '1'
+        run: |
+          $rt=(Resolve-Path staging/native-rust/release/bundle/UserData/Runtime).Path
+          $out="$env:RUNNER_TEMP/d3d12-results"
+          node native-rust/check-avatar-fixture.mjs --pinned "$env:RUNNER_TEMP/wardrobe" "$rt/assets"
+          if($LASTEXITCODE){throw 'Wardrobe failed verification'}
+          $failed=@()
+          foreach($role in 'player','studio'){
+            Remove-Item Env:EPIK_SOAK_WORLD_FILE -ErrorAction SilentlyContinue
+            node native-rust/check-studio-game.mjs --avatar-soak "$rt/EpikBlox.exe" "$out/$role" "$env:RUNNER_TEMP/wardrobe" $role
+            if($LASTEXITCODE){$failed+=$role}
+            $logs=Get-ChildItem "$out/$role" -Filter '*.log' -ErrorAction SilentlyContinue
+            if(!$logs -or !(Select-String -LiteralPath $logs.FullName -Pattern '"renderer":"D3D12' -Quiet)){ $failed+="renderer in $role" }
+          }
+          if($failed.Count){throw ($failed -join ', ')}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Performance preview evidence
+          path: |
+            ${{ runner.temp }}/d3d12-results/**/*.png
+            ${{ runner.temp }}/d3d12-results/**/lighting.json
+            ${{ runner.temp }}/d3d12-results/lighting/comparison.json
+            ${{ runner.temp }}/d3d12-results/*/*.log
+            ${{ runner.temp }}/d3d12-results/lobby/*error.txt*
+            !${{ runner.temp }}/d3d12-results/**/Interface/**
+          if-no-files-found: warn

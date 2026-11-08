@@ -21,6 +21,10 @@ pub const SIMULATION: i32 = 4;
 pub const DRAW: i32 = 5;
 pub const CAPTURE: i32 = 11;
 pub const LOADING: i32 = 12;
+pub(crate) const CLOSE: i32 = 13;
+pub(crate) const NATIVE_SHUTDOWN: i32 = 14;
+#[cfg(windows)]
+pub(crate) const BROWSER_SHUTDOWN: i32 = 15;
 const PRESENTED: i32 = 10;
 const STAGES: &[&str] = &[
     "startup",
@@ -37,8 +41,40 @@ const STAGES: &[&str] = &[
     "capture",
     "loading",
     "close",
+    "native_shutdown",
+    "browser_shutdown",
 ];
 const SPACES: &[&str] = &["lobby", "editor", "studio_play", "player", "offline"];
+/// A committed build can identify itself even when two archives use the same product version.
+pub fn capture_commit() -> Option<&'static str> {
+    option_env!("EPIK_CAPTURE_COMMIT").filter(|id| {
+        id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit())
+    })
+}
+
+#[cfg(feature = "native")]
+pub fn label_capture_window(studio: bool) {
+    if std::env::var_os("EPIK_CAPTURE_WINDOW_TITLE").is_none() { return; }
+    if let Some(id) = capture_commit() {
+        let app = if studio { "EpikBlox Studio" } else { "EpikBlox" };
+        // raylib keeps this pointer in CORE.Window.title even after GLFW copies
+        // the text into the native window. Keep it alive for the process lifetime.
+        static TITLE: std::sync::OnceLock<std::ffi::CString> = std::sync::OnceLock::new();
+        let title = TITLE.get_or_init(|| {
+            std::ffi::CString::new(format!("{app} [Frame Capture {}]", &id[..12])).unwrap()
+        });
+        unsafe { raylib_sys::SetWindowTitle(title.as_ptr()) };
+    }
+}
+
+fn running_binary_hash() -> io::Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut file = File::open(std::env::current_exe()?)?;
+    let mut digest = Sha256::new();
+    io::copy(&mut file, &mut digest)?;
+    Ok(format!("{:x}", digest.finalize()))
+}
+
 const LIMIT: u64 = 512 * 1024;
 const SLOTS: usize = 8;
 const HEARTBEAT: Duration = Duration::from_secs(2);
@@ -218,7 +254,7 @@ impl Log {
                 .as_millis() as u64;
             let header = json!({"kind":"session","format":1,"run":uuid::Uuid::new_v4().to_string(),
                 "utc_unix_ms":started,"app":role,"version":env!("CARGO_PKG_VERSION"),"os":std::env::consts::OS,
-                "arch":std::env::consts::ARCH,"pid":std::process::id(),"segment":0});
+                "arch":std::env::consts::ARCH,"pid":std::process::id(),"segment":0,"capture_commit":capture_commit()});
             let mut log = Self {
                 path,
                 previous,
@@ -331,6 +367,20 @@ impl Session {
         let worker = thread::Builder::new()
             .name("EpikBlox diagnostics".into())
             .spawn(move || {
+                let mut log = log;
+                if let Some(commit) = capture_commit() {
+                    let hash = running_binary_hash();
+                    let record = match hash {
+                        Ok(digest) => {
+                            log.header["exe_sha256"] = json!(digest);
+                            json!({"kind":"build","commit":commit,"exe_sha256":digest})
+                        }
+                        Err(error) => json!({"kind":"build","commit":commit,"hash_error":format!("{:?}",error.kind())}),
+                    };
+                    if let Err(error) = log.record(record) {
+                        eprintln!("Could not record build identity: {error}");
+                    }
+                }
                 let result = writer(background.clone(), rx, log, HEARTBEAT, STALL);
                 if let Err(error) = &result {
                     background.stop.store(true, Relaxed);
@@ -384,6 +434,15 @@ pub fn stage(n: i32) {
         p.mark_stage(n);
     }
 }
+/// Mark teardown even when the previous frame was waiting for app messages.
+/// The watchdog keeps the last actual presentation time throughout shutdown.
+pub(crate) fn shutdown_stage(n: i32) {
+    if let Some(p) = ACTIVE.get() {
+        if p.stage.swap(n, Relaxed) != n {
+            p.emit(json!({"kind":"shutdown","stage":STAGES[n as usize]}));
+        }
+    }
+}
 pub fn begin_frame() {
     if let Some(p) = ACTIVE.get() {
         p.frame.fetch_add(1, Relaxed);
@@ -398,6 +457,16 @@ pub fn input(active: bool) {
         }
     }
 }
+/// Totals from the same samplers as the session heartbeat. Read them on the
+/// render thread alongside the polled controls, for the exact paired frame.
+pub(crate) fn paired_activity() -> Option<(u64, u64, u64)> {
+    ACTIVE.get().map(|p| (
+        p.active_input.load(Relaxed),
+        p.simulated.load(Relaxed),
+        p.moved.load(Relaxed),
+    ))
+}
+
 pub fn sim_tick(moved: bool) {
     if let Some(p) = ACTIVE.get() {
         p.simulated.fetch_add(1, Relaxed);
@@ -478,6 +547,9 @@ pub unsafe extern "C" fn ep_diag_asset_key(key: *const c_char) -> u64 {
         .map(asset_key)
         .unwrap_or(0)
 }
+static GPU_INFO: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+pub fn gpu_info()->Option<&'static Value>{GPU_INFO.get()}
+
 #[unsafe(no_mangle)]
 /// # Safety
 /// Non-null pointers must reference NUL-terminated GL implementation strings.
@@ -499,7 +571,9 @@ pub unsafe extern "C" fn ep_diag_gpu(
                 .map(|b| *b as char)
                 .collect::<String>()
         };
-        p.emit(json!({"kind":"gpu","vendor":text(vendor),"renderer":text(renderer),"version":text(version)}));
+        let gpu=json!({"vendor":text(vendor),"renderer":text(renderer),"version":text(version)});
+        let _=GPU_INFO.set(gpu.clone());
+        p.emit(json!({"kind":"gpu","vendor":gpu["vendor"],"renderer":gpu["renderer"],"version":gpu["version"]}));
     }
 }
 

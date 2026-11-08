@@ -1,3 +1,4 @@
+#include "input_edges.h"
 #include "platform.h"
 #include "source_editor.h"
 #include "raylib.h"
@@ -83,7 +84,18 @@ static Color color(unsigned int c) { return (Color){c >> 24, (c >> 16) & 255, (c
 static Color foreground(void) { return dark ? (Color){245,245,245,255} : (Color){25,25,25,255}; }
 static Color background(void) { return dark ? (Color){16,16,16,255} : WHITE; }
 static Color border(void) { return dark ? (Color){59,59,59,255} : (Color){211,211,211,255}; }
-static int hit(Rectangle r) { Vector2 m=ui_mouse(); return enabled && IsWindowFocused() && CheckCollisionPointRec(m,r) && (!clipping || CheckCollisionPointRec(m,clip)); }
+static Vector2 press_point(void) {
+    Vector2 p = ep_pointer_position();
+    return (Vector2){p.x / window_per_ui.x, p.y / window_per_ui.y};
+}
+static int hit_at(Rectangle r, Vector2 point) {
+    return enabled && IsWindowFocused() && CheckCollisionPointRec(point,r) &&
+        (!clipping || CheckCollisionPointRec(point,clip));
+}
+static int hit(Rectangle r) { return hit_at(r, ui_mouse()); }
+static int left_press_in(Rectangle r) {
+    return ep_mouse_pressed(MOUSE_BUTTON_LEFT) && hit_at(r, press_point());
+}
 int ep_ui_hover(float x,float y,float w,float h) { return hit((Rectangle){x,y,w,h}); }
 static int previous_cp(const char *s,int n) { if(n>0) { n--; while(n>0 && ((unsigned char)s[n]&0xc0)==0x80)n--; } return n; }
 static int next_cp(const char *s,int n,int length) { if(n<length) { n++; while(n<length && ((unsigned char)s[n]&0xc0)==0x80)n++; } return n; }
@@ -107,9 +119,23 @@ void ep_ui_init(const void *font) { ui_font=*(const Font *)font; enabled=1; clip
 void ep_ui_close(void) { for(int i=0;i<IMAGE_CACHE;i++){if(pictures[i].texture.id)UnloadTexture(pictures[i].texture);memset(&pictures[i],0,sizeof(Picture));}if(navigation.id)UnloadTexture(navigation);if(currency.id)UnloadTexture(currency); }
 void ep_ui_theme(int value) { dark=value; }
 void ep_ui_input(int value) { enabled=value; }
+static int pointer_hand, previous_hand;
+void ep_ui_finish_pointer(void) {
+    if (previous_hand!=pointer_hand) {
+        SetMouseCursor(pointer_hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
+        previous_hand=pointer_hand;
+    }
+}
 void ep_ui_begin(void) {
+    pointer_hand=0;
     last_count=field_count;memcpy(last_fields,fields,(size_t)field_count*sizeof(int));field_count=0;
-    if(IsKeyPressed(KEY_TAB) && last_count && (!source_id || edit_id != source_id || IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL))){int current=-1;for(int i=0;i<last_count;i++)if(last_fields[i]==edit_id)current=i;int direction=(IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT))?-1:1;edit_id=last_fields[(current+direction+last_count)%last_count];caret=select_at=0x7fffffff;}
+    if(ep_key_pressed(KEY_TAB) && last_count && (edit_id!=source_id || !source_id || (ep_key_mods(KEY_TAB)&EP_MOD_CONTROL))){
+        int current=-1;
+        for(int i=0;i<last_count;i++)if(last_fields[i]==edit_id)current=i;
+        int direction=(ep_key_mods(KEY_TAB)&EP_MOD_SHIFT)?-1:1;
+        edit_id=last_fields[(current+direction+last_count)%last_count];
+        caret=select_at=0x7fffffff;
+    }
 }
 void ep_ui_clip(float x,float y,float w,float h) { clip=(Rectangle){x,y,w,h};clipping=1;scissor(); }
 void ep_ui_unclip(void) { clipping=0;EndScissorMode(); }
@@ -117,7 +143,11 @@ void ep_ui_suspend(void) {EndScissorMode();if(ui_mode)EndMode2D();}
 void ep_ui_resume(void) {if(ui_mode)BeginMode2D(ui_camera());scissor();}
 void ep_focus(int id) { edit_id=id;caret=select_at=0x7fffffff;while(GetCharPressed()>0){} }
 float ep_measure(float size,const char *s) { return MeasureTextEx(ui_font,s,size,0).x; }
-int ep_hit(float x,float y,float w,float h) { return hit((Rectangle){x,y,w,h}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT); }
+int ep_hit(float x,float y,float w,float h) {
+    Rectangle bounds={x,y,w,h};
+    if(hit(bounds)) pointer_hand=1;
+    return left_press_in(bounds);
+}
 
 static int layout_label(float x,float y,float size,float width,const char *s,unsigned int tint,int draw) {
     if(width<=0)return 0;
@@ -138,20 +168,20 @@ static void centered(Rectangle r,const char *s,float size,Color tint) {
     DrawTextEx(ui_font,s,(Vector2){r.x+(r.width-v.x)/2,r.y+(r.height-v.y)/2},size,0,tint);
 }
 int ep_button(int id,float x,float y,float w,float h,const char *s,int active) {
-    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r);
+    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r); if(hover)pointer_hand=1;
     Color bg=active?(Color){0,116,189,255}:(dark?(Color){52,52,52,255}:(Color){224,224,224,255});
     if(hover)bg=(Color){0,96,160,255};
     DrawRectangleRec(r,bg);centered(r,s,18,active?WHITE:(Color){130,130,130,255});
-    return hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    return active && left_press_in(r);
 }
 int ep_outline(int id,float x,float y,float w,float h,const char *s,int active) {
-    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r);
-    DrawRectangleRec(r,hover?(dark?(Color){40,40,40,255}:(Color){240,240,240,255}):background());DrawRectangleLinesEx(r,1,border());centered(r,s,18,active?foreground():(Color){130,130,130,255});return hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    (void)id;Rectangle r={x,y,w,h};int hover=active&&hit(r); if(hover)pointer_hand=1;
+    DrawRectangleRec(r,hover?(dark?(Color){40,40,40,255}:(Color){240,240,240,255}):background());DrawRectangleLinesEx(r,1,border());centered(r,s,18,active?foreground():(Color){130,130,130,255});return active && left_press_in(r);
 }
 int ep_link(int id,float x,float y,float w,float h,const char *s) {
-    (void)id;Rectangle r={x,y,w,h};int hover=hit(r);
+    (void)id;Rectangle r={x,y,w,h};int hover=hit(r); if(hover)pointer_hand=1;
     if(hover)DrawRectangleRec(r,dark?(Color){38,38,38,255}:(Color){238,238,238,255});
-    centered(r,s,18,foreground());return hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    centered(r,s,18,foreground());return left_press_in(r);
 }
 
 static void erase_selection(char *s,int *length) {
@@ -167,7 +197,7 @@ int ep_textbox(int id,float x,float y,float w,float h,char *s,int capacity,int f
     bool source=(flags&6)==6;
     if(source)source_id=id;
     if(enabled&&field_count<FIELD_COUNT)fields[field_count++]=id;
-    if(hit(r)&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){if(edit_id!=id || !source){edit_id=id;caret=select_at=length;}}
+    if(left_press_in(r)){if(edit_id!=id || !source){edit_id=id;caret=select_at=length;}}
     int active=edit_id==id && enabled && IsWindowFocused();
     if (active) { caret=caret>length?length:caret; select_at=select_at>length?length:select_at; }
     if (source) {
@@ -175,22 +205,22 @@ int ep_textbox(int id,float x,float y,float w,float h,char *s,int capacity,int f
             while(caret>0 && ((unsigned char)s[caret]&0xc0)==0x80)caret--;
             while(select_at>0 && ((unsigned char)s[select_at]&0xc0)==0x80)select_at--;
         }
-        Vector2 mouse=ui_mouse();
-        ep_source_input(s,length,&caret,&select_at,r,mouse,hit(r),active);
+        Vector2 mouse = ep_mouse_pressed(MOUSE_BUTTON_LEFT) ? press_point() : ui_mouse();
+        ep_source_input(s,length,&caret,&select_at,r,mouse,hit_at(r,mouse),active);
     }
     if(active){
-        int ctrl=IsKeyDown(KEY_LEFT_CONTROL)||IsKeyDown(KEY_RIGHT_CONTROL),shift=IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);
-        if(ctrl&&IsKeyPressed(KEY_A)){select_at=0;caret=length;}
-        if(ctrl&&!secret&&(IsKeyPressed(KEY_C)||IsKeyPressed(KEY_X))&&caret!=select_at){int a=caret<select_at?caret:select_at,b=caret>select_at?caret:select_at;char copy[4097];int n=b-a;if(n>4096)n=4096;memcpy(copy,s+a,(size_t)n);copy[n]=0;SetClipboardText(copy);if(IsKeyPressed(KEY_X))erase_selection(s,&length);}
-        if(ctrl&&IsKeyPressed(KEY_V)){const char *v=GetClipboardText();if(v){int n=(int)strlen(v);if(n>8192)n=8192;for(int p=0;p<n;){int next=next_cp(v,p,n);unsigned char first=(unsigned char)v[p];if(first>=32||(multiline&&first=='\n'))insert(s,&length,capacity,v+p,next-p);p=next;}}}
-        if(IsKeyPressed(KEY_LEFT)||IsKeyPressedRepeat(KEY_LEFT)){caret=previous_cp(s,caret);if(!shift)select_at=caret;}
-        if(IsKeyPressed(KEY_RIGHT)||IsKeyPressedRepeat(KEY_RIGHT)){caret=next_cp(s,caret,length);if(!shift)select_at=caret;}
-        if(!source&&IsKeyPressed(KEY_HOME)){caret=0;if(!shift)select_at=caret;}
-        if(!source&&IsKeyPressed(KEY_END)){caret=length;if(!shift)select_at=caret;}
-        if(IsKeyPressed(KEY_BACKSPACE)||IsKeyPressedRepeat(KEY_BACKSPACE)){if(caret!=select_at)erase_selection(s,&length);else if(caret){select_at=previous_cp(s,caret);erase_selection(s,&length);}}
-        if(IsKeyPressed(KEY_DELETE)||IsKeyPressedRepeat(KEY_DELETE)){if(caret!=select_at)erase_selection(s,&length);else if(caret<length){select_at=next_cp(s,caret,length);erase_selection(s,&length);}}
-        if(source && !ctrl && IsKeyPressed(KEY_TAB))insert(s,&length,capacity,"  ",2);
-        if(multiline&&IsKeyPressed(KEY_ENTER))insert(s,&length,capacity,"\n",1);
+        int ctrl=IsKeyDown(KEY_LEFT_CONTROL)||IsKeyDown(KEY_RIGHT_CONTROL);
+        if(ep_key_chord(KEY_A,EP_MOD_CONTROL)){select_at=0;caret=length;}
+        if(!secret&&(ep_key_chord(KEY_C,EP_MOD_CONTROL)||ep_key_chord(KEY_X,EP_MOD_CONTROL))&&caret!=select_at){int a=caret<select_at?caret:select_at,b=caret>select_at?caret:select_at;char copy[4097];int n=b-a;if(n>4096)n=4096;memcpy(copy,s+a,(size_t)n);copy[n]=0;SetClipboardText(copy);if(ep_key_chord(KEY_X,EP_MOD_CONTROL))erase_selection(s,&length);}
+        if(ep_key_chord(KEY_V,EP_MOD_CONTROL)){const char *v=GetClipboardText();if(v){int n=(int)strlen(v);if(n>8192)n=8192;for(int p=0;p<n;){int next=next_cp(v,p,n);unsigned char first=(unsigned char)v[p];if(first>=32||(multiline&&first=='\n'))insert(s,&length,capacity,v+p,next-p);p=next;}}}
+        if(ep_key_pressed(KEY_LEFT)||IsKeyPressedRepeat(KEY_LEFT)){caret=previous_cp(s,caret);if(!(ep_key_mods(KEY_LEFT)&EP_MOD_SHIFT))select_at=caret;}
+        if(ep_key_pressed(KEY_RIGHT)||IsKeyPressedRepeat(KEY_RIGHT)){caret=next_cp(s,caret,length);if(!(ep_key_mods(KEY_RIGHT)&EP_MOD_SHIFT))select_at=caret;}
+        if(!source&&ep_key_pressed(KEY_HOME)){caret=0;if(!(ep_key_mods(KEY_HOME)&EP_MOD_SHIFT))select_at=caret;}
+        if(!source&&ep_key_pressed(KEY_END)){caret=length;if(!(ep_key_mods(KEY_END)&EP_MOD_SHIFT))select_at=caret;}
+        if(ep_key_pressed(KEY_BACKSPACE)||IsKeyPressedRepeat(KEY_BACKSPACE)){if(caret!=select_at)erase_selection(s,&length);else if(caret){select_at=previous_cp(s,caret);erase_selection(s,&length);}}
+        if(ep_key_pressed(KEY_DELETE)||IsKeyPressedRepeat(KEY_DELETE)){if(caret!=select_at)erase_selection(s,&length);else if(caret<length){select_at=next_cp(s,caret,length);erase_selection(s,&length);}}
+        if(source && ep_key_pressed(KEY_TAB) && !(ep_key_mods(KEY_TAB)&EP_MOD_CONTROL))insert(s,&length,capacity,"  ",2);
+        if(multiline&&ep_key_pressed(KEY_ENTER))insert(s,&length,capacity,"\n",1);
         int cp;while((cp=GetCharPressed())>0){if(cp>=32&&cp!=127&&!ctrl){int n=0;const char *utf=CodepointToUTF8(cp,&n);insert(s,&length,capacity,utf,n);}}
     }
     DrawRectangleRec(r,background());DrawRectangleLinesEx(r,1,active?foreground():border());

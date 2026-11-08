@@ -28,8 +28,8 @@ pub(super) struct Dock {
 impl Default for Dock {
     fn default() -> Self {
         Self {
-            width: 285.,
-            split: 0.44,
+            width: 0.,
+            split: 0.49,
             output_height: 136.,
             left: false,
             output: false,
@@ -51,7 +51,8 @@ impl Dock {
         }
     }
     pub fn right_width(&self, w: f32) -> f32 {
-        self.width.clamp(180., 520.).min(w * 0.51)
+        let width = if self.width == 0. { (w * 0.225).clamp(216., 360.) } else { self.width };
+        width.clamp(180., 520.).min(w * 0.51)
     }
     pub fn side_x(&self, w: f32) -> f32 {
         if self.left {
@@ -98,7 +99,7 @@ struct Journal {
     #[serde(default)]
     source: Option<(String, String)>,
 }
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);

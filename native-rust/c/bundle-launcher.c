@@ -28,6 +28,13 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE previous,PWSTR command,int show
  const WCHAR *mode=L"";
  SetCurrentProcessExplicitAppUserModelID(L"EpikBlox.Client");
 #endif
+#ifdef EPIK_D3D12
+ // Mesa reads this when the child creates its first graphics context.
+ if (!SetEnvironmentVariableW(L"GALLIUM_DRIVER", L"d3d12")) {
+  MessageBoxW(NULL,L"Could not select the Direct3D 12 renderer.",L"EpikBlox",MB_OK|MB_ICONERROR);
+  return 1;
+ }
+#endif
  WCHAR root[32768],runtime[32768],exe[32768],profile[32768];
  if(!GetModuleFileNameW(NULL,root,32768))return 1;
  WCHAR *slash=wcsrchr(root,L'\\');if(!slash)return 1;*slash=0;

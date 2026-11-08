@@ -53,6 +53,7 @@ unsafe extern "C" {
     fn ep_gpu_model_free(model: *mut c_void, context_ok: i32);
 }
 struct GpuModel {
+    serial:u64,
     key: u64,
     ptr: NonNull<c_void>,
     bounds: [f32; 6],
@@ -277,6 +278,7 @@ impl Pipeline {
                 return;
             };
             Some(GpuModel {
+                serial:reply.id,
                 key: reply.key,
                 ptr,
                 bounds: m.bounds,
@@ -455,17 +457,27 @@ extern "C" fn ep_avatar_cached_texture(s: *const c_char, apparel: i32) -> Textur
     .unwrap_or_else(empty_texture)
 }
 #[unsafe(no_mangle)]
-extern "C" fn ep_avatar_cached_model(s: *const c_char, key: *mut u64) -> *mut Model {
+extern "C" fn ep_avatar_cached_model(s: *const c_char, key: *mut u64,serial:*mut u64) -> *mut Model {
     with_path(s, |path, p| match p.lookup(path, Kind::Model) {
         Some(Resource::Model(m)) => unsafe {
             if !key.is_null() {
                 *key = m.key;
             }
+            *serial=m.serial;
             ep_gpu_model_value(m.ptr.as_ptr())
         },
         _ => null_mut(),
     })
     .unwrap_or(null_mut())
+}
+// A previous shadow pose holds a serial, never a borrowed GPU handle. Asset
+// eviction invalidates the serial and the next shadow pass skips it.
+#[unsafe(no_mangle)]
+extern "C" fn ep_avatar_resident_model(serial:u64)->*mut Model{
+    PIPE.with_borrow(|pipe|{
+        let model=pipe.as_ref().and_then(|p|p.entries.iter().find(|e|e.id==serial)).and_then(|e|e.resource.as_ref());
+        if let Some(Resource::Model(m))=model {unsafe {ep_gpu_model_value(m.ptr.as_ptr())}}else{std::ptr::null_mut()}
+    })
 }
 #[unsafe(no_mangle)]
 extern "C" fn ep_avatar_cached_bounds(s: *const c_char, lo: *mut f32, hi: *mut f32) -> i32 {

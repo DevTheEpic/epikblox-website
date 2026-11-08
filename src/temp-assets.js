@@ -1,3 +1,4 @@
+import {classicLogoPath} from './temp-paths.js';
 export const classicCSS=String.raw`
 html:root { color-scheme:light!important; background:#fff!important; }
 html body[data-temp-classic] { margin:8px auto!important; padding:0 8px!important; width:780px!important; max-width:100%!important; box-sizing:border-box; background:#fff!important; color:#000!important; font:13px Arial,Helvetica,sans-serif!important; }
@@ -21,9 +22,11 @@ body[data-temp-classic] .platform-logo { width:32px!important; height:32px!impor
 body[data-temp-classic] .site-footer { position:static!important; background:#fff!important; color:#444!important; border-top:1px solid #999!important; margin:18px 0 0!important; padding:8px 0!important; font-size:11px!important; text-align:center; }
 body[data-temp-classic] .site-footer a { margin:0 5px; }
 body[data-temp-classic] #temp-header { border:1px solid #777; background:#ddd; color:#000; }
-#temp-header .temp-brand { padding:12px 8px; background:#ddd; border-bottom:1px solid #777; }
-#temp-header .temp-brand a { font:bold italic 32px Arial!important; color:#c00!important; text-decoration:none!important; letter-spacing:-2px; }
-#temp-header .temp-brand small { float:right; font-size:11px; padding-top:10px; }
+#temp-header .temp-brand { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; padding:8px 10px; background:#ddd; border-bottom:1px solid #777; }
+body[data-temp-classic] img[data-temp-logo] { display:block; height:auto!important; max-width:min(100%,340px); aspect-ratio:5.6/1; object-fit:cover; object-position:50% 51%; }
+#temp-header .temp-brand a { display:block; max-width:100%; }
+#temp-header .temp-brand img { width:clamp(185px,48vw,275px); }
+#temp-header .temp-brand small { font-size:11px; }
 #temp-header nav { padding:5px 8px; text-align:center; background:#eee; }
 #temp-header nav a { margin:0 5px; }
 #temp-header .temp-account { padding:5px 8px; border-top:1px solid #aaa; font-size:12px; }
@@ -31,37 +34,4 @@ body[data-temp-classic] #temp-header { border:1px solid #777; background:#ddd; c
 body[data-temp-classic] [data-epik-theme-toggle],body[data-temp-classic] .site-theme-standalone { display:none!important; }
 @media(max-width:600px){body[data-temp-classic] .download-platforms {grid-template-columns:1fr!important;} #temp-header .temp-brand small {float:none;display:block;} }
 `;
-export const classicHeader=`<header id="temp-header"><div class="temp-brand"><a href="/temp">EpikBlox</a><small>Build. Play. Make friends.</small></div><nav aria-label="Main navigation"><a href="/temp">Home</a> | <a href="/temp/games">Games</a> | <a href="/temp/catalog">Catalog</a> | <a href="/temp/character">My Character</a> | <a href="/temp/members">People</a> | <a href="/temp/BrickNews">News</a> | <a href="/temp/downloads">Downloads</a></nav><div class="temp-account"><span data-temp-guest><a href="/temp/login">Login</a> | <a href="/temp/signup">Register</a></span><span data-temp-member hidden>Welcome, <a data-temp-name href="/temp/account"></a>! | <a href="/temp/account">My Account</a> | <a href="/temp/friends">Friends</a> | <form action="/temp/logout" method="post"><button type="submit">Logout</button></form></span><span data-temp-authorized></span></div></header>`;
-export const classicNavigation=String.raw`
-(function(){
- const pageNames=new Set('home account catalog character characters login signup logout inventory forgot friends members about terms privacy BrickNews download downloads parents create build admin banned appeals 403 404 secret-button bobux search checkout games users'.split(' '));
- function map(value){
-  if(typeof value!=='string'||!value||/^[#?]/.test(value)||/[\\\u0000-\u0020]/.test(value))return value;
-  try{const u=new URL(value,location.href);if(u.origin!==location.origin)return value;
-   let p=u.pathname.replace(/^\/(?:temp|new)(?=\/|$)/,'').replace(/\/index\.html$/,'').replace(/\/$/,'');
-   if(!p)p='/home';
-   if(/^\/(forums(?:\.html)?|epikclub|epicclubtesting\.html|bonus)$/.test(p))p='/bobux';
-   if(!(/^\/[^/]+$/.test(p)&&pageNames.has(p.slice(1)))&&!/^\/(?:users\/[1-9][0-9]{0,14}(?:\/inventory)?|parents\/(?:guide|safety|community|faqs|membership|learning)|games\/(?:crossroads|doomspire|fencing|midnight-sword-fight|moon-falling|speeding-wall|teapots-of-doom|terrian-test|[1-9][0-9]{0,14}(?:\/[a-z0-9-]+)?|community\/[a-f0-9-]{36}))$/.test(p))return value;
-   return (p==='/home'?'/temp':/^\/downloads?$/.test(p)?'/temp/downloads':'/temp'+p)+u.search+u.hash;
-  }catch{return value;}
- }
- globalThis.__epikTempURL=map;
- globalThis.__epikTempPathname=value=>{let p=value.replace(/^\/temp(?=\/|$)/,'').replace(/^\/new(?=\/|$)/,'').replace(/\/index\.html$/,'').replace(/\/$/,'');if(!p)p='/home';if(p==='/downloads')p='/download';if(/^\/(forums(?:\.html)?|epikclub|epicclubtesting\.html|bonus)$/.test(p))p='/bobux';return p;};
- function update(el){const attr=el.matches('[formaction]')?'formaction':el.matches('form')?'action':'href';const old=el.getAttribute(attr),next=map(old);if(next!==old)el.setAttribute(attr,next);}
- function scan(node){if(node.nodeType!==1&&node.nodeType!==9)return;if(node.matches?.('a[href],form[action],[formaction]'))update(node);node.querySelectorAll('a[href],form[action],[formaction]').forEach(update);}
- const observer=new MutationObserver(records=>{for(const r of records){if(r.type==='attributes')update(r.target);else for(const n of r.addedNodes)scan(n);}});
- const observe=()=>observer.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['href','action','formaction']});observe();
- document.addEventListener('click',e=>{const a=e.target.closest?.('a[href],[formaction]');if(a)update(a);},true);
- document.addEventListener('submit',e=>{if(e.target.matches?.('form[action]'))update(e.target);if(e.submitter?.hasAttribute('formaction'))update(e.submitter);},true);
- window.addEventListener('pagehide',()=>observer.disconnect());window.addEventListener('pageshow',()=>{scan(document);observe();});
- document.addEventListener('DOMContentLoaded',async()=>{
-  scan(document);
-  const member=document.querySelector('[data-temp-member]');if(!member)return;
-  try{const r=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)return;const u=await r.json();if(!u.loggedIn)return;
-   document.querySelector('[data-temp-guest]').hidden=true;member.hidden=false;
-   const name=document.querySelector('[data-temp-name]');name.textContent=u.username;name.href=Number.isSafeInteger(u.playerId)?'/temp/users/'+u.playerId:'/temp/account';
-   const extra=document.querySelector('[data-temp-authorized]');for(const [ok,path,title] of [[true,'build','Build'],[u.canCreate,'create','Create'],[u.admin,'admin','Admin']])if(ok){const a=document.createElement('a');a.href='/temp/'+path;a.textContent=title;extra.append(' | ',a);}
-  }catch{}
- });
-})();
-`;
+export const classicHeader=`<header id="temp-header"><div class="temp-brand"><a href="/temp"><img data-temp-logo src="${classicLogoPath}" width="275" height="49" alt="Epikblox Beta"></a><small>Build. Play. Make friends.</small></div><nav aria-label="Main navigation"><a href="/temp">Home</a> | <a href="/temp/games">Games</a> | <a href="/temp/catalog">Catalog</a> | <a href="/temp/character">My Character</a> | <a href="/temp/members">People</a> | <a href="/temp/BrickNews">News</a> | <a href="/temp/downloads">Downloads</a></nav><div class="temp-account"><span data-temp-guest><a href="/temp/login">Login</a> | <a href="/temp/signup">Register</a></span><span data-temp-member hidden>Welcome, <a data-temp-name href="/temp/account"></a>! | <a href="/temp/account">My Account</a> | <a href="/temp/friends">Friends</a> | <form action="/temp/logout" method="post"><button type="submit">Logout</button></form></span><span data-temp-authorized></span></div></header>`;

@@ -1,11 +1,20 @@
+#[path="display_lighting.rs"]
+pub(crate) mod lighting;
 use crate::editor::Editor;
 use crate::diagnostics;
 mod site_check;
+mod lighting_check;
+#[cfg(any(windows,test))]
+mod paired;
+#[cfg(any(windows,test))]
+mod paired_store;
+#[cfg(any(windows,test))]
+mod paired_desktop;
 use crate::lobby::{Command, Lobby};
 use crate::ui::{self, Frame};
 use crate::{
     appearance::{Appearances, OutfitNotice},
-    avatar::Avatars,
+    avatar::{Avatars, HeldTools},
     camera::Camera,
     clock::FrameClock,
     map::{Map, parse_color},
@@ -44,6 +53,7 @@ unsafe extern "C" {
     fn ep_init(assets: *const c_char, width: i32, height: i32, hidden: i32, studio: i32) -> i32;
     fn ep_close();
     fn ep_poll(f: *mut Frame);
+    fn ep_input_edges_clear();
     fn ep_render_ready() -> i32;
     fn ep_mouse_mode(mode: i32);
     fn ep_cursor_test() -> i32;
@@ -59,6 +69,7 @@ unsafe extern "C" {
     fn ep_end();
     fn ep_world(eye: *const f32, target: *const f32);
     fn ep_world_end();
+    fn ep_draw_sky();
     fn ep_mesh(vertices: *const f32, count: i32) -> i32;
     fn ep_ept(path: *const c_char) -> i32;
     fn ep_reset_scene();
@@ -93,7 +104,8 @@ unsafe extern "C" {
     fn ep_audio_event(op:*const c_char, kind:*const c_char, sound:*const c_char, slot:i32, lunge:i32, distance:f32, pan:f32);
     fn ep_audio_step(actor:*const c_char, speed:f32, distance:f32, pan:f32);
     fn ep_audio_rocket(id:u64, distance:f32, pan:f32);
-    fn ep_hud_toolbar(width:f32, game:*const c_char, player:*const c_char, health:f32, chat:i32, pack:i32, unread:i32) -> i32;
+    fn ep_damage_edges(w:f32, h:f32, amount:f32);
+    fn ep_hud_toolbar(width:f32, player:*const c_char, health:f32, chat:i32, pack:i32, unread:i32) -> i32;
     fn ep_hud_slot(x:f32,y:f32,width:f32,height:f32,slot:i32,key:i32,label:*const c_char,selected:i32) -> i32;
     fn ep_hud_fade(seconds:f32,delay:f32) -> f32;
     fn ep_hud_open(help:i32);
@@ -187,7 +199,20 @@ fn part_style(part: &crate::map::Part, mesh: i32, dynamic: bool) -> i32 {
     }
     16 + bits
 }
+enum CharacterPose {
+    Animated(HeldTools),
+    Detached([Mat4; 6]),
+}
+impl CharacterPose {
+    fn bones(&self) -> &[Mat4; 6] {
+        match self {
+            Self::Animated(pose) => pose.body_matrices(),
+            Self::Detached(bones) => bones,
+        }
+    }
+}
 pub struct Scene {
+    last_bones: std::collections::HashMap<String,[Mat4;6]>,
     avatars: Avatars,
     appearances: Appearances,
     local_outfit: Option<(String, OutfitNotice)>,
@@ -218,11 +243,9 @@ impl Scene {
         let appearances = Appearances::new(api, assets.into(), dir);
         let mut terrain = vec![];
         if let Some(t) = &map.terrain {
-            let triangles = t.triangles();
-            for chunk in triangles.chunks(19000) {
+            for chunk in t.render_tiles() {
                 let mut vertices = Vec::with_capacity(chunk.len() * 63);
-                for triangle in chunk {
-                    let [a, b, c] = *triangle;
+                for [a, b, c] in chunk {
                     let normal = (b - a).cross(c - a).normalize_or_zero();
                     let mid = (a + b + c) / 3.;
                     let x = ((mid.x - t.origin[0]) / t.cell)
@@ -285,6 +308,7 @@ impl Scene {
             }
         }
         Ok(Self {
+            last_bones: Default::default(),
             avatars,
             appearances,
             local_outfit: None,
@@ -293,13 +317,56 @@ impl Scene {
             terrain_spec: map.extra.get("terrainSpec").cloned().unwrap_or(Value::Null),
         })
     }
+    fn prepare_characters(&mut self, game: &mut GameSession, players: &[protocol::Player], dt: f32) -> Vec<Option<CharacterPose>> {
+        let living: Vec<_> = players.iter().filter(|p| !p.dead).map(|p| p.id.clone()).collect();
+        self.avatars.retain(&living);
+        self.last_bones.retain(|id, _| players.iter().any(|p| &p.id == id));
+        game.physics.retain_debris(players);
+        players.iter().map(|player| {
+            if !player.dead {
+                let pose = self.avatars.pose(player, dt).ok()?;
+                self.last_bones.insert(player.id.clone(), *pose.body_matrices());
+                return Some(CharacterPose::Animated(pose));
+            }
+            if let Some(bones) = game.physics.debris_pose(&player.id) {
+                return Some(CharacterPose::Detached(bones));
+            }
+            // The local head must still spawn in a room full of remote debris.
+            let local = game.id.as_deref() == Some(player.id.as_str());
+            if !game.physics.has_debris_room(local) { return None; }
+            let bones = self.last_bones.remove(&player.id).or_else(|| {
+                // A player may first appear in a snapshot already dead.
+                self.avatars.pose(player, 0.).ok().map(|p| *p.body_matrices())
+            })?;
+            let bounds = std::array::from_fn(|i| self.avatars.body_bounds(i));
+            game.physics.break_character(&player.id, bones, bounds, player.v.into());
+            game.physics.debris_pose(&player.id).map(CharacterPose::Detached)
+        }).collect()
+    }
+    fn follow_local_head(&self, game: &GameSession, camera: &mut Camera, players: &[protocol::Player], poses: &[Option<CharacterPose>]) {
+        let local = players.iter().zip(poses).find(|(p, _)| game.id.as_deref() == Some(p.id.as_str()));
+        let head = local.and_then(|(_, pose)| pose.as_ref())
+            .map(|pose| self.avatars.head_center(pose.bones()))
+            .unwrap_or_else(|| Camera::rest_head(game.physics.position()));
+        let (revision, dead) = local.map_or((0, false), |(p, _)| (p.revision, p.dead));
+        camera.follow_head(head, revision, dead, &game.physics);
+    }
     pub fn render(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, dt: f32) {
+        let players = game.render_players(now);
+        let poses = self.prepare_characters(game, &players, dt);
+        self.render_prepared(game, camera, now, &players, &poses);
+    }
+    fn render_prepared(&mut self, game: &mut GameSession, camera: &Camera, now: Instant, players: &[protocol::Player], poses: &[Option<CharacterPose>]) {
         let changes = &game.part_updates;
-        let mut batches = BTreeMap::<(i32, u32, i32), Vec<Mat4>>::new();
+        let mut batches = BTreeMap::<(i32, u32, i32,u8,u8), Vec<Mat4>>::new();
+        let planes=lighting::view_planes();
+        let shadowed=unsafe {lighting::ep_light_quality()>0};
+        let mut lights=Vec::new();
+        let mut casters=BTreeMap::<i32,Vec<lighting::Caster>>::new();
         let mut transparent = Vec::new();
         for (i, part) in game.physics.map.parts.iter().enumerate() {
             let update = changes.get(&i);
-            if update.is_some_and(|u| u.gone) || part.alpha <= 0. {
+            if update.is_some_and(|u| u.gone) {
                 continue;
             }
             let (base, q) = game.visual_part_pose(i, now).unwrap_or((part.p, part.q));
@@ -310,6 +377,9 @@ impl Scene {
             if Vec3::from(p).distance_squared(camera.position) > 1800. * 1800. {
                 continue;
             }
+            let rot=Quat::from_array(q).normalize();
+            if let Some(light)=lighting::source(part,p.into(),rot,size.into()){lights.push((i,light));}
+            if part.alpha<=0.{continue;}
             let matrix = Mat4::from_scale_rotation_translation(
                 size.into(),
                 Quat::from_array(q).normalize(),
@@ -318,50 +388,74 @@ impl Scene {
             let mesh = if game.physics.map.game_id == "teapots-of-doom" && part.name == "Teapot" && part.group == "Teapots" {
                 self.teapot_mesh
             } else { part.visual_shape.unwrap_or(part.shape) as i32 };
+            let bounds=lighting::Bounds::primitive(mesh,matrix);
+            let visible=bounds.as_ref().is_none_or(|b|b.visible(&planes));
+            if shadowed && part.alpha>=0.95 && part.extra.get("castShadow").and_then(Value::as_bool)!=Some(false) {
+                casters.entry(mesh).or_default().push(lighting::Caster{id:i,matrix,radius:Vec3::from(size).length()*0.5,bounds});
+            }
+            if !visible {continue;}
             let color = update.and_then(|u| u.extra.get("color")).and_then(Value::as_str)
                 .map(|c| parse_color(c,part.alpha)).unwrap_or_else(|| part.rgba());
             let style = part_style(part,mesh,update.is_some_and(|u| u.extra.contains_key("definition")));
-            let key = (mesh,color,style);
+            let (rough,metal)=lighting::factors(part);
+            let key = (mesh,color,style,rough,metal);
             if part.alpha < 1.0 {
                 transparent.push((Vec3::from(p).distance_squared(camera.position),key,matrix));
             } else {
                 batches.entry(key).or_default().push(matrix);
             }
         }
-        for ((mesh,color,style), matrices) in batches {
+        let mut bones=Vec::new();
+        for pose in poses.iter().flatten() {
+            for (i, bone) in pose.bones().iter().enumerate() {
+                bones.push((self.avatars.body_mesh(i), *bone));
+            }
+        }
+        lighting::shadows(camera,&mut lights,&casters,&self.terrain,&bones);
+        for ((mesh,color,style,rough,metal), matrices) in batches {
+            lighting::material(rough,metal);
             draw_style(mesh,&matrices,color,style);
         }
+        lighting::material(225,0);
         for (mesh, color) in &self.terrain {
             draw_style(*mesh, &[Mat4::IDENTITY], *color, 2);
         }
-        let players = game.render_players(now);
+        unsafe {ep_draw_sky();}
         self.local_outfit = None;
         let mut first_person_tool=None;
         let mut shields = Vec::new();
-        self.avatars
-            .retain(&players.iter().filter(|p|!p.dead).map(|p| p.id.clone()).collect::<Vec<_>>());
-        for player in players {
-            if player.dead {
-                continue;
-            }
+        unsafe{lighting::ep_shadow_poses_begin();}
+        for (player, pose) in players.iter().zip(poses) {
             let revision = format!(
                 "{}:{}",
                 player.extra.get("equippedItems").unwrap_or(&Value::Null),
                 player.extra.get("face").unwrap_or(&Value::Null)
             );
             let appearance = self.appearances.get(&player.name, &revision);
+            let first_person = camera.first_person() && game.id.as_deref() == Some(player.id.as_str());
+            if player.dead {
+                if let Some(CharacterPose::Detached(bones)) = pose {
+                    self.avatars.draw_body_pose(player, &appearance, bones, first_person);
+                }
+                continue;
+            }
             if !game.offline && game.id.as_deref() == Some(&player.id) {
                 let key = format!("{}:{revision}", player.name);
                 self.local_outfit = self.appearances.notice(&key, now).map(|status| (key, status));
             }
-            let first_person=camera.first_person() && game.id.as_deref()==Some(&player.id);
             if !first_person && player.extra.get("protected") == Some(&Value::Bool(true)) {
                 shields.push(player.p);
             }
-            if let Ok(held)=self.avatars.draw(&player,&appearance,dt,!first_person) {
-                if first_person {first_person_tool=Some(held);} else {held.draw(false);}
+            if let Some(CharacterPose::Animated(held)) = pose {
+                if first_person {
+                    first_person_tool = Some(held);
+                } else {
+                    self.avatars.draw_body_pose(player, &appearance, held.body_matrices(), false);
+                    held.draw(false);
+                }
             }
         }
+        unsafe{lighting::ep_shadow_poses_end();}
         for projectile in game.projectiles.values() {
             let age = now.saturating_duration_since(projectile.received_at).as_secs_f32();
             let clearance = if projectile.slot() == 1 {
@@ -384,7 +478,8 @@ impl Scene {
             unsafe { ep_transparency(1) };
             let mut matrices = Vec::new();
             for run in transparent.chunk_by(|a,b| a.1==b.1) {
-                let (mesh,color,style)=run[0].1;
+                let (mesh,color,style,rough,metal)=run[0].1;
+                lighting::material(rough,metal);
                 matrices.clear();
                 matrices.extend(run.iter().map(|part| part.2));
                 draw_style(mesh,&matrices,color,style);
@@ -426,9 +521,10 @@ struct App {
     menu: bool,
     chat_open: bool,
     chat_visible: bool,
-    safe_chat: crate::safe_chat::Menu,
     players_visible: bool,
     chat_message_at: Option<Instant>,
+    damage_flash: f32,
+    last_health: Option<f32>,
     chat_active_at: Instant,
     unread_chat: i32,
     capture_frames: u8,
@@ -509,9 +605,10 @@ impl App {
             menu: false,
             chat_open: false,
             chat_visible: true,
-            safe_chat: Default::default(),
             players_visible: true,
             chat_message_at: None,
+            damage_flash: 0.,
+            last_health: None,
             chat_active_at: Instant::now(),
             unread_chat: 0,
             capture_frames: 0,
@@ -636,7 +733,8 @@ impl App {
             }
         }
     }
-    fn replies(&mut self, assets: &Path) {
+    fn replies(&mut self, assets: &Path) -> bool {
+        let mut entered_game = false;
         while let Ok(reply) = self.rx.try_recv() {
             if let Reply::Progress(epoch, generation, stage) = reply {
                 if epoch == self.auth_epoch && generation == self.join_generation {
@@ -716,17 +814,19 @@ impl App {
                                 if let (Some(editor),Some(draft))=(self.editor.take(),self.game.take()) {self.preview_editor=Some((editor,draft));}
                             } else {self.editor=None;}
                             self.game = Some(game);
+                            entered_game = true;
                             self.scene = Some(scene);
                             self.camera = Camera::default();
                             self.menu = false;
                             self.chat_open = false;
                             self.chat_visible = true;
-                            self.safe_chat = Default::default();
                             self.players_visible = true;
                             self.chat_message_at = None;
                             self.chat_active_at = Instant::now();
                             self.unread_chat = 0;
                             self.capture_frames = 0;
+                            self.damage_flash = 0.;
+                            self.last_health = None;
                             self.menu_request = None;
                             self.menu_status.clear();
                             unsafe { ep_audio_stop(); }
@@ -757,6 +857,7 @@ impl App {
                 }
             }
         }
+        entered_game
     }
     fn notify(&mut self, message: &str) {
         self.toast = message.into();
@@ -1042,12 +1143,12 @@ impl App {
         if f.pressed & (1 << 7) != 0 && !self.chat_open && !self.menu {
             self.camera.shift_lock = !self.camera.shift_lock;
         }
-        if !self.chat_open && !self.menu && unsafe { raylib_sys::IsKeyPressed(258) } {
+        if !self.chat_open && !self.menu && ui::key_pressed(258) {
             self.players_visible = !self.players_visible;
         }
         if !self.chat_open && !editor_typing && self.gui && !self.menu {
-            if unsafe { raylib_sys::IsKeyPressed(96) } { self.backpack_open = !self.backpack_open; }
-            if unsafe { raylib_sys::IsKeyPressed(290) } {
+            if ui::key_pressed(96) { self.backpack_open = !self.backpack_open; }
+            if ui::key_pressed(290) {
                 self.menu = true;
                 unsafe { ep_hud_open(1); }
             }
@@ -1118,11 +1219,19 @@ impl App {
         diagnostics::stage(diagnostics::SIMULATION);
         game.advance(dt, self.camera.yaw, mode == 2, now);
         diagnostics::stage(diagnostics::DRAW);
-        let (head, wanted) = self.camera.desired(game.physics.position());
-        let (safe, clear) = game.physics.camera_with_history(head, wanted, self.camera.last_safe);
-        if clear { self.camera.last_safe = Some(safe); }
-        self.camera.place(game.physics.position(), safe);
         let mut hud_players = game.render_players(now);
+        let poses = self.scene.as_mut().map(|scene| {
+            let poses = scene.prepare_characters(game, &hud_players, dt);
+            scene.follow_local_head(game, &mut self.camera, &hud_players, &poses);
+            poses
+        });
+        self.damage_flash = (self.damage_flash - dt * 1.7).max(0.);
+        if let Some(hp) = game.my_player.as_ref().map(|p| p.health) {
+            if let Some(old) = self.last_health {
+                if hp < old { self.damage_flash = self.damage_flash.max((0.3 + (old-hp)/75.).min(1.)); }
+            }
+            self.last_health = Some(hp);
+        }
         let spatial = |source: Vec3| {
             let delta = source - self.camera.position;
             (delta.length(), delta.normalize_or_zero().dot(self.camera.right()))
@@ -1176,8 +1285,8 @@ impl App {
                 self.camera.target.to_array().as_ptr(),
             );
         }
-        if let Some(scene) = &mut self.scene {
-            scene.render(game, &self.camera, now, dt);
+        if let (Some(scene), Some(poses)) = (&mut self.scene, &poses) {
+            scene.render_prepared(game, &self.camera, now, &hud_players, poses);
             if let Some(editor) = self.editor.as_ref() {
                 if let Some(index) = editor.selected_part(&game.physics.map) {
                     let part = &game.physics.map.parts[index];
@@ -1228,7 +1337,6 @@ impl App {
                 && (my < 36.
                     || self.scene.as_ref().is_some_and(|s| s.local_outfit.is_some())
                         && outfit_notice_rect(logical_w, logical_h).contains(mx, my)
-                    || crate::safe_chat::contains(&self.safe_chat, logical_w, logical_h, mx, my)
                     || self.chat_visible
                         && ui::Rect::new(10., 46., chat_width, chat_bottom - 46.).contains(mx, my)
                     || self.players_visible
@@ -1253,8 +1361,9 @@ impl App {
                             .contains(mx, my));
             if f.left != 0 && !over_gui && self.editor.is_none() {
                 let aim = self.camera.aim(f.mx, f.my, w, h, mode == 2);
+                let target = game.physics.cursor_target(self.camera.position, aim);
                 let op = if game.equipped() == 12 { "cola" } else { "use" };
-                if let Err(e)=game.action(json!({"type":"tool","op":op,"aim":aim.to_array(),"rayOrigin":self.camera.position.to_array()})){self.error=e.to_string();}
+                if let Err(e)=game.action(json!({"type":"tool","op":op,"aim":aim.to_array(),"target":target.to_array(),"rayOrigin":self.camera.position.to_array()})){self.error=e.to_string();}
             }
         }
         if self.gui {
@@ -1262,11 +1371,30 @@ impl App {
             let w = logical.width as f32;
             let h = logical.height as f32;
             ui::input(!self.menu);
+            unsafe { ep_damage_edges(w,h,self.damage_flash); }
+            if !self.menu {
+                for actor in hud_players.iter().filter(|p|!p.dead) {
+                    let pos = Vec3::from(actor.p) + Vec3::Y * 6.3;
+                    if self.camera.position.distance_squared(pos) > 100.*100. {continue;}
+                    let Some(line) = game.chat.iter().rev().take_while(|l| now.saturating_duration_since(l.at).as_secs_f32()<5.)
+                        .find(|l| l.name == actor.name) else {continue};
+                    let Some(p) = self.camera.project(pos,glam::Vec2::new(w,h)) else {continue};
+                    let width = (ui::measure(16,&line.text)+16.).clamp(36.,200.);
+                    let height = ui::text_height(16.,width-16.,&line.text).min(68.)+10.;
+                    let x=p.x-width/2.; let y=p.y-height;
+                    if x+width<0. || x>w || y+height<0. || y>h {continue;}
+                    rect(x,y,width,height,0xfafafaf0);
+                    rect(p.x-3.,p.y,6.,3.,0xfafafaf0);
+                    ui::clip(ui::Rect::new(x,y,width,height));
+                    ui::label(x+8.,y+4.,16,width-16.,&line.text,0x202020ff);
+                    ui::unclip();
+                }
+            }
             let health = game.my_player.as_ref()
                 .filter(|p| p.max_health > 0.)
                 .map_or(0., |p| (p.health/p.max_health).clamp(0.,1.));
             let username = game.my_player.as_ref().map_or("", |p| p.name.as_str());
-            match unsafe { ep_hud_toolbar(w, c(&game.name).as_ptr(), c(username).as_ptr(), health,
+            match unsafe { ep_hud_toolbar(w, c(username).as_ptr(), health,
                 self.chat_visible as i32, self.backpack_open as i32, self.unread_chat) } {
                 1 => { self.menu=true; unsafe { ep_hud_open(0); } },
                 2 => {
@@ -1459,11 +1587,6 @@ impl App {
                             ep_focus(200);
                         }
                     }
-                }
-            }
-            if !self.menu {
-                if let Some(id) = crate::safe_chat::draw(&mut self.safe_chat, w, h) {
-                    if let Err(e) = game.send_safe_chat(id) { self.error=e.to_string(); }
                 }
             }
             if let Some(scene) = self.scene.as_mut() {
@@ -1669,7 +1792,7 @@ fn outfit_notice_rect(w: f32, h: f32) -> ui::Rect {
     ui::Rect::new(10., h - 128., (w - 20.).min(342.), 36.)
 }
 
-fn tool_name(slot: u32) -> &'static str {
+pub(crate) fn tool_name(slot: u32) -> &'static str {
     match slot {
         1 => "Rocket",
         2 => "Sword",
@@ -1677,10 +1800,10 @@ fn tool_name(slot: u32) -> &'static str {
         4 => "Ball",
         5 => "Bomb",
         6 => "Paint",
-        7 => "Build",
-        8 => "Spring",
-        9 => "Speed",
-        10 => "Gravity",
+        7 => "Trowel",
+        8 => "Delete",
+        9 => "Grab",
+        10 => "Clone",
         11 => "Radio",
         12 => "Cola",
         _ => "Tool",
@@ -1777,6 +1900,8 @@ pub fn run() -> Result<()> {
         app.session_file.parent().context("Missing profile folder.")?, studio
     ).map_err(|error|eprintln!("Could not open the local diagnostic log: {error}"));
     app.lobby.studio = studio;
+    if let Some(folder)=app.session_file.parent().and_then(Path::to_str){unsafe {lighting::ep_light_profile(c(folder).as_ptr())};}
+
     ensure!(
         unsafe {
             ep_init(
@@ -1792,12 +1917,29 @@ pub fn run() -> Result<()> {
     struct Window;
     impl Drop for Window {
         fn drop(&mut self) {
+            diagnostics::shutdown_stage(diagnostics::NATIVE_SHUTDOWN);
             unsafe {
                 ep_close();
             }
+            diagnostics::shutdown_stage(diagnostics::CLOSE);
         }
     }
     let _window = Window;
+    if args.iter().any(|arg|arg=="--lighting-test") {
+        let run=option("--lighting-run=").map(|s|uuid::Uuid::parse_str(&s)).transpose()
+            .context("Invalid lighting run identifier")?.unwrap_or_else(uuid::Uuid::new_v4);
+        return lighting_check::run(&app,&assets,studio,run);
+    }
+    crate::diagnostics::label_capture_window(studio);
+    #[cfg(windows)]
+    let mut paired_capture = {
+        if crate::diagnostics::capture_commit().is_some() {
+            unsafe { paired::ep_pair_gl_init(); }
+        }
+        paired::Capture::new(args.iter().any(|a| a == "--capture-next-game"))
+    };
+    #[cfg(windows)]
+    let paired_profile = app.session_file.parent().expect("profile has a directory").to_owned();
     if args.iter().any(|a| a == "--cursor-test") {
         for _ in 0..4 {
             unsafe {
@@ -1834,6 +1976,7 @@ pub fn run() -> Result<()> {
     }
     let frame_limit = option("--frames=").map(|v| v.parse::<u64>()).transpose()?;
     let capture = option("--capture=");
+    let mut lobby_capture_started: Option<Instant> = None;
     #[cfg(target_os = "windows")]
     let mut website =
         if !studio && option("--offline=").is_none() && !args.iter().any(|a| a == "--native-pages") {
@@ -1864,7 +2007,14 @@ pub fn run() -> Result<()> {
         site_check.is_none() || website.is_some(),
         "Website checks require the Windows page renderer."
     );
+    // A queued press was aimed at the surface that had already been presented.
+    // Do not deliver it to the lobby, editor, web page or menu that replaced it.
+    let input_surface = |app: &App| (
+        std::mem::discriminant(&app.lobby.page), app.auth_epoch, app.game.is_some(),
+        app.editor.is_some(), app.menu, app.chat_open,
+    );
     loop {
+        let entering_surface = input_surface(&app);
         diagnostics::begin_frame();
         let mut frame = Frame::default();
         unsafe {
@@ -1873,6 +2023,7 @@ pub fn run() -> Result<()> {
         diagnostics::input(frame.keys != 0 || frame.pressed != 0 || frame.left != 0 || frame.right != 0 || frame.dx != 0. || frame.dy != 0. || frame.wheel != 0.);
         diagnostics::stage(diagnostics::MESSAGES);
         if frame.close != 0 {
+            diagnostics::shutdown_stage(diagnostics::CLOSE);
             app.leave_studio();
             break;
         }
@@ -1882,7 +2033,15 @@ pub fn run() -> Result<()> {
         );
         let now = Instant::now();
         frame.dt = clock.step(frame.dt as f64) as f32;
-        app.replies(&assets);
+        if app.replies(&assets) {
+            #[cfg(windows)]
+            if crate::diagnostics::capture_commit().is_some() && website.is_some() {
+                unsafe extern "C" { fn ep_site_take_capture_next_join() -> i32; }
+                if unsafe { ep_site_take_capture_next_join() } != 0 {
+                    paired_capture.arm_relaunched_join();
+                }
+            }
+        }
         app.poll_join_retry(now, &assets);
         if let Some(site) = website.as_mut() {
             if !app.busy {
@@ -1936,17 +2095,23 @@ pub fn run() -> Result<()> {
                     site.reply(message["id"].as_u64().unwrap_or(0), result);
                 }
             }
-            site.show(app.game.is_none());
+            site.show(app.game.is_none() && !site.native_lobby);
             if app.join_progress != sent_progress {
                 sent_progress = app.join_progress;
                 if let Some(message) = sent_progress {
                     site.post(json!({"kind":"progress","message":message}));
                 }
             }
-            if !app.error.is_empty() {
+            if !site.native_lobby && !app.error.is_empty() {
                 site.post(json!({"kind":"error","message":app.error}));
                 app.error.clear();
             }
+        }
+        let drawing_surface = input_surface(&app);
+        if drawing_surface != entering_surface {
+            unsafe { ep_input_edges_clear(); }
+            frame.left = 0;
+            frame.pressed = 0;
         }
         if frame.pressed & (1 << 6) != 0 {
             unsafe {
@@ -1998,14 +2163,14 @@ pub fn run() -> Result<()> {
                 ep_audio_idle();
                 ep_mouse_mode(0);
             }
-            if let Some(site) = &website {
+            if let Some(site) = website.as_ref().filter(|s| !s.native_lobby) {
                 app.lobby.tick(&app.user, false);
                 site.panel(&frame);
             } else {
                 app.lobby(&frame, &assets);
             }
         }
-        if let Some(message) = app.join_progress.filter(|_| website.is_none() || app.game.is_some()) {
+        if let Some(message) = app.join_progress.filter(|_| website.as_ref().is_none_or(|s| s.native_lobby) || app.game.is_some()) {
             text(20., frame.height as f32 - 70., 18., message, 0x0074bdff);
         }
         if app.toast_until.is_some_and(|t| now < t) {
@@ -2017,9 +2182,18 @@ pub fn run() -> Result<()> {
                 0xffffffff,
             );
         }
-        unsafe {
-            ep_end();
+        if input_surface(&app) != drawing_surface {
+            unsafe { ep_input_edges_clear(); }
         }
+        #[cfg(windows)]
+        let captured = {
+            crate::diagnostics::capture_commit().is_some() && paired_capture.present(
+                &mut app, scene, frames + 1, &frame, ui::key_pressed(raylib_sys::KeyboardKey::KEY_F8 as i32), &paired_profile
+            )
+        };
+        #[cfg(not(windows))]
+        let captured = false;
+        if !captured { unsafe { ep_end(); } }
         if app.capture_frames > 0 {
             app.capture_frames -= 1;
             if app.capture_frames == 0 {
@@ -2043,8 +2217,18 @@ pub fn run() -> Result<()> {
         }
         if frame_limit.is_some_and(|n| frames >= n) {
             if let Some(path) = &capture {
-                unsafe {
-                    ep_capture(c(path).as_ptr());
+                if let Some(site) = website.as_ref().filter(|s| !s.native_lobby && app.game.is_none()) {
+                    if lobby_capture_started.is_none() {
+                        site.capture(Path::new(path));
+                        lobby_capture_started=Some(Instant::now());
+                        continue;
+                    }
+                    if !std::fs::metadata(path).is_ok_and(|m|m.len()>1000) {
+                        ensure!(lobby_capture_started.unwrap().elapsed().as_secs()<8, "Website lobby image was unavailable");
+                        continue;
+                    }
+                } else {
+                    unsafe { ep_capture(c(path).as_ptr()); }
                 }
             }
             if let Some(path) = &capture {
@@ -2056,5 +2240,6 @@ pub fn run() -> Result<()> {
             break;
         }
     }
+    diagnostics::shutdown_stage(diagnostics::CLOSE);
     Ok(())
 }

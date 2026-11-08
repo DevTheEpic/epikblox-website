@@ -32,3 +32,34 @@ test('superball uses slot 4, two second cooldown, full bounce and five second li
 test('superball damages once, preserves color in snapshots and disappears on map reset',()=>{
   const a=arena();try{const p=a.add('a',[0,.1,0]),target=a.add('b',[-1.75,.1,12]);a.tick(610);a.combat.command(p,{op:'equip',slot:4});a.combat.command(p,{op:'use',aim:[0,0,1]});const ball=[...a.combat.projectiles.values()][0];assert.equal(a.combat.snapshot().projectiles[0].color,ball.color);a.tick(3);assert.equal(target.health,45);assert(ball.spent);a.tick(10);assert(target.health>=45);a.combat.reset();assert.equal(a.combat.projectiles.size,0);}finally{a.physics.dispose();}
 });
+
+test('R6 contact damage is server-owned, respects cooldown, cover and unequipping',()=>{
+  const a=arena();
+  try{
+    const attacker=a.add('a',[0,.05,0]),victim=a.add('b',[-1.7,.05,3.4]);
+    a.tick(610);
+    assert.equal(victim.actor.colliders.length,7);
+    const names=victim.actor.colliders.slice(1).map(c=>c.userData.limb);
+    assert.equal(new Set(names).size,6);
+    a.combat.command(attacker,{op:'equip',slot:2});a.tick(4);
+    assert.equal(victim.health,95);
+    a.tick(10);assert.equal(victim.health,95);
+    a.tick(21);assert.equal(victim.health,90);
+    a.combat.command(attacker,{op:'equip',slot:0});a.tick(32);assert.equal(victim.health,90);
+    a.physics.place(attacker.actor,[0,.05,18]);a.physics.place(victim.actor,[-1.7,.05,23.8]);
+    a.combat.command(attacker,{op:'equip',slot:2});a.tick(30);assert.equal(victim.health,90);
+    a.combat.kill(victim);assert(victim.actor.colliders.every(c=>!c.isEnabled()));
+  }finally{a.physics.dispose();}
+});
+test('off-centre pushes rotate loose parts, heavy walls resist, rockets reach a long part at its end',()=>{
+  const loose=(p,s)=>({...part(p,s),anchored:false,loose:true});
+  const physics=new Physics(R,{parts:[part([0,-1,0],[200,2,200]),loose([0,3,0],[12,1,1]),loose([0,9,20],[64,12,8])],spawns:[[0,2,0]],studioDynamics:true});
+  try{
+    const w=physics.parts;
+    w.push(1,0,1,{x:5,y:3,z:0});w.push(2,0,1,{x:27,y:9,z:20});w.push(0,0,1);
+    const small=w.bodies.get(1).body,heavy=w.bodies.get(2).body;
+    assert(Math.abs(small.angvel().y)>.05);assert(small.linvel().z>heavy.linvel().z*15);
+    assert(!w.bodies.has(0));
+    const vy=heavy.linvel().y;w.blast([31,10,24],6);assert(heavy.linvel().y>vy);assert(!w.bodies.has(0));
+  }finally{physics.dispose();}
+});

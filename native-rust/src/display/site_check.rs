@@ -201,6 +201,7 @@ impl Check {
                                         "--data-dir={}",
                                         app.session_file.parent().unwrap().display()
                                     ))
+                                    .args(crate::diagnostics::capture_commit().map(|_| "--capture-next-game"))
                                     .arg("epikblox://play?game=crossroads")
                                     .spawn()?,
                             );

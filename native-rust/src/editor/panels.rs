@@ -4,23 +4,19 @@ use glam::Vec3;
 use serde_json::{Value, json};
 use std::path::Path;
 
-pub(super) const RIBBON_HEIGHT: f32 = 110.;
+pub(super) const RIBBON_HEIGHT: f32 = 65.;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Tab {
-    Home,
-    Model,
-    Test,
-    View,
-}
-#[derive(Clone, Copy, PartialEq)]
 pub(super) enum Command {
+    Classic(super::period::Action),
     Copy,
     Cut,
     Paste,
     Group,
     Ungroup,
     Model,
+    Folder,
+    Tools,
     Parent,
     Rename,
     InsertPart,
@@ -51,17 +47,21 @@ pub(super) enum Command {
     Toolbox,
     Output,
     SwitchDock,
+    Graphics,
 }
 impl Command {
     pub(super) fn label(self) -> &'static str {
         use Command::*;
         match self {
+            Classic(a) => a.label(),
             Copy => "Copy",
             Cut => "Cut",
             Paste => "Paste",
             Group => "Group",
             Ungroup => "Ungroup",
             Model => "Model",
+            Folder => "Folder",
+            Tools => "Tools",
             Parent => "Set parent",
             Rename => "Rename",
             InsertPart => "Insert part",
@@ -92,14 +92,16 @@ impl Command {
             Toolbox => "Toolbox",
             Output => "Output",
             SwitchDock => "Dock side",
+            Graphics => crate::display::lighting::quality_name(),
         }
     }
-    fn icon(self) -> i32 {
+    pub(super) fn icon(self) -> i32 {
         use Command::*;
         match self {
+            Classic(_) => 0,
             Copy | Cut | Duplicate => 8,
             Paste => 5,
-            Group | Model => 6,
+            Group | Model | Folder | Tools => 6,
             Ungroup => 1,
             Parent => 12,
             Rename => 13,
@@ -126,7 +128,7 @@ impl Command {
             Explorer => 12,
             Properties => 13,
             Close => 14,
-            Toolbox => 6,
+            Toolbox | Graphics => 6,
             Output => 11,
             SwitchDock => 12,
         }
@@ -139,9 +141,10 @@ pub(super) fn glyph(kind: i32, x: f32, y: f32, size: f32, color: u32) {
     unsafe { ep_studio_glyph(kind, x, y, size, color) }
 }
 pub(super) fn panel_title(r: Rect, title: &str, t: Theme) {
-    ui::fill(r, t.hover);
+    let header=if t.bg==0x15171bff {t.hover} else {0xc8d1d9ff};
+    ui::fill(r, header);
     ui::fill(Rect::new(r.x, r.y + r.h - 1., r.w, 1.), t.line);
-    ui::label(r.x + 8., r.y + 4., 16, r.w - 16., title, t.fg);
+    ui::label(r.x + 5., r.y + 1., 14, r.w - 10., title, t.fg);
 }
 fn label(r: Rect, text: &str, t: Theme) {
     ui::label(r.x, r.y, 16, r.w, text, t.fg);
@@ -164,12 +167,17 @@ impl Editor {
         joining: bool,
     ) -> Option<StudioAction> {
         self.poll();
+        let confirmation = self.confirmation_open();
+        let recovery = self.recovery_pending();
+        let period_open=self.period_panel.is_some();
+        let menus_enabled = !confirmation && !recovery && !period_open && self.explorer.menu.is_none();
+        let background_active = menus_enabled && self.open_menu.is_none();
         self.shortcuts(
             frame,
-            self.typing,
+            self.typing || self.open_menu.is_some() || period_open,
             joining || self.busy || self.preview_id.is_some(),
         );
-        if !self.typing && !self.busy && !joining {
+        if background_active && !self.typing && !self.busy && !joining {
             for (key, tool) in [
                 1,
                 super::gizmo::MOVE,
@@ -185,7 +193,21 @@ impl Editor {
                 }
             }
         }
-        let f = ui::begin(frame);
+        let full = ui::begin(frame);
+        // Input belongs to the overlay for this whole frame, including a frame
+        // in which it closes. Keep drawing the editor beneath it.
+        let f = if background_active {
+            full
+        } else {
+            Frame {
+                dt: full.dt,
+                width: full.width,
+                height: full.height,
+                mx: -1.,
+                my: -1.,
+                ..Default::default()
+            }
+        };
         ui::theme(dark);
         self.typing = false;
         let t = Theme::new(dark);
@@ -196,152 +218,14 @@ impl Editor {
             self.begin_preview();
         }
         self.checkpoint(false);
-        let recovery = self.recovery_pending();
-        if !recovery {
+        if background_active {
             self.resize_docks(&f);
         }
-        ui::input(!recovery && self.explorer.menu.is_none());
+        ui::input(background_active);
         let dock = self.workspace.dock.right_width(w);
         let px = self.workspace.dock.side_x(w);
-        ui::fill(
-            Rect::new(0., 0., w, 30.),
-            if dark { 0x25272bff } else { 0xe8ecf1ff },
-        );
-        let tabs = [
-            (Tab::Home, "Home"),
-            (Tab::Model, "Model"),
-            (Tab::Test, "Test"),
-            (Tab::View, "View"),
-        ];
-        for (i, (tab, title)) in tabs.iter().enumerate() {
-            let r = Rect::new(i as f32 * 66., 0., 66., 30.);
-            if ui::hit(r) && f.left != 0 {
-                self.tab = *tab;
-                ui::focus(0);
-            }
-            if self.tab == *tab {
-                ui::fill(r, t.panel);
-                ui::fill(Rect::new(r.x, r.y, 66., 3.), 0x2981c4ff);
-            }
-            ui::label(r.x + 12., 7., 16, 54., title, t.fg);
-        }
-        let title = format!(
-            "{}{}  –  EpikBlox Studio",
-            self.name,
-            if self.dirty() { " *" } else { "" }
-        );
-        if w > 520. {
-            ui::label(278., 7., 16, w - 288., &title, t.muted);
-        }
-        ui::fill(Rect::new(0., 30., w, RIBBON_HEIGHT - 30.), t.panel);
-        ui::fill(Rect::new(0., RIBBON_HEIGHT - 1., w, 1.), t.line);
+        let hover_command=self.classic_toolbar(&full,t,assets,pending,menus_enabled);
         use Command::*;
-        let groups: &[(&str, &[Command])] = match self.tab {
-            Tab::Home => &[
-                ("Tools", &[Select, Part]),
-                ("History", &[Undo, Redo]),
-                ("Game", &[Preview, Save, Publish]),
-                ("Place", &[Sample, Close]),
-            ],
-            Tab::Model => &[
-                ("Objects", &[Part, Duplicate, Delete]),
-                ("Transform", &[Move, Rotate, Scale, Grid]),
-                ("World", &[Terrain, Lighting, Sound]),
-                ("Scripting", &[ServerScript, ClientScript]),
-            ],
-            Tab::Test if self.local_multiplayer => &[
-                ("Local simulation", &[Preview, PreviewTwo]),
-                ("Place", &[Sample]),
-            ],
-            Tab::Test => &[
-                ("Simulation", &[Preview]),
-                ("Local host required", &[PreviewTwo]),
-                ("Place", &[Sample]),
-            ],
-            Tab::View => &[
-                (
-                    "Windows",
-                    &[Explorer, Properties, Toolbox, Output, SwitchDock],
-                ),
-                ("Camera", &[Focus]),
-            ],
-        };
-        let count = groups.iter().map(|g| g.1.len()).sum::<usize>() as f32;
-        let bw = ((w - 8. - groups.len() as f32 * 6.) / count).clamp(41., 78.);
-        let mut x = 4.;
-        for (group, buttons) in groups {
-            let start = x;
-            for &cmd in *buttons {
-                let enabled = self.action_enabled(cmd, pending);
-                let r = Rect::new(x, 32., bw, 56.);
-                let chosen = match cmd {
-                    Move => self.tool == super::gizmo::MOVE,
-                    Rotate => self.tool == super::gizmo::ROTATE,
-                    Scale => self.tool == super::gizmo::SCALE,
-                    Grid => self.grid > 0.,
-                    Select => self.tool == 1,
-                    Part => self.tool == 2,
-                    Explorer => self.workspace.dock.explorer,
-                    Properties => self.workspace.dock.properties,
-                    Toolbox => self.workspace.dock.toolbox,
-                    Output => self.workspace.dock.output,
-                    _ => false,
-                };
-                if chosen || (enabled && ui::hit(r)) {
-                    ui::fill(r, t.hover);
-                }
-                let fg = if enabled { t.fg } else { t.muted };
-                let icon_color = if !enabled {
-                    t.muted
-                } else {
-                    match cmd {
-                        Preview | PreviewTwo => 0x42a356ff,
-                        Delete | Close => 0xc65047ff,
-                        Undo | Redo | Focus => 0x3b85bdff,
-                        _ => 0x5083adff,
-                    }
-                };
-                if matches!(cmd, ServerScript | ClientScript | Sound | Lighting) {
-                    image(
-                        assets,
-                        match cmd {
-                            ServerScript => "Script",
-                            Lighting => "Lighting",
-                            Sound => "Sound",
-                            _ => "LocalScript",
-                        },
-                        x + (bw - 24.) / 2.,
-                        36.,
-                        24.,
-                    );
-                } else {
-                    glyph(cmd.icon(), x + (bw - 25.) / 2., 36., 25., icon_color);
-                }
-                let title = cmd.label();
-                let size = if ui::measure(15, title) > bw - 2. {
-                    12
-                } else {
-                    15
-                };
-                let dx = ((bw - ui::measure(size, title)) / 2.).max(0.);
-                ui::label(x + dx, 67., size, bw, title, fg);
-                if enabled && ui::hit(r) && f.left != 0 {
-                    self.command(cmd);
-                    ui::focus(0);
-                }
-                x += bw;
-            }
-            ui::label(
-                start + ((x - start - ui::measure(13, *group)) / 2.).max(0.),
-                92.,
-                13,
-                x - start,
-                group,
-                t.muted,
-            );
-            ui::fill(Rect::new(x + 2., 37., 1., 64.), t.line);
-            x += 6.;
-        }
         let bottom = self.workspace.dock.bottom(h);
         let dock_h = (h - RIBBON_HEIGHT - 26. - bottom).max(0.);
         let toolbox_h = if self.workspace.dock.toolbox {
@@ -398,27 +282,33 @@ impl Editor {
         if bottom > 0. {
             self.output_panel(Rect::new(0., h - 26. - bottom, w, bottom), t);
         }
-        if self.terrain_confirm || self.publish_confirm || self.close_confirm {
-            self.confirmation(&f, t);
+        if self.confirmation_open() && !recovery {
+            // The click that opened a confirmation cannot also confirm it.
+            ui::input(confirmation);
+            self.confirmation(&full, t);
         }
+        ui::fill(Rect::new(0., h - 26., w, 26.), t.panel);
+        ui::fill(Rect::new(0., h - 26., w, 1.), t.line);
+        self.command_line(&f,t,pending);
+        let status_x=(w*0.46).clamp(270.,540.)+5.;
         let msg = if !self.error.is_empty() {
             self.error.as_str()
         } else if joining {
             "Opening play test…"
         } else if self.busy {
             "Contacting the server…"
+        } else if let Some(cmd)=hover_command {
+            cmd.label()
         } else if !self.status.is_empty() {
             self.status.as_str()
         } else {
             "Ready"
         };
-        ui::fill(Rect::new(0., h - 26., w, 26.), t.panel);
-        ui::fill(Rect::new(0., h - 26., w, 1.), t.line);
         ui::label(
-            8.,
+            status_x,
             h - 21.,
-            15,
-            w - 16.,
+            14,
+            w - status_x - 6.,
             msg,
             if self.error.is_empty() {
                 t.fg
@@ -427,21 +317,24 @@ impl Editor {
             },
         );
         ui::input(true);
-        if !recovery {
-            self.draw_context(&f, t, pending);
+        if !recovery && !confirmation && !period_open && !self.confirmation_open() {
+            self.draw_context(&full, t, pending);
         }
+        if menus_enabled {self.classic_menu(&full,t,pending);}
+        if period_open {self.period_overlay(&full,t);}
         self.recovery_panel(w, h, t);
         ui::end();
         self.action.take()
     }
     pub(super) fn editable_part(&self) -> bool {
         self.before["s"].is_array()
-            && self.before["locked"] != true
-            && !matches!(self.selected.as_deref(), Some("baseplate" | "spawn"))
+            && (self.before["locked"] != true || self.selected.as_deref() == Some("baseplate"))
+            && self.selected.as_deref() != Some("spawn")
     }
     pub(super) fn action_enabled(&self, c: Command, pending: bool) -> bool {
         use Command::*;
         match c {
+            Classic(a) => self.period_enabled(a,pending),
             Explorer | Properties | Toolbox | Output | SwitchDock | Focus | Close => true,
             PreviewTwo => !pending && self.local_multiplayer,
             Undo => !pending && !self.undo.is_empty(),
@@ -469,6 +362,7 @@ impl Editor {
                 | Ungroup
                 | Delete
                 | Model
+                | Folder
                 | InsertPart
                 | Sound
                 | Lighting
@@ -480,6 +374,7 @@ impl Editor {
             }
         }
         match c {
+            Classic(a) => self.period_command(a),
             Move => self.tool = super::gizmo::MOVE,
             Rotate => self.tool = super::gizmo::ROTATE,
             Scale => self.tool = super::gizmo::SCALE,
@@ -517,6 +412,8 @@ impl Editor {
             Publish => self.publish_confirm = true,
             Terrain => self.terrain_confirm = true,
             Sample => self.sample(),
+            Graphics => crate::display::lighting::cycle_quality(),
+            Tools => {self.workspace.dock.explorer=true;self.explorer.tools_open=!self.explorer.tools_open;self.explorer.collapsed.remove("$toolLibrary");},
             Toolbox => self.workspace.dock.toolbox = !self.workspace.dock.toolbox,
             Output => self.workspace.dock.output = !self.workspace.dock.output,
             SwitchDock => self.dock_left_right(),
@@ -528,7 +425,7 @@ impl Editor {
                         focus - self.camera.forward() * (extent * 1.6).clamp(7., 900.);
                 }
             }
-            Copy | Cut | Paste | Group | Ungroup | Model | Duplicate | Delete => {
+            Copy | Cut | Paste | Group | Ungroup | Model | Folder | Duplicate | Delete => {
                 let result = match c {
                     Copy => self.copy_objects(false),
                     Cut => self
@@ -538,6 +435,7 @@ impl Editor {
                     Paste => self.paste_objects(),
                     Group => self.create_model(true),
                     Model => self.create_model(false),
+                    Folder => self.create_container(false,true),
                     Ungroup => self.ungroup(),
                     _ => self.delete_selection(),
                 };
@@ -669,14 +567,30 @@ impl Editor {
             0,
         );
     }
+    pub(super) fn starter_tools(&self)->Vec<u32>{
+        self.document["world"]["starterTools"].as_array().map(|a|a.iter().filter_map(|v|v.as_u64().map(|n|n as u32)).collect()).unwrap_or_else(||vec![1,2,3,4])
+    }
     fn properties(&mut self, f: &Frame, r: Rect, t: Theme, pending: bool) {
         if self.environment_properties(f, r, t, pending) {
             return;
         }
         ui::fill(r, t.panel);
-        panel_title(Rect::new(r.x, r.y, r.w, 26.), "Properties", t);
-        let inside = Rect::new(r.x + 1., r.y + 26., r.w - 1., (r.h - 26.).max(0.));
+        panel_title(Rect::new(r.x, r.y, r.w, 20.), "Properties", t);
+        let inside = Rect::new(r.x + 1., r.y + 20., r.w - 1., (r.h - 20.).max(0.));
         if inside.h <= 1. {
+            return;
+        }
+        if let Some(slot)=self.before["toolSlot"].as_u64().map(|v|v as u32){
+            let mut starter=self.starter_tools();
+            let included=starter.contains(&slot);
+            ui::label(inside.x+9.,inside.y+6.,16,inside.w-18.,crate::display::tool_name(slot),t.fg);
+            if ui::outline(2567,Rect::new(inside.x+8.,inside.y+32.,(inside.w-16.).min(225.),28.),
+                if included{"Remove from StarterPack"}else{"Add to StarterPack"},!pending){
+                let before=self.document["world"]["starterTools"].clone();
+                if included{starter.retain(|v|*v!=slot);}else{starter.push(slot);}
+                self.apply(super::Edit{id:"$starterTools".into(),before,after:serde_json::json!(starter)},0);
+                self.select(serde_json::Value::Null);
+            }
             return;
         }
         let script = self.before["source"].is_string();
@@ -690,7 +604,7 @@ impl Editor {
         } else if terrain {
             190.
         } else if selected {
-            554.
+            if self.before["light"].is_object(){944.}else{764.}
         } else {
             190.
         };
@@ -740,7 +654,7 @@ impl Editor {
             self.typing |= field_row(2060, 25., "Name", &mut self.object_name, 60);
             if model {
                 if ui::button(2070, Rect::new(x, y + 64., w, 30.), "Apply name", !pending)
-                    || (!pending && self.typing && unsafe { raylib_sys::IsKeyPressed(257) })
+                    || (!pending && self.typing && ui::key_pressed(257))
                 {
                     self.commit_form();
                     ui::focus(0);
@@ -813,7 +727,7 @@ impl Editor {
                     Rect::new(x, y + 294., w, 32.),
                     if is_spawn { "Move Spawn" } else { "Apply Part" },
                     !pending && (is_spawn || editable),
-                ) || (!pending && self.typing && unsafe { raylib_sys::IsKeyPressed(257) })
+                ) || (!pending && self.typing && ui::key_pressed(257))
                 {
                     let values = self
                         .values
@@ -899,12 +813,55 @@ impl Editor {
                             _ => 1,
                         });
                     }
-                    if after != self.before {
+                    let allowed=!pending && self.document["maxStudioFormat"].as_u64().unwrap_or(0)>=4;
+                    let button=|id,dy,text:&str|ui::outline(id,Rect::new(x,y+dy,w,26.),text,allowed);
+                    use super::lighting::Field::*;
+                    let mut field_submit=false;
+                    let mut draw_value=|field,dy|{
+                        let (active,submit)=self.lighting_fields.row(field,Rect::new(x,y+dy,w,26.),t,allowed);
+                        self.typing|=active;field_submit|=submit;
+                    };
+                    draw_value(Roughness,519.);
+                    draw_value(Metalness,549.);
+                    let cast=after["castShadow"].as_bool().unwrap_or(true);
+                    if button(2822,579.,if cast{"Cast shadow   On"}else{"Cast shadow   Off"}){after["castShadow"]=json!(!cast);}
+                    let kind=after["light"]["kind"].as_str().unwrap_or("Off");
+                    if button(2823,609.,&format!("Light   {kind}")){
+                        let next=match kind {"Off"=>"Point","Point"=>"Spot","Spot"=>"Surface",_=>"Off"};
+                        if next=="Off" {after.as_object_mut().unwrap().remove("light");}
+                        else if after["light"].is_object(){after["light"]["kind"]=json!(next);}
+                        else {after["light"]=json!({"kind":next,"color":"#ffffff","face":"Front","range":32,"brightness":5,"angle":70,"shadows":true});}
+                    }
+                    if after["light"].is_object(){
+                        let l=&mut after["light"];let mut row=639.;
+                        draw_value(Range,row);row+=30.;
+                        draw_value(Brightness,row);row+=30.;
+                        if l["kind"]=="Spot" {draw_value(Angle,row);row+=30.;}
+                        draw_value(Color,row);row+=30.;
+                        if l["kind"]!="Point"{
+                            const FACES:[&str;6]=["Front","Back","Left","Right","Top","Bottom"];
+                            let v=l["face"].as_str().unwrap_or("Front");
+                            if button(2828,row,&format!("Emission face   {v}")){
+                                let next=(FACES.iter().position(|s|*s==v).unwrap_or(0)+1)%FACES.len();
+                                l["face"]=json!(FACES[next]);
+                            }
+                            row+=30.;
+                        }
+                        let enabled=l["shadows"].as_bool().unwrap_or(true);
+                        if button(2829,row,if enabled{"Light shadows   On"}else{"Light shadows   Off"}){l["shadows"]=json!(!enabled);}
+                    }
+                    if field_submit && after==self.before {
+                        self.commit_form();
+                    } else if after != self.before {
                         match self.part_form() {
                             Ok(mut edited) => {
-                                for key in ["surface", "anchored", "solid", "shape"] {
+                                for key in ["surface","anchored","solid","shape","light","castShadow","roughness","metalness"] {
                                     if self.before[key] != after[key] {
-                                        edited[key] = after[key].clone();
+                                        if key=="light" && after[key].is_object() && self.before[key].is_object(){
+                                            for (field,value) in after[key].as_object().unwrap(){
+                                                if self.before[key].get(field)!=Some(value){edited[key][field]=value.clone();}
+                                            }
+                                        }else if let Some(value)=after.get(key){edited[key]=value.clone();}else{edited.as_object_mut().unwrap().remove(key);}
                                     }
                                 }
                                 self.apply(

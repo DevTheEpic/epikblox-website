@@ -23,7 +23,15 @@ export async function prepareSiteAssets(root){
   if(!validAssetPath(entry.path)||sources[entry.path])throw Error('Invalid or repeated asset override: '+entry.path);
   const source=path.resolve(root,entry.source),relative=path.relative(root,source);
   if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('Asset source is outside the project.');
-  const bytes=await readFile(source);manifest[entry.path]={hash:assetHash(bytes,entry.path),size:bytes.length};sources[entry.path]=entry.source;
+  let file=source;
+  if(entry.bundle){
+   const {build}=await import('esbuild');
+   file=path.join(output,'browser',entry.path.slice(1));
+   await build({entryPoints:[source],outfile:file,platform:'browser',format:'iife',target:'es2020',bundle:true,minify:true,logLevel:'silent'});
+  }
+  const bytes=await readFile(file);
+  manifest[entry.path]={hash:assetHash(bytes,entry.path),size:bytes.length};
+  sources[entry.path]=path.relative(root,file);
  }
  validateManifest(manifest);
  await writeFile(path.join(output,'assets.json'),JSON.stringify({manifest,sources}));

@@ -1,6 +1,6 @@
 {
-  "baseline": "release-bundle047-assets-manifest.json",
-  "baselineSha256": "342dc2e3bb408a31ab796c01b451cf650aa67f84cfc2eb48f7b1329ca5be55a2",
+  "baseline": "release-bundle0410-assets-manifest.json",
+  "baselineSha256": "12263b41476853e2c036bad4dd117b8ca0ea6b56a81fa9c16103584050bb892d",
   "overrides": [
     {
       "path": "/new/fonts.css",
@@ -25,6 +25,15 @@
     {
       "path": "/download/bundle-download.js",
       "source": "epikblox-blank/public/download/bundle-download.js"
+    },
+    {
+      "path": "/temp/_logo.png",
+      "source": "epikblox-blank/public/temp/_logo.png"
+    },
+    {
+      "path": "/temp/_navigation.js",
+      "source": "src/temp-navigation.js",
+      "bundle": true
     }
   ],
   "config": {
