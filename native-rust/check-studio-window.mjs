@@ -88,8 +88,10 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             await value(3,'0.42'); // Roughness
             await value(2,'0.37'); // Metalness
             await property(0); // Add Point
-            await bottom('point-light');
-            await property(6); // Point to Spot
+            await photo(studio,'point-light');
+            // The type selector stays under the pointer when the inspector expands.
+            // At the bottom of a short window this row is clipped above Properties.
+            await property(0); // Point to Spot
             await bottom('spot-light');
             await value(5,'47.5'); // Range
             await value(4,'7.25'); // Brightness
@@ -178,6 +180,11 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         const guest=launch('visitor',address,['--native-pages']);
         const second=`EpikBlox#${guest.pid}`;
         await wait(async()=>{await photo(second,'observer');return await countPixels('observer','blue')>500;},'Late joiner did not draw the blue beacon');
+        if (windows) {
+            // The visitor remains in the room. Minimize its window before requesting
+            // foreground input for the first player on the shared runner desktop.
+            await ui(second, 'minimize');
+        }
         await wait(async()=>{await photo(first,'published-two-players');return await countPixels('published-two-players','blue')>500;},'First player never rendered the second join');
         const blueFirst=await countPixels('published-two-players','blue');const blueSecond=await countPixels('observer','blue');
         assert(blueFirst>500 && blueSecond>500,'Both real native windows must show the server script change');
