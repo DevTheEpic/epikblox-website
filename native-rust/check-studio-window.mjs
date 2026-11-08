@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {execFile,spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdir,mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,readdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdtempSync} from 'node:fs';
+import sharp from 'sharp';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -11,7 +13,7 @@ const exec=promisify(execFile);
 const windows=process.platform==='win32';
 const driver=fileURLToPath(new URL(windows?'./check-studio-win32.py':'./check-studio-window.py', import.meta.url));
 
-// This lane drives the production executable and captures its X window. It is
+// This lane drives the production executable and reads back the frames it draws. It is
 // separate from the headless protocol lane so both work on non-graphical hosts.
 export async function checkWindows({origin,editor,draft,request,resume,observed,out,binary}) {
     const dir=await mkdtemp(join(tmpdir(),'epik-studio-gui-'));
@@ -19,16 +21,45 @@ export async function checkWindows({origin,editor,draft,request,resume,observed,
     const path=`/api/build/games/${draft.id}`;
     const writePath=`/api/build/v2/games/${draft.id}`;
     const children=[];
+    const captures=new Map();
     const studio='EpikBlox Studio';
     let logs='';
     const launch=(name,address,options=[])=>{
         resume(name==='visitor'); // Restore the test account's existing, previously signed-in local session.
-        const proc=spawn(binary,[...options,`--service=${origin}`,`--data-dir=${join(dir,name)}`,address],{stdio:['ignore','pipe','pipe'],env:{...process.env,EPIK_NO_AUDIO:'1',LIBGL_ALWAYS_SOFTWARE:'1'}});
+        const cwd=mkdtempSync(join(dir,name+'-frames-'));
+        const proc=spawn(binary,[...options,`--service=${origin}`,`--data-dir=${join(dir,name)}`,address],{cwd,stdio:['ignore','pipe','pipe'],env:{...process.env,EPIK_NO_AUDIO:'1',LIBGL_ALWAYS_SOFTWARE:'1'}});
+        captures.set(name==='studio'?studio:`EpikBlox#${proc.pid}`,cwd);
         children.push(proc);for(const stream of [proc.stdout,proc.stderr])stream.on('data',data=>logs=(logs+data).slice(-32000));return proc;
     };
-    const wait=async(fn,why)=>{for(let i=0;i<180;i++){if(await fn())return;const died=children.find(p=>p.exitCode!==null);if(died)throw Error(`Native app exited ${died.exitCode}: ${logs}`);await delay(100);}throw Error(`${why}: ${logs}`);};
+    const wait=async(fn,why)=>{const until=Date.now()+25000;while(Date.now()<until){if(await fn())return;const died=children.find(p=>p.exitCode!==null);if(died)throw Error(`Native app exited ${died.exitCode}: ${logs}`);await delay(100);}throw Error(`${why}: ${logs}`);};
     const ui=async(name,...args)=>exec(windows?'python':'python3',[driver,name,...args.map(String)]);
-    const photo=async(name,filename)=>{await delay(700);await ui(name,'capture',join(output,'native-'+filename+'.png'));};
+    // On headless Windows, the desktop compositor can return a black client
+    // rectangle. F12 uses raylib's real framebuffer readback on both platforms.
+    const photo=async(name,filename)=>{
+        const cwd=captures.get(name);
+        const old=new Set(await readdir(cwd));
+        let bytes, nextKeyAt=0;
+        await wait(async()=>{
+            // Loading a map can span the entire first key press. Retry until
+            // this process produces a fresh PNG, never reuse a previous frame.
+            if (Date.now()>=nextKeyAt) {
+                try {await ui(name,'key','F12',.22);}
+                catch (error) {
+                    if (!/no visible (?:X )?window/i.test(error.stderr || '')) throw error;
+                }
+                nextKeyAt=Date.now()+750;
+            }
+            const files=(await readdir(cwd)).filter(f=>/^screenshot\d+\.png$/.test(f) && !old.has(f));
+            if (!files.length) return false;
+            try {
+                const candidate=await readFile(join(cwd,files.sort().at(-1)));
+                await sharp(candidate,{failOn:'truncated'}).raw().toBuffer();
+                bytes=candidate;
+                return true;
+            } catch {return false;}
+        },`No complete framebuffer PNG from ${name}`);
+        await writeFile(join(output,'native-'+filename+'.png'),bytes);
+    };
     try {
         const initial=launch('studio',`epikblox://build?game=${draft.id}`,['--studio']);
         await wait(()=>observed(`GET ${path}`),'Studio did not open the actual draft');
@@ -66,13 +97,12 @@ export async function checkWindows({origin,editor,draft,request,resume,observed,
         const publication=observed(`POST ${writePath}/publish`).value;
         assert(publication.published);
         const address=`epikblox://play?game=community:${publication.placeId}:${publication.revision}`;
+        const publishedCursor=observed().length;
         const player=launch('player',address,['--native-pages']);
         const first=`EpikBlox#${player.pid}`;
-        await wait(()=>observed('POST /api/build/internal/publication'),'Separate player did not load the publication');
-        await photo(first,'published-game');
+        await wait(()=>observed().slice(publishedCursor).some(event=>event.key==='POST /api/build/internal/publication'),'Separate player did not load the publication');
         const countPixels=async(file,kind)=>{
             const filename=join(output,'native-'+file+'.png');
-            const {default:sharp}=await import('sharp');
             const {width,height}=await sharp(filename).metadata();
             const pixels=await sharp(filename).toColorspace('srgb').removeAlpha().extract({left:Math.floor(width*.1),top:Math.floor(height*.175),width:Math.floor(width*.8),height:Math.floor(height*.65)}).raw().toBuffer();
             let count=0;
@@ -81,11 +111,16 @@ export async function checkWindows({origin,editor,draft,request,resume,observed,
             }
             return count;
         };
-        const green=await countPixels('published-game','green');assert(green>500,'First native window did not paint the green beacon');
+        let green;
+        await wait(async()=>{
+            await photo(first,'published-game');
+            green=await countPixels('published-game','green');
+            return green>500;
+        },'First native window did not paint the green beacon');
         const guest=launch('visitor',address,['--native-pages']);
         const second=`EpikBlox#${guest.pid}`;
-        await wait(async()=>{try{await ui(second,'capture',join(output,'native-observer.png'));return await countPixels('observer','blue')>500;}catch{return false;}},'Late joiner did not draw the blue beacon');
-        await photo(first,'published-two-players');
+        await wait(async()=>{await photo(second,'observer');return await countPixels('observer','blue')>500;},'Late joiner did not draw the blue beacon');
+        await wait(async()=>{await photo(first,'published-two-players');return await countPixels('published-two-players','blue')>500;},'First player never rendered the second join');
         const blueFirst=await countPixels('published-two-players','blue');const blueSecond=await countPixels('observer','blue');
         assert(blueFirst>500 && blueSecond>500,'Both real native windows must show the server script change');
         await ui(first,'key','s',.9);await photo(first,'published-after-walk');

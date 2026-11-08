@@ -3,7 +3,6 @@ import ctypes as C
 from ctypes import wintypes as W
 import sys
 import time
-from PIL import ImageGrab
 
 user = C.WinDLL('user32', use_last_error=True)
 kernel = C.WinDLL('kernel32', use_last_error=True)
@@ -47,18 +46,7 @@ base = W.POINT(0, 0)
 assert user.ClientToScreen(hwnd, C.byref(base))
 # The app uses design pixels for the UI, with Win32 positions in device pixels.
 scale = user.GetDpiForWindow(hwnd) / 96
-if action == 'capture':
-    time.sleep(.35)
-    image = ImageGrab.grab(bbox=(base.x, base.y, base.x+rect.right, base.y+rect.bottom), all_screens=True)
-    if image.getextrema() == ((0, 0), (0, 0), (0, 0)):
-        # On a headless desktop, ask the DWM compositor for that window.
-        window = ImageGrab.grab(window=hwnd.value)
-        outer = W.RECT()
-        assert user.GetWindowRect(hwnd, C.byref(outer))
-        x, y = base.x-outer.left, base.y-outer.top
-        image = window.crop((x,y,x+rect.right,y+rect.bottom))
-    image.save(args[0])
-elif action == 'click':
+if action == 'click':
     x, y = (round(int(n)*scale) for n in args)
     assert user.SetCursorPos(base.x+x,base.y+y)
     point = (y << 16) | x
@@ -68,7 +56,7 @@ elif action == 'click':
     time.sleep(.14)
     user.PostMessageW(hwnd, 0x0202, 0, point)
 elif action == 'key':
-    code = ord(args[0].upper())
+    code = 0x7B if args[0] == 'F12' else ord(args[0].upper())
     scancode = user.MapVirtualKeyW(code,0)
     user.PostMessageW(hwnd,0x0100,code,1 | (scancode << 16))
     time.sleep(float(args[1]))

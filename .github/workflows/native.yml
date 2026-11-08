@@ -72,7 +72,7 @@ jobs:
       LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false, fetch-depth: 2}
+        with: {persist-credentials: false, fetch-depth: 3}
       - uses: actions/setup-node@v4
         with: {node-version: '24.22.2', cache: npm}
       - uses: dtolnay/rust-toolchain@stable
@@ -91,14 +91,31 @@ jobs:
             ${{ runner.os }}-native-
       - name: Check cached build
         id: native-reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_CACHE_KEY: ${{ steps.native-cache.outputs.cache-matched-key }}
         run: |
-          $cacheKey='${{ steps.native-cache.outputs.cache-matched-key }}'
           $parent=(git rev-parse HEAD^).Trim()
-          $changed=@(git diff --name-only HEAD^ HEAD)
-          # A cache saved after tests/build already contains the identical player
-          # when the only new change is this workflow's test setup.
-          if ($cacheKey.EndsWith("-$parent") -and (Test-Path native-rust/target/release/EpikBlox.exe) -and $changed.Count -gt 0 -and -not ($changed | Where-Object { $_ -ne '.github/workflows/native.yml' })) {
-            'unchanged=true' >> $env:GITHUB_OUTPUT
+          $current='HEAD'
+          $cached=$env:NATIVE_CACHE_KEY
+          $verified=$cached.EndsWith("-$parent")
+          # PR caches use synthetic merge commits. Verify both parents so only
+          # QA-only changes on the exact same base can reuse the previous player.
+          if (-not $verified -and $env:GITHUB_EVENT_NAME -eq 'pull_request' -and $cached -match '-([0-9a-f]{40})$') {
+            $cachedSha=$Matches[1]
+            try {
+              $commit=Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/git/commits/$cachedSha" -Headers @{Authorization="Bearer $env:GH_TOKEN"}
+              $previousHead=(git rev-parse 'HEAD^2^').Trim()
+              $verified=$commit.parents.Count -eq 2 -and $commit.parents[0].sha -eq $parent -and $commit.parents[1].sha -eq $previousHead
+              if ($verified) { $parent=$previousHead; $current='HEAD^2' }
+            } catch { $verified=$false }
+          }
+          if ($verified -and (Test-Path native-rust/target/release/EpikBlox.exe)) {
+            $changed=@(git diff --name-only $parent $current)
+            $qaOnly=@('.github/workflows/native.yml','native-rust/check-studio-window.mjs','native-rust/check-studio-win32.py')
+            if ($LASTEXITCODE -eq 0 -and $changed.Count -gt 0 -and -not ($changed | Where-Object { $_ -notin $qaOnly })) {
+              'unchanged=true' >> $env:GITHUB_OUTPUT
+            }
           }
       - name: Prepare assets
         shell: pwsh
@@ -178,8 +195,6 @@ jobs:
       - name: Test Studio and published players on Windows
         env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
         run: |
-          python -m pip install "Pillow>=11.2,<13"
-          if ($LASTEXITCODE -ne 0) { throw 'Could not install screenshot dependency' }
           node native-rust/check-studio-game.mjs --gui native-rust/release/bundle/UserData/Runtime/EpikBlox.exe "$env:RUNNER_TEMP/native-site"
           if ($LASTEXITCODE -ne 0) { throw 'Studio test session or published players failed' }
       - name: Check complete uninstall
