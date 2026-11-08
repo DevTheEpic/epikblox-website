@@ -9,11 +9,13 @@ import {once} from 'node:events';
 import {prepareSiteAssets,validateManifest,deploymentConfig,forwardDeploymentOutput} from '../scripts/site-assets.mjs';
 
 test('website publishing retains the full release, homepage and every download part',async()=>{
- const root=path.resolve('.'),baseline=JSON.parse(await readFile('release130-assets-manifest.json'));
+ const root=path.resolve('.'),settings=JSON.parse(await readFile('website-assets.json'));
+ const baseline=JSON.parse(await readFile(settings.baseline));
  const {manifest,sources}=await prepareSiteAssets(root);
  for(const [name,item]of Object.entries(baseline))if(!sources[name])assert.deepEqual(manifest[name],item,name);
  assert.equal(manifest['/new/index.html'].size,26591);
- assert.equal(Object.keys(manifest).length,Object.keys(baseline).length);
+ assert.deepEqual(new Set(Object.keys(manifest)),new Set([...Object.keys(baseline),...settings.overrides.map(item=>item.path)]));
+ for(const name of ['/temp/_logo.png','/temp/_navigation.js'])assert.equal((await readFile(sources[name])).length,manifest[name].size,name);
  assert.ok(Object.keys(manifest).filter(p=>p.startsWith('/native-desktop/')).length>100);
  assert.ok(Object.keys(manifest).some(p=>p.includes('/download/releases/c7d934dd235f8f6fbb05e526487445dfddc46c87ff557496b597d450d482bd6c/part-004.bin')));
 });

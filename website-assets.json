@@ -25,6 +25,15 @@
     {
       "path": "/download/bundle-download.js",
       "source": "epikblox-blank/public/download/bundle-download.js"
+    },
+    {
+      "path": "/temp/_logo.png",
+      "source": "epikblox-blank/public/temp/_logo.png"
+    },
+    {
+      "path": "/temp/_navigation.js",
+      "source": "src/temp-navigation.js",
+      "bundle": true
     }
   ],
   "config": {
