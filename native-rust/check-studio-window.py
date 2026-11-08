@@ -28,6 +28,16 @@ if action in ('capture','click','key','resize','minimize','restore','stop','conf
     if action!='restore':
         x11.XRaiseWindow(display, C.c_ulong(int(handle, 16)))
         x11.XSetInputFocus(display, C.c_ulong(int(handle, 16)), 2, 0)
+    def client_point(x, y):
+        # Negative coordinates follow a dock anchored to the opposite client edge.
+        if x < 0 or y < 0:
+            geometry = subprocess.check_output(['xwininfo', '-id', handle], text=True)
+            if x < 0:
+                x += int(re.search(r'Width: (\d+)', geometry)[1])
+            if y < 0:
+                y += int(re.search(r'Height: (\d+)', geometry)[1])
+        return x, y
+
     if action == 'capture':
         x11.XSync(display, 0)
         time.sleep(.35)
@@ -55,6 +65,7 @@ if action in ('capture','click','key','resize','minimize','restore','stop','conf
         key('Return',True);key('Return',False)
     elif action == 'scroll':
         x,y,ticks=map(int,args)
+        x,y=client_point(x,y)
         xtst.XTestFakeMotionEvent(display,-1,left+x,top+y,0)
         button=5 if ticks<0 else 4
         for _ in range(abs(ticks)):
@@ -71,7 +82,7 @@ if action in ('capture','click','key','resize','minimize','restore','stop','conf
             elif action=='stop': x,y=width//2,18
             else:
                 modal=min(800,width-24);x=int((width-modal)/2+12+(modal-36)/4);y=int(min(height*.1,65)+107)
-        else: x, y = map(int, args)
+        else: x, y = client_point(*map(int, args))
         xtst.XTestFakeMotionEvent(display, -1, left+x, top+y, 0)
         x11.XSync(display, 0)
         time.sleep(.06)

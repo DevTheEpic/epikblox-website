@@ -94,6 +94,12 @@ base = W.POINT(0, 0)
 assert user.ClientToScreen(hwnd, C.byref(base))
 # The app uses design pixels for the UI, with Win32 positions in device pixels.
 scale = user.GetDpiForWindow(hwnd) / 96
+
+def client_point(x, y):
+    # Negative logical coordinates are measured from the opposite client edge.
+    return (round(x * scale) + (rect.right if x < 0 else 0),
+            round(y * scale) + (rect.bottom if y < 0 else 0))
+
 if action=='capture':
     import struct, zlib
     gdi=C.WinDLL('gdi32',use_last_error=True)
@@ -136,7 +142,7 @@ elif action == 'replace-field':
     key(0x0D,True);key(0x0D,False)
 elif action == 'scroll':
     x,y,ticks=map(int,args)
-    x,y=round(x*scale),round(y*scale)
+    x,y=client_point(x,y)
     user.SetCursorPos(base.x+x,base.y+y)
     post(0x0200,0,(y<<16)|x,'WM_MOUSEMOVE')
     screen=((base.y+y)&0xffff)<<16|((base.x+x)&0xffff)
@@ -149,7 +155,7 @@ elif action in ('click','stop','confirm-leave','point'):
     elif action=='confirm-leave':
         w,h=rect.right/scale,rect.bottom/scale; modal=min(800,w-24)
         x,y=round(((w-modal)/2+12+(modal-36)/4)*scale),round((min(h*.1,65)+107)*scale)
-    else: x,y=(round(int(n)*scale) for n in args)
+    else: x,y=client_point(*map(int,args))
     assert user.SetCursorPos(base.x+x,base.y+y)
     point = (y << 16) | x
     post(0x0200, 0, point,'WM_MOUSEMOVE')  # WM_MOUSEMOVE

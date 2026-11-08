@@ -52,24 +52,35 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await photo(studio,'studio-empty');
         await ui(studio,'click',607,55); // Home > Join Beacon
         if(lighting){
-            // Default layout uses a 1100 x 760 logical viewport. Dock the
-            // Properties scrollbar at its end before addressing its controls.
-            const bottom=async()=>{await ui(studio,'scroll',970,680,-32);await delay(180);};
-            const property=async y=>{await ui(studio,'click',964,y);await delay(120);};
-            const value=async(y,text)=>{await ui(studio,'click',1004,y);await ui(studio,'replace-field',text);await delay(150);};
+            // The Properties dock follows the right and bottom client edges. Once
+            // scrolled down, its last button is 161 logical pixels above the bottom.
+            const rowY = rowsAboveLast => -161 - rowsAboveLast * 30;
+            const bottom = async () => {
+                await ui(studio, 'scroll', -130, -80, -32);
+                await delay(180);
+            };
+            const property = async row => {
+                await ui(studio, 'click', -136, rowY(row));
+                await delay(120);
+            };
+            const value = async (row, text) => {
+                await ui(studio, 'click', -96, rowY(row));
+                await ui(studio, 'replace-field', text);
+                await delay(150);
+            };
             await bottom();await photo(studio,'part-materials');
-            await value(509,'0.42');
-            await value(539,'0.37');
-            await property(599); // Add Point
+            await value(3,'0.42'); // Roughness
+            await value(2,'0.37'); // Metalness
+            await property(0); // Add Point
             await bottom();await photo(studio,'point-light');
-            await property(419); // Point to Spot
+            await property(6); // Point to Spot
             await bottom();await photo(studio,'spot-light');
-            await value(449,'47.5');
-            await value(479,'7.25');
-            await value(509,'83');
-            await value(539,'#ffe0a8');
-            await property(569); // Emission face
-            await property(599); // Shadow switch
+            await value(5,'47.5'); // Range
+            await value(4,'7.25'); // Brightness
+            await value(3,'83'); // Cone angle
+            await value(2,'#ffe0a8'); // Color
+            await property(1); // Emission face
+            await property(0); // Shadow switch
             await photo(studio,'edited-light');
         }
         await delay(300);assert(!observed(`PUT ${writePath}`),'Editing unexpectedly saved the draft');
@@ -105,7 +116,7 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await wait(()=>observed(`POST ${lighting?writePath:path}/preview`),'Play did not create a preview');
         await wait(()=>observed('POST /api/build/internal/preview'),'Test client never entered the real game server');
         await photo(studio,'studio-play');
-        await ui(studio,'click',550,18); // Stop button in play-test HUD
+        await ui(studio,'stop'); // Centered Stop button in the playtest HUD
         await wait(()=>observed(undefined,/^POST \/api\/build\/previews\/[\da-f-]+\/stop$/),'Stop did not revoke the Studio play test');
         await delay(500);await ui(studio,'click',523,54); // Home > Publish
         await delay(250);await ui(studio,'click',473,200); // Confirm publication
@@ -120,7 +131,10 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         if(lighting){
             const map=await request(`/api/community-games/${publication.placeId}/map?revision=${publication.revision}`,'GET','');
             const beacon=map.parts.find(p=>p.id==='beacon');
-            assert.deepEqual(beacon.light,document.world.parts.find(p=>p.id==='beacon').light);
+            const savedBeacon = document.world.parts.find(p => p.id === 'beacon');
+            assert.deepEqual(beacon.light, savedBeacon.light);
+            assert.equal(beacon.roughness, savedBeacon.roughness);
+            assert.equal(beacon.metalness, savedBeacon.metalness);
             console.log(JSON.stringify({publishedLight:beacon.light,roughness:beacon.roughness,metalness:beacon.metalness}));
         }
         const address=`epikblox://play?game=community:${publication.placeId}:${publication.revision}`;
