@@ -39,13 +39,18 @@ export class PartWorld {
     for(const [id,part] of map.parts.entries()){
       const collider=kept.get(id);
       if(collider)collider.userData={map:true,part:id};
-      else if(part.solid)this.restore(id);
+      else this.restore(id);
     }
   }
 
   restore(id) {
     const part=this.map.parts[id];
     this.erase(id);
+    if(this.authoritative && this.map.studioDynamics && !part.anchored){
+      this.changed.delete(id);
+      this.activate(id);
+      return;
+    }
     if(!part.solid)return;
     const d=this.descriptor(part);
     if(!d)throw new Error('Invalid part collider: '+id);
@@ -84,7 +89,7 @@ export class PartWorld {
   activate(id,impulse=null,breakAssembly=false) {
     if(!this.authoritative)return null;
     const part=this.map.parts[id];
-    if(!part||part.anchored!==false||!part.solid||part.behavior)return null;
+    if(!part||part.anchored!==false||(!part.solid&&!this.map.studioDynamics)||part.behavior)return null;
     let entry=this.bodies.get(id);
     if(entry?.assembly&&breakAssembly){
       const c=this.colliders.get(id),p=c.translation(),q=c.rotation();this.changed.set(id,{...this.changed.get(id),id,p:[p.x,p.y,p.z],q:[q.x,q.y,q.z,q.w]});this.erase(id);entry=null;
@@ -98,7 +103,9 @@ export class PartWorld {
         .setTranslation(...(old?.p||part.p)).setRotation(quat(old?.q||part.q))
         .setCcdEnabled(true).setLinearDamping(.18).setAngularDamping(.65)
         .setAdditionalSolverIterations(2).setCanSleep(true));
-      const collider=this.world.createCollider(this.descriptor(part),body);
+      const desc=this.descriptor(part);
+      if(!part.solid)desc.setCollisionGroups(0).setSolverGroups(0);
+      const collider=this.world.createCollider(desc,body);
       collider.userData={map:true,part:id};
       this.colliders.set(id,collider);
       entry={id,body,awake:this.clock};this.bodies.set(id,entry);

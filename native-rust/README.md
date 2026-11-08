@@ -11,3 +11,12 @@ The Windows download is Epikblox.zip. Extract it and open EpikBlox.exe. Uninstal
 Build assets with npm ci, npm ci --prefix native-rust/asset-tools --ignore-scripts and node native-rust/prepare-assets.mjs. Windows additionally runs python native-rust/prepare-site.py, node native-rust/prepare-ui.mjs and node native-rust/prepare-ui-pages.mjs before Cargo. The pinned CEF archive and all downloaded UI resources are verified against their release hashes. Packaging requires NSIS and the Windows MSVC toolchain.
 
 Checks cover native core behavior, two-player direct transports, collaborative editing, the real bundled page renderer with remote HTML/scripts disabled, sign-in across restart, logout, packaging and complete uninstall while preserving unrelated files. Linux retains the native diagnostic pages. Some special gameplay tools and uploaded character packages remain incomplete in this native preview.
+
+## Capture a frozen picture
+
+1. From the extracted Windows bundle, open either EpikBlox.exe or UserData/EpikBloxStudio.exe. Join the game or press Play in Studio.
+2. If the picture stops changing, try moving and rotating the camera for ten seconds. Note whether sound continues and whether minimizing and restoring the window changes the picture.
+3. Open UserData/Profile/Diagnostics in File Explorer. Copy the most recently modified Player-NN.log or Studio-NN.log. Include the matching NN.previous.log if present. Copy just the logs. The parent Profile folder also holds your encrypted sign-in.
+4. Reproduce in the other app if possible and send its most recent logs too. Include the approximate time, map, Windows display scaling and which outfit pieces appeared.
+
+A custom `--data-dir` places Diagnostics directly in the selected directory. Each log starts with its run ID and UTC start time. Two-second summaries count polled inputs, simulated and moving ticks, network world packets, audio mixer frames and completed presents. The watchdog runs on another thread and records the last completed frame and stage after a three-second gap. A GPU fence completion reports driver progress. Verifying what appeared on screen also requires comparing visible frames. Eight rolling slots per app keep up to 512 KiB each of current and previous records.

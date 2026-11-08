@@ -1,3 +1,4 @@
+import {minimumStudioFormat} from './studio-world.js';
 import {canBuild} from './build-access.js';
 import {communityRestriction,restrictionResponse} from './community-policy.js';
 import {ensurePlaceIds,nextPlaceId,placeURL} from './place-ids.js';
@@ -9,7 +10,7 @@ import {applyBuildChanges} from './build-operations.js';
 
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
 const reply=(data,status=200)=>Response.json(data,{status,headers});
-const studioFormat = 2;
+const maxStudioFormat = 3;
 // Legacy editors may discard fields they did not understand. A revision alone
 // is insufficient when a document contains scripts the editor never displayed.
 const compatibleScriptWrite=(v2,world)=>v2 || Object.hasOwn(world,'scripts') ? {} : {'world.scripts.0':{$exists:false}};
@@ -37,8 +38,13 @@ export async function handleBuild(request,env,getUser,database) {
   const restriction=communityRestriction(user,env);
   if(restriction)return new URL(request.url).pathname.startsWith('/api/')?restrictionResponse(restriction):new Response(null,{status:303,headers:{Location:'/account?restricted='+restriction.code,'Cache-Control':'no-store'}});
   const url=new URL(request.url), incoming=buildPath(url.pathname), method=request.method;
-  const path=incoming.replace(/^\/api\/build\/v2\/games(?=\/|$)/,'/api/build/games');
-  const v2=path!==incoming;
+  const version=/^\/api\/build\/v([23])\/games(?=\/|$)/.exec(incoming);
+  const studioFormat=version?Number(version[1]):2;
+  const path=version?incoming.replace(version[0],'/api/build/games'):incoming;
+  const v2=Boolean(version);
+  const formatFilter=studioFormat>=3?{}:{requiredStudioFormat:{$ne:3}};
+  const upgrade=()=>reply({error:'Open this place in Studio 0.4.9 or later to preserve its hierarchy and properties.',code:'STUDIO_UPGRADE'},409);
+
   if(!['GET','HEAD','POST','PUT'].includes(method))return reply({error:'Method not allowed.'},405);
   if(method==='POST'||method==='PUT') {
     if(request.headers.get('Origin')!==url.origin || request.headers.get('Sec-Fetch-Site')==='cross-site')return reply({error:'Forbidden.'},403);
@@ -62,11 +68,12 @@ export async function handleBuild(request,env,getUser,database) {
     let name, world;
     try { const data = await readBody(request); name=cleanBuildName(data.name); world=cleanBuildWorld(data.world); }
     catch(error){return reply({error:error.message},400);}
-    return database(env,db=>startPreview(db,user,playTest[1],name,world));
+    if(minimumStudioFormat(world)>studioFormat)return upgrade();
+    return database(env,db=>startPreview(db,user,playTest[1],name,world,studioFormat));
   }
   const preview = /^\/api\/build\/previews\/([a-f0-9-]{36})(\/stop)?$/.exec(path);
   if (preview) {
-    if (!preview[2] && method==='GET')return database(env,db=>previewMap(db,preview[1],user.playerId));
+    if (!preview[2] && method==='GET')return database(env,db=>previewMap(db,preview[1],user.playerId,env));
     if (preview[2] && method==='POST')return database(env,db=>stopPreview(db,preview[1],user.playerId));
     return reply({error:'Method not allowed.'},405);
   }
@@ -77,11 +84,13 @@ export async function handleBuild(request,env,getUser,database) {
       const games=db.collection('privateBuildGames');
       for(let attempt=0;attempt<4;attempt++){
         const current=await games.findOne({id:changes[1],...buildAccessQuery(user)});if(!current)return denied();
+        if((current.requiredStudioFormat??2)>studioFormat)return upgrade();
         const operationId=user.playerId+':'+body.operationId;
-        if(current.operations?.includes(operationId))return reply({studioFormat,...buildSummary(current,user),world:current.world,saved:true});
+        if(current.operations?.includes(operationId))return reply({maxStudioFormat,studioFormat,...buildSummary(current,user),world:current.world,saved:true});
         let world;try{world=applyBuildChanges(current.world,body.edits);}catch(error){return reply({error:error.message,code:error.code||'INVALID_EDIT'},error.code?409:400);}
-        const now=new Date(),result=await games.updateOne({_id:current._id,revision:current.revision,...buildAccessQuery(user)},{$set:{world,partCount:world.parts.length,updatedAt:now,operations:[...(current.operations||[]).slice(-99),operationId]},$inc:{revision:1}});
-        if(result.matchedCount)return reply({studioFormat,...buildSummary({...current,world,revision:current.revision+1,updatedAt:now},user),world,saved:true});
+        if(minimumStudioFormat(world)>studioFormat)return upgrade();
+        const now=new Date(),result=await games.updateOne({_id:current._id,revision:current.revision,...buildAccessQuery(user)},{$set:{world,requiredStudioFormat:minimumStudioFormat(world),partCount:world.parts.length,updatedAt:now,operations:[...(current.operations||[]).slice(-99),operationId]},$inc:{revision:1}});
+        if(result.matchedCount)return reply({maxStudioFormat,studioFormat,...buildSummary({...current,world,revision:current.revision+1,updatedAt:now},user),world,saved:true});
       }
       return reply({error:'Other editors are saving. Please retry.',code:'SAVE_BUSY'},409);
     });
@@ -90,16 +99,17 @@ export async function handleBuild(request,env,getUser,database) {
   if(publication&&method==='POST'){
     let body,name,world,thumbnail;
     try{body=await readBody(request);name=cleanBuildName(body.name);world=cleanBuildWorld(body.world);if(!Number.isSafeInteger(body.revision)||body.revision<1)throw Error('Invalid save revision.');thumbnail=body.thumbnail;if(typeof thumbnail!=='string'||thumbnail.length>400000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(thumbnail))throw Error('A map thumbnail is required.');const bytes=Uint8Array.from(atob(thumbnail.split(',')[1]),c=>c.charCodeAt(0));if(bytes.length<24||bytes[0]!==137||String.fromCharCode(...bytes.slice(1,4))!=='PNG')throw Error('Invalid map thumbnail.');const view=new DataView(bytes.buffer);if(view.getUint32(16)>640||view.getUint32(20)>360)throw Error('Map thumbnail is too large.');thumbnail=thumbnail.split(',')[1];}catch(error){return reply({error:error.message},400);}
+    if(minimumStudioFormat(world)>studioFormat)return upgrade();
     return useDatabase(env,async db=>{await ensurePlaceIds(db);const session=db.client.startSession();try{return await session.withTransaction(async()=>{
       const actor=await db.collection('users').findOne({_id:user._id},{session});if(!canVisitBuild(actor)||actor.playerId!==user.playerId)return denied();
       const id=publication[1],now=new Date(),games=db.collection('privateBuildGames');
       if(!await games.findOne({_id:user.playerId+':'+id,owner:user.playerId},{session,projection:{id:1}}))return denied();
-      const changed=await games.updateOne({_id:user.playerId+':'+id,owner:user.playerId,revision:body.revision,...compatibleScriptWrite(v2,body.world)},{$set:{name,world,partCount:world.parts.length,updatedAt:now,publishedAt:now},$inc:{revision:1}},{session});
+      const changed=await games.updateOne({_id:user.playerId+':'+id,owner:user.playerId,revision:body.revision,...formatFilter,...compatibleScriptWrite(v2,body.world)},{$set:{name,world,requiredStudioFormat:minimumStudioFormat(world),partCount:world.parts.length,updatedAt:now,publishedAt:now},$inc:{revision:1}},{session});
       if(!changed.matchedCount)return reply({error:'Reopen this game in the current Studio to review its scripts and latest revision before publishing.',code:'SAVE_CONFLICT'},409);
       const existing=await db.collection('publishedGames').findOne({_id:id},{session});
       const placeId=existing?.placeId||await nextPlaceId(db,session);
       await writePublication(db,session,existing,{id,placeId,revision:body.revision+1,name,world,partCount:world.parts.length,thumbnail,owner:user.playerId,creator:user.username,publishedAt:now});
-      return reply({studioFormat,published:true,saved:true,revision:body.revision+1,url:placeURL({placeId,name}),placeId});
+      return reply({maxStudioFormat,studioFormat,published:true,saved:true,revision:body.revision+1,url:placeURL({placeId,name}),placeId});
     },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000});}finally{await session.endSession();}});
   }
   const match=/^\/api\/build\/games(?:\/([a-f0-9-]{36}))?$/.exec(path);
@@ -107,12 +117,12 @@ export async function handleBuild(request,env,getUser,database) {
   const id=match[1],owner=user.playerId;
   if(method==='GET'||method==='HEAD')return useDatabase(env,async db=>{
     const games=db.collection('privateBuildGames');
-    if(!id){const list=await games.find({owner},{projection:{world:0}}).sort({updatedAt:-1}).limit(100).toArray();return reply({studioFormat,games:list.map(g=>buildSummary(g,user)),canCreate:canBuild(user)});}
+    if(!id){const list=await games.find({owner},{projection:{world:0}}).sort({updatedAt:-1}).limit(100).toArray();return reply({maxStudioFormat,studioFormat,games:list.map(g=>buildSummary(g,user)),canCreate:canBuild(user)});}
     const game=await games.findOne({id,...buildAccessQuery(user)},{projection:{world:0}});
     if(!game)return denied();
-    if(Number(url.searchParams.get('revision'))===game.revision)return reply({studioFormat,...buildSummary(game,user),changed:false});
+    if(Number(url.searchParams.get('revision'))===game.revision)return reply({maxStudioFormat,studioFormat,...buildSummary(game,user),changed:false});
     const full=await games.findOne({id,...buildAccessQuery(user)});
-    return full?reply({studioFormat,...buildSummary(full,user),world:full.world}):denied();
+    return full?reply({maxStudioFormat,studioFormat,...buildSummary(full,user),world:full.world}):denied();
   });
   let body,name,world;
   try{body=await readBody(request);name=cleanBuildName(body.name);if(method==='PUT'){world=cleanBuildWorld(body.world);if(!Number.isSafeInteger(body.revision)||body.revision<1)throw Error('Invalid save revision.');}}
@@ -124,12 +134,13 @@ export async function handleBuild(request,env,getUser,database) {
       if(await games.countDocuments({owner})>=100)return reply({error:'You can keep up to 100 private games.'},409);
       const newId=crypto.randomUUID(),world=newBuildWorld();
       const game={_id:owner+':'+newId,id:newId,owner,creator:user.username,collaborators:[],name,world,partCount:world.parts.length,revision:1,createdAt:now,updatedAt:now};
-      await games.insertOne(game);return reply({studioFormat,...buildSummary(game,user),world},201);
+      await games.insertOne(game);return reply({maxStudioFormat,studioFormat,...buildSummary(game,user),world},201);
     }
     if(method==='PUT'&&id){
-      const result=await games.updateOne({_id:owner+':'+id,owner,revision:body.revision,...compatibleScriptWrite(v2,body.world)},{$set:{name,world,partCount:world.parts.length,updatedAt:now},$inc:{revision:1}});
+      if(minimumStudioFormat(world)>studioFormat)return upgrade();
+      const result=await games.updateOne({_id:owner+':'+id,owner,revision:body.revision,...formatFilter,...compatibleScriptWrite(v2,body.world)},{$set:{name,world,requiredStudioFormat:minimumStudioFormat(world),partCount:world.parts.length,updatedAt:now},$inc:{revision:1}});
       if(!result.matchedCount)return reply({error:'Export your copy, then reopen this game in the current Studio to review its scripts and latest revision.',code:'SAVE_CONFLICT'},409);
-      return reply({studioFormat,id,name,revision:body.revision+1,partCount:world.parts.length,updatedAt:now,saved:true});
+      return reply({maxStudioFormat,studioFormat,id,name,revision:body.revision+1,partCount:world.parts.length,updatedAt:now,saved:true});
     }
     return reply({error:'Method not allowed.'},405);
   });

@@ -21,7 +21,15 @@ Move, Scale and Rotate operate on the selected part. The Model ribbon lets you c
 | Place data | MongoDB stores private drafts and immutable published revisions. Preview snapshots have their own identifiers, access checks and expiration. Legacy game records are retained. The editor will reject a save or publish against a backend that cannot preserve scripts. |
 | Scripts | The server compiles a bounded event language. Server programs can handle player join and departure, check the player count and change a named part’s color. Local programs can display a personalized message after the local character joins. The client receives only validated local instructions. |
 
-The milestone does not include a general Lua interpreter, arbitrary model hierarchies, light or sound authoring, or a plugin API. The world renderer supports per-face stud relief and lighting. Full scene-wide directional shadow maps, GPU device-loss recovery and frame rate on the target Windows laptop have not been verified.
+### Authoring tools in 0.4.9
+
+Home offers ordinary part insertion, editing history, Save and Publish. Model contains Move, Scale, Rotate, snapping, multi-selection and model operations. Ctrl-click selects additional objects. Explorer supports search, expansion, renaming, reparenting and a context menu. Copying a group preserves its children and assigns fresh IDs on paste. Property changes affect the actual selected objects. Supported part settings include shape, studded or smooth surfaces, color, transparency, anchoring and collision.
+
+Lighting sets the scene clock used by the native sky and directional lighting. Spatial Sound objects can be parented, positioned, enabled, and assigned a built-in clip, volume and audible radius. Preview and the published map load those settings. The bounded script language and instructions described above still apply. A general Lua interpreter, user-imported sound libraries, point-light authoring and a third-party plugin API remain future work.
+
+Enhanced places require a format 3 server for Save, Play and Publish. Compatible older clients can still work with their existing format 2 places. The local host from this source version supports format 3. On a loopback host with the runtime configured, the Test tab offers a second player for the same isolated preview. Stop revokes the preview.
+
+For the visual freeze diagnostic, see the [player logging instructions](../native-rust/README.md).
 
 ## Try the candidate locally
 

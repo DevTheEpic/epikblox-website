@@ -1,5 +1,6 @@
 pub mod camera;
 pub mod clock;
+pub mod diagnostics;
 #[cfg(feature = "native")]
 pub mod display;
 pub mod input;
@@ -16,6 +17,8 @@ pub mod appearance;
 pub mod assets;
 #[cfg(feature = "native")]
 pub mod avatar;
+#[cfg(feature = "native")]
+mod avatar_assets;
 #[cfg(feature = "native")]
 pub mod editor;
 pub mod images;

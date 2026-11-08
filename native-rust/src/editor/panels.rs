@@ -1,6 +1,6 @@
 use super::{Edit, Editor, JOIN_BEACON, Operation, StudioAction};
 use crate::ui::{self, Frame, Rect, Theme};
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -14,7 +14,18 @@ pub(super) enum Tab {
     View,
 }
 #[derive(Clone, Copy, PartialEq)]
-enum Command {
+pub(super) enum Command {
+    Copy,
+    Cut,
+    Paste,
+    Group,
+    Ungroup,
+    Model,
+    Parent,
+    Rename,
+    InsertPart,
+    Lighting,
+    Sound,
     Save,
     Move,
     Rotate,
@@ -25,6 +36,7 @@ enum Command {
     Undo,
     Redo,
     Preview,
+    PreviewTwo,
     Publish,
     Sample,
     Focus,
@@ -41,9 +53,20 @@ enum Command {
     SwitchDock,
 }
 impl Command {
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         use Command::*;
         match self {
+            Copy => "Copy",
+            Cut => "Cut",
+            Paste => "Paste",
+            Group => "Group",
+            Ungroup => "Ungroup",
+            Model => "Model",
+            Parent => "Set parent",
+            Rename => "Rename",
+            InsertPart => "Insert part",
+            Lighting => "Lighting",
+            Sound => "Sound",
             Move => "Move",
             Rotate => "Rotate",
             Scale => "Scale",
@@ -54,6 +77,7 @@ impl Command {
             Undo => "Undo",
             Redo => "Redo",
             Preview => "Play",
+            PreviewTwo => "2 Players",
             Publish => "Publish",
             Sample => "Join Beacon",
             Focus => "Focus",
@@ -73,6 +97,15 @@ impl Command {
     fn icon(self) -> i32 {
         use Command::*;
         match self {
+            Copy | Cut | Duplicate => 8,
+            Paste => 5,
+            Group | Model => 6,
+            Ungroup => 1,
+            Parent => 12,
+            Rename => 13,
+            InsertPart => 1,
+            Lighting => 10,
+            Sound => 13,
             Move => 16,
             Rotate => 17,
             Scale => 18,
@@ -82,11 +115,11 @@ impl Command {
             Part => 1,
             Undo => 2,
             Redo => 3,
-            Preview => 4,
+            Preview | PreviewTwo => 4,
             Publish => 5,
             Sample => 6,
             Focus => 7,
-            Duplicate => 8,
+
             Delete => 9,
             Terrain => 10,
             ServerScript | ClientScript => 11,
@@ -102,10 +135,10 @@ impl Command {
 unsafe extern "C" {
     fn ep_studio_glyph(kind: i32, x: f32, y: f32, size: f32, color: u32);
 }
-fn glyph(kind: i32, x: f32, y: f32, size: f32, color: u32) {
+pub(super) fn glyph(kind: i32, x: f32, y: f32, size: f32, color: u32) {
     unsafe { ep_studio_glyph(kind, x, y, size, color) }
 }
-fn panel_title(r: Rect, title: &str, t: Theme) {
+pub(super) fn panel_title(r: Rect, title: &str, t: Theme) {
     ui::fill(r, t.hover);
     ui::fill(Rect::new(r.x, r.y + r.h - 1., r.w, 1.), t.line);
     ui::label(r.x + 8., r.y + 4., 16, r.w - 16., title, t.fg);
@@ -113,7 +146,7 @@ fn panel_title(r: Rect, title: &str, t: Theme) {
 fn label(r: Rect, text: &str, t: Theme) {
     ui::label(r.x, r.y, 16, r.w, text, t.fg);
 }
-fn image(assets: &Path, kind: &str, x: f32, y: f32, size: f32) {
+pub(super) fn image(assets: &Path, kind: &str, x: f32, y: f32, size: f32) {
     ui::image(
         &assets.join("studio").join(format!("{kind}.png")),
         Rect::new(x, y, size, size),
@@ -131,6 +164,11 @@ impl Editor {
         joining: bool,
     ) -> Option<StudioAction> {
         self.poll();
+        self.shortcuts(
+            frame,
+            self.typing,
+            joining || self.busy || self.preview_id.is_some(),
+        );
         if !self.typing && !self.busy && !joining {
             for (key, tool) in [
                 1,
@@ -162,7 +200,7 @@ impl Editor {
         if !recovery {
             self.resize_docks(&f);
         }
-        ui::input(!recovery);
+        ui::input(!recovery && self.explorer.menu.is_none());
         let dock = self.workspace.dock.right_width(w);
         let px = self.workspace.dock.side_x(w);
         ui::fill(
@@ -208,10 +246,18 @@ impl Editor {
             Tab::Model => &[
                 ("Objects", &[Part, Duplicate, Delete]),
                 ("Transform", &[Move, Rotate, Scale, Grid]),
-                ("World", &[Terrain]),
+                ("World", &[Terrain, Lighting, Sound]),
                 ("Scripting", &[ServerScript, ClientScript]),
             ],
-            Tab::Test => &[("Simulation", &[Preview]), ("Place", &[Sample])],
+            Tab::Test if self.local_multiplayer => &[
+                ("Local simulation", &[Preview, PreviewTwo]),
+                ("Place", &[Sample]),
+            ],
+            Tab::Test => &[
+                ("Simulation", &[Preview]),
+                ("Local host required", &[PreviewTwo]),
+                ("Place", &[Sample]),
+            ],
             Tab::View => &[
                 (
                     "Windows",
@@ -226,15 +272,7 @@ impl Editor {
         for (group, buttons) in groups {
             let start = x;
             for &cmd in *buttons {
-                let enabled = match cmd {
-                    Explorer | Properties | Toolbox | Output | SwitchDock | Focus | Close => true,
-                    Undo => !pending && !self.undo.is_empty(),
-                    Redo => !pending && !self.redo.is_empty(),
-                    Save => !pending && self.dirty(),
-                    Publish => !pending && self.document["canPublish"] == true,
-                    Delete | Duplicate => !pending && self.editable_part(),
-                    _ => !pending,
-                };
+                let enabled = self.action_enabled(cmd, pending);
                 let r = Rect::new(x, 32., bw, 56.);
                 let chosen = match cmd {
                     Move => self.tool == super::gizmo::MOVE,
@@ -257,19 +295,20 @@ impl Editor {
                     t.muted
                 } else {
                     match cmd {
-                        Preview => 0x42a356ff,
+                        Preview | PreviewTwo => 0x42a356ff,
                         Delete | Close => 0xc65047ff,
                         Undo | Redo | Focus => 0x3b85bdff,
                         _ => 0x5083adff,
                     }
                 };
-                if matches!(cmd, ServerScript | ClientScript) {
+                if matches!(cmd, ServerScript | ClientScript | Sound | Lighting) {
                     image(
                         assets,
-                        if cmd == ServerScript {
-                            "Script"
-                        } else {
-                            "LocalScript"
+                        match cmd {
+                            ServerScript => "Script",
+                            Lighting => "Lighting",
+                            Sound => "Sound",
+                            _ => "LocalScript",
                         },
                         x + (bw - 24.) / 2.,
                         36.,
@@ -388,17 +427,58 @@ impl Editor {
             },
         );
         ui::input(true);
+        if !recovery {
+            self.draw_context(&f, t, pending);
+        }
         self.recovery_panel(w, h, t);
         ui::end();
         self.action.take()
     }
-    fn editable_part(&self) -> bool {
+    pub(super) fn editable_part(&self) -> bool {
         self.before["s"].is_array()
             && self.before["locked"] != true
             && !matches!(self.selected.as_deref(), Some("baseplate" | "spawn"))
     }
-    fn command(&mut self, c: Command) {
+    pub(super) fn action_enabled(&self, c: Command, pending: bool) -> bool {
         use Command::*;
+        match c {
+            Explorer | Properties | Toolbox | Output | SwitchDock | Focus | Close => true,
+            PreviewTwo => !pending && self.local_multiplayer,
+            Undo => !pending && !self.undo.is_empty(),
+            Redo => !pending && !self.redo.is_empty(),
+            Save => !pending && self.dirty(),
+            Publish => !pending && self.document["canPublish"] == true,
+            Copy | Cut | Delete | Duplicate | Parent | Group => !pending && self.editable_objects(),
+            Ungroup => {
+                !pending
+                    && self.secondary.is_empty()
+                    && self.selected.as_ref().is_some_and(|s| self.is_model(s))
+            }
+            Rename => !pending && (self.editable_objects() || self.before["source"].is_string()),
+            _ => !pending,
+        }
+    }
+    pub(super) fn command(&mut self, c: Command) {
+        use Command::*;
+        if matches!(
+            c,
+            Copy | Cut
+                | Paste
+                | Duplicate
+                | Group
+                | Ungroup
+                | Delete
+                | Model
+                | InsertPart
+                | Sound
+                | Lighting
+                | Parent
+        ) {
+            self.commit_script_buffer();
+            if !self.commit_form() {
+                return;
+            }
+        }
         match c {
             Move => self.tool = super::gizmo::MOVE,
             Rotate => self.tool = super::gizmo::ROTATE,
@@ -433,6 +513,7 @@ impl Editor {
                 }
             }
             Preview => self.begin_preview(),
+            PreviewTwo => self.begin_local_multiplayer(),
             Publish => self.publish_confirm = true,
             Terrain => self.terrain_confirm = true,
             Sample => self.sample(),
@@ -442,41 +523,58 @@ impl Editor {
             Explorer => self.workspace.dock.explorer = !self.workspace.dock.explorer,
             Properties => self.workspace.dock.properties = !self.workspace.dock.properties,
             Focus => {
-                let focus: Vec3 = serde_json::from_value(self.before["p"].clone())
-                    .or_else(|_| serde_json::from_value(self.document["world"]["spawn"].clone()))
-                    .unwrap_or(Vec3::ZERO);
-                let size: Vec3 =
-                    serde_json::from_value(self.before["s"].clone()).unwrap_or(Vec3::splat(5.));
-                self.camera.position =
-                    focus - self.camera.forward() * size.length().clamp(12., 120.);
+                if let Some((focus, extent)) = self.selection_pivot() {
+                    self.camera.position =
+                        focus - self.camera.forward() * (extent * 1.6).clamp(7., 900.);
+                }
             }
-            Duplicate => {
-                let mut part = self.before.clone();
-                let id = uuid::Uuid::new_v4().to_string();
-                part["id"] = json!(&id);
-                part["p"][0] = json!(part["p"][0].as_f64().unwrap_or(0.) + 4.);
-                self.selected = Some(id.clone());
+            Copy | Cut | Paste | Group | Ungroup | Model | Duplicate | Delete => {
+                let result = match c {
+                    Copy => self.copy_objects(false),
+                    Cut => self
+                        .copy_objects(false)
+                        .and_then(|_| self.delete_selection()),
+                    Duplicate => self.copy_objects(true),
+                    Paste => self.paste_objects(),
+                    Group => self.create_model(true),
+                    Model => self.create_model(false),
+                    Ungroup => self.ungroup(),
+                    _ => self.delete_selection(),
+                };
+                if let Err(error) = result {
+                    self.error = error.to_string();
+                }
+            }
+            Parent => {
+                self.explorer.choosing_parent = true;
+                self.status = "Select the new parent in Explorer. Esc cancels.".into();
+            }
+            Rename => {
+                self.property_scroll = 0.;
+                self.workspace.dock.properties = true;
+                ui::focus(2060);
+            }
+            InsertPart => {
+                let parent = self.active_parent();
+                let p = self.camera.position + self.camera.forward() * 12.;
+                let at = p.round().clamp(-Vec3::splat(2048.), Vec3::splat(2048.));
+                let key = uuid::Uuid::new_v4().to_string();
+                let mut obj = json!({"id":key,"name":"Part","p":at,"s":[4.,1.,2.],"q":[0,0,0,1],"color":"#a3a2a5","surface":"studs","shape":1,"locked":false});
+                if !parent.is_empty() {
+                    obj["parent"] = json!(parent);
+                }
+                self.selected = Some(key.clone());
                 self.apply(
                     Edit {
-                        id,
+                        id: key,
                         before: Value::Null,
-                        after: part,
+                        after: obj,
                     },
                     0,
                 );
             }
-            Delete => {
-                if let Some(id) = self.selected.clone() {
-                    self.apply(
-                        Edit {
-                            id,
-                            before: self.before.clone(),
-                            after: Value::Null,
-                        },
-                        0,
-                    )
-                }
-            }
+            Lighting => self.select_lighting(),
+            Sound => self.insert_sound(),
             ServerScript | ClientScript => {
                 let context = if c == ServerScript {
                     "server"
@@ -571,126 +669,10 @@ impl Editor {
             0,
         );
     }
-    fn tree(&mut self, f: &Frame, r: Rect, t: Theme, assets: &Path) {
-        ui::fill(r, t.panel);
-        panel_title(Rect::new(r.x, r.y, r.w, 26.), "Explorer", t);
-        let inner = Rect::new(r.x, r.y + 26., r.w, (r.h - 26.).max(0.));
-        let mut rows = Vec::new();
-        for (group, name, icon) in [
-            (0, "Workspace", "Workspace"),
-            (1, "ServerScriptService", "ServerScriptService"),
-            (2, "Client scripts", "LocalScript"),
-        ] {
-            rows.push((Some(group), String::new(), name.to_owned(), icon, 0u32));
-            if !self.expanded[group] {
-                continue;
-            }
-            if group == 0 {
-                for part in self.document["world"]["parts"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                {
-                    rows.push((
-                        None,
-                        part["id"].as_str().unwrap_or("").to_owned(),
-                        part["name"].as_str().unwrap_or("Part").to_owned(),
-                        "Part",
-                        crate::map::parse_color(part["color"].as_str().unwrap_or("#777777"), 1.),
-                    ));
-                }
-                if self.document["world"]["terrain"].is_object() {
-                    rows.push((
-                        None,
-                        "$terrain".into(),
-                        "Terrain".into(),
-                        "Terrain",
-                        0x68a668ff,
-                    ));
-                }
-            } else {
-                let context = if group == 1 { "server" } else { "client" };
-                for script in self.document["world"]["scripts"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter(|s| s["context"] == context)
-                {
-                    rows.push((
-                        None,
-                        script["id"].as_str().unwrap_or("").to_owned(),
-                        script["name"].as_str().unwrap_or("Script").to_owned(),
-                        if group == 1 { "Script" } else { "LocalScript" },
-                        0,
-                    ));
-                }
-            }
-        }
-        let row_h = 23.;
-        if inner.contains(f.mx, f.my) {
-            self.tree_scroll -= f.wheel * row_h * 2.;
-        }
-        self.tree_scroll = self
-            .tree_scroll
-            .clamp(0., (rows.len() as f32 * row_h - inner.h).max(0.));
-        ui::clip(inner);
-        for (i, (group, id, name, icon, color)) in rows.into_iter().enumerate() {
-            let y = inner.y + i as f32 * row_h - self.tree_scroll;
-            if y + row_h <= inner.y || y >= inner.y + inner.h {
-                continue;
-            }
-            let row = Rect::new(inner.x + 1., y, inner.w - 1., row_h);
-            if group.is_none() && self.selected.as_ref() == Some(&id) {
-                ui::fill(
-                    row,
-                    if t.bg == 0x15171bff {
-                        0x314e69ff
-                    } else {
-                        0xd4e8f7ff
-                    },
-                );
-            }
-            let x = inner.x + if group.is_some() { 23. } else { 42. };
-            if let Some(g) = group {
-                ui::label(
-                    inner.x + 7.,
-                    y + 2.,
-                    16,
-                    16.,
-                    if self.expanded[g] { "-" } else { "+" },
-                    t.muted,
-                );
-            }
-            match icon {
-                "Part" => glyph(1, x, y + 3., 16., color),
-                "Terrain" => glyph(10, x, y + 3., 16., color),
-                _ => image(assets, icon, x, y + 2., 18.),
-            }
-            ui::label(
-                x + 23.,
-                y + 3.,
-                16,
-                inner.w - (x - inner.x) - 25.,
-                &name,
-                t.fg,
-            );
-            if inner.contains(f.mx, f.my) && ui::hit(row) && f.left != 0 {
-                ui::focus(0);
-                if let Some(g) = group {
-                    self.expanded[g] = !self.expanded[g];
-                } else if id == "$terrain" {
-                    let spec = self.document["world"]["terrain"].clone();
-                    self.commit_script_buffer();
-                    self.select(json!({"id":id,"name":"Terrain","spec":spec}));
-                } else if let Some(obj) = self.object(&id).cloned() {
-                    self.commit_script_buffer();
-                    self.select(obj);
-                }
-            }
-        }
-        ui::unclip();
-    }
     fn properties(&mut self, f: &Frame, r: Rect, t: Theme, pending: bool) {
+        if self.environment_properties(f, r, t, pending) {
+            return;
+        }
         ui::fill(r, t.panel);
         panel_title(Rect::new(r.x, r.y, r.w, 26.), "Properties", t);
         let inside = Rect::new(r.x + 1., r.y + 26., r.w - 1., (r.h - 26.).max(0.));
@@ -700,12 +682,15 @@ impl Editor {
         let script = self.before["source"].is_string();
         let selected = self.selected.is_some();
         let terrain = self.selected.as_deref() == Some("$terrain");
-        let height = if script {
+        let model = self.selected.as_ref().is_some_and(|s| self.is_model(s));
+        let height = if model {
+            155.
+        } else if script {
             374.
         } else if terrain {
             190.
         } else if selected {
-            385.
+            554.
         } else {
             190.
         };
@@ -753,7 +738,22 @@ impl Editor {
             let id = self.selected.clone().unwrap();
             ui::label(x, y, 14, w, &id, t.muted);
             self.typing |= field_row(2060, 25., "Name", &mut self.object_name, 60);
-            if script {
+            if model {
+                if ui::button(2070, Rect::new(x, y + 64., w, 30.), "Apply name", !pending)
+                    || (!pending && self.typing && unsafe { raylib_sys::IsKeyPressed(257) })
+                {
+                    self.commit_form();
+                    ui::focus(0);
+                }
+                if ui::outline(
+                    2071,
+                    Rect::new(x, y + 102., w, 30.),
+                    "Set parent…",
+                    !pending,
+                ) {
+                    self.command(Command::Parent);
+                }
+            } else if script {
                 label(
                     Rect::new(x, y + 62., w, 25.),
                     &format!(
@@ -813,7 +813,8 @@ impl Editor {
                     Rect::new(x, y + 294., w, 32.),
                     if is_spawn { "Move Spawn" } else { "Apply Part" },
                     !pending && (is_spawn || editable),
-                ) {
+                ) || (!pending && self.typing && unsafe { raylib_sys::IsKeyPressed(257) })
+                {
                     let values = self
                         .values
                         .iter()
@@ -838,31 +839,93 @@ impl Editor {
                                 0,
                             );
                         } else {
-                            let mut after = self.before.clone();
-                            after["p"] = json!(&v[..3]);
-                            after["s"] = json!(&v[3..6]);
-                            after["name"] = json!(self.object_name);
-                            after["color"] = json!(self.color);
-                            after["q"] = json!(
-                                Quat::from_euler(
-                                    glam::EulerRot::XYZ,
-                                    v[6].to_radians(),
-                                    v[7].to_radians(),
-                                    v[8].to_radians()
-                                )
-                                .to_array()
-                            );
-                            self.apply(
-                                Edit {
-                                    id,
-                                    before: self.before.clone(),
-                                    after,
-                                },
-                                0,
-                            );
+                            self.commit_form();
                         }
                     } else {
                         self.error = "Enter a finite number on each axis.".into();
+                    }
+                }
+                if editable {
+                    label(Rect::new(x, y + 339., 110., 24.), "Transparency", t);
+                    self.typing |= ui::field(
+                        2072,
+                        Rect::new(x + 114., y + 335., (w - 114.).max(16.), 27.),
+                        &mut self.transparency,
+                        0,
+                        8,
+                    );
+                    let mut after = self.before.clone();
+                    for (i, (field, title)) in [("anchored", "Anchored"), ("solid", "Collision")]
+                        .iter()
+                        .enumerate()
+                    {
+                        let on = self.before[*field].as_bool().unwrap_or(true);
+                        if ui::outline(
+                            2073 + i as i32,
+                            Rect::new(x + i as f32 * (w + 4.) / 2., y + 373., (w - 4.) / 2., 28.),
+                            &format!("{title} {}", if on { "on" } else { "off" }),
+                            !pending,
+                        ) {
+                            after[*field] = json!(!on);
+                        }
+                    }
+                    let surface = after["surface"].as_str().unwrap_or("studs");
+                    if ui::outline(
+                        2075,
+                        Rect::new(x, y + 408., w, 28.),
+                        &format!("Surface  {surface}"),
+                        !pending,
+                    ) {
+                        after["surface"] = json!(if surface == "studs" {
+                            "smooth"
+                        } else {
+                            "studs"
+                        });
+                    }
+                    let shape_name = match self.before["shape"].as_u64() {
+                        Some(0) => "Ball",
+                        Some(3) => "Cylinder",
+                        _ => "Block",
+                    };
+                    if ui::outline(
+                        2077,
+                        Rect::new(x, y + 478., w, 28.),
+                        &format!("Shape  {shape_name}"),
+                        !pending,
+                    ) {
+                        after["shape"] = json!(match self.before["shape"].as_u64() {
+                            Some(1) => 0,
+                            Some(0) => 3,
+                            _ => 1,
+                        });
+                    }
+                    if after != self.before {
+                        match self.part_form() {
+                            Ok(mut edited) => {
+                                for key in ["surface", "anchored", "solid", "shape"] {
+                                    if self.before[key] != after[key] {
+                                        edited[key] = after[key].clone();
+                                    }
+                                }
+                                self.apply(
+                                    Edit {
+                                        id: id.clone(),
+                                        before: self.before.clone(),
+                                        after: edited,
+                                    },
+                                    0,
+                                );
+                            }
+                            Err(e) => self.error = e.to_string(),
+                        }
+                    }
+                    if ui::outline(
+                        2076,
+                        Rect::new(x, y + 444., w, 28.),
+                        "Set parent…",
+                        !pending,
+                    ) {
+                        self.command(Command::Parent);
                     }
                 }
             }

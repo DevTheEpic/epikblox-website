@@ -80,9 +80,11 @@ pub fn valid_glb(bytes: &[u8]) -> bool {
         }
         for item in list {
             if let Some(uri) = item["uri"].as_str() {
-                if !uri.starts_with("data:image/png;base64,")
-                    && !uri.starts_with("data:image/jpeg;base64,")
-                {
+                let embedded=match table {
+                    "images"=>uri.starts_with("data:image/png;base64,") || uri.starts_with("data:image/jpeg;base64,"),
+                    _=>uri.starts_with("data:application/octet-stream;base64,") || uri.starts_with("data:application/gltf-buffer;base64,"),
+                };
+                if !embedded {
                     return false;
                 }
             }
@@ -112,8 +114,10 @@ fn valid_asset(bytes: &[u8], extension: &str) -> bool {
 }
 fn file(api: &Api, dir: &Path, url: &str, extension: &str) -> Result<PathBuf> {
     let path = dir.join(format!("{:x}.{extension}", Sha256::digest(url.as_bytes())));
+    let key = crate::diagnostics::asset_key(path.file_name().and_then(|s| s.to_str()).unwrap_or(""));
     if let Ok(meta) = path.metadata() {
         if meta.len() <= 8*1024*1024 && std::fs::read(&path).is_ok_and(|bytes| valid_asset(&bytes, extension)) {
+            crate::diagnostics::event("avatar_disk_hit",key,meta.len() as i64);
             return Ok(path);
         }
         // Recover from truncated caches left by an interrupted install or an older client.
@@ -121,7 +125,12 @@ fn file(api: &Api, dir: &Path, url: &str, extension: &str) -> Result<PathBuf> {
             if error.kind() != std::io::ErrorKind::NotFound { return Err(error.into()); }
         }
     }
-    let mut bytes = api.bytes(url, 8 * 1024 * 1024)?;
+    crate::diagnostics::event("avatar_http_begin",key,0);
+    let start=Instant::now();
+    let fetched=api.asset_bytes(url,8*1024*1024,|status|crate::diagnostics::event("avatar_http_status",key,i64::from(status)));
+    crate::diagnostics::event(if fetched.is_ok() {"avatar_http_done"} else {"avatar_http_fail"},key,start.elapsed().as_micros() as i64);
+    let mut bytes=fetched?;
+    crate::diagnostics::event("avatar_http_bytes",key,bytes.len() as i64);
     if extension == "png" {
         bytes = crate::images::normalize_png(bytes)?;
     }
@@ -139,11 +148,15 @@ fn file(api: &Api, dir: &Path, url: &str, extension: &str) -> Result<PathBuf> {
 }
 fn load(api: &Api, assets: &Path, dir: &Path, name: &str, mut progress: impl FnMut(&Appearance)) -> Result<LoadedAppearance> {
     let encoded = url::form_urlencoded::byte_serialize(name.as_bytes()).collect::<String>();
-    let v = api.json(
+    crate::diagnostics::event("avatar_profile_begin",0,0);
+    let started=Instant::now();
+    let result = api.json(
         reqwest::Method::GET,
         &format!("/api/avatar-profile?user={encoded}"),
         None,
-    )?;
+    );
+    crate::diagnostics::event(if result.is_ok() {"avatar_profile_done"} else {"avatar_profile_fail"},0,started.elapsed().as_micros() as i64);
+    let v=result?;
     let profile = &v["profile"];
     let mut result = Appearance::default();
     let mut incomplete = false;
@@ -264,6 +277,8 @@ impl Appearances {
         }
     }
     pub fn notice(&self, key: &str, now: Instant) -> Option<OutfitNotice> {
+        #[cfg(feature="native")]
+        if let Some(notice)=self.ready.get(key).and_then(crate::avatar_assets::notice) {return Some(notice);}
         if let Some(start) = self.pending.get(key) {
             return (now.saturating_duration_since(*start) >= Duration::from_secs(4))
                 .then_some(OutfitNotice::Loading);
@@ -273,6 +288,8 @@ impl Appearances {
         })
     }
     pub fn retry(&mut self, key: &str) {
+        #[cfg(feature="native")]
+        if let Some(look)=self.ready.get(key){crate::avatar_assets::retry(look);}
         if !self.pending.contains_key(key) {
             if let Some(failure) = self.failed.get_mut(key) {
                 if let Some(expired) = Instant::now().checked_sub(Duration::from_secs(31)) {

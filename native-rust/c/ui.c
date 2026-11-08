@@ -17,16 +17,61 @@ typedef struct { Texture2D texture; char path[4096]; int round; unsigned long us
 static Picture pictures[IMAGE_CACHE];
 static unsigned long picture_tick;
 static Texture2D navigation, currency;
-static float ui_scale=1;
+// raylib's screen dimensions and mouse positions are already in logical window
+// units. BeginMode2D replaces its screenScale matrix, so our camera uses physical
+// framebuffer pixels per UI unit. Mouse and layout conversion use distinct ratios.
+static float pixel_scale = 1.0f;
+static Vector2 window_per_ui = {1.0f, 1.0f};
 static int ui_mode;
-static Camera2D ui_camera(void){Camera2D camera={0};camera.zoom=ui_scale;return camera;}
-float ep_ui_pixel_scale(void){return ui_scale;}
-float ep_ui_scale_value(void){
-    float scale=GetWindowScaleDPI().x;const char *override=getenv("EPIK_UI_SCALE");if(override)scale=(float)atof(override);
-    return fminf(3,fmaxf(1,scale));
+
+static float desired_pixel_scale(void) {
+    float scale = GetWindowScaleDPI().x;
+    const char *override = getenv("EPIK_UI_SCALE");
+    if (override) scale = (float)atof(override);
+    return fminf(3.0f, fmaxf(1.0f, scale));
 }
-float ep_ui_start(void){ui_scale=ep_ui_scale_value();ui_mode=1;BeginMode2D(ui_camera());return ui_scale;}
-void ep_ui_finish(void){if(ui_mode)EndMode2D();ui_mode=0;ui_scale=1;}
+
+static float window_ratio(int logical, int physical, float pixels_per_ui) {
+    if (logical < 1 || physical < 1) return 1.0f;
+    return pixels_per_ui * (float)logical / (float)physical;
+}
+
+static Camera2D ui_camera(void) {
+    Camera2D camera = {0};
+    camera.zoom = pixel_scale;
+    return camera;
+}
+float ep_ui_pixel_scale(void) { return pixel_scale; }
+
+float ep_ui_scale_value(void) {
+    return window_ratio(GetScreenWidth(), GetRenderWidth(), desired_pixel_scale());
+}
+
+void ep_ui_start(EpFrame *frame) {
+    const int width = GetRenderWidth(), height = GetRenderHeight();
+    pixel_scale = desired_pixel_scale();
+    window_per_ui.x = window_ratio(GetScreenWidth(), width, pixel_scale);
+    window_per_ui.y = window_ratio(GetScreenHeight(), height, pixel_scale);
+    frame->width = (int)ceilf(width / pixel_scale);
+    frame->height = (int)ceilf(height / pixel_scale);
+    frame->mouse_x /= window_per_ui.x;
+    frame->mouse_y /= window_per_ui.y;
+    frame->dx /= window_per_ui.x;
+    frame->dy /= window_per_ui.y;
+    ui_mode = 1;
+    BeginMode2D(ui_camera());
+}
+void ep_ui_finish(void) {
+    if (ui_mode) EndMode2D();
+    ui_mode = 0;
+    pixel_scale = 1.0f;
+    window_per_ui = (Vector2){1.0f, 1.0f};
+}
+
+static Vector2 ui_mouse(void) {
+    Vector2 m = GetMousePosition();
+    return (Vector2){m.x / window_per_ui.x, m.y / window_per_ui.y};
+}
 extern void ep_hud_assets(const char *assets);
 void ep_ui_assets(const char *assets){
     ep_hud_assets(assets);
@@ -38,10 +83,24 @@ static Color color(unsigned int c) { return (Color){c >> 24, (c >> 16) & 255, (c
 static Color foreground(void) { return dark ? (Color){245,245,245,255} : (Color){25,25,25,255}; }
 static Color background(void) { return dark ? (Color){16,16,16,255} : WHITE; }
 static Color border(void) { return dark ? (Color){59,59,59,255} : (Color){211,211,211,255}; }
-static int hit(Rectangle r) { Vector2 m=GetMousePosition();m.x/=ui_scale;m.y/=ui_scale; return enabled && IsWindowFocused() && CheckCollisionPointRec(m,r) && (!clipping || CheckCollisionPointRec(m,clip)); }
+static int hit(Rectangle r) { Vector2 m=ui_mouse(); return enabled && IsWindowFocused() && CheckCollisionPointRec(m,r) && (!clipping || CheckCollisionPointRec(m,clip)); }
+int ep_ui_hover(float x,float y,float w,float h) { return hit((Rectangle){x,y,w,h}); }
 static int previous_cp(const char *s,int n) { if(n>0) { n--; while(n>0 && ((unsigned char)s[n]&0xc0)==0x80)n--; } return n; }
 static int next_cp(const char *s,int n,int length) { if(n<length) { n++; while(n<length && ((unsigned char)s[n]&0xc0)==0x80)n++; } return n; }
-static void scaled_scissor(Rectangle r){BeginScissorMode((int)(r.x*ui_scale),(int)(r.y*ui_scale),(int)ceilf(r.width*ui_scale),(int)ceilf(r.height*ui_scale));}
+// BeginScissorMode rescales its arguments independently using monitor DPI.
+// Clip using the same framebuffer transform as the draw calls, including F11.
+extern void rlDrawRenderBatchActive(void);
+extern void rlEnableScissorTest(void);
+extern void rlScissor(int x, int y, int width, int height);
+static void scaled_scissor(Rectangle r) {
+    int left = (int)floorf(r.x * pixel_scale);
+    int top = (int)floorf(r.y * pixel_scale);
+    int right = (int)ceilf((r.x + r.width) * pixel_scale);
+    int bottom = (int)ceilf((r.y + r.height) * pixel_scale);
+    rlDrawRenderBatchActive();
+    rlEnableScissorTest();
+    rlScissor(left, GetRenderHeight() - bottom, right - left, bottom - top);
+}
 static void scissor(void) { if(clipping)scaled_scissor(clip); else EndScissorMode(); }
 
 void ep_ui_init(const void *font) { ui_font=*(const Font *)font; enabled=1; clipping=0; edit_id=caret=select_at=0; }
@@ -116,7 +175,7 @@ int ep_textbox(int id,float x,float y,float w,float h,char *s,int capacity,int f
             while(caret>0 && ((unsigned char)s[caret]&0xc0)==0x80)caret--;
             while(select_at>0 && ((unsigned char)s[select_at]&0xc0)==0x80)select_at--;
         }
-        Vector2 mouse=GetMousePosition(); mouse.x/=ui_scale; mouse.y/=ui_scale;
+        Vector2 mouse=ui_mouse();
         ep_source_input(s,length,&caret,&select_at,r,mouse,hit(r),active);
     }
     if(active){

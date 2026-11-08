@@ -68,10 +68,12 @@ fn main() {
     let mut build = cc::Build::new();
     build
         .file("c/platform.c")
+        .file("c/render_probe.c")
         .file("c/ui.c")
         .file("c/source_editor.c")
         .file("c/audio.c")
         .file("c/avatar.c")
+        .file("c/avatar_gpu.c")
         .files([
             "c/game_hud.c",
             "c/studio_ui.c",

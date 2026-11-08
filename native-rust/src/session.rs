@@ -543,7 +543,9 @@ impl GameSession {
             self.accumulator = (self.accumulator - STEP).max(0.0);
             self.sequence += 1;
             let input = self.input.frame(self.sequence, camera_yaw, face_camera);
+            let before = self.physics.position();
             self.physics.step(input);
+            crate::diagnostics::sim_tick(self.physics.position().distance_squared(before) > 1e-8);
             for name in &self.physics.events {
                 if self.effects.len() < 64 && matches!(*name, "jump" | "fall") {
                     self.effects.push(json!({"type":"sound","id":self.id,"name":name,"p":self.physics.position().to_array()}));

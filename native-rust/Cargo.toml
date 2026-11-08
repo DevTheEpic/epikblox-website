@@ -1,6 +1,6 @@
 [package]
 name = "epikblox-native"
-version = "0.4.8"
+version = "0.4.9"
 edition = "2024"
 rust-version = "1.88"
 build = "build.rs"
@@ -11,14 +11,15 @@ path = "src/main.rs"
 
 [features]
 default = ["native"]
-native = ["dep:raylib-sys"]
+native = ["dep:raylib-sys", "dep:gltf"]
 
 [dependencies]
 anyhow = "1.0"
 base64 = "0.22"
 crossbeam-channel = "0.5"
 glam = {version = "0.30", features = ["serde"]}
-image = { version = "=0.25.8", default-features = false, features = ["png", "webp"] }
+gltf = { version = "=1.4.1", default-features = false, features = ["utils", "KHR_materials_unlit"], optional = true }
+image = { version = "=0.25.8", default-features = false, features = ["jpeg", "png", "webp"] }
 rapier3d = {version = "=0.26.1", features = ["enhanced-determinism"]}
 raylib-sys = {version = "=6.0.0", optional = true, features = ["opengl_33", "SUPPORT_FILEFORMAT_JPG"]}
 reqwest = {version = "0.12", default-features = false, features = ["blocking", "json", "cookies", "rustls-tls-native-roots"]}

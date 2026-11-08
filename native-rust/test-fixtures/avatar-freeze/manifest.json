@@ -1,0 +1,26 @@
+[
+  {
+    "id": "b0e92628-0789-444a-aa06-d84ac97954e4",
+    "kind": "pants",
+    "bytes": 84433,
+    "sha256": "e2433ab80b9342f969d23567ae50189da553ce1270136220f53999e6de508149"
+  },
+  {
+    "id": "b86b61ea-e294-4452-aed9-59fd3c7c5d5b",
+    "kind": "accessory",
+    "bytes": 57768,
+    "sha256": "55233f9358191751b6c586035d8ddfc8bb1c7b5a16c705ec90acb6cccd3e8566"
+  },
+  {
+    "id": "cf8dd489-02b7-48f7-b42c-4967a18e18cc",
+    "kind": "shirt",
+    "bytes": 326097,
+    "sha256": "996a31e18b2e5e5e98d96e735f860b160bb50168e8be9e21daad09b0595e8952"
+  },
+  {
+    "id": "2026-epikblox-visor",
+    "kind": "builtin",
+    "bytes": 19944,
+    "sha256": "0a4ce5d87e25fa1dafd5bb7ed44d1b6d3de74e894d79cd8edb5809066bfc1752"
+  }
+]

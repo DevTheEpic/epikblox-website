@@ -6,6 +6,9 @@ import {verifyModerationRequest} from '../multiplayer-server/moderation-auth.js'
 
 const versions = 'publishedPlaceVersions';
 const previews = 'studioPlayTests';
+// Set only by the loopback development host. It grants a test identity access
+// to the current preview instance without adding anyone to the saved project.
+export const LOCAL_PREVIEW_SEAT = Symbol('local Studio preview seat');
 const ttl = 2 * 60 * 60 * 1000;
 const reply = (data, status = 200) => Response.json(data, {status, headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 const missing = () => reply({error:'Game version or play test is unavailable.'}, 404);
@@ -41,9 +44,10 @@ export async function hasVersion(db, placeId, revision) {
   return Boolean(await db.collection(versions).findOne({_id:versionId(placeId, revision)}, {projection:{_id:1}}));
 }
 
-export async function startPreview(db, user, draftId, name, world) {
-  const draft = await db.collection('privateBuildGames').findOne({id:draftId,...buildAccessQuery(user)}, {projection:{id:1}});
+export async function startPreview(db, user, draftId, name, world, studioFormat=2) {
+  const draft = await db.collection('privateBuildGames').findOne({id:draftId,...buildAccessQuery(user)}, {projection:{id:1,requiredStudioFormat:1}});
   if (!draft) return missing();
+  if((draft.requiredStudioFormat??2)>studioFormat)return reply({error:"Open this place in the updated Studio to start a test."},409);
   await ensureDatabaseSetup(db,previews,()=>Promise.all([
     db.collection(previews).createIndex({id:1},{name:'studio_preview_id',unique:true}),
     db.collection(previews).createIndex({expiresAt:1},{name:'studio_preview_expiry',expireAfterSeconds:0})
@@ -64,14 +68,14 @@ async function previewTeam(db, id, includeWorld) {
   return team.has(test._id) ? {test,team} : null;
 }
 
-export async function findPreview(db, id, playerId, {includeWorld=true}={}) {
+export async function findPreview(db, id, playerId, {includeWorld=true,env}={}) {
   if (!uuid(id) || !positive(playerId)) return null;
   const entry = await previewTeam(db,id,includeWorld);
-  return entry?.team.has(playerId) ? entry.test : null;
+  return entry && (entry.team.has(playerId) || env?.[LOCAL_PREVIEW_SEAT]?.(id,playerId)) ? entry.test : null;
 }
 
-export async function previewMap(db, id, playerId) {
-  const test = await findPreview(db,id,playerId);
+export async function previewMap(db, id, playerId, env) {
+  const test = await findPreview(db,id,playerId,{env});
   if (!test) return missing();
   const gameId='preview:'+id;
   return reply({gameId,name:test.name,map:buildWorldToMap(test.world,{name:test.name,gameId})});
@@ -96,10 +100,10 @@ export async function internalPlace(request, env, useDatabase, readBody, preview
     if (batch) {
       const entry = await previewTeam(db,data.id,false);
       if (!entry) return missing();
-      return reply({gameId:'preview:'+data.id,allowed:data.playerIds.filter(id=>entry.team.has(id)),expiresAt:entry.test.expiresAt});
+      return reply({gameId:'preview:'+data.id,allowed:data.playerIds.filter(id=>entry.team.has(id)||env?.[LOCAL_PREVIEW_SEAT]?.(data.id,id)),expiresAt:entry.test.expiresAt});
     }
     if (preview) {
-      const test = await findPreview(db,data.id,data.playerId,{includeWorld:data.checkOnly !== true});
+      const test = await findPreview(db,data.id,data.playerId,{includeWorld:data.checkOnly !== true,env});
       if (!test) return missing();
       return reply({gameId:'preview:'+test.id,name:test.name,expiresAt:test.expiresAt,...(test.world?{world:test.world}:{})});
     }

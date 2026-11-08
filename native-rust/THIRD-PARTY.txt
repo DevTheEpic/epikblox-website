@@ -19,3 +19,6 @@ Image decoding uses image 0.25.8 and image-webp 0.2.4 (MIT or Apache-2.0), png, 
 Direct WebSocket connections use tungstenite 0.28.0 (MIT or Apache-2.0). License notices for tungstenite and its newly included data-encoding, sha1 and utf-8 dependencies accompany the client in licenses/.
 
 Bundled website interface dependencies retain their existing licenses. Three.js, html2canvas, jpeg-js, jsquash WebP and Rapier JavaScript notices are included in licenses/. Source Sans Pro uses the SIL Open Font License included as Source-Sans-Pro-OFL.txt.
+
+
+The native avatar worker uses gltf 1.4.1 and image PNG/JPEG decoders. Additional notices are included in licenses/avatar-decoder.txt.

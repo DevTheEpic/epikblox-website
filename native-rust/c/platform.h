@@ -1,9 +1,12 @@
 #ifndef EPIK_PLATFORM_H
 #define EPIK_PLATFORM_H
 #include <stdint.h>
+#include "render_probe.h"
 void ep_ui_init(const void *font);
 void ep_ui_assets(const char *assets);
-float ep_ui_start(void);
+typedef struct { float dt, mouse_x, mouse_y, dx, dy, wheel; int width,height,focused,close; uint32_t keys,pressed; int left,right; } EpFrame;
+void ep_ui_start(EpFrame *frame);
+int ep_ui_hover(float x, float y, float w, float h);
 void ep_ui_finish(void);
 float ep_ui_pixel_scale(void);
 void ep_ui_close(void);
@@ -12,8 +15,9 @@ void ep_audio_init(const char *assets);
 void ep_audio_close(void);
 void ep_audio_stop(void);
 void ep_avatar_init(const char *assets);
+void ep_avatar_upload_frame(void);
+void ep_avatar_abandon_context(void);
 void ep_avatar_close(void);
-typedef struct { float dt, mouse_x, mouse_y, dx, dy, wheel; int width,height,focused,close; uint32_t keys,pressed; int left,right; } EpFrame;
 int ep_init(const char *assets, int width, int height, int hidden, int studio);
 void ep_close(void);
 void ep_poll(EpFrame *frame);

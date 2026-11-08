@@ -1,7 +1,7 @@
 name: Native client
 on:
   push:
-    branches: [main]
+    branches: [main, 'diagnostics/0.4.9-shared-renderer']
     paths: ['native-rust/**', 'native-desktop/prepare-avatar.py', 'native-desktop/prepare-tools.py', 'multiplayer-server/**', '.github/workflows/native.yml']
   pull_request:
     paths: ['native-rust/**', 'studio/**', 'multiplayer-server/**', 'src/build*.js', 'src/place-*.js', 'src/multiplayer.js', 'src/community-games.js', '.github/workflows/native.yml']
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -24,7 +24,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y cmake libclang-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libasound2-dev libudev-dev xvfb x11-utils libxtst6 imagemagick
+          sudo apt-get install -y cmake libclang-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libasound2-dev libudev-dev xvfb x11-utils x11-xserver-utils jwm libxtst6 imagemagick
           npm ci
           npm ci --prefix native-rust/asset-tools --ignore-scripts
       - name: Prepare assets
@@ -48,9 +48,12 @@ jobs:
       - name: Check game window
         env: {LIBGL_ALWAYS_SOFTWARE: '1'}
         run: |
+          xvfb-run -a native-rust/target/release/examples/render_probe_check "$RUNNER_TEMP/render-context"
           xvfb-run -a native-rust/target/release/EpikBlox --frames=60 --capture="$RUNNER_TEMP/native-login.png"
           xvfb-run -a native-rust/target/release/EpikBlox --offline=private-lab --frames=120 --capture="$RUNNER_TEMP/native-lab.png"
           xvfb-run -a native-rust/target/release/EpikBlox --offline=crossroads --frames=120 --capture="$RUNNER_TEMP/native-crossroads.png"
+      - name: Check native DPI layout at 100, 125 and 150 percent
+        run: sh native-rust/check-studio-dpi.sh native-rust/target/release/examples/studio_dpi "$RUNNER_TEMP/studio-dpi"
       - name: Check native pages and editor
         env: {LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
         run: |
@@ -62,12 +65,13 @@ jobs:
           path: |
             ${{ runner.temp }}/native-*.png
             ${{ runner.temp }}/native-studio/native-*.png
+            ${{ runner.temp }}/studio-dpi/**/*.png
             ${{ runner.temp }}/native-ui/native-*.png
             ${{ runner.temp }}/native-ui-dpi/native-*.png
           if-no-files-found: error
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     env:
       LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
     steps:
@@ -143,7 +147,7 @@ jobs:
         run: cargo test --release --locked --manifest-path native-rust/Cargo.toml
       - name: Build Windows client
         if: steps.native-reuse.outputs.unchanged != 'true'
-        run: cargo build --locked --release --manifest-path native-rust/Cargo.toml
+        run: cargo build --locked --release --manifest-path native-rust/Cargo.toml --bin EpikBlox --example render_probe_check
       - uses: actions/cache/save@v4
         if: always() && steps.native-cache.outputs.cache-hit != 'true' && steps.native-reuse.outputs.unchanged != 'true'
         with:
@@ -182,9 +186,13 @@ jobs:
           & 7z x $mesaArchive "-o$mesaFolder" -y
           if ($LASTEXITCODE -ne 0) { throw 'Test graphics driver extraction failed' }
           Copy-Item "$mesaFolder/x64/*.dll" native-rust/release/bundle/UserData/Runtime/
+          $probe=Resolve-Path native-rust/release/bundle/UserData/Runtime
+          Copy-Item native-rust/target/release/examples/render_probe_check.exe "$probe/"
           $env:GALLIUM_DRIVER='llvmpipe'
           $env:LIBGL_ALWAYS_SOFTWARE='1'
           $env:EPIK_NO_AUDIO='1'
+          & "$probe/render_probe_check.exe" "$env:RUNNER_TEMP/render-context"
+          if ($LASTEXITCODE -ne 0) { throw 'Context recovery or batching regression' }
           # Exercise the distributed launcher with the real production origin.
           # The isolated-service check below cannot catch production profile guards.
           $productionCapture=Join-Path $env:RUNNER_TEMP 'native-production-startup.png'
@@ -216,6 +224,21 @@ jobs:
             node native-rust/check-studio-game.mjs --gui native-rust/release/bundle/UserData/Runtime/EpikBlox.exe "$env:RUNNER_TEMP/native-site"
             if ($LASTEXITCODE -ne 0) { throw "Studio test session or published players failed on run $_" }
           }
+      - name: Soak both native launch modes with pinned avatar and individual controls
+        env: {EPIK_SOAK_REQUIRE_DIAGNOSTICS: '1', GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
+        run: |
+          $fixture=Join-Path $env:RUNNER_TEMP 'avatar-fixture'
+          $results=Join-Path $env:RUNNER_TEMP 'avatar-soak'
+          node native-rust/check-avatar-fixture.mjs --pinned $fixture native-rust/release/bundle/UserData/Runtime/assets
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify actual outfit test inputs' }
+          node native-rust/check-studio-game.mjs --avatar-soak native-rust/release/bundle/UserData/Runtime/EpikBlox.exe $results $fixture both
+          if ($LASTEXITCODE -ne 0) { throw 'Avatar movement, camera or presentation check failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Native avatar soak evidence
+          path: ${{ runner.temp }}/avatar-soak
+          if-no-files-found: warn
       - name: Record native Windows crash diagnostics
         if: always()
         run: ./native-rust/check-studio-crash.ps1 -DumpDirectory "$env:RUNNER_TEMP/epik-native-crashes" -OutputDirectory "$env:RUNNER_TEMP/native-site"

@@ -1,3 +1,4 @@
+import {partProperties,sceneProperties} from './studio-world.js';
 import {cleanPlaceScripts} from './place-scripts.js';
 import {cleanTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
 export const MAX_PARTS = 1500;
@@ -15,22 +16,24 @@ export function newBuildWorld() {
     {id:'spawn',name:'Spawn',p:[0,.25,0],q:[0,0,0,1],s:[6,.5,6],shape:1,color:'#a3a2a5',surface:'studs',locked:true}
   ]};
 }
-export function cleanBuildWorld(value) {
-  if (!value || value.version !== 1 || !Array.isArray(value.parts) || value.parts.length > MAX_PARTS) fail('This game has an invalid format or too many bricks.');
-  if (!vector(value.spawn,3,-2048,2048)) fail('Invalid spawn position.');
-  const ids=new Set();
-  const parts=value.parts.map(part=>{
+export function cleanBuildPart(part,ids=new Set()) {
     if(!part || typeof part.id!=='string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(part.id) || ids.has(part.id)) fail('Invalid or duplicate brick ID.');
     ids.add(part.id);
     if(!vector(part.p,3,-2048,2048)||!vector(part.s,3,.25,256)||!vector(part.q,4,-1,1)) fail('Brick position or size is outside the supported range.');
     const length=Math.hypot(...part.q);
     if(length<.99||length>1.01)fail('Invalid brick rotation.');
     if(![0,1,3].includes(part.shape)||!/^#[0-9a-f]{6}$/i.test(part.color)||!['studs','smooth'].includes(part.surface)) fail('Invalid brick appearance.');
-    return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60).toWellFormed():'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='baseplate'||part.id==='spawn'};
-  });
+    return {id:part.id,name:typeof part.name==='string'?part.name.slice(0,60).toWellFormed():'Brick',p:part.p.map(n=>+n.toFixed(4)),s:part.s.map(n=>+n.toFixed(4)),q:part.q.map(n=>n/length),shape:part.shape,color:part.color.toLowerCase(),surface:part.surface,locked:part.id==='baseplate'||part.id==='spawn',...partProperties(part)};
+}
+
+export function cleanBuildWorld(value) {
+  if (!value || value.version !== 1 || !Array.isArray(value.parts) || value.parts.length > MAX_PARTS) fail('This game has an invalid format or too many bricks.');
+  if (!vector(value.spawn,3,-2048,2048)) fail('Invalid spawn position.');
+  const ids=new Set();
+  const parts=value.parts.map(part=>cleanBuildPart(part,ids));
   const terrain=cleanTerrainSpec(value.terrain);
   const scripts=cleanPlaceScripts(value.scripts,parts);
-  return {version:1,spawn:[...value.spawn],parts,...(terrain?{terrain}:{}),...(scripts.length?{scripts}:{})};
+  return {version:1,spawn:[...value.spawn],parts,...(terrain?{terrain}:{}),...(scripts.length?{scripts}:{}),...sceneProperties(value,parts,scripts)};
 }
 
 
@@ -45,5 +48,8 @@ export function publicBuildWorld(value) {
 // Both the editor and published places feed the same map format to the game engine.
 export function buildWorldToMap(value,{name='My game',gameId='build'}={}){
  const world=cleanBuildWorld(value);
- return {version:3,name,gameId,tools:[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({...part,solid:true,anchored:true,alpha:1,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
+ const scene={};
+ for(const key of ['models','lighting','sounds'])if(world[key])scene[key]=world[key];
+ if(world.parts.some(p=>p.anchored===false))scene.studioDynamics=true;
+ return {...scene,version:3,name,gameId,tools:[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({solid:true,anchored:true,alpha:1,...part,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};
 }

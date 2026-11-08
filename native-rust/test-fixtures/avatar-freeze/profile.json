@@ -1,0 +1,56 @@
+{
+  "profile": {
+    "username": "Bustus",
+    "face": "Smile",
+    "equippedItems": [
+      "5ef569b4-472b-44d1-855e-67fc97645082",
+      "b86b61ea-e294-4452-aed9-59fd3c7c5d5b",
+      "2026-epikblox-visor",
+      "cf8dd489-02b7-48f7-b42c-4967a18e18cc",
+      "b0e92628-0789-444a-aa06-d84ac97954e4"
+    ],
+    "bodyColors": {
+      "head": "#f5cd30",
+      "torso": "#f5cd30",
+      "leftarm": "#f5cd30",
+      "rightarm": "#f5cd30",
+      "leftleg": "#f5cd30",
+      "rightleg": "#f5cd30"
+    }
+  },
+  "items": [
+    {
+      "_id": "b0e92628-0789-444a-aa06-d84ac97954e4",
+      "kind": "pants",
+      "name": "Black Sweatpants"
+    },
+    {
+      "_id": "b86b61ea-e294-4452-aed9-59fd3c7c5d5b",
+      "kind": "accessory",
+      "name": "Kaynem12 Plush",
+      "attach": "body",
+      "fit": {
+        "position": [
+          0,
+          0.2,
+          -1.1
+        ],
+        "rotation": [
+          -15,
+          180,
+          0
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      }
+    },
+    {
+      "_id": "cf8dd489-02b7-48f7-b42c-4967a18e18cc",
+      "kind": "shirt",
+      "name": "Flames"
+    }
+  ]
+}

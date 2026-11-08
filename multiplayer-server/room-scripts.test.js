@@ -83,3 +83,18 @@ test('a preview character shares account moderation without displacing a live ch
   gate.invalidate(['example-account'],true);
   assert.deepEqual(removed,[[live.id,'banned'],[preview.id,'banned']]);
 });
+
+test('authored unanchored objects start falling while non-colliding objects pass through the baseplate',async()=>{
+  await R.init();
+  const game=structuredClone(world);
+  for(const [id,x,solid] of [['solid',12,true],['ghost',24,false]])game.parts.push({...game.parts[1],id,p:[x,6,0],s:[2,2,2],anchored:false,solid});
+  const map=buildWorldToMap(game);
+  const physics=new Physics(R,map);
+  try{
+    for(let i=0;i<120;i++)physics.step();
+    const p=id=>physics.parts.colliders.get(id).translation().y;
+    assert.ok(Math.abs(p(2)-1)<.15,p(2));
+    assert.ok(p(3)<-5,p(3));
+    assert.ok(physics.parts.snapshot(true).some(p=>p.id===3 && p.p[1]<0));
+  }finally{physics.dispose?.();}
+});

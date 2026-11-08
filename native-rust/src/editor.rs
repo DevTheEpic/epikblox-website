@@ -10,7 +10,10 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{Quat, Vec3};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
+mod environment;
+mod explorer;
 mod gizmo;
+mod hierarchy;
 mod panels;
 mod workspace;
 use panels::Tab;
@@ -52,17 +55,24 @@ struct Reply {
     result: Result<Value, String>,
 }
 pub struct Editor {
+    local_multiplayer: bool,
     api: Api,
     pub document: Value,
     saved_world: Value,
     pub redraw: bool,
     close_confirm: bool,
     pub selected: Option<String>,
+    secondary: std::collections::BTreeSet<String>,
+    explorer: explorer::Explorer,
+    environment: environment::EnvironmentFields,
+    transparency: String,
     before: Value,
     tool: u8,
     grid: f32,
     drag: Option<gizmo::Drag>,
     values: [String; 9],
+    original_values: [String; 9],
+    inspector_preview: Option<Value>,
     name: String,
     invite: String,
     error: String,
@@ -90,7 +100,6 @@ pub struct Editor {
     pub preview_id: Option<String>,
     action: Option<StudioAction>,
     pub rotating: bool,
-    expanded: [bool; 3],
 }
 pub fn pick(map: &Map, origin: Vec3, direction: Vec3) -> Option<(usize, Vec3)> {
     let mut nearest = None;
@@ -147,17 +156,25 @@ impl Editor {
         camera.target = camera.position + camera.forward();
 
         Ok(Self {
+            local_multiplayer: crate::site::local_origin(&api.origin())
+                && document["localTestPlayers"] == 2,
             api: session,
             saved_world: document["world"].clone(),
             redraw: false,
             close_confirm: false,
             document,
             selected: None,
+            secondary: Default::default(),
+            explorer: Default::default(),
+            environment: Default::default(),
+            transparency: String::new(),
             before: Value::Null,
             tool: 1,
             grid: 1.,
             drag: None,
             values: Default::default(),
+            original_values: Default::default(),
+            inspector_preview: None,
             name,
             invite: String::new(),
             error: String::new(),
@@ -184,7 +201,6 @@ impl Editor {
             preview_id: None,
             action: None,
             rotating: false,
-            expanded: [true; 3],
         })
     }
     pub fn id(&self) -> &str {
@@ -233,14 +249,49 @@ impl Editor {
     pub fn apply(&mut self, edit: Edit, mode: u8) {
         self.apply_batch(vec![edit], mode);
     }
-    fn apply_batch(&mut self, edits: Vec<Edit>, mode: u8) {
+    fn apply_batch(&mut self, mut edits: Vec<Edit>, mode: u8) {
         if self.busy {
             return;
         }
         let world = &mut self.document["world"];
+        let order = |world: &Value| {
+            hierarchy::items(world, "parts")
+                .iter()
+                .map(|p| hierarchy::id(p).to_owned())
+                .collect::<Vec<_>>()
+        };
+        let original_order = (mode == 0
+            && edits
+                .iter()
+                .any(|e| !e.id.starts_with('$') && (e.before.is_null() || e.after.is_null())))
+        .then(|| order(world));
         for edit in &edits {
             match edit.id.as_str() {
+                "$order" => {
+                    if let Some(ids) = edit.after.as_array() {
+                        let positions = ids
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .enumerate()
+                            .map(|(i, k)| (k, i))
+                            .collect::<std::collections::BTreeMap<_, _>>();
+                        world["parts"].as_array_mut().unwrap().sort_by_key(|p| {
+                            positions
+                                .get(hierarchy::id(p))
+                                .copied()
+                                .unwrap_or(usize::MAX)
+                        });
+                    }
+                }
                 "$scripts" => world["scripts"] = edit.after.clone(),
+                "$models" | "$sounds" | "$lighting" => {
+                    let key = &edit.id[1..];
+                    if edit.after.is_null() {
+                        world.as_object_mut().unwrap().remove(key);
+                    } else {
+                        world[key] = edit.after.clone();
+                    }
+                }
                 "$terrain" => {
                     if edit.after.is_null() {
                         world.as_object_mut().unwrap().remove("terrain");
@@ -277,6 +328,13 @@ impl Editor {
                 }
             }
         }
+        if let Some(original) = original_order {
+            edits.push(Edit {
+                id: "$order".into(),
+                before: json!(original),
+                after: json!(order(world)),
+            });
+        }
         if mode == 0 {
             self.undo.push(edits.clone());
             self.redo.clear();
@@ -287,7 +345,9 @@ impl Editor {
             self.redo.pop();
             self.undo.push(edits.clone());
         }
-        if self.undo.len() > 100 {
+        while self.undo.len() > 100
+            || self.undo.len() > 1 && self.undo.iter().map(Vec::len).sum::<usize>() > 8000
+        {
             self.undo.remove(0);
         }
         self.redraw |= edits.iter().any(|edit| edit.id != "$scripts");
@@ -305,19 +365,39 @@ impl Editor {
                     .map(|e| e.after.clone())
             })
             .unwrap_or(Value::Null);
+        let secondary = std::mem::take(&mut self.secondary);
         self.select(next);
+        self.secondary = secondary
+            .into_iter()
+            .filter(|id| self.selected.as_ref() != Some(id) && self.object(id).is_some())
+            .collect();
     }
     fn dirty(&self) -> bool {
-        self.before["source"].is_string()
-            && (self.before["source"] != self.source || self.before["name"] != self.object_name)
+        self.form_changed()
+            || self.before["source"].is_string()
+                && (self.before["source"] != self.source || self.before["name"] != self.object_name)
             || self.saved_world != self.document["world"]
             || self.document["name"].as_str() != Some(&self.name)
     }
+    fn place_version(&self) -> u64 {
+        if hierarchy::enhanced(&self.document["world"]) || hierarchy::enhanced(&self.saved_world) {
+            3
+        } else {
+            2
+        }
+    }
     fn supports_place_writes(&mut self) -> bool {
-        if self.document["studioFormat"].as_u64() == Some(2) {
+        let maximum = self.document["maxStudioFormat"]
+            .as_u64()
+            .or(self.document["studioFormat"].as_u64())
+            .unwrap_or(0);
+        if maximum >= self.place_version() {
             return true;
         }
-        self.error = "Update the game backend before saving this Studio format.".into();
+        self.error = format!(
+            "This backend must support Studio format {} before it can save or test this place.",
+            self.place_version()
+        );
         false
     }
     fn commit_script_buffer(&mut self) {
@@ -336,14 +416,20 @@ impl Editor {
             return;
         }
         self.commit_script_buffer();
+        if !self.commit_form() || !self.supports_place_writes() {
+            return;
+        }
         if self.document["canPublish"] == true {
-            self.request(reqwest::Method::PUT,format!("/api/build/v2/games/{}",self.id()),
+            self.request(reqwest::Method::PUT,format!("/api/build/v{}/games/{}",self.place_version(),self.id()),
                          json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"]}),Operation::Save);
         } else {
             let world = &self.document["world"];
             let mut edits = vec![];
             for (key, prop) in [
                 ("$scripts", "scripts"),
+                ("$models", "models"),
+                ("$lighting", "lighting"),
+                ("$sounds", "sounds"),
                 ("$terrain", "terrain"),
                 ("$spawn", "spawn"),
             ] {
@@ -381,18 +467,39 @@ impl Editor {
                 }
             }
             if !edits.is_empty() {
-                self.send(format!("/api/build/v2/games/{}/edits",self.id()),
+                self.send(format!("/api/build/v{}/games/{}/edits",self.place_version(),self.id()),
                 json!({"operationId":uuid::Uuid::new_v4().to_string(),"edits":edits.iter().map(Edit::json).collect::<Vec<_>>()}),Operation::Save);
             }
         }
     }
     pub fn begin_preview(&mut self) {
+        self.start_preview(false);
+    }
+    fn begin_local_multiplayer(&mut self) {
+        self.start_preview(true);
+    }
+    fn start_preview(&mut self, two: bool) {
+        if two && !self.local_multiplayer {
+            self.error = "Start the local Studio host with --runtime to test two players.".into();
+            return;
+        }
         if !self.supports_place_writes() {
             return;
         }
         self.commit_script_buffer();
-        self.send(format!("/api/build/games/{}/preview", self.id()),
-                  json!({"name":self.name,"revision":self.document["revision"],"world":self.document["world"]}), Operation::Preview);
+        if !self.commit_form() || !self.supports_place_writes() {
+            return;
+        }
+        let path = if self.place_version() >= 3 {
+            format!("/api/build/v3/games/{}/preview", self.id())
+        } else {
+            format!("/api/build/games/{}/preview", self.id())
+        };
+        let mut body = json!({"name":self.name,"revision":self.document["revision"],"world":self.document["world"]});
+        if two {
+            body["localPlayers"] = json!(2);
+        }
+        self.send(path, body, Operation::Preview);
     }
     pub fn stop_preview(&mut self) {
         if let Some(id) = self.preview_id.take() {
@@ -408,26 +515,47 @@ impl Editor {
     }
     pub fn frame(&mut self, f: &Frame) {
         let scale = ui::display_scale();
-        let viewport = self.workspace.dock.inside_view(f, scale) && !self.recovery_pending();
+        let viewport = self.workspace.dock.inside_view(f, scale)
+            && !self.recovery_pending()
+            && self.explorer.menu.is_none();
         if viewport && (f.left != 0 || f.right != 0) {
             ui::focus(0);
             self.typing = false;
         }
         self.rotating = f.focused != 0 && f.right != 0 && (self.rotating || viewport);
         if self.rotating {
+            let orbit = unsafe { raylib_sys::IsKeyDown(342) || raylib_sys::IsKeyDown(346) };
+            let pivot = if orbit {
+                self.selection_pivot().map(|(p, _)| p)
+            } else {
+                None
+            };
             self.camera.turn(f.dx, f.dy, 1., f.height as f32);
+            if let Some(p) = pivot {
+                let d = self.camera.position.distance(p).clamp(1., 4096.);
+                self.camera.position = p - self.camera.forward() * d;
+            }
         }
         if !self.typing && f.focused != 0 && (viewport || self.rotating) {
             let key = |bit| (f.keys & (1u32 << bit) != 0) as u8 as f32;
             let direction = self.camera.forward() * (key(0u32) - key(1u32))
                 + self.camera.right() * (key(3u32) - key(2u32))
                 + Vec3::Y * (key(4u32) - key(5u32));
-            self.camera.position += direction.normalize_or_zero() * 32. * f.dt.clamp(0., 0.1)
+            let speed = if unsafe { raylib_sys::IsKeyDown(340) || raylib_sys::IsKeyDown(344) } {
+                96.
+            } else {
+                32.
+            };
+            self.camera.position += direction.normalize_or_zero() * speed * f.dt.clamp(0., 0.1)
                 + self.camera.forward() * f.wheel * 2.;
         }
         self.camera.target = self.camera.position + self.camera.forward();
     }
     fn select(&mut self, value: Value) {
+        self.redraw |= self.inspector_preview.take().is_some();
+        self.refresh_environment_fields(&value);
+        self.secondary.clear();
+        self.transparency = format!("{:.3}", 1.0 - value["alpha"].as_f64().unwrap_or(1.0));
         self.selected = value["id"].as_str().map(str::to_owned);
         self.object_name = value["name"].as_str().unwrap_or("").to_owned();
         self.color = value["color"].as_str().unwrap_or("").to_owned();
@@ -452,6 +580,7 @@ impl Editor {
         for (i, n) in values.into_iter().enumerate() {
             self.values[i] = format!("{n:.2}");
         }
+        self.original_values = self.values.clone();
     }
     fn poll(&mut self) {
         while let Ok(reply) = self.rx.try_recv() {
@@ -553,7 +682,7 @@ impl Editor {
         }
     }
     fn object(&self, id: &str) -> Option<&Value> {
-        ["parts", "scripts"]
+        ["parts", "models", "scripts", "sounds"]
             .iter()
             .flat_map(|key| {
                 self.document["world"][*key]
@@ -571,6 +700,8 @@ impl Editor {
             || self.publish_confirm
             || self.terrain_confirm
             || self.typing
+            || self.explorer.menu.is_some()
+            || self.explorer.choosing_parent
             || f.left == 0
             || self.recovery_pending()
             || !self.workspace.dock.inside_view(f, scale)
@@ -578,6 +709,9 @@ impl Editor {
             return;
         }
         ui::focus(0);
+        if !self.commit_form() {
+            return;
+        }
         let hit = pick(
             map,
             camera.position,
@@ -587,9 +721,21 @@ impl Editor {
             let p = hit
                 .map(|(_, p)| p + Vec3::Y * 0.5)
                 .unwrap_or(camera.position + camera.forward() * 20.);
-            let p = [p.x.round(), p.y.round(), p.z.round()];
+            let snap = |v: f32| {
+                if self.grid > 0. {
+                    (v / self.grid).round() * self.grid
+                } else {
+                    v
+                }
+            };
+            let p = [snap(p.x), snap(p.y), snap(p.z)];
             let id = uuid::Uuid::new_v4().to_string();
-            let value = json!({"id":id,"name":"Brick","p":p,"s":[4.,1.,2.],"q":[0.,0.,0.,1.],"shape":1,"color":"#a3a2a5","surface":"studs","locked":false});
+            let mut value = json!({"id":id,"name":"Brick","p":p,"s":[4.,1.,2.],"q":[0.,0.,0.,1.],"shape":1,"color":"#a3a2a5","surface":"studs","locked":false});
+            let parent = self.active_parent();
+            if !parent.is_empty() {
+                value["parent"] = json!(parent);
+            }
+            self.selected = Some(id.clone());
             self.apply(
                 Edit {
                     id,
@@ -600,6 +746,10 @@ impl Editor {
             );
             return;
         }
+        if hit.is_none() && !explorer::multi_key() {
+            self.commit_script_buffer();
+            self.select(Value::Null);
+        }
         if let Some((index, _)) = hit {
             if let Some(id) = map.parts[index].extra.get("id").and_then(Value::as_str) {
                 if let Some(part) = self.document["world"]["parts"]
@@ -609,8 +759,7 @@ impl Editor {
                     .find(|p| p["id"] == id)
                     .cloned()
                 {
-                    self.commit_script_buffer();
-                    self.select(part);
+                    self.selected_object(part, explorer::multi_key());
                 }
             }
         }
@@ -626,6 +775,9 @@ impl Editor {
             return;
         }
         self.commit_script_buffer();
+        if !self.commit_form() || !self.supports_place_writes() {
+            return;
+        }
         unsafe extern "C" {
             fn ep_thumbnail(bytes: *mut u8, capacity: i32) -> i32;
         }
@@ -640,7 +792,7 @@ impl Editor {
             "data:image/png;base64,{}",
             base64::engine::general_purpose::STANDARD.encode(bytes)
         );
-        self.send(format!("/api/build/v2/games/{}/publish",self.id()),json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"],"thumbnail":image}),Operation::Publish);
+        self.send(format!("/api/build/v{}/games/{}/publish",self.place_version(),self.id()),json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"],"thumbnail":image}),Operation::Publish);
     }
 }
 #[cfg(test)]

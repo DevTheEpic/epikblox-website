@@ -67,7 +67,7 @@ export async function handleMultiplayerTicket(request, env, getSignedInUser,useD
   const build=/^build:([a-f0-9-]{36})$/.exec(gameId);
   const preview=/^preview:([a-f0-9-]{36})$/.exec(gameId);
   if(preview){
-    const allowed=useDatabase&&await useDatabase(env,db=>findPreview(db,preview[1],user.playerId,{includeWorld:false}));
+    const allowed=useDatabase&&await useDatabase(env,db=>findPreview(db,preview[1],user.playerId,{includeWorld:false,env}));
     if(!allowed)return reply({error:'This Studio play test is no longer available.'},404);
     appClient=communityAppClient(request,env);
   }else if(build){

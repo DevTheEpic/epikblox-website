@@ -324,7 +324,11 @@ impl Api {
         Ok(())
     }
     pub fn bytes(&self, path: &str, limit: u64) -> Result<Vec<u8>> {
+        self.asset_bytes(path, limit, |_| {})
+    }
+    pub(crate) fn asset_bytes(&self, path: &str, limit: u64, status: impl FnOnce(u16)) -> Result<Vec<u8>> {
         let response = self.client.get(self.url(path)?).send()?;
+        status(response.status().as_u16());
         ensure!(
             response.status().is_success(),
             "Image or asset could not load."

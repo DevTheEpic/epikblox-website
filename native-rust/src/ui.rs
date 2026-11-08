@@ -23,7 +23,7 @@ pub struct Frame {
     pub right: i32,
 }
 unsafe extern "C" {
-    fn ep_ui_start() -> f32;
+    fn ep_ui_start(frame: *mut Frame);
     fn ep_ui_scale_value() -> f32;
     fn ep_ui_finish();
     fn ep_label(x: f32, y: f32, size: f32, width: f32, label: *const c_char, color: u32);
@@ -122,16 +122,9 @@ impl Theme {
     }
 }
 pub fn begin(frame: &Frame) -> Frame {
-    let scale = unsafe { ep_ui_start() };
-    Frame {
-        width: (frame.width as f32 / scale).round() as i32,
-        height: (frame.height as f32 / scale).round() as i32,
-        mx: frame.mx / scale,
-        my: frame.my / scale,
-        dx: frame.dx / scale,
-        dy: frame.dy / scale,
-        ..*frame
-    }
+    let mut logical = *frame;
+    unsafe { ep_ui_start(&mut logical) };
+    logical
 }
 pub fn display_scale() -> f32 {
     unsafe { ep_ui_scale_value() }
