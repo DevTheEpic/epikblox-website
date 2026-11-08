@@ -26,7 +26,7 @@ icon=staging/'native-desktop/assets/source/icon.ico'
 icon.parent.mkdir(parents=True)
 shutil.copyfile(runtime/'assets/icon.ico',icon)
 shutil.copyfile(native/'target/release/EpikBlox.exe',runtime/'EpikBlox.exe')
-shutil.copyfile(native/'studio-icons/Studio.png',runtime/'assets/studio/Studio.png')
+shutil.copytree(native/'studio-icons',runtime/'assets/studio',dirs_exist_ok=True,ignore=shutil.ignore_patterns('*.ico'))
 studio=app/'UserData/EpikBloxStudio.exe'
 res=staging/'studio.res'
 subprocess.run(['rc','/nologo','/dEPIK_STUDIO','/I'+str(native),'/fo'+str(res),str(native/'c/app.rc')],cwd=native,check=True)

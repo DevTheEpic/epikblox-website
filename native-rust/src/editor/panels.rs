@@ -8,6 +8,7 @@ pub(super) const RIBBON_HEIGHT: f32 = 65.;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Command {
+    Classic(super::period::Action),
     Copy,
     Cut,
     Paste,
@@ -52,6 +53,7 @@ impl Command {
     pub(super) fn label(self) -> &'static str {
         use Command::*;
         match self {
+            Classic(a) => a.label(),
             Copy => "Copy",
             Cut => "Cut",
             Paste => "Paste",
@@ -96,6 +98,7 @@ impl Command {
     pub(super) fn icon(self) -> i32 {
         use Command::*;
         match self {
+            Classic(_) => 0,
             Copy | Cut | Duplicate => 8,
             Paste => 5,
             Group | Model | Folder | Tools => 6,
@@ -166,11 +169,12 @@ impl Editor {
         self.poll();
         let confirmation = self.confirmation_open();
         let recovery = self.recovery_pending();
-        let menus_enabled = !confirmation && !recovery && self.explorer.menu.is_none();
+        let period_open=self.period_panel.is_some();
+        let menus_enabled = !confirmation && !recovery && !period_open && self.explorer.menu.is_none();
         let background_active = menus_enabled && self.open_menu.is_none();
         self.shortcuts(
             frame,
-            self.typing || self.open_menu.is_some(),
+            self.typing || self.open_menu.is_some() || period_open,
             joining || self.busy || self.preview_id.is_some(),
         );
         if background_active && !self.typing && !self.busy && !joining {
@@ -313,10 +317,11 @@ impl Editor {
             },
         );
         ui::input(true);
-        if !recovery && !confirmation && !self.confirmation_open() {
+        if !recovery && !confirmation && !period_open && !self.confirmation_open() {
             self.draw_context(&full, t, pending);
         }
         if menus_enabled {self.classic_menu(&full,t,pending);}
+        if period_open {self.period_overlay(&full,t);}
         self.recovery_panel(w, h, t);
         ui::end();
         self.action.take()
@@ -329,6 +334,7 @@ impl Editor {
     pub(super) fn action_enabled(&self, c: Command, pending: bool) -> bool {
         use Command::*;
         match c {
+            Classic(a) => self.period_enabled(a,pending),
             Explorer | Properties | Toolbox | Output | SwitchDock | Focus | Close => true,
             PreviewTwo => !pending && self.local_multiplayer,
             Undo => !pending && !self.undo.is_empty(),
@@ -368,6 +374,7 @@ impl Editor {
             }
         }
         match c {
+            Classic(a) => self.period_command(a),
             Move => self.tool = super::gizmo::MOVE,
             Rotate => self.tool = super::gizmo::ROTATE,
             Scale => self.tool = super::gizmo::SCALE,

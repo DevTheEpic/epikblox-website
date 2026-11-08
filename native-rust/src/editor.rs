@@ -11,6 +11,8 @@ use glam::{Quat, Vec3};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 mod classic;
+mod period;
+mod file_dialog;
 mod environment;
 mod lighting;
 mod explorer;
@@ -94,6 +96,9 @@ pub struct Editor {
     property_scroll: f32,
     tree_scroll: f32,
     open_menu: Option<usize>,
+    open_submenu: Option<usize>,
+    period_panel: Option<period::Action>,
+    brush_color: String,
     command_line: String,
     workspace: workspace::Workspace,
     source: String,
@@ -199,6 +204,9 @@ impl Editor {
             property_scroll: 0.,
             tree_scroll: 0.,
             open_menu: None,
+            open_submenu: None,
+            period_panel: None,
+            brush_color: "#c4281c".into(),
             command_line: String::new(),
             workspace: Default::default(),
             source: String::new(),
@@ -528,7 +536,7 @@ impl Editor {
         self.close_confirm || self.publish_confirm || self.terrain_confirm
     }
     pub fn frame(&mut self, f: &Frame) {
-        if self.open_menu.is_some() || self.confirmation_open() || self.recovery_pending() || self.explorer.menu.is_some() {
+        if (self.open_menu.is_some() || self.period_panel.is_some()) || self.confirmation_open() || self.recovery_pending() || self.explorer.menu.is_some() {
             self.rotating = false;
             return;
         }
@@ -719,7 +727,7 @@ impl Editor {
             || self.publish_confirm
             || self.terrain_confirm
             || self.typing
-            || self.open_menu.is_some()
+            || (self.open_menu.is_some() || self.period_panel.is_some())
             || self.explorer.menu.is_some()
             || self.explorer.choosing_parent
             || f.left == 0

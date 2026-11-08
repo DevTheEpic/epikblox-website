@@ -54,7 +54,17 @@ impl Editor {
         }
         let ctrl = |code| ui::key_pressed(code) && ui::key_mods(code) & ui::MOD_CONTROL != 0;
         let plain = |code| ui::key_pressed(code) && ui::key_mods(code) & ui::MOD_CONTROL == 0;
-        let command = if ctrl(67) {
+        let command = if ctrl(65) {
+            Some(Command::Classic(super::period::Action::All))
+        } else if ctrl(82) {
+            Some(Command::Classic(super::period::Action::Turn))
+        } else if ctrl(70) {
+            Some(Command::Classic(super::period::Action::Find))
+        } else if ctrl(85) {
+            Some(Command::Ungroup)
+        } else if plain(290) {
+            Some(Command::Classic(super::period::Action::Help))
+        } else if ctrl(67) {
             Some(Command::Copy)
         } else if ctrl(88) {
             Some(Command::Cut)

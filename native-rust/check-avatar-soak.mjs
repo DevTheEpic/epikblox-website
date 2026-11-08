@@ -80,14 +80,18 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
         // The enabled Play triangle is drawn on the classic toolbar.
         // Seeing the draft response alone does not prove the editor is on screen.
         const {data,info} = await sharp(bytes).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
-        let count=0,minX=info.width,minY=info.height,maxX=0,maxY=0;
-        for(let y=12;y<Math.min(info.height*.10,135);y++)for(let x=90;x<Math.min(info.width*.7,850);x++){
-            const i=(y*info.width+x)*info.channels;
-            if(Math.abs(data[i]-66)>15||Math.abs(data[i+1]-163)>15||Math.abs(data[i+2]-86)>15)continue;
-            minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);count++;
+        // Search the play button's own cell at Win32 display scales. Other icons contain green pixels.
+        for(const scale of [1,1.25,1.5,1.75,2,2.25,2.5,3]){
+            const cx=Math.round(381*scale),cy=Math.round(31*scale),r=Math.ceil(8*scale);
+            if(cx+r>=info.width||cy+r>=info.height)continue;
+            let count=0;
+            for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){
+                const i=(y*info.width+x)*info.channels;
+                if(data[i]===66 && data[i+1]===163 && data[i+2]===86)count++;
+            }
+            if(count>=Math.max(12,14*scale*scale))return [cx/info.width,cy/info.height];
         }
-        if(count<15||maxX-minX>70||maxY-minY>80)return null;
-        return [(minX+maxX)/2/info.width,(minY+maxY)/2/info.height];
+        return null;
     }
     async function collectDiagnostics(sample,requireComplete=true) {
         if(!activeProfile)return;
@@ -204,7 +208,8 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
                 }
             }
             while(Date.now()-started<seconds*1000 || cycle<(slowCapture?4:1)) {
-                const before=pose();assert(before);
+                let before;
+                await wait(()=>{before=pose();return Array.isArray(before)&&before.length===3;},'The authoritative player pose did not return before movement',slowCapture?15000:5000);
                 const walk=cycle%2?'w':'s';
                 let moved=0, lastInput=0;
                 await wait(async()=>{

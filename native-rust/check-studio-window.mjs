@@ -51,7 +51,7 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await wait(()=>observed(`GET ${path}`),'Studio did not open the actual draft');
         await delay(1000);
         await photo(studio,'studio-empty');
-        await ui(studio,'click',433,53); // Toolbar > Join Beacon
+        await ui(studio,'click',535,53); // Toolbar > Join Beacon
         if(lighting){
             // The Properties dock follows the right and bottom client edges. Once
             // scrolled down, its last button is 161 logical pixels above the bottom.
@@ -102,14 +102,14 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             await photo(studio,'edited-light');
         }
         await delay(300);assert(!observed(`PUT ${writePath}`),'Editing unexpectedly saved the draft');
-        await ui(studio,'click',38,31); // Open Publish confirmation.
+        await ui(studio,'click',82,31); // Open Publish confirmation.
         await delay(200);
-        await ui(studio,'click',16,31); // The Save button underneath must be inert.
+        await ui(studio,'click',60,31); // The Save button underneath must be inert.
         await delay(250);
         assert(!observed(`PUT ${writePath}`),'A click passed through the Publish confirmation');
         await ui(studio,'click',636,156); // Cancel returns control to the draft.
         await delay(200);
-        await ui(studio,'click',16,31); // Save the edited draft.
+        await ui(studio,'click',60,31); // Save the edited draft.
         await wait(()=>observed(`PUT ${writePath}`),'Save did not persist the edited draft');
         await photo(studio,'studio-join-beacon');
         const saved=observed(`PUT ${writePath}`).value;
@@ -130,13 +130,13 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         assert.deepEqual(reopened().value.world.parts.map(p=>p.id),['baseplate','spawn','beacon']);
         assert.deepEqual(reopened().value.world.scripts.map(s=>s.id),['join-colors','welcome-ui']);
         await photo(studio,'studio-reopened');
-        await ui(studio,'click',257,31); // Toolbar > Play
+        await ui(studio,'click',381,31); // Toolbar > Play
         await wait(()=>observed(`POST ${lighting?writePath:path}/preview`),'Play did not create a preview');
         await wait(()=>observed('POST /api/build/internal/preview'),'Test client never entered the real game server');
         await photo(studio,'studio-play');
         await ui(studio,'stop'); // Centered Stop button in the playtest HUD
         await wait(()=>observed(undefined,/^POST \/api\/build\/previews\/[\da-f-]+\/stop$/),'Stop did not revoke the Studio play test');
-        await delay(500);await ui(studio,'click',38,31); // Toolbar > Publish
+        await delay(500);await ui(studio,'click',82,31); // Toolbar > Publish
         await delay(250);await ui(studio,'click',473,156); // Confirm publication
         await wait(()=>observed(`POST ${writePath}/publish`),'Editor did not publish');
         await photo(studio,'studio-published');

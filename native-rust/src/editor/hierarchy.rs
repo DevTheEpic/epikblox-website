@@ -166,7 +166,7 @@ impl<'a> SceneIndex<'a> {
         }
         s
     }
-    fn roots(&self, selected: &BTreeSet<&str>) -> BTreeSet<String> {
+    pub(super) fn roots(&self, selected: &BTreeSet<&str>) -> BTreeSet<String> {
         selected
             .iter()
             .filter(|key| {
@@ -191,7 +191,7 @@ impl<'a> SceneIndex<'a> {
             .map(|s| s.to_string())
             .collect()
     }
-    fn descendants(&self, roots: &BTreeSet<String>) -> BTreeSet<String> {
+    pub(super) fn descendants(&self, roots: &BTreeSet<String>) -> BTreeSet<String> {
         let mut pending: Vec<_> = roots.iter().map(String::as_str).collect();
         let mut included = BTreeSet::new();
         while let Some(at) = pending.pop() {
@@ -365,7 +365,7 @@ impl Editor {
             .iter()
             .any(|m| id(m) == key)
     }
-    fn selection_ids(&self) -> BTreeSet<&str> {
+    pub(super) fn selection_ids(&self) -> BTreeSet<&str> {
         self.secondary
             .iter()
             .map(String::as_str)
@@ -406,7 +406,7 @@ impl Editor {
         }
         self.secondary = ids;
     }
-    fn select_ids(&mut self, ids: Vec<String>) {
+    pub(super) fn select_ids(&mut self, ids: Vec<String>) {
         let mut valid: Vec<_> = ids
             .into_iter()
             .filter(|s| self.object(s).is_some())
@@ -669,6 +669,27 @@ impl Editor {
             raylib_sys::SetClipboardText(bytes.as_ptr());
         }
         self.status = "Copied selected objects.".into();
+        Ok(())
+    }
+    pub(super) fn model_file(&mut self,save:bool)->Result<()> {
+        self.commit_script_buffer();
+        if !self.commit_form(){return Ok(());}
+        let Some(path)=super::file_dialog::model_path(save)? else{return Ok(());};
+        if save {
+            let (parts,roots)=Objects::snapshot(&self.document["world"],&self.selection_ids())?;
+            let bytes=serde_json::to_vec_pretty(&parts.inside_clipboard(&roots))?;
+            super::workspace::write_atomic(&path,&bytes)?;
+        } else {
+            use std::io::Read;
+            let file=std::fs::File::open(&path)?;
+            let mut bytes=Vec::new();
+            file.take(1_500_001).read_to_end(&mut bytes)?;
+            ensure!(bytes.len()<=1_500_000,"Model file exceeds the size limit.");
+            let objects:Objects=serde_json::from_slice(&bytes)?;
+            let target=self.active_parent();
+            objects.install(self,&target)?;
+        }
+        self.status=if save{"Saved selected model."}else{"Inserted model from file."}.into();
         Ok(())
     }
     pub(super) fn paste_objects(&mut self) -> Result<()> {
