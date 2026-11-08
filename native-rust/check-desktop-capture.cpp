@@ -1,6 +1,7 @@
 // Focused standalone Win32 fixture. Run from an interactive desktop, no live game/accounts.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <dwmapi.h>
 #include <atomic>
 #include <cstdio>
 #include <thread>
@@ -73,16 +74,38 @@ int main(){
     }
     worker.join();
     if(!result){
-        POINT pt={160,80};ClientToScreen(hwnd,&pt);
-        HWND cover=CreateWindowExW(WS_EX_TOPMOST|WS_EX_NOACTIVATE,L"STATIC",L"Occlusion test",WS_POPUP|WS_VISIBLE,
-            pt.x,pt.y,80,60,nullptr,nullptr,wc.hInstance,nullptr);
-        if(!cover)return 25;
-        SetWindowPos(cover,HWND_TOPMOST,pt.x,pt.y,80,60,SWP_SHOWWINDOW|SWP_NOACTIVATE);
-        UpdateWindow(cover);
-        EpDesktopSample occluded{};auto wrong=ep_desktop_create(reinterpret_cast<uintptr_t>(hwnd),&occluded);
-        std::printf("occlusion status=%d\n",occluded.status);
-        if(wrong || occluded.status!=EP_DESKTOP_OCCLUDED)result=26;
-        ep_desktop_destroy(wrong);DestroyWindow(cover);
+        // Keep an existing capture open while a genuine child covers the client.
+        // A child cannot steal foreground top-level ownership the way a popup can.
+        EpDesktopSample before{};
+        auto live=ep_desktop_create(reinterpret_cast<uintptr_t>(hwnd),&before);
+        if(!live){std::printf("guard setup unavailable: status=%d\n",before.status);return 25;}
+        HWND cover=CreateWindowExW(0,wc.lpszClassName,L"Occlusion fixture",WS_CHILD,
+            160,80,80,60,hwnd,nullptr,wc.hInstance,nullptr);
+        if(!cover){ep_desktop_destroy(live);return 25;}
+        SetWindowPos(cover,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+        RedrawWindow(cover,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW);
+        DwmFlush();
+        POINT center={40,30};
+        bool on_screen=ClientToScreen(cover,&center)!=FALSE;
+        bool focused=GetForegroundWindow()==hwnd;
+        bool covers=on_screen && IsWindowVisible(cover) && GetAncestor(cover,GA_ROOT)==hwnd &&
+            WindowFromPoint(center)==cover;
+        std::printf("guard preconditions target_foreground=%d cover_top_at_center=%d\n",focused,covers);
+        if(!focused || !covers)result=25;
+        else{
+            // The running read must refuse before allocating any output buffer.
+            std::vector<unsigned char> pixels;
+            EpDesktopSample occluded{};
+            ep_desktop_frame(live,ep_desktop_qpc(),allocate,&pixels,&occluded);
+            std::printf("occlusion status=%d output_bytes=%zu\n",occluded.status,pixels.size());
+            if(occluded.status!=EP_DESKTOP_OCCLUDED || !pixels.empty())result=26;
+            // And a newly opened read must also refuse the visible obstruction.
+            EpDesktopSample startup{};
+            auto wrong=ep_desktop_create(reinterpret_cast<uintptr_t>(hwnd),&startup);
+            if(wrong || startup.status!=EP_DESKTOP_OCCLUDED)result=26;
+            ep_desktop_destroy(wrong);
+        }
+        DestroyWindow(cover);ep_desktop_destroy(live);
     }
     // Even a non-interactive/offline runner must refuse an explicitly minimized client.
     ShowWindow(hwnd,SW_MINIMIZE);

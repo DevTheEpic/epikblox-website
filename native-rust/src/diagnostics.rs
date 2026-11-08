@@ -50,7 +50,12 @@ pub fn capture_commit() -> Option<&'static str> {
 pub fn label_capture_window(studio: bool) {
     if let Some(id) = capture_commit() {
         let app = if studio { "EpikBlox Studio" } else { "EpikBlox" };
-        let title = std::ffi::CString::new(format!("{app} [Frame Capture {}]", &id[..12])).unwrap();
+        // raylib keeps this pointer in CORE.Window.title even after GLFW copies
+        // the text into the native window. Keep it alive for the process lifetime.
+        static TITLE: std::sync::OnceLock<std::ffi::CString> = std::sync::OnceLock::new();
+        let title = TITLE.get_or_init(|| {
+            std::ffi::CString::new(format!("{app} [Frame Capture {}]", &id[..12])).unwrap()
+        });
         unsafe { raylib_sys::SetWindowTitle(title.as_ptr()) };
     }
 }

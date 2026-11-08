@@ -19,6 +19,20 @@ jobs:
         with: {node-version: '24.22.2', cache: npm}
       - uses: dtolnay/rust-toolchain@stable
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: Check desktop acquisition, WGL return values and exporter boundaries
+        shell: pwsh
+        run: |
+          cl /nologo /EHsc /std:c++17 /DUNICODE /D_UNICODE native-rust/c/desktop_capture.cpp native-rust/check-desktop-capture.cpp /Fe:desktop-capture-check.exe /link d3d11.lib dxgi.lib dwmapi.lib user32.lib gdi32.lib
+          if ($LASTEXITCODE) { throw 'Desktop probe compilation failed' }
+          .\desktop-capture-check.exe
+          if ($LASTEXITCODE -eq 77) { Write-Output 'This hosted desktop cannot expose a composited image; Intel desktop collection remains unverified.' }
+          elseif ($LASTEXITCODE) { throw 'Desktop identity, marker, timestamps or isolation failed' }
+          cl /nologo /std:c11 native-rust/check-paired-swap.c /Fe:swap-check.exe /link user32.lib gdi32.lib opengl32.lib
+          if ($LASTEXITCODE) { throw 'Native swap observer probe compilation failed' }
+          .\swap-check.exe
+          if ($LASTEXITCODE) { throw 'Swap result observation failed' }
+          ./native-rust/check-exporter.ps1
+          if ($LASTEXITCODE) { throw 'Capture-only ZIP selection failed' }
       - uses: actions/cache/restore@v4
         with:
           path: |
@@ -57,20 +71,13 @@ jobs:
           python native-rust/package-frame-capture.py previous/Epikblox.zip native-rust/target/release/EpikBlox.exe capture-package $env:GITHUB_SHA
           if ($LASTEXITCODE) { throw 'Package integrity or embedded identity failed' }
           Expand-Archive capture-package/EpikBlox-Intel-Frame-Capture.zip capture-test
-      - name: Check desktop acquisition, WGL return values and exporter boundaries
-        shell: pwsh
-        run: |
-          cl /nologo /EHsc /std:c++17 /DUNICODE /D_UNICODE native-rust/c/desktop_capture.cpp native-rust/check-desktop-capture.cpp /Fe:desktop-capture-check.exe /link d3d11.lib dxgi.lib dwmapi.lib user32.lib gdi32.lib
-          if ($LASTEXITCODE) { throw 'Desktop probe compilation failed' }
-          .\desktop-capture-check.exe
-          if ($LASTEXITCODE -eq 77) { Write-Output 'This hosted desktop cannot expose a composited image; Intel desktop collection remains unverified.' }
-          elseif ($LASTEXITCODE) { throw 'Desktop identity, marker, timestamps or isolation failed' }
-          cl /nologo /std:c11 native-rust/check-paired-swap.c /Fe:swap-check.exe /link user32.lib gdi32.lib opengl32.lib
-          if ($LASTEXITCODE) { throw 'Native swap observer probe compilation failed' }
-          .\swap-check.exe
-          if ($LASTEXITCODE) { throw 'Swap result observation failed' }
-          ./native-rust/check-exporter.ps1
-          if ($LASTEXITCODE) { throw 'Capture-only ZIP selection failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EpikBlox Intel Frame Capture
+          path: capture-package
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Exercise one instrumented game window and both capture paths
         shell: pwsh
         env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
@@ -94,9 +101,3 @@ jobs:
           name: Paired native frame evidence
           path: ${{ runner.temp }}/frame-evidence
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        with:
-          name: EpikBlox Intel Frame Capture
-          path: capture-package
-          if-no-files-found: error
-          retention-days: 30
