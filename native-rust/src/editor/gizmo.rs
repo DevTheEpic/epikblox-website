@@ -196,6 +196,7 @@ impl Editor {
             if released { self.redraw |= drag.activated; } else {self.direct_drag=Some(drag);}
             return true;
         }
+        if self.open_menu.is_some() { return false; }
         let in_view = self
             .workspace
             .dock

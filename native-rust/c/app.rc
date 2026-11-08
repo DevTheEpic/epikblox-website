@@ -34,7 +34,7 @@ BEGIN
    VALUE "FileVersion", "0.4.10\0"
    VALUE "InternalName", EPIK_NAME
    VALUE "OriginalFilename", EPIK_EXE
-   VALUE "ProductName", EPIK_NAME
+   VALUE "ProductName", "Epikblox Windows\0"
    VALUE "ProductVersion", "0.4.10\0"
   END
  END

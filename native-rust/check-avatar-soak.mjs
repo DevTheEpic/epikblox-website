@@ -77,11 +77,11 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
         return pixels.some(v=>v>12)?pixels:null;
     }
     async function playButton(bytes){
-        // Home's enabled Play triangle is drawn in native client coordinates.
+        // The enabled Play triangle is drawn on the classic toolbar.
         // Seeing the draft response alone does not prove the editor is on screen.
         const {data,info} = await sharp(bytes).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
         let count=0,minX=info.width,minY=info.height,maxX=0,maxY=0;
-        for(let y=8;y<Math.min(info.height*.16,180);y++)for(let x=Math.floor(info.width*.12);x<info.width*.8;x++){
+        for(let y=12;y<Math.min(info.height*.10,135);y++)for(let x=90;x<Math.min(info.width*.7,850);x++){
             const i=(y*info.width+x)*info.channels;
             if(Math.abs(data[i]-66)>15||Math.abs(data[i+1]-163)>15||Math.abs(data[i+2]-86)>15)continue;
             minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);count++;
@@ -162,7 +162,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
                     const point=await playButton(screen);
                     if(point && !preview()){await ui('point',...point);lastClick=Date.now();}
                     return !!preview();
-                },'Editor did not submit Play from the visible Home ribbon');
+                },'Editor did not submit Play from the visible classic toolbar');
                 await wait(()=>{const status=preview()?.status;if(status>=400)throw Error('Studio preview creation HTTP '+status);return status>=200;},'Preview creation response never arrived');
                 await wait(()=>events.slice(cursor).some(e=>e.key==='POST /api/build/internal/preview'),'Preview created but its private game server was not reached');
             } else await wait(()=>events.slice(cursor).some(e=>e.key.endsWith(' /api/multiplayer-ticket')),'No new signed ticket for published place');

@@ -111,7 +111,10 @@ impl Site {
                 }
                 if let Ok(value) = serde_json::from_slice::<Value>(&bytes[..n as usize]) {
                     match value["kind"].as_str() {
-                        Some("lobby-painted") => self.paint_verified = true,
+                        Some("lobby-painted") => {
+                            self.paint_verified = true;
+                            crate::diagnostics::event("website_lobby_painted",0,1);
+                        }
                         Some("loading") => self.loaded = false,
                         Some("loaded") => {
                             self.loaded = true;
@@ -133,8 +136,9 @@ impl Site {
                 }
             }
         }
-        if self.visible && !self.paint_verified && self.startup.elapsed() >= std::time::Duration::from_secs(9) {
+        if self.visible && !self.native_lobby && !self.paint_verified && self.startup.elapsed() >= std::time::Duration::from_secs(9) {
             self.native_lobby = true;
+            crate::diagnostics::event("website_lobby_native_fallback",0,1);
         }
         events
     }

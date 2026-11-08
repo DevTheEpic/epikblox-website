@@ -245,11 +245,11 @@ impl Editor {
     }
     pub(super) fn tree(&mut self, f: &Frame, r: Rect, t: Theme, assets: &Path) {
         ui::fill(r, t.panel);
-        panel_title(Rect::new(r.x, r.y, r.w, 26.), "Explorer", t);
+        panel_title(Rect::new(r.x, r.y, r.w, 20.), "Explorer", t);
         if r.h < 54. {
             return;
         }
-        let search = Rect::new(r.x + 4., r.y + 29., r.w - 8., 24.);
+        let search = Rect::new(r.x + 4., r.y + 22., r.w - 8., 20.);
         self.typing |= ui::field(2528, search, &mut self.explorer.search, 0, 80);
         if self.explorer.search.is_empty() {
             ui::label(
@@ -261,9 +261,9 @@ impl Editor {
                 t.muted,
             );
         }
-        let inner = Rect::new(r.x + 1., r.y + 56., r.w - 1., (r.h - 56.).max(0.));
+        let inner = Rect::new(r.x + 1., r.y + 44., r.w - 1., (r.h - 44.).max(0.));
         let rows = self.rows();
-        let row_h = 23.;
+        let row_h = 19.;
         if inner.contains(f.mx, f.my) {
             self.tree_scroll -= f.wheel * row_h * 2.;
         }
@@ -310,14 +310,14 @@ impl Editor {
                 );
             }
             match row.icon {
-                "Part" => glyph(1, x + 15., y + 3., 16., row.color),
-                "Terrain" => glyph(10, x + 15., y + 3., 16., row.color),
-                other => image(assets, other, x + 14., y + 2., 18.),
+                "Part" => glyph(1, x + 13., y + 2., 14., row.color),
+                "Terrain" => glyph(10, x + 13., y + 2., 14., row.color),
+                other => image(assets, other, x + 12., y + 1., 16.),
             }
             ui::label(
-                x + 38.,
-                y + 3.,
-                16,
+                x + 31.,
+                y + 1.,
+                14,
                 (inner.x + inner.w - x - 42.).max(1.),
                 &row.name,
                 t.fg,
