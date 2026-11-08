@@ -43,7 +43,7 @@ test('auth success/logout, bans, profile absence and denied admin remain same st
  const {site}=fixture(()=>new Response(html('<main>Not authorized</main>'),{status:403,headers:{'Content-Type':'text/html','Content-Security-Policy':"default-src 'self'"}}));const r=await site.fetch(new Request(origin+'/temp/admin'));assert.equal(r.status,403);assert.equal(r.headers.get('Content-Security-Policy'),"default-src 'self'");
 });
 test('HEAD returns no body and same guard status',async()=>{const {site,calls}=fixture(()=>new Response(null,{status:403,headers:{'Content-Type':'text/html'}}));const r=await site.fetch(new Request(origin+'/temp/admin',{method:'HEAD'}));assert.equal(calls[0].request.method,'HEAD');assert.equal(r.status,403);assert.equal(await r.text(),'');});
-test('unknown, malformed and API-like /temp routes cannot create new access surfaces',async()=>{const {site,calls}=fixture(()=>new Response('unexpected'));for(const p of ['/temp/api/me','/temp/download/Epikblox.zip','/temp/api/something','/temp/%61dmin','/temp/_client/api/me','/temp/_client/api/secret.js','/temp/_client/temp/login.js'])assert.equal((await site.fetch(new Request(origin+p))).status,404);assert.equal(calls.length,0);});
+test('unknown, malformed and API-like /temp routes cannot create new access surfaces',async()=>{const {site,calls}=fixture(()=>new Response('unexpected'));for(const p of ['/temp/api/me','/temp/download/Epikblox.zip','/temp/api/something','/temp/%61dmin','/temp/%2fapi/me','/temp/_client/api/me','/temp/_client/api/secret.js','/temp/_client/temp/login.js'])assert.equal((await site.fetch(new Request(origin+p))).status,404);assert.equal(calls.length,0);});
 test('client requests go through existing guards, and denials are not rewritten as successful assets',async()=>{
  const {site,calls}=fixture(()=>new Response('denied',{status:403,headers:{'Content-Type':'text/plain'}}));const r=await site.fetch(new Request(origin+'/temp/_client/build/hub.js'));assert.equal(calls[0].request.url,origin+'/build/hub.js');assert.equal(r.status,403);assert.equal(await r.text(),'denied');
 });
@@ -76,7 +76,7 @@ test('review: import maps and submit overrides stay within temp',()=>{
  const doc=new JSDOM(transformTempHTML(input,origin+'/login')).window.document;assert.equal(doc.querySelector('button[formaction]').getAttribute('formaction'),'/temp/signup');const data=JSON.parse(doc.querySelector('[type="importmap"]').textContent);assert.equal(data.imports.site,'/temp/_client/new/client/site.js');assert.equal(data.imports.external,'https://cdn.example/a.js');assert.ok(data.scopes['/temp/_client/new/client/']);
 });
 test('review: alias pathname emulation agrees with canonical backend route',()=>{
- const dom=new JSDOM(html(),{url:origin+'/temp/downloads',runScripts:'outside-only'});dom.window.eval(classicNavigation);for(const p of ['/temp/downloads','/temp/login/index.html','/temp/new/login','/temp/','/temp/forums'])assert.equal(dom.window.__epikTempPathname(p),tempOriginalPath(p));dom.window.dispatchEvent(new w.Event('pagehide'));w.close();
+ const dom=new JSDOM(html(),{url:origin+'/temp/downloads',runScripts:'outside-only'});dom.window.eval(classicNavigation);for(const p of ['/temp/downloads','/temp/login/index.html','/temp/new/login','/temp/','/temp/forums'])assert.equal(dom.window.__epikTempPathname(p),tempOriginalPath(p));dom.window.dispatchEvent(new dom.window.Event('pagehide'));dom.window.close();
 });
 test('downloads uses the deployed pinned asset override rather than stale new UI copy',async()=>{
  const {site,calls}=fixture(()=>new Response('stale'));let seen;const env={ASSETS:{async fetch(r){seen=r.url;return new Response(html('<a href="/download/Epikblox.zip" download>Download</a>'),{headers:{'Content-Type':'text/html'}});}}};const r=await site.fetch(new Request(origin+'/temp/downloads'),env);assert.equal(seen,origin+'/download/');assert.equal(calls.length,0);assert.match(await r.text(),/href="\/download\/Epikblox.zip"/);
@@ -88,7 +88,7 @@ test('every published HTML asset and dynamic document has a classic route',async
  const config=JSON.parse(await readFile(new URL('website-assets.json',root),'utf8'));
  const assets=Object.keys(JSON.parse(await readFile(new URL(config.baseline,root),'utf8'))).filter(p=>/\.html?$/i.test(p));
  assert(assets.length>0);
- const dynamic=['/play','/play/test','/play/crossroads','/play/community/123/demo','/users/1','/users/1/inventory','/games/1/house','/games/community/12345678-1234-1234-1234-123456789012','/build','/admin','/appeals','/api/gameplay-lab97','/api/gameplay-lab97/terrain106','/future/season/2027/'];
+ const dynamic=['/play','/play/test','/play/crossroads','/play/community/123/demo','/users/1','/users/1/inventory','/games/1/house','/games/community/12345678-1234-1234-1234-123456789012','/build','/admin','/appeals','/api/gameplay-lab97','/api/gameplay-lab97/terrain106','/future/season/2027/','/news/Caf%C3%A9%20Tonight','/client-ui/0.4.4/','/client-ui/0.4.4-r1/'];
  const {site}=fixture(()=>new Response(html(),{headers:{'Content-Type':'text/html'}}));
  for(const path of new Set([...assets,...dynamic])){
   const scoped=tempURL(path,origin);

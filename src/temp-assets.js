@@ -5,7 +5,8 @@ html body[data-temp-classic] { margin:8px auto!important; padding:0 8px!importan
 body[data-temp-classic] * { border-radius:0!important; box-shadow:none!important; text-shadow:none!important; font-family:Arial,Helvetica,sans-serif!important; }
 body[data-temp-classic] a { color:#0000ee!important; text-decoration:underline!important; }
 body[data-temp-classic] a:visited { color:#551a8b!important; }
-body[data-temp-classic] button,body[data-temp-classic] input[type=submit],body[data-temp-classic] .btn,body[data-temp-classic] .download-button { appearance:auto!important; background:#eee!important; color:#000!important; border:2px outset #ddd!important; font:13px Arial!important; padding:2px 8px!important; min-height:0!important; height:auto!important; letter-spacing:normal!important; text-transform:none!important; cursor:pointer; }
+body[data-temp-classic] button,body[data-temp-classic] input[type=submit],body[data-temp-classic] .btn,body[data-temp-classic] a.btn-primary,body[data-temp-classic] a.btn-medium,body[data-temp-classic] .download-button { appearance:auto!important; background:#eee!important; color:#000!important; border:2px outset #ddd!important; font:13px Arial!important; padding:2px 8px!important; min-height:0!important; height:auto!important; letter-spacing:normal!important; text-transform:none!important; cursor:pointer; }
+body[data-temp-classic] a:is(.btn,.btn-primary,.btn-medium,.download-button) { color:#111!important; text-decoration:none!important; }
 body[data-temp-classic] button:disabled { color:#777!important; cursor:default; }
 body[data-temp-classic] input,body[data-temp-classic] select,body[data-temp-classic] textarea { appearance:auto!important; background:#fff!important; color:#000!important; border:2px inset #ddd!important; padding:2px!important; font:13px Arial!important; }
 body[data-temp-classic] [hidden] { display:none!important; }

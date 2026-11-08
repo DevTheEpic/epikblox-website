@@ -31,7 +31,7 @@ export async function prepareSiteAssets(root){
   }
   const bytes=await readFile(file);
   manifest[entry.path]={hash:assetHash(bytes,entry.path),size:bytes.length};
-  sources[entry.path]=path.relative(root,file);
+  sources[entry.path]=entry.bundle?path.relative(root,file).split(path.sep).join('/'):entry.source;
  }
  validateManifest(manifest);
  await writeFile(path.join(output,'assets.json'),JSON.stringify({manifest,sources}));
