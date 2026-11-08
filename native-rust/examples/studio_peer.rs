@@ -48,16 +48,37 @@ fn main() -> Result<()> {
     let mut movement = 0;
     let mut previous = Instant::now();
     let mut reported = previous;
+    let mut slow = false;
+    let mut receive_only = false;
+    let mut last_slow_poll = previous;
+    let mut slow_polls = 0u32;
     loop {
         let now = Instant::now();
         for command in inputs.try_iter() {
             match command.as_str() {
                 "forward" => movement = input::S, // Move toward the beacon at positive Z.
                 "stop" => movement = 0,
+                "backward" => movement = input::W,
+                "slow" => {
+                    slow = true;
+                    receive_only = true;
+                    movement = 0;
+                    last_slow_poll = now;
+                }
+                "drain" => slow = false,
+                "resume" => {
+                    slow = false;
+                    receive_only = false;
+                }
                 "exit" => return Ok(()),
                 _ => anyhow::bail!("Unknown test input"),
             }
         }
+        if slow && now.duration_since(last_slow_poll) < Duration::from_millis(2500) {
+            std::thread::sleep(Duration::from_millis(8));
+            continue;
+        }
+        if slow { last_slow_poll = now; slow_polls += 1; }
         game.poll(now);
         if let Some(reason) = &game.failure {
             println!("{}", json!({"failure":reason}));
@@ -65,7 +86,11 @@ fn main() -> Result<()> {
         }
         if game.connected() {
             game.input.sample(movement, false, true, false);
-            game.advance(now.duration_since(previous).as_secs_f32(), 0., false, now);
+            // A stopped main loop needs no new input packets. Test inbound backpressure
+            // independently of outbound failure or the unacknowledged-input limit.
+            if !receive_only {
+                game.advance(now.duration_since(previous).as_secs_f32(), 0., false, now);
+            }
             if now.duration_since(reported) >= Duration::from_millis(100) {
                 reported = now;
                 let players: Vec<_> = game
@@ -82,7 +107,7 @@ fn main() -> Result<()> {
                 let actor = game.my_player.as_ref().context("Missing local character")?;
                 println!(
                     "{}",
-                    json!({"game":game.game,"player":actor.name,"id":actor.id,"position":game.physics.position().to_array(),"authority":actor.p,"ack":actor.ack,"players":players,"color":color,"ui":game.place_ui.lines()})
+                    json!({"slowPolls":slow_polls,"game":game.game,"player":actor.name,"id":actor.id,"position":game.physics.position().to_array(),"authority":actor.p,"ack":actor.ack,"players":players,"color":color,"ui":game.place_ui.lines()})
                 );
                 io::stdout().flush()?;
             }

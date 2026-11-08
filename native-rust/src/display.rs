@@ -219,11 +219,9 @@ impl Scene {
         let appearances = Appearances::new(api, assets.into(), dir);
         let mut terrain = vec![];
         if let Some(t) = &map.terrain {
-            let triangles = t.triangles();
-            for chunk in triangles.chunks(19000) {
+            for chunk in t.render_tiles() {
                 let mut vertices = Vec::with_capacity(chunk.len() * 63);
-                for triangle in chunk {
-                    let [a, b, c] = *triangle;
+                for [a, b, c] in chunk {
                     let normal = (b - a).cross(c - a).normalize_or_zero();
                     let mid = (a + b + c) / 3.;
                     let x = ((mid.x - t.origin[0]) / t.cell)

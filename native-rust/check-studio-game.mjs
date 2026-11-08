@@ -33,6 +33,8 @@ const secret = randomBytes(40).toString('hex');
 const sessions = new Map();
 const ticketIds = new Set();
 const roomStarts = [];
+const slow=process.env.EPIK_SLOW_CLIENT==='1';
+const wire=[];
 const graphics=soak || process.argv[2]==='--gui';
 const outfit=soak?await (await import('./check-avatar-fixture.mjs')).avatarFixture(resolve(process.argv[5])):null;
 assert(process.argv.length === (soak?7:graphics?5:process.argv[2]?3:2), 'Usage: node check-studio-game.mjs [studio_peer | --gui EpikBlox output-directory | --avatar-soak EpikBlox output-directory fixture-directory studio/player/both]');
@@ -106,7 +108,8 @@ async function waitFor(predicate,message,diagnostics=()=>'',timeout=12000) {
 async function startGame() {
     gameLogs='';
     const reserve=http.createServer();roomPort=await listen(reserve);await new Promise(r=>reserve.close(r));
-    game=spawn(process.execPath,[...(graphics?['--import',new URL('./check-studio-world-tap.mjs',import.meta.url).href]:[]),'server.js',...(soak?['--avatar-soak']:[])],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe',...(graphics?['ipc']:[])],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    game=spawn(process.execPath,[...(graphics?['--import',new URL('./check-studio-world-tap.mjs',import.meta.url).href]:[]),...(slow?['--import',new URL('./check-slow-wire.mjs',import.meta.url).href]:[]),'server.js',...(soak?['--avatar-soak']:[])],{cwd:resolve(root,'multiplayer-server'),stdio:['ignore','pipe','pipe',...((graphics||slow)?['ipc']:[])],env:{...process.env,HOST:'127.0.0.1',PORT:String(roomPort),WEBSITE_ORIGIN:origin,API_ORIGIN:origin,PUBLIC_ORIGIN:origin,MONGODB_URI:'',MONGO_URL:'',MONGODB_URL:'',MULTIPLAYER_SECRET:secret}});
+    if(slow)game.on('message',m=>{if(m.wire){wire.push(m.wire);console.log(JSON.stringify(m));}});
     if (graphics) game.on('message', message=>{
         if(message.closed){events.push({key:'WS close'});replicatedPlayers=[];}
         else if(Array.isArray(message.players))replicatedPlayers=message.players;
@@ -126,10 +129,10 @@ async function request(path,method,cookie,body,expected=200){
 const binary=process.argv[2]?resolve(process.argv[2]):resolve(root,'native-rust/target/release/examples/studio_peer'+(process.platform==='win32'?'.exe':''));
 function peer(account,gameId){
     const child=spawn(binary,[origin,account,gameId],{stdio:['pipe','pipe','pipe']});
-    const state={child,latest:null,stderr:'',error:null,seq:0};peers.add(state);
+    const state={child,history:[],latest:null,stderr:'',error:null,seq:0};peers.add(state);
     child.on('error',e=>state.error=e);
     child.stderr.on('data',s=>state.stderr=(state.stderr+s).slice(-4000));
-    createInterface({input:child.stdout}).on('line',line=>{try{state.latest=JSON.parse(line);state.seq++;}catch{state.stderr+=line;}});
+    createInterface({input:child.stdout}).on('line',line=>{try{state.latest=JSON.parse(line);state.seq++;if(slow){const label=state.latest.color || state.latest.failure;if(label && state.history.at(-1)!==label)state.history.push(label);}}catch{state.stderr+=line;}});
     return state;
 }
 async function expectPeer(p,predicate,message){
@@ -156,7 +159,11 @@ try {
     origin='http://127.0.0.1:'+await listen(service);await startGame();
     const editor=await login(creator);
     const draft=await request('/api/build/v2/games','POST',editor,{name:template.name},201);
-    if(soak) {
+    if(slow) {
+        const pub=await request('/api/build/v2/games/'+draft.id+'/publish','POST',editor,{name:template.name,world:template,revision:draft.revision,thumbnail});
+        const {checkSlowClient}=await import('./check-slow-client.mjs');
+        await checkSlowClient({gameId:'community:'+pub.placeId+':'+pub.revision,creator,visitor,peer,quit,expectPeer,joined,wire});
+    } else if(soak) {
         const {runAvatarSoak}=await import('./check-avatar-soak.mjs');
         const savePath='/api/build/v2/games/'+draft.id;
         const publication=await request(savePath+'/publish','POST',editor,{world:template,name:template.name,revision:draft.revision,thumbnail});

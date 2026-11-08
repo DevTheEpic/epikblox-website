@@ -2,6 +2,7 @@
 #include "platform.h"
 #include "ep_diagnostics.h"
 #include "world_water.h"
+#include "terrain_view.h"
 #include "world-effects.h"
 #include "raylib.h"
 #include "raymath.h"
@@ -254,7 +255,33 @@ void ep_end(void){
     ep_render_probe_presented();
 }
 void *ep_window_handle(void){return GetWindowHandle();}
-void ep_world(const float *eye,const float *target){ep_diag_stage(EP_DIAG_DRAW_WORLD);Camera3D c={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=65,.projection=CAMERA_PERSPECTIVE};BeginMode3D(c);}
+extern Matrix rlGetMatrixModelview(void);
+extern Matrix rlGetMatrixProjection(void);
+static Vector4 view_planes[6];
+
+static void terrain_view_update(void) {
+    Matrix m = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
+    // For each clip-space test (+/-x, +/-y, +/-z <= w), store the
+    // corresponding inward-facing plane in world coordinates.
+    Vector4 w = {m.m3, m.m7, m.m11, m.m15};
+    Vector4 rows[3] = {{m.m0,m.m4,m.m8,m.m12}, {m.m1,m.m5,m.m9,m.m13}, {m.m2,m.m6,m.m10,m.m14}};
+    for (int i = 0; i < 3; ++i) {
+        view_planes[2*i] = Vector4Add(w, rows[i]);
+        view_planes[2*i+1] = Vector4Subtract(w, rows[i]);
+    }
+}
+
+bool ep_terrain_visible(BoundingBox box) {
+    for (int i = 0; i < 6; ++i) {
+        Vector4 p = view_planes[i];
+        float x = p.x >= 0 ? box.max.x : box.min.x;
+        float y = p.y >= 0 ? box.max.y : box.min.y;
+        float z = p.z >= 0 ? box.max.z : box.min.z;
+        if (p.x*x + p.y*y + p.z*z + p.w < -0.01f) return false;
+    }
+    return true;
+}
+void ep_world(const float *eye,const float *target){ep_diag_stage(EP_DIAG_DRAW_WORLD);Camera3D c={.position={eye[0],eye[1],eye[2]},.target={target[0],target[1],target[2]},.up={0,1,0},.fovy=65,.projection=CAMERA_PERSPECTIVE};BeginMode3D(c);terrain_view_update();}
 void ep_world_end(void){EndMode3D();ep_diag_stage(EP_DIAG_DRAW);}
 int ep_mesh(const float *v,int count){if(count<3||count>60000||count%3)return -1;Mesh m={0};m.vertexCount=count;m.triangleCount=count/3;m.vertices=MemAlloc(count*3*sizeof(float));m.normals=MemAlloc(count*3*sizeof(float));m.texcoords=MemAlloc(count*2*sizeof(float));m.colors=MemAlloc(count*4);for(int i=0;i<count;i++){memcpy(m.vertices+i*3,v+i*21,12);memcpy(m.normals+i*3,v+i*21+3,12);memcpy(m.texcoords+i*2,v+i*21+6,8);int colored=fabsf(v[i*21+18])+fabsf(v[i*21+19])+fabsf(v[i*21+20])>0.0001f;for(int k=0;k<3;k++)m.colors[i*4+k]=colored?(unsigned char)(fminf(1,fmaxf(0,v[i*21+18+k]))*255):255;m.colors[i*4+3]=255;}UploadMesh(&m,false);return store_mesh(m);}
 int ep_ept(const char *path){FILE *file=fopen(path,"rb");if(!file)return -1;unsigned char header[8];if(fread(header,1,8,file)!=8||memcmp(header,"EPT1",4)){fclose(file);return -1;}uint32_t n=header[4]|header[5]<<8|header[6]<<16|header[7]<<24;if(n>60000||n<3||n%3){fclose(file);return -1;}float *v=malloc(n*84);if(!v){fclose(file);return -1;}int result=-1;if(fread(v,84,n,file)==n)result=ep_mesh(v,n);free(v);fclose(file);return result;}
@@ -264,6 +291,7 @@ static Matrix world_matrix(const float *p) {
 }
 void ep_instances(int mesh,const float *matrices,int count,uint32_t color) {
     if (!matrices || mesh<0 || mesh>=mesh_count || count<1 || count>30000) return;
+    if (render_style == 2 && !ep_terrain_visible(mesh_bounds[mesh])) return;
     int single_draw=(count==1);
     SetShaderValue(lit,world_uniforms.singleDraw,&single_draw,SHADER_UNIFORM_INT);
     SetShaderValue(lit,world_uniforms.style,&render_style,SHADER_UNIFORM_INT);

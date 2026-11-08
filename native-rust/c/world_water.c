@@ -1,4 +1,5 @@
 #include "world_water.h"
+#include "terrain_view.h"
 #include "raylib.h"
 #include "raymath.h"
 #include <math.h>
@@ -56,7 +57,8 @@ static const char *water_fragment =
 
 enum { CHUNK_CELLS = 32, CHUNK_VERTICES = CHUNK_CELLS * CHUNK_CELLS * 12 };
 typedef struct { Vector3 p; float depth; } WaterVertex;
-static Mesh *chunks;
+typedef struct { Mesh mesh; BoundingBox bounds; } WaterChunk;
+static WaterChunk *chunks;
 static int chunk_count, revival_water, underwater;
 static Material water_material;
 static float water_time;
@@ -92,7 +94,7 @@ int ep_water_init(const char *assets) {
 }
 
 void ep_water_reset(void) {
-    for(int i=0;i<chunk_count;i++)UnloadMesh(chunks[i]);
+    for(int i=0;i<chunk_count;i++)UnloadMesh(chunks[i].mesh);
     free(chunks);
     chunks=NULL;
     chunk_count=0;
@@ -151,7 +153,11 @@ static int upload_chunk(WaterVertex *buffer,int count) {
     }
     UploadMesh(&mesh,false);
     if(!mesh.vboId||!mesh.vboId[0]){UnloadMesh(mesh);return 0;}
-    chunks[chunk_count++]=mesh;
+    BoundingBox bounds = GetMeshBoundingBox(mesh);
+    // The revival vertex shader displaces the surface by at most 1.2 studs.
+    bounds.min.y -= 1.2f;
+    bounds.max.y += 1.2f;
+    chunks[chunk_count++] = (WaterChunk){mesh, bounds};
     return 1;
 }
 
@@ -210,7 +216,9 @@ void ep_water_draw(void) {
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
     rlDisableBackfaceCulling();
-    for(int i=0;i<chunk_count;i++)DrawMesh(chunks[i],water_material,MatrixIdentity());
+    for (int i = 0; i < chunk_count; ++i) {
+        if (ep_terrain_visible(chunks[i].bounds)) DrawMesh(chunks[i].mesh, water_material, MatrixIdentity());
+    }
     rlEnableBackfaceCulling();
     rlEnableDepthMask();
 }

@@ -38,27 +38,39 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
     const results=[];
     const final={mode,world,cases:results,assetHashes:outfit.summary,unresolvedEquipped:outfit.unknown};
     const flush=()=>writeFile(join(out,'soak-'+mode+'.json'),JSON.stringify(final,null,2));
+    const slowCapture=win && process.env.EPIK_SOAK_SLOW_CAPTURE==='1';
+    if(slowCapture)assert.equal(world.sha256,'d782fc64db2a611c5f6a67a4718238912614b0cf21ffcae050d25a3b8799bf73');
+    final.slowCapture=slowCapture;
     const controlSeconds=Number(process.env.EPIK_SOAK_CONTROL_SECONDS||8);
     const fullSeconds=Number(process.env.EPIK_SOAK_FULL_SECONDS||185);
     assert(fullSeconds>=3 && fullSeconds<=900 && controlSeconds>=2 && controlSeconds<=90);
     const labels=process.env.EPIK_SOAK_CASES?.split(',')||[...outfit.cases.keys(),'full-rejoin'];
     for(const label of labels)assert(label==='full-rejoin'||outfit.cases.has(label),'Unknown control '+label);
-    let child,childError,logs='',wnd,cwd,activeProfile,activeName,lastFrame;
+    let child,childError,logs='',wnd,cwd,activeProfile,activeName,activeMode,lastFrame;
     function alive(){
         if(childError) throw childError;
         assert(child && child.exitCode===null && child.signalCode===null,'Window process exited: '+child?.exitCode+' '+logs);
     }
-    async function wait(fn,why,timeout=35000) {
+    async function wait(fn,why,timeout=slowCapture?90000:35000) {
         const until=Date.now()+timeout;
         while(Date.now()<until){alive(); if(await fn())return;await delay(110);}
         throw Error(why+' '+JSON.stringify(outfit.counts())+' '+logs);
     }
-    const ui=(...args)=>exec(win?'python':'python3',[driver,wnd,...args.map(String)],{timeout:8000});
+    const ui=(...args)=>exec(win?'python':'python3',[driver,wnd,...args.map(String)],{timeout:slowCapture?20000:8000});
+    const key=(code,seconds)=>ui('key',code,slowCapture?6:seconds);
+    let screenshotReleased=0;
     async function frame(name,save=true) {
         const old=new Set(await readdir(cwd));
         let bytes,last=0;
         await wait(async()=>{
-            if(Date.now()-last>800){last=Date.now();try{await ui('key','F12',.15);}catch{}}
+            if(slowCapture){
+                // raylib captures F12 itself, sampling the key state once per frame.
+                // Make a released frame observable before arming another F12 edge.
+                const pause=6000-(Date.now()-screenshotReleased);
+                if(pause>0)await delay(pause);
+                await ui('screenshot-key',cwd);
+                screenshotReleased=Date.now();
+            }else if(Date.now()-last>800){last=Date.now();try{await ui('key','F12',.15);}catch{}}
             const files=(await readdir(cwd)).filter(f=>!old.has(f)&&/^screenshot\d+\.png$/.test(f));
             if(!files.length)return false;
             const p=join(cwd,files.sort().at(-1));
@@ -90,7 +102,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
         if(count<15||maxX-minX>70||maxY-minY>80)return null;
         return [(minX+maxX)/2/info.width,(minY+maxY)/2/info.height];
     }
-    async function collectDiagnostics(sample) {
+    async function collectDiagnostics(sample,requireComplete=true) {
         if(!activeProfile)return;
         const source=join(activeProfile,'Diagnostics');
         const runs=[];
@@ -104,7 +116,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
         }catch(error){if(error.code!=='ENOENT')throw error;}
         if(!sample)return;
         if(!runs.length){
-            assert(!process.env.EPIK_SOAK_REQUIRE_DIAGNOSTICS,'No diagnostic log in '+activeName);
+            if(requireComplete)assert(!process.env.EPIK_SOAK_REQUIRE_DIAGNOSTICS,'No diagnostic log in '+activeName);
             return;
         }
         runs.sort((a,b)=>b.find(r=>r.kind==='session').utc_unix_ms-a.find(r=>r.kind==='session').utc_unix_ms);
@@ -116,11 +128,14 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
             heartbeat,
             gpu:records.find(r=>r.kind==='gpu'),
             stallCount:records.filter(r=>r.kind==='stall').length,
+            recoveredCount:records.filter(r=>r.kind==='recovered').length,
+            maximumPresentAgeMs:Math.max(0,...records.map(r=>r.last_present_age_ms||0)),
+            stallObservations:records.filter(r=>r.kind==='stall'||r.kind==='recovered').map(r=>({kind:r.kind,ms:r.ms,scene:r.scene,stage:r.stage,lastPresentAgeMs:r.last_present_age_ms})),
             acceptedGpuAssets:[...ready],
             downloadedAssets:[...fetched],
             glErrors:records.filter(r=>r.tag?.endsWith('_gl_error')).length,
         };
-        if(process.env.EPIK_SOAK_REQUIRE_DIAGNOSTICS){
+        if(requireComplete && process.env.EPIK_SOAK_REQUIRE_DIAGNOSTICS){
             assert(heartbeat?.present_returns>1 && heartbeat?.world_packets>0,'Missing independent room/presentation counters for '+activeName);
             assert(ready.size>0,'Missing render-thread asset finalization for '+activeName);
             for(const key of fetched)assert(ready.has(key),'Asset reached the HTTP cache but was not committed to GPU: '+key);
@@ -134,7 +149,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
         for(const kind of modes)for(const label of labels){
             const control=label==='full-rejoin'?'full':label;
             outfit.select(control);await colors(control==='default'?DEFAULT_COLORS:outfit.colors);
-            const name=kind+'-'+label;
+            const name=kind+'-'+label;activeMode=kind;
             // The rejoin case deliberately reuses the completed outfit cache.
             const profile=join(scratch,kind+'-'+control);
             await mkdir(profile,{recursive:true});activeProfile=profile;activeName=name;
@@ -169,7 +184,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
                 await wait(()=>outfit.waiting(),'The delayed real accessory was never requested');
                 try {
                     const initial=await extractScene(await frame(name+'-loading'));
-                    await ui('key','Right',.45);
+                    await key('Right',.45);
                     const during=await extractScene(await frame(name+'-loading-orbit'));
                     pendingAssetPixelChange=+changed(initial,during).toFixed(3);
                     assert(outfit.waiting(),'Asset hold timed out before drawing was verified');
@@ -189,7 +204,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
             let cycle=0,hidden=false,resized=false;
             if(full){
                 const visibleA=await front(name+'-before-orbit');
-                await ui('key','Right',.42);
+                await key('Right',.42);
                 const turned=await extractScene(await frame(name+'-orbit'));
                 sample.cameraOnlyPixelChange=+changed(previous,turned).toFixed(3);
                 assert(sample.cameraOnlyPixelChange>.008,'Camera-only orbit did not change rendered world');
@@ -201,7 +216,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
                     assert(sample.presentedOrbitPixelChange>.008,'Presented window stayed frozen during camera rotation');
                 }
             }
-            while(Date.now()-started<seconds*1000 || cycle===0) {
+            while(Date.now()-started<seconds*1000 || cycle<(slowCapture?4:1)) {
                 const before=pose();assert(before);
                 const walk=cycle%2?'w':'s';
                 let moved=0, lastInput=0;
@@ -210,11 +225,11 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
                     if(moved>.2)return true;
                     // A whole synthetic key interval can pass while the new scene is loading.
                     // Require an actual server position change, retrying the input for a bounded time.
-                    if(Date.now()-lastInput>900){await ui('key',walk,.45);lastInput=Date.now();}
+                    if(Date.now()-lastInput>900){await key(walk,.45);lastInput=Date.now();}
                     return false;
-                },'No authoritative movement after '+walk,9000);
+                },'No authoritative movement after '+walk,slowCapture?45000:9000);
                 sample.inputMovement.push(+moved.toFixed(2));
-                await ui('key',cycle%2?'Left':'Right',.30);sample.cameraInputs++;
+                await key(cycle%2?'Left':'Right',.30);sample.cameraInputs++;
                 const pixels=await frame(name+'-motion',false);sample.frames++;
                 const view=await extractScene(pixels);
                 const delta=changed(previous,view);
@@ -233,7 +248,7 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
             }
             if(full){
                 const visibleA=await front(name+'-end');
-                await ui('key','Left',.45);
+                await key('Left',.45);
                 const visibleB=await front(name+'-end-orbit');
                 if(visibleA&&visibleB){
                     sample.finalPresentedOrbitPixelChange=+changed(visibleA,visibleB).toFixed(3);
@@ -247,15 +262,26 @@ export async function runAvatarSoak({origin,binary,out,mode,world,outfit,creator
             if(isStudio){cursor=events.length;await ui('stop');
                 await wait(()=>events.slice(cursor).some(e=>/^POST \/api\/build\/previews\/.+\/stop$/.test(e.key)),'Stop did not close the preview');}
             else {
-                cursor=events.length;await ui('key','Escape',.15);await delay(220);await ui('key','l',.15);await delay(240);await ui('confirm-leave');
+                cursor=events.length;await key('Escape',.15);await delay(220);
+                if(slowCapture)await frame(name+'-menu');
+                await key('l',.15);await delay(240);
+                if(slowCapture)await frame(name+'-leave-confirmation');
+                await ui('confirm-leave');
                 await wait(()=>events.slice(cursor).some(e=>e.key==='WS close'),'Leave did not close the live player socket');
             }
+            // Include slow frames during Stop/Leave as well as active play in the report.
+            if(slowCapture)await collectDiagnostics(sample);
             await stop();
             console.log(JSON.stringify({mode:kind,variant:label,seconds:sample.playSeconds,frames:sample.frames,minPixelChange:Math.min(...sample.pixelChanges),windowEvents:sample.windowEvents}));
             await flush();
         }
     }catch(e){
         final.error=e.message;final.lastRequests=requests.slice(-24);
+        if(slowCapture){
+            const observation={mode:activeMode,case:activeName};
+            await collectDiagnostics(observation,false);
+            final.interrupted=observation;
+        }
         if(lastFrame)await writeFile(join(out,'last-'+(activeName||mode)+'-frame.png'),lastFrame);
         await flush();throw e;
     }finally{await collectDiagnostics();await stop();await rm(scratch,{recursive:true,force:true});}

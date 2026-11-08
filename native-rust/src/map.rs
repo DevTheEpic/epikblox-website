@@ -203,9 +203,28 @@ impl Terrain {
             .unwrap_or(0.0)
     }
     pub fn triangles(&self) -> Vec<[Vec3; 3]> {
-        let mut result = Vec::with_capacity(self.columns * self.rows * 2);
-        for z in 0..self.rows {
-            for x in 0..self.columns {
+        self.triangles_in(0..self.columns, 0..self.rows)
+    }
+
+    // Each mesh remains under ep_mesh's 60,000-vertex bound even at a corner.
+    #[cfg(feature = "native")]
+    pub(crate) fn render_tiles(&self) -> impl Iterator<Item = Vec<[Vec3; 3]>> + '_ {
+        const SIDE: usize = 64;
+        (0..self.rows).step_by(SIDE).flat_map(move |z| {
+            (0..self.columns).step_by(SIDE).map(move |x| {
+                self.triangles_in(x..(x + SIDE).min(self.columns), z..(z + SIDE).min(self.rows))
+            })
+        })
+    }
+
+    fn triangles_in(
+        &self,
+        xs: std::ops::Range<usize>,
+        zs: std::ops::Range<usize>,
+    ) -> Vec<[Vec3; 3]> {
+        let mut result = Vec::with_capacity(xs.len() * zs.len() * 2);
+        for z in zs.clone() {
+            for x in xs.clone() {
                 let (a, b, c, d) = (
                     self.point(x, z),
                     self.point(x + 1, z),
@@ -222,13 +241,21 @@ impl Terrain {
             result.push([a, b, c]);
             result.push([b, d, c]);
         };
-        for x in 0..self.columns {
-            wall(self.point(x, 0), self.point(x + 1, 0));
-            wall(self.point(x + 1, self.rows), self.point(x, self.rows));
+        for x in xs.clone() {
+            if zs.start == 0 {
+                wall(self.point(x, 0), self.point(x + 1, 0));
+            }
+            if zs.end == self.rows {
+                wall(self.point(x + 1, self.rows), self.point(x, self.rows));
+            }
         }
-        for z in 0..self.rows {
-            wall(self.point(0, z + 1), self.point(0, z));
-            wall(self.point(self.columns, z), self.point(self.columns, z + 1));
+        for z in zs {
+            if xs.start == 0 {
+                wall(self.point(0, z + 1), self.point(0, z));
+            }
+            if xs.end == self.columns {
+                wall(self.point(self.columns, z), self.point(self.columns, z + 1));
+            }
         }
         result
     }
@@ -328,6 +355,39 @@ pub fn parse_color(text: &str, alpha: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "native")]
+    #[test]
+    fn render_tiles_match_collision_triangles_across_interior_and_partial_tiles() {
+        let (cols, rows) = (131usize, 70usize);
+        let t = Terrain {
+            columns: cols,
+            rows,
+            cell: 1.5,
+            origin: [-80., -17.],
+            heights: (0..(cols + 1) * (rows + 1))
+                .map(|k| ((k * 23) % 31) as f32)
+                .collect(),
+            materials: vec![],
+            bottom: -32.,
+            water_level: Some(-3.),
+            extra: BTreeMap::new(),
+        };
+        let encode = |tri: [Vec3; 3]| tri.map(|p| p.to_array().map(f32::to_bits));
+        let mut expected = t.triangles().into_iter().map(encode).collect::<Vec<_>>();
+        let mut from_tiles = Vec::new();
+        let mut tiles = 0;
+        for tile in t.render_tiles() {
+            assert!(tile.len() * 3 <= 60000);
+            from_tiles.extend(tile.into_iter().map(encode));
+            tiles += 1;
+        }
+        assert_eq!(tiles, 6);
+        assert_eq!(expected.len(), 2 * cols * rows + 4 * (cols + rows));
+        expected.sort_unstable();
+        from_tiles.sort_unstable();
+        assert_eq!(from_tiles, expected);
+    }
+
     #[test]
     fn terrain_uses_the_existing_server_diagonal_and_rejects_broken_maps() {
         let t = Terrain {

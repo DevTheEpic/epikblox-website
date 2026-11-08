@@ -1,5 +1,6 @@
 """Drive the real Win32 game window in the local integration fixture."""
 import ctypes as C
+from pathlib import Path
 from ctypes import wintypes as W
 import sys
 import time
@@ -94,6 +95,17 @@ elif action in ('click','stop','confirm-leave','point'):
     user.PostMessageW(hwnd, 0x0201, 1, point)
     time.sleep(.14)
     user.PostMessageW(hwnd, 0x0202, 0, point)
+elif action=='screenshot-key':
+    directory=Path(args[0]); existing=set(directory.glob('screenshot*.png'))
+    code=0x7B  # VK_F12, sampled by raylib's screenshot handler
+    bits=1 | (user.MapVirtualKeyW(code,0) << 16)
+    if not user.PostMessageW(hwnd,0x0100,code,bits): raise OSError('Cannot send F12')
+    try:
+        limit=time.monotonic()+6
+        while time.monotonic()<limit and not (set(directory.glob('screenshot*.png'))-existing):
+            time.sleep(.05)
+    finally:
+        if not user.PostMessageW(hwnd,0x0101,code,bits | (3 << 30)): raise OSError('Cannot release F12')
 elif action == 'key':
     keys={'F5':0x74,'F12':0x7B,'Escape':0x1B,'Left':0x25,'Right':0x27,'space':0x20}
     code=keys[args[0]] if args[0] in keys else ord(args[0].upper())
