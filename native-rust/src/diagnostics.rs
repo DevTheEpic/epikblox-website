@@ -21,6 +21,10 @@ pub const SIMULATION: i32 = 4;
 pub const DRAW: i32 = 5;
 pub const CAPTURE: i32 = 11;
 pub const LOADING: i32 = 12;
+pub(crate) const CLOSE: i32 = 13;
+pub(crate) const NATIVE_SHUTDOWN: i32 = 14;
+#[cfg(windows)]
+pub(crate) const BROWSER_SHUTDOWN: i32 = 15;
 const PRESENTED: i32 = 10;
 const STAGES: &[&str] = &[
     "startup",
@@ -37,6 +41,8 @@ const STAGES: &[&str] = &[
     "capture",
     "loading",
     "close",
+    "native_shutdown",
+    "browser_shutdown",
 ];
 const SPACES: &[&str] = &["lobby", "editor", "studio_play", "player", "offline"];
 /// A committed build can identify itself even when two archives use the same product version.
@@ -427,6 +433,15 @@ pub fn stage(n: i32) {
         p.mark_stage(n);
     }
 }
+/// Mark teardown even when the previous frame was waiting for app messages.
+/// The watchdog keeps the last actual presentation time throughout shutdown.
+pub(crate) fn shutdown_stage(n: i32) {
+    if let Some(p) = ACTIVE.get() {
+        if p.stage.swap(n, Relaxed) != n {
+            p.emit(json!({"kind":"shutdown","stage":STAGES[n as usize]}));
+        }
+    }
+}
 pub fn begin_frame() {
     if let Some(p) = ACTIVE.get() {
         p.frame.fetch_add(1, Relaxed);
@@ -441,6 +456,16 @@ pub fn input(active: bool) {
         }
     }
 }
+/// Totals from the same samplers as the session heartbeat. Read them on the
+/// render thread alongside the polled controls, for the exact paired frame.
+pub(crate) fn paired_activity() -> Option<(u64, u64, u64)> {
+    ACTIVE.get().map(|p| (
+        p.active_input.load(Relaxed),
+        p.simulated.load(Relaxed),
+        p.moved.load(Relaxed),
+    ))
+}
+
 pub fn sim_tick(moved: bool) {
     if let Some(p) = ACTIVE.get() {
         p.simulated.fetch_add(1, Relaxed);

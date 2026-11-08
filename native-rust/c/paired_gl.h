@@ -16,6 +16,18 @@ typedef struct EpPairGL {
     const unsigned char *rgba;
     int32_t gl_doublebuffer, pixel_format;
     uint32_t pixel_format_flags;
+    uint64_t read_dc, read_dc_hwnd;
+    int32_t read_dc_query, gdi_clip_type, gdi_clip[4], gdi_map_mode;
+    int32_t gdi_marker_visible, gdi_center_visible;
+    int32_t bound_read, bound_draw, selected_read, selected_draw, sample_buffers, samples;
+    uint32_t read_completeness, draw_completeness;
+    int32_t direct_status, blit_status, control_status, direct_bytes_changed;
+    int32_t direct_white_samples, marker_expected_whites;
+    uint32_t error_before, error_select, error_stamp, error_read, error_control, error_blit, error_restore;
+    int32_t stereo, gdi_format_count, gdi_layer, gdi_pixel_type, gdi_dc_origin[2];
+    int32_t wgl_format_query, wgl_draw_window, wgl_opengl, wgl_doublebuffer, wgl_stereo;
+    int32_t wgl_swap_method, wgl_acceleration, wgl_multisample_query, wgl_sample_buffers, wgl_samples;
+    uint32_t wgl_format_error, wgl_multisample_error;
 } EpPairGL;
 
 // Init on the rendering thread immediately after creating the original window.
@@ -25,10 +37,13 @@ void ep_pair_gl_close(void);
 // owned by the module from init through close, empty when unavailable.
 const char *ep_pair_driver(int field);
 // Call after flushing scene/UI draws and before swapping the real surface.
-// 1 = marker submitted, 2 = marker and full image available, negatives are errors.
-// -1 context, -2 GL entry points, -3 surface, -4 arguments, -5 image/limit.
-// Rows are bottom-up physical RGBA8; copy before next capture or close. An image
-// with marker_matched=0 remains available for diagnosing the actual readback.
+// 1 = marker submitted; 2 = token-validated GL_BACK; 3 = token-validated
+// blit of the same GL_BACK. No image is returned for any other status.
+// Negative: -1 context, -2 GL entry points, -3 surface, -4 arguments,
+// -5 size/allocation, -6 probe GL error, -7 marker mismatch, -8 untouched
+// destination, -9 unusable framebuffer/selector, -10 foreign WGL read drawable.
+// glGetError is destructive; sampled captures record incoming and probe errors
+// separately. RGBA8 rows are bottom-up; copy before next capture or close.
 int ep_pair_stamp(uint32_t token, int readback, EpPairGL *out);
 
 #endif

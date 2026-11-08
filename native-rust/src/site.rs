@@ -206,8 +206,10 @@ impl Site {
 impl Drop for Site {
     fn drop(&mut self) {
         #[cfg(target_os = "windows")]
-        unsafe {
-            ep_site_close();
+        {
+            crate::diagnostics::shutdown_stage(crate::diagnostics::BROWSER_SHUTDOWN);
+            unsafe { ep_site_close(); }
+            crate::diagnostics::shutdown_stage(crate::diagnostics::CLOSE);
         }
     }
 }

@@ -1,16 +1,15 @@
 // Paired evidence is opt-in and bounded. This module never waits for DWM or
 // disk. Raylib retains sole ownership of frame timing, input and presentation.
+mod timing;
+use self::timing::{Controls, Phase, Schedule, WAIT, WINDOW};
 use super::{App, paired_desktop::Desktop, paired_store::Store};
+use crate::ui::Frame;
 use serde_json::json;
 use std::{
     ffi::{CStr, c_char, c_void},
     path::Path,
-    time::{Duration, Instant},
+    time::Instant,
 };
-
-const LENGTH: Duration = Duration::from_secs(10);
-// On the reported machine most assets first reached the GPU within 0.61 s.
-const SAMPLE_MS: [u64; 8] = [0, 200, 550, 1250, 2700, 4700, 7000, 9100];
 
 #[repr(C)]
 #[derive(Default)]
@@ -53,6 +52,52 @@ struct GlSample {
     double_buffer: i32,
     pixel_format: i32,
     pixel_format_flags: u32,
+    read_dc: u64,
+    read_dc_hwnd: u64,
+    read_dc_query: i32,
+    gdi_clip_type: i32,
+    gdi_clip: [i32; 4],
+    gdi_map_mode: i32,
+    gdi_marker_visible: i32,
+    gdi_center_visible: i32,
+    bound_read: i32,
+    bound_draw: i32,
+    selected_read: i32,
+    selected_draw: i32,
+    sample_buffers: i32,
+    samples: i32,
+    read_completeness: u32,
+    draw_completeness: u32,
+    direct_status: i32,
+    blit_status: i32,
+    control_status: i32,
+    direct_bytes_changed: i32,
+    direct_white_samples: i32,
+    marker_expected_whites: i32,
+    error_before: u32,
+    error_select: u32,
+    error_stamp: u32,
+    error_read: u32,
+    error_control: u32,
+    error_blit: u32,
+    error_restore: u32,
+    stereo: i32,
+    gdi_format_count: i32,
+    gdi_layer: i32,
+    gdi_pixel_type: i32,
+    gdi_dc_origin: [i32; 2],
+    wgl_format_query: i32,
+    wgl_draw_window: i32,
+    wgl_opengl: i32,
+    wgl_doublebuffer: i32,
+    wgl_stereo: i32,
+    wgl_swap_method: i32,
+    wgl_acceleration: i32,
+    wgl_multisample_query: i32,
+    wgl_sample_buffers: i32,
+    wgl_samples: i32,
+    wgl_format_error: u32,
+    wgl_multisample_error: u32,
 }
 unsafe extern "C" {
     pub(super) fn ep_pair_gl_init();
@@ -80,10 +125,15 @@ fn driver(field: i32) -> String {
 struct Run {
     store: Store,
     desk: Desktop,
-    start: Instant,
-    next: Instant,
+    schedule: Schedule,
     next_token: u32,
-    shots: u32,
+    control_frames: u64,
+    move_input_frames: u64,
+    camera_input_frames: u64,
+    control_samples: u64,
+    origin: Option<([f32; 3], glam::Vec3)>,
+    max_horizontal: f32,
+    max_turn: f32,
     role: &'static str,
 }
 
@@ -106,7 +156,12 @@ impl Capture {
             run.desk.finish();
             run.store
                 .handle()
-                .record(json!({"kind":"window_ended","reason":reason,"requested_pairs":run.shots}));
+                .record(json!({"kind":"window_ended","reason":reason,"requested_pairs":run.schedule.shots,
+                    "timing_phase":run.schedule.phase.name(),"elapsed_ms":run.schedule.armed_at.elapsed().as_millis() as u64,
+                    "first_control_ms":run.schedule.first_action_in_ms,"control_frames":run.control_frames,
+                    "move_input_frames":run.move_input_frames,"camera_input_frames":run.camera_input_frames,
+                    "control_samples":run.control_samples,"max_horizontal_displacement_studs":run.max_horizontal,
+                    "max_camera_turn_radians":run.max_turn}));
             run.store.finish();
             self.writing = Some(run.store);
         }
@@ -117,6 +172,7 @@ impl Capture {
         app: &mut App,
         screen: i32,
         frame: u64,
+        input: &Frame,
         trigger: bool,
         profile: &Path,
     ) -> bool {
@@ -146,7 +202,7 @@ impl Capture {
         } else if self
             .active
             .as_ref()
-            .is_some_and(|s| now.duration_since(s.start) >= LENGTH)
+            .is_some_and(|s| s.schedule.done(now))
         {
             self.close_run("duration");
         }
@@ -167,11 +223,13 @@ impl Capture {
                 "Capture disarmed."
             });
         }
+        let continuing = self.active.is_some();
         if self.active.is_none()
             && self.writing.is_none()
             && (trigger || self.armed_for_next)
             && has_world
         {
+            let pre_join = self.armed_for_next;
             self.armed_for_next = false;
             let store = match Store::start(&profile.join("Diagnostics"), role) {
                 Ok(s) => s,
@@ -184,7 +242,9 @@ impl Capture {
             let tx = store.handle();
             tx.record(json!({"kind":"capture_build","source_commit":commit,"base_commit":"fac8b19fc5c0151402c81dff2426bc78e1e80a97","version":env!("CARGO_PKG_VERSION"),
                 "opengl_vendor":driver(0),"opengl_renderer":driver(1),"opengl_version":driver(2),
-                "world_pixels":"marker-excluded image area","duration_ms":10000}));
+                "world_pixels":"marker-excluded image area","duration_ms":WINDOW.as_millis() as u64,
+                "max_wait_for_controls_ms":WAIT.as_millis() as u64,
+                "trigger":"first_focused_game_control","pre_join_armed":pre_join}));
             let hwnd = unsafe { ep_window_handle() } as usize;
             let desk = Desktop::start(hwnd, tx);
             let uuid = uuid::Uuid::new_v4();
@@ -192,13 +252,18 @@ impl Capture {
             self.active = Some(Run {
                 store,
                 desk,
-                start: now,
-                next: now,
+                schedule: Schedule::new(now, pre_join),
                 next_token: token,
-                shots: 0,
+                control_frames: 0,
+                move_input_frames: 0,
+                camera_input_frames: 0,
+                control_samples: 0,
+                origin: None,
+                max_horizontal: 0.,
+                max_turn: 0.,
                 role,
             });
-            app.notify("Recording the game window for 10 seconds. Move and turn the camera.");
+            app.notify("Capture armed. Walk or turn to start; press F8 again to start immediately.");
         }
         let Some(run) = self.active.as_mut() else {
             return false;
@@ -207,19 +272,55 @@ impl Capture {
             .game
             .as_ref()
             .expect("active capture requires native gameplay");
-        let shot = (run.shots as usize) < SAMPLE_MS.len() && now >= run.next;
-        let token = run.next_token;
-        run.next_token = run.next_token.wrapping_add(1).max(1);
         let camera = app.camera;
         let position = game.physics.position().to_array();
         let player_yaw = game.physics.actor.yaw;
-        let sample_no = run.shots;
-        let mut info = GlSample::default();
+        let direction = (camera.target - camera.position).normalize_or_zero();
+        let (origin, original_direction) = *run.origin.get_or_insert((position, direction));
+        run.max_horizontal = run.max_horizontal.max((position[0] - origin[0]).hypot(position[2] - origin[2]));
+        if original_direction.length_squared() > 0. && direction.length_squared() > 0. {
+            let angle = original_direction.cross(direction).length().atan2(original_direction.dot(direction));
+            run.max_turn = run.max_turn.max(angle);
+        }
+        let focused = input.focused != 0;
+        let connected = game.connected();
+        let eligible = focused && connected;
+        let input_state = Controls::polled(input.keys, input.dx != 0. || input.dy != 0.,
+            input.right != 0, camera.first_person() || camera.shift_lock);
+        let controls = input_state.qualifies(focused, connected);
+        let move_input = input_state.move_input;
+        let camera_input = input_state.camera_input;
+        let phase_before = run.schedule.phase;
+        let sample_no = run.schedule.shots;
+        let shot = run.schedule.sample(now, controls, continuing && trigger);
+        run.control_frames += u64::from(controls);
+        run.move_input_frames += u64::from(eligible && move_input);
+        run.camera_input_frames += u64::from(eligible && camera_input);
+        run.control_samples += u64::from(controls && shot);
         let tx = run.store.handle();
+        let elapsed_ms = now.duration_since(run.schedule.armed_at).as_millis() as u64;
+        if phase_before != run.schedule.phase {
+            tx.record(json!({"kind":"timing_transition","phase":run.schedule.phase.name(),"frame":frame,
+                "wait_ms":elapsed_ms,"eligible":eligible,"move_input":move_input,"camera_input":camera_input}));
+        }
+        if run.schedule.phase == Phase::Armed && !shot {
+            // Preserve the writer budget while waiting. No readback or special
+            // framebuffer operation is needed between the baseline and user input.
+            super::text(12., 35., 16., "Capture armed: walk or turn, or F8 to start now.", 0xffffffff);
+            return false;
+        }
+        let token = run.next_token;
+        run.next_token = run.next_token.wrapping_add(1).max(1);
+        let mut info = GlSample::default();
+        let totals = crate::diagnostics::paired_activity();
         let pose = json!({"frame":frame,"expected_token":token,"sample":shot,"scene":role,
             "camera_position":camera.position.to_array(),"camera_target":camera.target.to_array(),
             "camera_yaw":camera.yaw,"camera_pitch":camera.pitch,"player_position":position,"player_yaw":player_yaw,
-            "focused":unsafe{raylib_sys::IsWindowFocused()},"minimized":unsafe{raylib_sys::IsWindowMinimized()}});
+            "focused":input.focused!=0,"minimized":unsafe{raylib_sys::IsWindowMinimized()},
+            "controls":{"wasd_bits":input_state.wasd,"orbit_keys":input_state.arrows,"right_drag":input_state.right_drag,"camera_input":camera_input,
+                "move_input":move_input,"focused":input.focused!=0,"connected":game.connected(),"eligible":eligible},
+            "active_input":totals.map(|t|t.0),"sim_ticks":totals.map(|t|t.1),"moving_ticks":totals.map(|t|t.2),
+            "timing_phase":run.schedule.phase.name(),"elapsed_ms":elapsed_ms});
         if shot {
             tx.record(json!({"kind":"back_read_requested","expected_token":token,"frame":frame,"pose":pose}));
         }
@@ -228,7 +329,7 @@ impl Capture {
             12.,
             35.,
             16.,
-            &format!("F8 capture • frame {frame}"),
+            &format!("F8 {} • frame {frame}", if run.schedule.phase == Phase::Armed { "armed" } else { "recording" }),
             0xffffffff,
         );
         // EndDrawing flushes a second, now-empty batch. No world/UI draws occur
@@ -250,14 +351,48 @@ impl Capture {
             }
             return true;
         }
-        run.shots += 1;
-        if let Some(delay) = SAMPLE_MS.get(run.shots as usize) {
-            run.next = run.start + Duration::from_millis(*delay);
-            // At several seconds/frame near-simultaneous catch-up samples are
-            // uninformative and put unnecessary pressure on the compositor.
-            run.next = run.next.max(now + Duration::from_millis(150));
-        }
         let world = &game.physics.map;
+        // Only the default window's original marker can validate its image.
+        // The private solid-color test is reported independently.
+        let evidence = match status {
+            2 => "validated_direct",
+            3 => "validated_default_back_blit",
+            -1 => "context_or_drawable_mismatch",
+            -2 => "entry_point_unavailable",
+            -3 => "unavailable_or_single_buffered_surface",
+            -5 => "readback_allocation_limit",
+            -6 => "probe_gl_error",
+            -7 => "marker_mismatch",
+            -8 => "destination_untouched",
+            -9 => "framebuffer_or_selector_unavailable",
+            -10 => "foreign_read_drawable",
+            _ => "capture_unavailable",
+        };
+        let format = json!({
+            "gdi_format_count":info.gdi_format_count,"gdi_layer":info.gdi_layer,
+            "gdi_pixel_type":info.gdi_pixel_type,"gdi_dc_origin":info.gdi_dc_origin,
+            "gl_stereo":info.stereo,
+            "wgl_format_query":info.wgl_format_query,"wgl_format_error":info.wgl_format_error,
+            "wgl_draw_window":info.wgl_draw_window,"wgl_opengl":info.wgl_opengl,
+            "wgl_doublebuffer":info.wgl_doublebuffer,"wgl_stereo":info.wgl_stereo,
+            "wgl_swap_method":info.wgl_swap_method,"wgl_acceleration":info.wgl_acceleration,
+            "wgl_multisample_query":info.wgl_multisample_query,"wgl_multisample_error":info.wgl_multisample_error,
+            "wgl_sample_buffers":info.wgl_sample_buffers,"wgl_samples":info.wgl_samples
+        });
+        let details = json!({
+            "outcome":evidence,"pixel_format_probe":format,"direct_status":info.direct_status,"blit_status":info.blit_status,
+            "control_status":info.control_status,"direct_bytes_changed":info.direct_bytes_changed,
+            "direct_white_samples":info.direct_white_samples,"marker_expected_whites":info.marker_expected_whites,
+            "wgl_read_dc_queried":info.read_dc_query!=0,"read_dc":info.read_dc,"read_dc_hwnd":info.read_dc_hwnd,
+            "effective_read_fbo":info.bound_read,"effective_draw_fbo":info.bound_draw,
+            "effective_read_buffer":info.selected_read,"effective_draw_buffer":info.selected_draw,
+            "read_completeness":info.read_completeness,"draw_completeness":info.draw_completeness,
+            "sample_buffers":info.sample_buffers,"samples":info.samples,
+            "gdi_clip_type":info.gdi_clip_type,"gdi_clip":info.gdi_clip,"gdi_map_mode":info.gdi_map_mode,
+            "gdi_marker_visible":info.gdi_marker_visible,"gdi_center_visible":info.gdi_center_visible,
+            "gl_errors":{"before":info.error_before,"select":info.error_select,"stamp":info.error_stamp,
+              "read":info.error_read,"control":info.error_control,"blit":info.error_blit,"restore":info.error_restore}
+        });
         let meta = json!({"frame":frame,"sample_no":sample_no,"scene":role,"pose":pose,
             "parts":world.parts.len(),"terrain_cells":world.terrain.as_ref().map(|t|[t.columns,t.rows]),
             "framebuffer_px":[info.fb_w,info.fb_h],"window_units":[info.window_w,info.window_h],"client_px":[info.client_w,info.client_h],
@@ -270,11 +405,11 @@ impl Capture {
             "pixel_format":info.pixel_format,"pixel_format_flags":info.pixel_format_flags,
             "capture_source":"default GL_BACK after world, UI and render batch flush; before existing GLFW swap",
             "qpc_before":info.qpc,"qpc_after":info.qpc_done,"qpc_frequency":info.frequency,"read_status":status,
-            "native_marker_matches":info.marker_matched!=0});
+            "native_marker_matches":info.marker_matched!=0,"readback_evidence":details});
         let size = (info.fb_w as i64)
             .checked_mul(info.fb_h as i64)
             .and_then(|v| v.checked_mul(4));
-        let pixels = if status == 2
+        let pixels = if matches!(status, 2 | 3) && info.marker_matched != 0
             && info.fb_w > 0
             && info.fb_h > 0
             && !info.rgba.is_null()

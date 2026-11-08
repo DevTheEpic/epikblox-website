@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "paired_gl.h"
+#include "render_probe.h"
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,7 +42,11 @@ enum {
     PACK_SKIP_IMAGES = 0x806b, PACK_IMAGE_HEIGHT = 0x806c, PACK_INVERT_MESA = 0x8758,
     MAJOR_VERSION = 0x821b, MINOR_VERSION = 0x821c,
     CELL = 6, COLUMNS = 36, LEFT_MARGIN = 16, TOP_MARGIN = 16,
-    MAX_READ_BYTES = 64 * 1024 * 1024
+    MAX_READ_BYTES = 64 * 1024 * 1024,
+    BACK_LEFT = 0x0402, FRAMEBUFFER = 0x8d40, COMPLETE = 0x8cd5,
+    RENDERBUFFER = 0x8d41, RENDERBUFFER_BINDING = 0x8ca7, ATTACHMENT0 = 0x8ce0,
+    RGBA8 = 0x8058, COLOR_BUFFER_BIT = 0x4000, NEAREST = 0x2600,
+    SAMPLE_BUFFERS = 0x80a8, SAMPLES = 0x80a9, STEREO = 0x0c33
 };
 typedef unsigned int Enum;
 typedef unsigned char Bool;
@@ -63,6 +68,13 @@ GL_PROC(DrawBuffers, void, (int, const Enum *));
 GL_PROC(PixelStore, void, (Enum, int));
 GL_PROC(ReadPixels, void, (int, int, int, int, Enum, Enum, void *));
 
+GL_PROC(CheckFbo, Enum, (Enum));
+GL_PROC(Gen, void, (int, unsigned *));
+GL_PROC(Delete, void, (int, const unsigned *));
+GL_PROC(Storage, void, (Enum, Enum, int, int));
+GL_PROC(Attach, void, (Enum, Enum, Enum, unsigned));
+GL_PROC(Blit, void, (int,int,int,int,int,int,int,int,Enum,Enum));
+
 static struct {
     GLFWwindow *window;
     GetIntegerProc get;
@@ -80,6 +92,13 @@ static struct {
     DrawBuffersProc draws;
     PixelStoreProc pack;
     ReadPixelsProc read;
+    CheckFboProc check_fbo;
+    GenProc gen_fbo, gen_rbo;
+    DeleteProc delete_fbo, delete_rbo;
+    BindProc bind_rbo;
+    StorageProc storage;
+    AttachProc attach;
+    BlitProc blit;
     int valid, invert, indexed_scissors, draw_count;
     Enum *draw_slots;
     char driver[3][241];
@@ -91,6 +110,9 @@ static struct {
     HGLRC rc;
     HDC (WINAPI *get_dc)(void);
     HGLRC (WINAPI *get_rc)(void);
+    HDC (WINAPI *get_read_dc)(void);
+    BOOL (WINAPI *format_attributes)(HDC,int,int,UINT,const int *,int *);
+    int wgl_multisample;
     HANDLE (WINAPI *set_thread_dpi)(HANDLE);
 #endif
 } gl;
@@ -121,7 +143,18 @@ void ep_pair_gl_close(void) {
     memset(&gl, 0, sizeof(gl));
 }
 
-#define LOAD(member, type, name) gl.member = (type##Proc)rlGetProcAddress(name)
+static void *resolve_proc(const char *name) {
+    void *p = rlGetProcAddress(name);
+#ifdef _WIN32
+    // Some WGL implementations return sentinel values for unsupported names.
+    if ((uintptr_t)p <= 3 || (uintptr_t)p == UINTPTR_MAX) {
+        HMODULE dll = GetModuleHandleW(L"opengl32.dll");
+        p = dll ? (void *)GetProcAddress(dll, name) : NULL;
+    }
+#endif
+    return p;
+}
+#define LOAD(member, type, name) gl.member = (type##Proc)resolve_proc(name)
 
 const char *ep_pair_driver(int field) {
     return field >= 0 && field < 3 ? gl.driver[field] : "";
@@ -142,8 +175,16 @@ void ep_pair_gl_init(void) {
     if (user) gl.set_thread_dpi = (HANDLE (WINAPI *)(HANDLE))GetProcAddress(user, "SetThreadDpiAwarenessContext");
     gl.dc = gl.get_dc ? gl.get_dc() : NULL;
     gl.rc = gl.get_rc ? gl.get_rc() : NULL;
+    if (glfwExtensionSupported("WGL_ARB_make_current_read"))
+        gl.get_read_dc = (HDC (WINAPI *)(void))resolve_proc("wglGetCurrentReadDCARB");
+    if (!gl.get_read_dc && glfwExtensionSupported("WGL_EXT_make_current_read"))
+        gl.get_read_dc = (HDC (WINAPI *)(void))resolve_proc("wglGetCurrentReadDCEXT");
+    if (glfwExtensionSupported("WGL_ARB_pixel_format"))
+        gl.format_attributes = (BOOL (WINAPI *)(HDC,int,int,UINT,const int *,int *))
+            resolve_proc("wglGetPixelFormatAttribivARB");
+    gl.wgl_multisample = glfwExtensionSupported("WGL_ARB_multisample");
 #endif
-    GetStringProc string = (GetStringProc)rlGetProcAddress("glGetString");
+    GetStringProc string = (GetStringProc)resolve_proc("glGetString");
     for (int i = 0; string && i < 3; ++i) {
         const unsigned char *label = string(0x1f00u + i); // VENDOR, RENDERER, VERSION
         for (size_t k = 0; label && k + 1 < sizeof(gl.driver[i]) && label[k]; ++k) {
@@ -166,7 +207,12 @@ void ep_pair_gl_init(void) {
     LOAD(draws, DrawBuffers, "glDrawBuffers");
     LOAD(pack, PixelStore, "glPixelStorei");
     LOAD(read, ReadPixels, "glReadPixels");
-    if (!(gl.get && gl.boolean && gl.boolean_index && gl.enabled && gl.enable && gl.disable &&
+    LOAD(check_fbo, CheckFbo, "glCheckFramebufferStatus");
+    LOAD(gen_fbo, Gen, "glGenFramebuffers"); LOAD(delete_fbo, Delete, "glDeleteFramebuffers");
+    LOAD(gen_rbo, Gen, "glGenRenderbuffers"); LOAD(delete_rbo, Delete, "glDeleteRenderbuffers");
+    LOAD(bind_rbo, Bind, "glBindRenderbuffer"); LOAD(storage, Storage, "glRenderbufferStorage");
+    LOAD(attach, Attach, "glFramebufferRenderbuffer"); LOAD(blit, Blit, "glBlitFramebuffer");
+    if (!(gl.check_fbo && gl.get && gl.boolean && gl.boolean_index && gl.enabled && gl.enable && gl.disable &&
           gl.scissor && gl.mask && gl.clear && gl.fbo && gl.buffer && gl.read_buffer &&
           gl.draw_buffer && gl.draws && gl.pack && gl.read)) return;
     int major = 0, minor = 0;
@@ -189,7 +235,32 @@ void ep_pair_gl_init(void) {
 
 static uint64_t handle(const void *value) { return (uint64_t)(uintptr_t)value; }
 
-static int environment(EpPairGL *o) {
+#ifdef _WIN32
+static void sample_wgl_format(HDC dc, EpPairGL *o) {
+    if (o->pixel_format <= 0 || !gl.format_attributes) return;
+    // Query the actual driver on the same HDC and pixel-format index as GDI.
+    // Numeric WGL enums are used to avoid requiring platform SDK extension headers.
+    const int attrs[] = {0x2001, 0x2010, 0x2011, 0x2012, 0x2007, 0x2003};
+    int values[6] = {0};
+    BOOL ok = gl.format_attributes(dc, o->pixel_format, 0, 6, attrs, values);
+    o->wgl_format_error = ok ? 0 : GetLastError();
+    o->wgl_format_query = ok ? 1 : 0;
+    if (!ok) return;
+    o->wgl_draw_window = values[0]; o->wgl_opengl = values[1];
+    o->wgl_doublebuffer = values[2]; o->wgl_stereo = values[3];
+    o->wgl_swap_method = values[4]; o->wgl_acceleration = values[5];
+    if (gl.wgl_multisample) {
+        const int msaa[] = {0x2041, 0x2042};
+        ok = gl.format_attributes(dc, o->pixel_format, 0, 2, msaa, values);
+        o->wgl_multisample_error = ok ? 0 : GetLastError();
+        o->wgl_multisample_query = ok ? 1 : 0;
+        if (ok) { o->wgl_sample_buffers = values[0]; o->wgl_samples = values[1]; }
+    }
+}
+#endif
+
+static int environment(EpPairGL *o, int sampled) {
+    (void)sampled;
     o->qpc = count_time();
     o->frequency = frequency();
     o->expected_glfw = handle(gl.window);
@@ -211,11 +282,38 @@ static int environment(EpPairGL *o) {
     o->expected_rc = handle(gl.rc);
     o->current_rc = handle(current_rc);
     o->dc_hwnd = handle(dc_hwnd);
+    if (gl.get_read_dc) {
+        HDC read_dc = gl.get_read_dc();
+        o->read_dc_query = 1;
+        o->read_dc = handle(read_dc);
+        o->read_dc_hwnd = read_dc ? handle(WindowFromDC(read_dc)) : 0;
+    }
+    if (sampled && current_dc) {
+        RECT clip = {0};
+        POINT origin = {0};
+        if (GetDCOrgEx(current_dc, &origin)) {
+            o->gdi_dc_origin[0] = origin.x; o->gdi_dc_origin[1] = origin.y;
+        }
+        o->gdi_clip_type = GetClipBox(current_dc, &clip);
+        o->gdi_clip[0] = clip.left; o->gdi_clip[1] = clip.top;
+        o->gdi_clip[2] = clip.right; o->gdi_clip[3] = clip.bottom;
+        o->gdi_map_mode = GetMapMode(current_dc);
+        if (o->gdi_map_mode == MM_TEXT) {
+            o->gdi_marker_visible = PtVisible(current_dc, LEFT_MARGIN + CELL/2, TOP_MARGIN + CELL/2);
+            o->gdi_center_visible = PtVisible(current_dc, o->fb_w/2, o->fb_h/2);
+        }
+    }
     if (current_dc) {
         o->pixel_format = GetPixelFormat(current_dc);
         PIXELFORMATDESCRIPTOR format = {0};
-        if (o->pixel_format > 0 && DescribePixelFormat(current_dc, o->pixel_format, sizeof(format), &format))
-            o->pixel_format_flags = format.dwFlags;
+        if (o->pixel_format > 0) {
+            o->gdi_format_count = DescribePixelFormat(current_dc, o->pixel_format, sizeof(format), &format);
+            if (o->gdi_format_count > 0) {
+                o->pixel_format_flags = format.dwFlags; o->gdi_layer = (int8_t)format.iLayerType;
+                o->gdi_pixel_type = format.iPixelType;
+            }
+            if (sampled) sample_wgl_format(current_dc, o);
+        }
     }
     RECT client;
     HANDLE previous = gl.set_thread_dpi ? gl.set_thread_dpi((HANDLE)(intptr_t)-4) : NULL;
@@ -273,6 +371,119 @@ static void write_marker(uint32_t token, int height) {
     }
 }
 
+// Keep the returned bytes private until the physical, full-resolution marker
+// validates the requested token. A successful API return does not establish this.
+static int read_image(uint32_t token, EpPairGL *o, size_t size, int direct) {
+    const unsigned char sentinel = 0xa5;
+    memset(gl.pixels, sentinel, size);
+    gl.read(0, 0, o->fb_w, o->fb_h, RGBA, UNSIGNED_BYTE, gl.pixels);
+    unsigned error = ep_gl_check_asset(direct ? "pair_read_gl_error" : "pair_blit_read_gl_error", token);
+    if (direct) o->error_read = error;
+    else if (error) o->error_blit = error;
+
+    int matched = 1, observed_white = 0, expected_white = 0;
+    for (int row = 0; row < 2; ++row) {
+        int y = o->fb_h - 1 - (TOP_MARGIN + CELL*row + CELL/2);
+        for (int col = 0; col < COLUMNS; ++col) {
+            int x = LEFT_MARGIN + CELL*col + CELL/2;
+            const unsigned char *p = gl.pixels + ((size_t)y*o->fb_w + x)*4;
+            int expected = (bit_at(token, col) ^ row) ? 255 : 0;
+            expected_white += expected == 255;
+            observed_white += p[0] == 255 && p[1] == 255 && p[2] == 255;
+            if (p[0] != expected || p[1] != expected || p[2] != expected) matched = 0;
+        }
+    }
+    int changed = matched;
+    if (!changed) {
+        for (size_t i = 0; i < size; ++i) {
+            if (gl.pixels[i] != sentinel) { changed = 1; break; }
+        }
+    }
+    if (direct) {
+        o->direct_bytes_changed = changed;
+        o->direct_white_samples = observed_white;
+        o->marker_expected_whites = expected_white;
+    }
+    if (error) return -6;
+    if (!changed) return -8;
+    if (!matched) return -7;
+    return direct ? 2 : 3;
+}
+
+static void keep_first_error(uint32_t *first, uint32_t next) {
+    if (!*first) *first = next;
+}
+
+// Called only after a failed drawable read, while pack state is canonical.
+// Draw two known colors to one private pixel. Then copy the original default
+// back buffer (no second world draw) so a good result still proves its origin.
+static int try_resolve(uint32_t token, EpPairGL *o, size_t size) {
+    if (!gl.blit || !gl.gen_fbo || !gl.delete_fbo || !gl.gen_rbo ||
+        !gl.delete_rbo || !gl.bind_rbo || !gl.storage || !gl.attach) return -2;
+    int old_rbo = 0, status = -9, discard = gl.enabled(RASTERIZER_DISCARD);
+    unsigned fbo = 0, rbo = 0;
+    Bool mask[4];
+    gl.get(RENDERBUFFER_BINDING, &old_rbo);
+    gl.boolean_index(COLOR_WRITEMASK, 0, mask);
+    gl.gen_fbo(1, &fbo); gl.gen_rbo(1, &rbo);
+    if (!fbo || !rbo) goto restore;
+    gl.fbo(FRAMEBUFFER, fbo);
+    int actual_draw = -1, actual_read = -1;
+    gl.get(DRAW_BINDING, &actual_draw); gl.get(READ_BINDING, &actual_read);
+    if ((unsigned)actual_draw != fbo || (unsigned)actual_read != fbo) goto restore;
+    gl.bind_rbo(RENDERBUFFER, rbo);
+    int actual_rbo = -1;
+    gl.get(RENDERBUFFER_BINDING, &actual_rbo);
+    if ((unsigned)actual_rbo != rbo) goto restore;
+    gl.storage(RENDERBUFFER, RGBA8, o->fb_w, o->fb_h);
+    gl.attach(FRAMEBUFFER, ATTACHMENT0, RENDERBUFFER, rbo);
+    gl.read_buffer(ATTACHMENT0); gl.draw_buffer(ATTACHMENT0);
+    if (gl.check_fbo(FRAMEBUFFER) != COMPLETE) goto restore;
+    if (discard) gl.disable(RASTERIZER_DISCARD);
+    gl.mask(0, 1, 1, 1, 1);
+    set_scissor(1);
+    scissor(0, 0, 1, 1);
+    o->control_status = 0;
+    for (int i = 0; i < 2; ++i) {
+        float rgba[] = {(float)i, (float)(1-i), (float)i, 1};
+        unsigned char p[] = {0xa5,0xa5,0xa5,0xa5};
+        gl.clear(COLOR, 0, rgba);
+        gl.read(0, 0, 1, 1, RGBA, UNSIGNED_BYTE, p);
+        keep_first_error(&o->error_control, ep_gl_check_asset("pair_control_gl_error", token));
+        if (o->error_control) { status = -6; goto restore; }
+        if (p[0] != 255*i || p[1] != 255*(1-i) || p[2] != 255*i || p[3] != 255) {
+            status = -7; goto restore;
+        }
+    }
+    o->control_status = 1;
+    set_scissor(0);
+    gl.fbo(READ_FBO, 0);
+    int selected_read = -1;
+    gl.get(READ_BINDING, &actual_read); gl.get(DRAW_BINDING, &actual_draw);
+    gl.get(READ_BUFFER, &selected_read);
+    if (actual_read != 0 || (unsigned)actual_draw != fbo || selected_read != o->selected_read)
+        goto restore;
+    gl.blit(0,0,o->fb_w,o->fb_h,0,0,o->fb_w,o->fb_h,COLOR_BUFFER_BIT,NEAREST);
+    o->error_blit = ep_gl_check_asset("pair_blit_gl_error", token);
+    if (o->error_blit) { status = -6; goto restore; }
+    gl.fbo(READ_FBO, fbo);
+    gl.get(READ_BINDING, &actual_read);
+    if ((unsigned)actual_read != fbo) goto restore;
+    status = read_image(token, o, size, 0);
+restore:
+    keep_first_error(&o->error_control, ep_gl_check_asset("pair_control_gl_error", token));
+    if (o->error_control) status = -6;
+    gl.mask(0, mask[0], mask[1], mask[2], mask[3]);
+    scissor(o->scissor[0], o->scissor[1], o->scissor[2], o->scissor[3]);
+    set_scissor(o->scissor_on);
+    if (discard) gl.enable(RASTERIZER_DISCARD);
+    gl.fbo(FRAMEBUFFER, 0);
+    gl.bind_rbo(RENDERBUFFER, (unsigned)old_rbo);
+    if (fbo) gl.delete_fbo(1, &fbo);
+    if (rbo) gl.delete_rbo(1, &rbo);
+    return status;
+}
+
 static int capture(uint32_t token, EpPairGL *o) {
     if (o->fb_w > MAX_READ_BYTES / 4 / o->fb_h) return -5;
     size_t size = (size_t)o->fb_w * (size_t)o->fb_h * 4;
@@ -282,48 +493,59 @@ static int capture(uint32_t token, EpPairGL *o) {
         gl.pixels = larger;
         gl.capacity = size;
     }
-    // Do not expose stale/uninitialized memory if a driver rejects a read.
-    memset(gl.pixels, 0, size);
     static const Enum fields[] = {PACK_ALIGNMENT, PACK_ROW_LENGTH, PACK_SKIP_ROWS,
         PACK_SKIP_PIXELS, PACK_IMAGE_HEIGHT, PACK_SKIP_IMAGES, PACK_SWAP_BYTES, PACK_LSB_FIRST,
         PACK_INVERT_MESA};
-    int saved[sizeof(fields)/sizeof(fields[0])];
+    int saved[sizeof(fields)/sizeof(fields[0])] = {0};
     int count = (int)(sizeof(fields)/sizeof(fields[0])) - !gl.invert;
+    int canonical = 1;
     gl.buffer(PACK_PBO, 0);
     for (int i = 0; i < count; ++i) {
+        const int expected = fields[i] == PACK_ALIGNMENT ? 1 : 0;
+        int actual = -1;
         gl.get(fields[i], &saved[i]);
-        gl.pack(fields[i], fields[i] == PACK_ALIGNMENT ? 1 : 0);
+        gl.pack(fields[i], expected);
+        gl.get(fields[i], &actual);
+        if (actual != expected) canonical = 0;
     }
-    gl.read(0, 0, o->fb_w, o->fb_h, RGBA, UNSIGNED_BYTE, gl.pixels);
+    int pack_binding = -1;
+    gl.get(PACK_BINDING, &pack_binding);
+    o->error_read = ep_gl_check_asset("pair_pack_gl_error", token);
+    const int pack_ok = canonical && !o->error_read && pack_binding == 0;
+    if (!pack_ok) o->direct_status = o->error_read ? -6 : -9;
+    else o->direct_status = read_image(token, o, size, 1);
+    int result = o->direct_status;
+    if (result < 0 && pack_ok && o->error_read != 0x0507) {
+        result = o->blit_status = try_resolve(token, o, size);
+    }
     for (int i = 0; i < count; ++i) gl.pack(fields[i], saved[i]);
     gl.buffer(PACK_PBO, (unsigned)o->pack_pbo);
-    o->byte_count = (uint32_t)size;
-    o->rgba = gl.pixels;
-    o->readback = 1;
-    o->marker_matched = 1;
-    for (int row = 0; row < 2; ++row) {
-        int y = o->fb_h - 1 - (TOP_MARGIN + CELL*row + CELL/2);
-        for (int col = 0; col < COLUMNS; ++col) {
-            int x = LEFT_MARGIN + CELL*col + CELL/2;
-            const unsigned char *p = gl.pixels + ((size_t)y*o->fb_w + x)*4;
-            int expected = (bit_at(token,col) ^ row) ? 255 : 0;
-            if (p[0] != expected || p[1] != expected || p[2] != expected) o->marker_matched = 0;
-        }
+    if (result > 0) {
+        o->byte_count = (uint32_t)size; o->rgba = gl.pixels;
+        o->readback = 1; o->marker_matched = 1;
     }
-    return 2;
+    return result;
 }
 
 int ep_pair_stamp(uint32_t token, int readback, EpPairGL *o) {
     if (!o) return -4;
     memset(o, 0, sizeof(*o));
-    o->gl_doublebuffer = -1;
+    o->gl_doublebuffer = o->stereo = -1;
+    o->wgl_format_query = o->wgl_multisample_query = -1;
+    o->direct_bytes_changed = o->control_status = -1;
+    o->gdi_marker_visible = o->gdi_center_visible = -1;
     int status = -4;
     Bool double_buffered = 0;
     if (!token) goto done;
     status = -1;
-    if (!environment(o)) goto done;
+    if (!environment(o, readback)) goto done;
+    if (o->read_dc_query && (!o->read_dc || o->read_dc_hwnd != o->hwnd)) { status = -10; goto done; }
     status = -2;
     if (!gl.valid) goto done;
+    if (readback) {
+        o->error_before = ep_gl_check_asset("pair_incoming_gl_error", token);
+        if (o->error_before == 0x0507) { status = -6; goto done; }
+    }
     gl.get(VIEWPORT, o->viewport);
     gl.get(SCISSOR_BOX, o->scissor);
     o->scissor_on = gl.enabled(SCISSOR_TEST) != 0;
@@ -345,7 +567,11 @@ int ep_pair_stamp(uint32_t token, int readback, EpPairGL *o) {
     gl.boolean(DOUBLEBUFFER, &double_buffered);
     o->gl_doublebuffer = double_buffered != 0;
     if (double_buffered) {
-        int changed_draw = (o->default_draw_buffer != BACK);
+        // Preserve physical BACK_LEFT when the driver already draws there. In a
+        // mono context GL_BACK and GL_BACK_LEFT both read the back-left image.
+        const Enum target = o->default_draw_buffer == BACK_LEFT ? BACK_LEFT : BACK;
+        int changed_draw = ((Enum)o->default_draw_buffer != target);
+        int changed_read = readback && (Enum)o->default_read_buffer != target;
         int slots_used = 1;
         if (changed_draw) {
             for (int i = 0; i < gl.draw_count; ++i) {
@@ -354,7 +580,25 @@ int ep_pair_stamp(uint32_t token, int readback, EpPairGL *o) {
                 gl.draw_slots[i] = (Enum)target;
                 if (target) slots_used = i + 1;
             }
-            gl.draw_buffer(BACK);
+            gl.draw_buffer(target);
+        }
+        if (readback) {
+            if (changed_read) gl.read_buffer(target);
+            gl.get(READ_BINDING, &o->bound_read); gl.get(DRAW_BINDING, &o->bound_draw);
+            gl.get(READ_BUFFER, &o->selected_read); gl.get(DRAW_BUFFER0, &o->selected_draw);
+            Bool stereo = 0;
+            gl.boolean(STEREO, &stereo); o->stereo = stereo != 0;
+            gl.get(SAMPLE_BUFFERS, &o->sample_buffers); gl.get(SAMPLES, &o->samples);
+            o->read_completeness = gl.check_fbo(READ_FBO);
+            o->draw_completeness = gl.check_fbo(DRAW_FBO);
+            o->error_select = ep_gl_check_asset("pair_select_gl_error", token);
+            if (o->error_select) { status = -6; goto restore_default; }
+            if (o->bound_read || o->bound_draw ||
+                (o->selected_read != BACK && o->selected_read != BACK_LEFT) ||
+                (o->selected_draw != BACK && o->selected_draw != BACK_LEFT) ||
+                o->read_completeness != COMPLETE || o->draw_completeness != COMPLETE) {
+                status = -9; goto restore_default;
+            }
         }
         Bool mask[4];
         gl.boolean_index(COLOR_WRITEMASK, 0, mask);
@@ -370,10 +614,11 @@ int ep_pair_stamp(uint32_t token, int readback, EpPairGL *o) {
         o->marker_drawn = 1;
         status = 1;
         if (readback) {
-            if (o->default_read_buffer != BACK) gl.read_buffer(BACK);
-            status = capture(token, o);
-            if (o->default_read_buffer != BACK) gl.read_buffer((Enum)o->default_read_buffer);
+            o->error_stamp = ep_gl_check_asset("pair_stamp_gl_error", token);
+            status = o->error_stamp ? -6 : capture(token, o);
         }
+restore_default:
+        if (changed_read) gl.read_buffer((Enum)o->default_read_buffer);
         if (changed_draw) {
             if (slots_used > 1) gl.draws(slots_used, gl.draw_slots);
             else gl.draw_buffer(gl.draw_slots[0]);
@@ -381,6 +626,10 @@ int ep_pair_stamp(uint32_t token, int readback, EpPairGL *o) {
     }
     gl.fbo(READ_FBO, (unsigned)o->read_fbo);
     gl.fbo(DRAW_FBO, (unsigned)o->draw_fbo);
+    if (readback) {
+        o->error_restore = ep_gl_check_asset("pair_restore_gl_error", token);
+        if (o->error_restore) { status = -6; o->rgba = NULL; o->byte_count = 0; o->readback = 0; }
+    }
 done:
     o->qpc_done = count_time();
     return status;

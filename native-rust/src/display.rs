@@ -1797,9 +1797,11 @@ pub fn run() -> Result<()> {
     struct Window;
     impl Drop for Window {
         fn drop(&mut self) {
+            diagnostics::shutdown_stage(diagnostics::NATIVE_SHUTDOWN);
             unsafe {
                 ep_close();
             }
+            diagnostics::shutdown_stage(diagnostics::CLOSE);
         }
     }
     let _window = Window;
@@ -1895,6 +1897,7 @@ pub fn run() -> Result<()> {
         diagnostics::input(frame.keys != 0 || frame.pressed != 0 || frame.left != 0 || frame.right != 0 || frame.dx != 0. || frame.dy != 0. || frame.wheel != 0.);
         diagnostics::stage(diagnostics::MESSAGES);
         if frame.close != 0 {
+            diagnostics::shutdown_stage(diagnostics::CLOSE);
             app.leave_studio();
             break;
         }
@@ -2051,7 +2054,7 @@ pub fn run() -> Result<()> {
         #[cfg(windows)]
         let captured = {
             crate::diagnostics::capture_commit().is_some() && paired_capture.present(
-                &mut app, scene, frames + 1, ui::key_pressed(raylib_sys::KeyboardKey::KEY_F8 as i32), &paired_profile
+                &mut app, scene, frames + 1, &frame, ui::key_pressed(raylib_sys::KeyboardKey::KEY_F8 as i32), &paired_profile
             )
         };
         #[cfg(not(windows))]
@@ -2093,5 +2096,6 @@ pub fn run() -> Result<()> {
             break;
         }
     }
+    diagnostics::shutdown_stage(diagnostics::CLOSE);
     Ok(())
 }

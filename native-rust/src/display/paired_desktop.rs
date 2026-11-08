@@ -5,7 +5,7 @@ use serde_json::json;
 
 #[cfg(windows)]
 use std::{
-    ffi::c_void,
+    ffi::{CStr, c_char, c_void},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -27,6 +27,24 @@ struct Sample {
     sampled_qpc: i64,
     qpc_frequency: i64,
     accumulated_frames: u32,
+    phase: *const c_char,
+    gate: *const c_char,
+    client_known: i32,
+    foreground: i32,
+    maximized: i32,
+    overlap_x: i32,
+    overlap_y: i32,
+    overlap_w: i32,
+    overlap_h: i32,
+}
+#[cfg(windows)]
+fn native_label(label: *const c_char) -> Option<&'static str> {
+    // The C side returns static diagnostic literals or a null pointer.
+    if label.is_null() {
+        None
+    } else {
+        unsafe { CStr::from_ptr(label) }.to_str().ok()
+    }
 }
 #[cfg(windows)]
 unsafe extern "C" {
@@ -189,7 +207,12 @@ fn observe(
     };
     let metadata = json!({"result":result,"source":"dxgi_desktop_duplication","privacy_inset_px":16,"expected_frame":request.frame,
         "observed_token":observed,"token_match":observed==Some(request.token),
-        "client_rect":[s.left,s.top,s.width,s.height],"hresult":format!("0x{:08X}",s.hr as u32),
+        "client_rect":(s.client_known!=0).then_some([s.left,s.top,s.width,s.height]),
+        "visibility_phase":native_label(s.phase),"visibility_gate":native_label(s.gate),
+        "foreground":(s.client_known!=0).then_some(s.foreground!=0),
+        "maximized":(s.client_known!=0).then_some(s.maximized!=0),
+        "blocked_saved_rect_client_xywh":(s.overlap_w>0 && s.overlap_h>0)
+            .then_some([s.overlap_x,s.overlap_y,s.overlap_w,s.overlap_h]),"hresult":format!("0x{:08X}",s.hr as u32),
         "request_qpc":request.qpc,"last_present_qpc":s.last_present_qpc,"sampled_qpc":s.sampled_qpc,
         "qpc_frequency":s.qpc_frequency,"accumulated_frames":s.accumulated_frames,
         "capture_utc_ms":utc,"elapsed_ms":start.elapsed().as_millis() as u64});

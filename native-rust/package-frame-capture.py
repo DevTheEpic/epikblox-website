@@ -23,7 +23,7 @@ exe = "UserData/Runtime/EpikBlox.exe"
 export = "UserData/Profile/Diagnostics/Export-Frame-Capture.cmd"
 collector = Path(__file__).with_name("Export-Frame-Capture.cmd")
 args.out.mkdir(parents=True, exist_ok=True)
-destination = args.out/"EpikBlox-Intel-Frame-Capture.zip"
+destination = args.out/"EpikBlox-Crossroads-Frame-Capture.zip"
 with zipfile.ZipFile(args.base, "r") as old, zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as new:
     names = old.namelist()
     assert len(set(names)) == len(names) and exe in names
@@ -43,7 +43,7 @@ with zipfile.ZipFile(args.base) as old, zipfile.ZipFile(destination) as new:
     assert new.testzip() is None
     assert hashlib.sha256(new.read(exe)).hexdigest() == sha(args.engine)
     assert args.commit.encode() in new.read(exe), "Missing source identity in Windows engine"
-manifest = {"commit":args.commit, "revision":"Intel Frame Capture", "engineSha256":sha(args.engine),
+manifest = {"commit":args.commit, "revision":"Crossroads Frame Capture", "engineSha256":sha(args.engine),
             "packageSha256":sha(destination), "baseSha256":expected, "changedPath":exe,"addedPath":export}
 (args.out/"capture-build.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
 print(json.dumps(manifest))

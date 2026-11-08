@@ -15,6 +15,10 @@ typedef struct EpDesktopSample {
     int32_t status, hr, left, top, width, height;
     int64_t last_present_qpc, sampled_qpc, qpc_frequency;
     uint32_t accumulated_frames;
+    const char *phase, *gate; // Static literals. Never contain neighboring window identifiers.
+    int32_t client_known, foreground, maximized;
+    int32_t overlap_x, overlap_y, overlap_w, overlap_h; // Relative to our client, clipped to saved pixels.
+
 } EpDesktopSample;
 typedef unsigned char *(*EpDesktopAllocate)(void *target, uint32_t bytes);
 // All calls except ep_desktop_qpc belong to one worker. Acquire/Map have short time limits.
