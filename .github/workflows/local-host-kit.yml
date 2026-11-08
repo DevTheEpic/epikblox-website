@@ -1,0 +1,37 @@
+name: Local Studio host on Windows
+on:
+  push:
+    branches: ['diagnostics/0.4.9-local-host']
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', cache: npm}
+      - name: Install local host and multiplayer dependencies
+        shell: pwsh
+        run: |
+          npm ci --omit=dev --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Root install failed' }
+          npm ci --prefix multiplayer-server --omit=dev --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Multiplayer install failed' }
+      - name: Open CMD launcher help from another directory
+        shell: pwsh
+        run: |
+          $folder=Join-Path $env:RUNNER_TEMP 'EpikBlox kit & spaces'
+          New-Item -Path $folder -ItemType Directory -Force | Out-Null
+          Copy-Item Start-Local-Studio.cmd,Setup-Local-Studio.mjs,Start-Local-Studio.mjs -Destination $folder
+          Push-Location $env:RUNNER_TEMP
+          try {
+            $actual = & (Join-Path $folder 'Start-Local-Studio.cmd') --help
+            if ($LASTEXITCODE -ne 0 -or ($actual -join ' ') -notmatch 'runtime') { throw 'Local CMD help failed' }
+          } finally { Pop-Location }
+      - name: Check SQLite transactions, conflicts and ownership
+        run: node --test studio/sqlite-store.test.mjs
+      - name: Publish, admit two peers and rejoin after full restart
+        run: node studio/check-local-host.mjs
