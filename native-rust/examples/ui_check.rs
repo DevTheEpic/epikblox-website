@@ -348,6 +348,8 @@ fn main() -> anyhow::Result<()> {
     )?;
     let mut editor = epikblox_native::editor::Editor::new(api.clone(), document)?;
     let camera = epikblox_native::camera::Camera {
+        yaw: 0.,
+        pitch: -2_f32.atan2(14.),
         position: glam::Vec3::new(0., 4., 14.),
         target: glam::Vec3::new(0., 2., 0.),
         ..Default::default()
@@ -400,7 +402,7 @@ fn main() -> anyhow::Result<()> {
         editor.selected.as_deref() == Some("ui-brick"),
         "Native editor did not select the brick under the cursor"
     );
-    editor_frame(&mut editor, Some((995, 519)))?;
+    editor_frame(&mut editor, Some((1042, 615)))?;
     editor_frame(&mut editor, None)?;
     event(2, 341, 0);
     event(2, 65, 0);
@@ -417,7 +419,7 @@ fn main() -> anyhow::Result<()> {
     event(1, 86, 0);
     event(1, 341, 0);
     editor_frame(&mut editor, None)?;
-    editor_frame(&mut editor, Some((1100, 693)))?; // Apply Part to the local edit document.
+    editor_frame(&mut editor, Some((1120, 787)))?; // Apply Part to the local edit document.
     editor_frame(&mut editor, None)?;
     let draft = api.json(reqwest::Method::GET, &format!("/api/build/games/{build_id}"), None)?;
     ensure!(draft["world"]["parts"].as_array().unwrap().iter().any(

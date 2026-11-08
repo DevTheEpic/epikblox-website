@@ -25,7 +25,8 @@ const secret = randomBytes(40).toString('hex');
 const sessions = new Map();
 const ticketIds = new Set();
 const roomStarts = [];
-const graphics=Boolean(process.argv[3]);
+const graphics=process.argv[2]==='--gui';
+assert(process.argv.length === (graphics?5:process.argv[2]?3:2), 'Usage: node check-studio-game.mjs [studio_peer | --gui EpikBlox output-directory]');
 const events=[];
 let resumeCookie;
 let roomPort;
@@ -71,7 +72,7 @@ const service = http.createServer(async (req,res)=>{
         } else result=Response.json({error:'Unknown fixture route'},{status:404});
         if(resumed) result.headers.set('Set-Cookie',resumed+'; HttpOnly; Path=/');
         const bytes=Buffer.from(await result.arrayBuffer());
-        if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:key.endsWith('/publish')?JSON.parse(bytes):null});}
+        if(graphics && result.ok){const key=req.method+' '+path;events.push({key,value:/^(PUT|GET) \/api\/build\/(?:v2\/)?games\/[\da-f-]+$/.test(key)||key.endsWith('/publish')?JSON.parse(bytes):null});}
         res.writeHead(result.status,Object.fromEntries(result.headers));res.end(bytes);
     } catch(error) {res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({error:error.message}));console.error('Fixture error',req.method,req.url,error);}
 });
@@ -130,16 +131,17 @@ try {
     }
     origin='http://127.0.0.1:'+await listen(service);await startGame();
     const editor=await login(creator);
-    const draft=await request('/api/build/games','POST',editor,{name:template.name},201);
+    const draft=await request('/api/build/v2/games','POST',editor,{name:template.name},201);
     if(graphics){
         const {checkWindows}=await import('./check-studio-window.mjs');
-        const observed=(key,pattern)=>events.find(e=>key?e.key===key:pattern.test(e.key));
+        const observed=(key,pattern)=>key||pattern?events.find(e=>key?e.key===key:pattern.test(e.key)):events;
         const visitorCookie=await login(visitor);
         await checkWindows({origin,editor,draft,request,resume:other=>{resumeCookie=other?visitorCookie:editor;},observed,binary:resolve(process.argv[3]),out:process.argv[4]});
     }else{
     const path=`/api/build/games/${draft.id}`;
+    const writePath=`/api/build/v2/games/${draft.id}`;
     const edits=[{id:'beacon',before:null,after:template.parts.find(p=>p.id==='beacon')},{id:'$scripts',before:[],after:template.scripts}];
-    const saved=await request(path+'/edits','POST',editor,{operationId:'create-join-beacon',edits});
+    const saved=await request(writePath+'/edits','POST',editor,{operationId:'create-join-beacon',edits});
     assert.equal(saved.world.parts.length,3);assert.deepEqual(saved.world.scripts,template.scripts);
     const pristine=structuredClone(saved.world);
     const preview=await request(path+'/preview','POST',editor,{name:template.name,world:pristine},201);
@@ -147,7 +149,7 @@ try {
     await request(`/api/build/previews/${preview.id}/stop`,'POST',editor,{});
     await waitFor(()=>test.latest?.failure||test.child.exitCode!==null,'Stopped preview remained connected',()=>JSON.stringify(test.latest),30000);await quit(test);
     const unchanged=await request(path,'GET',editor);assert.deepEqual(unchanged.world,pristine);assert.equal(unchanged.revision,saved.revision);
-    const published=await request(path+'/publish','POST',editor,{name:template.name,revision:saved.revision,thumbnail,world:pristine});
+    const published=await request(writePath+'/publish','POST',editor,{name:template.name,revision:saved.revision,thumbnail,world:pristine});
     const publicPath=`/api/community-games/${published.placeId}`;
     const gameId=`community:${published.placeId}:${published.revision}`;
     verifyPrivate(await request(publicPath,'GET',''));verifyPrivate(await request(publicPath+`/map?revision=${published.revision}`,'GET',''));

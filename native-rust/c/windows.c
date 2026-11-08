@@ -1,8 +1,10 @@
 #define WIN32_LEAN_AND_MEAN
+#define COBJMACROS
 #include <windows.h>
 #include <wincrypt.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <shlobj.h>
 #include <commdlg.h>
 #include <stdio.h>
 #include <wchar.h>
@@ -60,6 +62,39 @@ int ep_pick_file(char *output,int capacity){
 }
 
 
+// Make the editor discoverable without adding a fourth item to the player's ZIP.
+static void register_studio_shortcut(const WCHAR *root) {
+    WCHAR launcher[32768];
+    if (swprintf_s(launcher,32768,L"%ls\\UserData\\EpikBloxStudio.exe",root)<0 ||
+        GetFileAttributesW(launcher)==INVALID_FILE_ATTRIBUTES) return;
+    PWSTR programs=NULL;
+    if (FAILED(SHGetKnownFolderPath(&FOLDERID_Programs,0,NULL,&programs))) return;
+    WCHAR linkPath[32768];
+    int valid=swprintf_s(linkPath,32768,L"%ls\\EpikBlox Studio.lnk",programs);
+    CoTaskMemFree(programs);
+    if(valid<0) return;
+    HRESULT init=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
+    if(FAILED(init) && init!=RPC_E_CHANGED_MODE) return;
+    IShellLinkW *link=NULL;
+    if(SUCCEEDED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link))) {
+        IPersistFile *file=NULL;
+        if(SUCCEEDED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) {
+            // A moved bundle needs a refreshed target. An existing correct pin needs no write.
+            WCHAR old[32768]={0};
+            if(FAILED(IPersistFile_Load(file,linkPath,STGM_READ)) ||
+               FAILED(IShellLinkW_GetPath(link,old,32768,NULL,SLGP_RAWPATH)) || _wcsicmp(old,launcher)) {
+                IShellLinkW_SetPath(link,launcher);
+                IShellLinkW_SetWorkingDirectory(link,root);
+                IShellLinkW_SetDescription(link,L"EpikBlox Studio");
+                IPersistFile_Save(file,linkPath,TRUE);
+            }
+            IPersistFile_Release(file);
+        }
+        IShellLinkW_Release(link);
+    }
+    if(SUCCEEDED(init)) CoUninitialize();
+}
+
 /* Keep taskbar pins stable while the runtime lives inside UserData. */
 void ep_register_bundle(void){
  WCHAR exe[32768],root[32768],runtime[32768],marker[32768],uninstall[32768],data[32768],source[32768],stable[32768],command[32768];
@@ -69,6 +104,7 @@ void ep_register_bundle(void){
  last=wcsrchr(root,L'\\');if(!last||_wcsicmp(last+1,L"Runtime"))return;*last=0;last=wcsrchr(root,L'\\');if(!last||_wcsicmp(last+1,L"UserData"))return;*last=0;
  swprintf(exe,32768,L"%ls\\EpikBlox.exe",root);
  swprintf(uninstall,32768,L"%ls\\Uninstall.exe",root);if(GetFileAttributesW(uninstall)==INVALID_FILE_ATTRIBUTES)return;
+ register_studio_shortcut(root);
  DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",data,32768);if(!n||n>32000)return;wcscat_s(data,32768,L"\\EpikBloxClient");CreateDirectoryW(data,NULL);
  swprintf(source,32768,L"%ls\\assets\\launcher\\EpikBloxClient.exe",runtime);swprintf(stable,32768,L"%ls\\EpikBloxClient.exe",data);if(_wcsicmp(source,stable))CopyFileW(source,stable,FALSE);
  HKEY key;DWORD kind;const REGSAM access=KEY_SET_VALUE|KEY_WOW64_64KEY;

@@ -10,8 +10,8 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use glam::{Quat, Vec3};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
-mod panels;
 mod gizmo;
+mod panels;
 mod workspace;
 use panels::Tab;
 
@@ -60,8 +60,8 @@ pub struct Editor {
     pub selected: Option<String>,
     before: Value,
     tool: u8,
-    grid:f32,
-    drag:Option<gizmo::Drag>,
+    grid: f32,
+    drag: Option<gizmo::Drag>,
     values: [String; 9],
     name: String,
     invite: String,
@@ -132,6 +132,11 @@ impl Editor {
                 && document["world"]["parts"].is_array(),
             "Invalid private game."
         );
+        // A queued Studio write must stay bound to the account that opened this draft.
+        let session = Api::at(&api.origin())?;
+        if let Some(cookie) = api.cookie() {
+            session.browser_cookie(&cookie)?;
+        }
         let (tx, rx) = unbounded();
         let name = document["name"].as_str().unwrap_or("My Game").into();
         let feet: [f32; 3] = serde_json::from_value(document["world"]["spawn"].clone())?;
@@ -142,14 +147,16 @@ impl Editor {
         camera.target = camera.position + camera.forward();
 
         Ok(Self {
-            api,
+            api: session,
             saved_world: document["world"].clone(),
             redraw: false,
             close_confirm: false,
             document,
             selected: None,
             before: Value::Null,
-            tool:1, grid:1., drag:None,
+            tool: 1,
+            grid: 1.,
+            drag: None,
             values: Default::default(),
             name,
             invite: String::new(),
@@ -283,7 +290,7 @@ impl Editor {
         if self.undo.len() > 100 {
             self.undo.remove(0);
         }
-        self.redraw = true;
+        self.redraw |= edits.iter().any(|edit| edit.id != "$scripts");
         self.status = "Draft changed.".into();
         self.error.clear();
         let next = self
@@ -301,12 +308,36 @@ impl Editor {
         self.select(next);
     }
     fn dirty(&self) -> bool {
-        self.saved_world != self.document["world"]
+        self.before["source"].is_string()
+            && (self.before["source"] != self.source || self.before["name"] != self.object_name)
+            || self.saved_world != self.document["world"]
             || self.document["name"].as_str() != Some(&self.name)
     }
+    fn supports_place_writes(&mut self) -> bool {
+        if self.document["studioFormat"].as_u64() == Some(2) {
+            return true;
+        }
+        self.error = "Update the game backend before saving this Studio format.".into();
+        false
+    }
+    fn commit_script_buffer(&mut self) {
+        if self.before["source"].is_string()
+            && (self.before["source"] != self.source || self.before["name"] != self.object_name)
+        {
+            let id = self.before["id"].as_str().unwrap_or("").to_owned();
+            let mut script = self.before.clone();
+            script["source"] = json!(self.source);
+            script["name"] = json!(self.object_name);
+            self.script_edit(&id, Some(script));
+        }
+    }
     fn save(&mut self) {
+        if !self.supports_place_writes() {
+            return;
+        }
+        self.commit_script_buffer();
         if self.document["canPublish"] == true {
-            self.request(reqwest::Method::PUT,format!("/api/build/games/{}",self.id()),
+            self.request(reqwest::Method::PUT,format!("/api/build/v2/games/{}",self.id()),
                          json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"]}),Operation::Save);
         } else {
             let world = &self.document["world"];
@@ -350,12 +381,16 @@ impl Editor {
                 }
             }
             if !edits.is_empty() {
-                self.send(format!("/api/build/games/{}/edits",self.id()),
+                self.send(format!("/api/build/v2/games/{}/edits",self.id()),
                 json!({"operationId":uuid::Uuid::new_v4().to_string(),"edits":edits.iter().map(Edit::json).collect::<Vec<_>>()}),Operation::Save);
             }
         }
     }
     pub fn begin_preview(&mut self) {
+        if !self.supports_place_writes() {
+            return;
+        }
+        self.commit_script_buffer();
         self.send(format!("/api/build/games/{}/preview", self.id()),
                   json!({"name":self.name,"revision":self.document["revision"],"world":self.document["world"]}), Operation::Preview);
     }
@@ -373,7 +408,11 @@ impl Editor {
     }
     pub fn frame(&mut self, f: &Frame) {
         let scale = ui::display_scale();
-        let viewport = self.workspace.dock.inside_view(f,scale) && !self.recovery_pending();
+        let viewport = self.workspace.dock.inside_view(f, scale) && !self.recovery_pending();
+        if viewport && (f.left != 0 || f.right != 0) {
+            ui::focus(0);
+            self.typing = false;
+        }
         self.rotating = f.focused != 0 && f.right != 0 && (self.rotating || viewport);
         if self.rotating {
             self.camera.turn(f.dx, f.dy, 1., f.height as f32);
@@ -534,7 +573,7 @@ impl Editor {
             || self.typing
             || f.left == 0
             || self.recovery_pending()
-            || !self.workspace.dock.inside_view(f,scale)
+            || !self.workspace.dock.inside_view(f, scale)
         {
             return;
         }
@@ -570,6 +609,7 @@ impl Editor {
                     .find(|p| p["id"] == id)
                     .cloned()
                 {
+                    self.commit_script_buffer();
                     self.select(part);
                 }
             }
@@ -582,6 +622,10 @@ impl Editor {
             .position(|p| p.extra.get("id").and_then(Value::as_str) == Some(selected))
     }
     pub fn publish(&mut self) {
+        if !self.supports_place_writes() {
+            return;
+        }
+        self.commit_script_buffer();
         unsafe extern "C" {
             fn ep_thumbnail(bytes: *mut u8, capacity: i32) -> i32;
         }
@@ -596,12 +640,54 @@ impl Editor {
             "data:image/png;base64,{}",
             base64::engine::general_purpose::STANDARD.encode(bytes)
         );
-        self.send(format!("/api/build/games/{}/publish",self.id()),json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"],"thumbnail":image}),Operation::Publish);
+        self.send(format!("/api/build/v2/games/{}/publish",self.id()),json!({"name":self.name,"world":self.document["world"],"revision":self.document["revision"],"thumbnail":image}),Operation::Publish);
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn authoring_keeps_undo_source_and_draft_separate_from_runtime() {
+        let template: Value = serde_json::from_str(JOIN_BEACON).unwrap();
+        let mut initial = template.clone();
+        initial["scripts"] = json!([]);
+        initial["parts"].as_array_mut().unwrap().pop();
+        let api = Api::at("http://127.0.0.1:1").unwrap();
+        let mut studio=Editor::new(api,json!({"id":uuid::Uuid::new_v4().to_string(),"name":"Example","world":initial,"revision":3,"studioFormat":2})).unwrap();
+        studio.sample();
+        assert!(studio.dirty());
+        assert!(!studio.busy);
+        assert_eq!(studio.document["world"], template);
+        assert_eq!(studio.saved_world, initial);
+        let mut test_scene = crate::service::map_from_build(&studio.document["world"]).unwrap();
+        test_scene.parts[2].color = "#0088ff".into();
+        assert_eq!(studio.object("beacon").unwrap()["color"], "#a34c43");
+        studio.apply_batch(
+            studio
+                .undo
+                .last()
+                .unwrap()
+                .iter()
+                .map(Edit::reverse)
+                .collect(),
+            1,
+        );
+        assert_eq!(studio.document["world"], initial);
+        studio.apply_batch(studio.redo.last().unwrap().clone(), 2);
+        let script = studio.object("welcome-ui").unwrap().clone();
+        studio.select(script);
+        studio.source = "on LocalPlayerAdded show \"Hello, {player}!\"".into();
+        studio.commit_script_buffer();
+        assert_eq!(
+            studio.document["world"]["scripts"][1]["source"],
+            "on LocalPlayerAdded show \"Hello, {player}!\""
+        );
+        assert_eq!(studio.saved_world, initial);
+        studio.document["studioFormat"] = Value::Null;
+        studio.save();
+        assert!(!studio.busy);
+        assert!(studio.error.contains("backend"));
+    }
     #[test]
     fn editor_picks_rotated_bricks_and_reverses_edits() {
         let map=Map::read(br##"{"parts":[{"id":"one","p":[0,2,0],"s":[4,4,2],"q":[0,0.70710678,0,0.70710678]}],"spawns":[[0,0,0]]}"##).unwrap();

@@ -16,7 +16,10 @@ pub(super) enum Tab {
 #[derive(Clone, Copy, PartialEq)]
 enum Command {
     Save,
-    Move, Rotate, Scale, Grid,
+    Move,
+    Rotate,
+    Scale,
+    Grid,
     Select,
     Part,
     Undo,
@@ -33,13 +36,18 @@ enum Command {
     Explorer,
     Properties,
     Close,
-    Toolbox, Output, SwitchDock,
+    Toolbox,
+    Output,
+    SwitchDock,
 }
 impl Command {
     fn label(self) -> &'static str {
         use Command::*;
         match self {
-            Move=>"Move", Rotate=>"Rotate", Scale=>"Scale", Grid=>"Snap",
+            Move => "Move",
+            Rotate => "Rotate",
+            Scale => "Scale",
+            Grid => "Snap",
             Save => "Save",
             Select => "Select",
             Part => "Part",
@@ -57,13 +65,18 @@ impl Command {
             Explorer => "Explorer",
             Properties => "Properties",
             Close => "Close",
-            Toolbox=>"Toolbox",Output=>"Output",SwitchDock=>"Dock side",
+            Toolbox => "Toolbox",
+            Output => "Output",
+            SwitchDock => "Dock side",
         }
     }
     fn icon(self) -> i32 {
         use Command::*;
         match self {
-            Move=>16, Rotate=>17, Scale=>18, Grid=>19,
+            Move => 16,
+            Rotate => 17,
+            Scale => 18,
+            Grid => 19,
             Save => 15,
             Select => 0,
             Part => 1,
@@ -80,7 +93,9 @@ impl Command {
             Explorer => 12,
             Properties => 13,
             Close => 14,
-            Toolbox=>6,Output=>11,SwitchDock=>12,
+            Toolbox => 6,
+            Output => 11,
+            SwitchDock => 12,
         }
     }
 }
@@ -116,9 +131,20 @@ impl Editor {
         joining: bool,
     ) -> Option<StudioAction> {
         self.poll();
-        if !self.typing && !self.busy && !joining{
-            for (key,tool) in [1,super::gizmo::MOVE,super::gizmo::SCALE,super::gizmo::ROTATE].iter().enumerate(){
-                if frame.pressed&(1<<(24+key))!=0{self.tool=*tool;ui::focus(0);}
+        if !self.typing && !self.busy && !joining {
+            for (key, tool) in [
+                1,
+                super::gizmo::MOVE,
+                super::gizmo::SCALE,
+                super::gizmo::ROTATE,
+            ]
+            .iter()
+            .enumerate()
+            {
+                if frame.pressed & (1 << (24 + key)) != 0 {
+                    self.tool = *tool;
+                    ui::focus(0);
+                }
             }
         }
         let f = ui::begin(frame);
@@ -133,7 +159,9 @@ impl Editor {
         }
         self.checkpoint(false);
         let recovery = self.recovery_pending();
-        if !recovery {self.resize_docks(&f);}
+        if !recovery {
+            self.resize_docks(&f);
+        }
         ui::input(!recovery);
         let dock = self.workspace.dock.right_width(w);
         let px = self.workspace.dock.side_x(w);
@@ -159,7 +187,11 @@ impl Editor {
             }
             ui::label(r.x + 12., 7., 16, 54., title, t.fg);
         }
-        let title = format!("{}{}  –  EpikBlox Studio", self.name, if self.dirty() { " *" } else { "" });
+        let title = format!(
+            "{}{}  –  EpikBlox Studio",
+            self.name,
+            if self.dirty() { " *" } else { "" }
+        );
         if w > 520. {
             ui::label(278., 7., 16, w - 288., &title, t.muted);
         }
@@ -175,12 +207,18 @@ impl Editor {
             ],
             Tab::Model => &[
                 ("Objects", &[Part, Duplicate, Delete]),
-                ("Transform",&[Move,Rotate,Scale,Grid]),
+                ("Transform", &[Move, Rotate, Scale, Grid]),
                 ("World", &[Terrain]),
                 ("Scripting", &[ServerScript, ClientScript]),
             ],
             Tab::Test => &[("Simulation", &[Preview]), ("Place", &[Sample])],
-            Tab::View => &[("Windows", &[Explorer, Properties, Toolbox, Output, SwitchDock]), ("Camera", &[Focus])],
+            Tab::View => &[
+                (
+                    "Windows",
+                    &[Explorer, Properties, Toolbox, Output, SwitchDock],
+                ),
+                ("Camera", &[Focus]),
+            ],
         };
         let count = groups.iter().map(|g| g.1.len()).sum::<usize>() as f32;
         let bw = ((w - 8. - groups.len() as f32 * 6.) / count).clamp(41., 78.);
@@ -199,12 +237,16 @@ impl Editor {
                 };
                 let r = Rect::new(x, 32., bw, 56.);
                 let chosen = match cmd {
-                    Move=>self.tool==super::gizmo::MOVE, Rotate=>self.tool==super::gizmo::ROTATE,Scale=>self.tool==super::gizmo::SCALE, Grid=>self.grid>0.,
-                    Select => self.tool==1,
+                    Move => self.tool == super::gizmo::MOVE,
+                    Rotate => self.tool == super::gizmo::ROTATE,
+                    Scale => self.tool == super::gizmo::SCALE,
+                    Grid => self.grid > 0.,
+                    Select => self.tool == 1,
                     Part => self.tool == 2,
                     Explorer => self.workspace.dock.explorer,
                     Properties => self.workspace.dock.properties,
-                    Toolbox=>self.workspace.dock.toolbox,Output=>self.workspace.dock.output,
+                    Toolbox => self.workspace.dock.toolbox,
+                    Output => self.workspace.dock.output,
                     _ => false,
                 };
                 if chosen || (enabled && ui::hit(r)) {
@@ -261,27 +303,62 @@ impl Editor {
             ui::fill(Rect::new(x + 2., 37., 1., 64.), t.line);
             x += 6.;
         }
-        let bottom=self.workspace.dock.bottom(h);
-        let dock_h=(h-RIBBON_HEIGHT-26.-bottom).max(0.);
-        let toolbox_h=if self.workspace.dock.toolbox {dock_h.min(105.)}else{0.};
-        let available=(dock_h-toolbox_h).max(0.);
-        let tree_h=self.workspace.dock.tree_height(available);
-        if self.workspace.dock.explorer {self.tree(&f,Rect::new(px,RIBBON_HEIGHT,dock,tree_h),t,assets);}
-        if self.workspace.dock.properties {self.properties(&f,Rect::new(px,RIBBON_HEIGHT+tree_h,dock,available-tree_h),t,pending);}
-        if toolbox_h>0.{
-            let y=RIBBON_HEIGHT+available;
-            ui::fill(Rect::new(px,y,dock,toolbox_h),t.panel);
-            panel_title(Rect::new(px,y,dock,24.),"Toolbox",t);
-            for (i,cmd) in [Part,ServerScript,ClientScript,Sample].into_iter().enumerate(){
-                let col=(i%2) as f32;let row=(i/2) as f32;let width=(dock-12.)/2.;
-                if ui::outline(2520+i as i32,Rect::new(px+4.+col*(width+4.),y+30.+row*34.,width,29.),cmd.label(),!pending){self.command(cmd);}
+        let bottom = self.workspace.dock.bottom(h);
+        let dock_h = (h - RIBBON_HEIGHT - 26. - bottom).max(0.);
+        let toolbox_h = if self.workspace.dock.toolbox {
+            dock_h.min(105.)
+        } else {
+            0.
+        };
+        let available = (dock_h - toolbox_h).max(0.);
+        let tree_h = self.workspace.dock.tree_height(available);
+        if self.workspace.dock.explorer {
+            self.tree(&f, Rect::new(px, RIBBON_HEIGHT, dock, tree_h), t, assets);
+        }
+        if self.workspace.dock.properties {
+            self.properties(
+                &f,
+                Rect::new(px, RIBBON_HEIGHT + tree_h, dock, available - tree_h),
+                t,
+                pending,
+            );
+        }
+        if toolbox_h > 0. {
+            let y = RIBBON_HEIGHT + available;
+            ui::fill(Rect::new(px, y, dock, toolbox_h), t.panel);
+            panel_title(Rect::new(px, y, dock, 24.), "Toolbox", t);
+            for (i, cmd) in [Part, ServerScript, ClientScript, Sample]
+                .into_iter()
+                .enumerate()
+            {
+                let col = (i % 2) as f32;
+                let row = (i / 2) as f32;
+                let width = (dock - 12.) / 2.;
+                if ui::outline(
+                    2520 + i as i32,
+                    Rect::new(
+                        px + 4. + col * (width + 4.),
+                        y + 30. + row * 34.,
+                        width,
+                        29.,
+                    ),
+                    cmd.label(),
+                    !pending,
+                ) {
+                    self.command(cmd);
+                }
             }
         }
-        if self.workspace.dock.explorer||self.workspace.dock.properties||self.workspace.dock.toolbox {
-            ui::fill(Rect::new(px,RIBBON_HEIGHT,1.,dock_h),t.line);
+        if self.workspace.dock.explorer
+            || self.workspace.dock.properties
+            || self.workspace.dock.toolbox
+        {
+            ui::fill(Rect::new(px, RIBBON_HEIGHT, 1., dock_h), t.line);
         }
         self.log_output();
-        if bottom>0. {self.output_panel(Rect::new(0.,h-26.-bottom,w,bottom),t);}
+        if bottom > 0. {
+            self.output_panel(Rect::new(0., h - 26. - bottom, w, bottom), t);
+        }
         if self.terrain_confirm || self.publish_confirm || self.close_confirm {
             self.confirmation(&f, t);
         }
@@ -311,7 +388,7 @@ impl Editor {
             },
         );
         ui::input(true);
-        self.recovery_panel(w,h,t);
+        self.recovery_panel(w, h, t);
         ui::end();
         self.action.take()
     }
@@ -323,7 +400,25 @@ impl Editor {
     fn command(&mut self, c: Command) {
         use Command::*;
         match c {
-            Move=>self.tool=super::gizmo::MOVE, Rotate=>self.tool=super::gizmo::ROTATE,Scale=>self.tool=super::gizmo::SCALE,Grid=>{self.grid=if self.grid==1.{4.}else if self.grid==4.{0.}else if self.grid==0.{0.25}else{1.};self.status=format!("Grid snap: {} studs. Rotation snap: {}°.",self.grid,if self.grid>0.{15}else{0});},
+            Move => self.tool = super::gizmo::MOVE,
+            Rotate => self.tool = super::gizmo::ROTATE,
+            Scale => self.tool = super::gizmo::SCALE,
+            Grid => {
+                self.grid = if self.grid == 1. {
+                    4.
+                } else if self.grid == 4. {
+                    0.
+                } else if self.grid == 0. {
+                    0.25
+                } else {
+                    1.
+                };
+                self.status = format!(
+                    "Grid snap: {} studs. Rotation snap: {}°.",
+                    self.grid,
+                    if self.grid > 0. { 15 } else { 0 }
+                );
+            }
             Save => self.save(),
             Select => self.tool = 1,
             Part => self.tool = 2,
@@ -341,9 +436,9 @@ impl Editor {
             Publish => self.publish_confirm = true,
             Terrain => self.terrain_confirm = true,
             Sample => self.sample(),
-            Toolbox=>self.workspace.dock.toolbox=!self.workspace.dock.toolbox,
-            Output=>self.workspace.dock.output=!self.workspace.dock.output,
-            SwitchDock=>self.dock_left_right(),
+            Toolbox => self.workspace.dock.toolbox = !self.workspace.dock.toolbox,
+            Output => self.workspace.dock.output = !self.workspace.dock.output,
+            SwitchDock => self.dock_left_right(),
             Explorer => self.workspace.dock.explorer = !self.workspace.dock.explorer,
             Properties => self.workspace.dock.properties = !self.workspace.dock.properties,
             Focus => {
@@ -419,7 +514,7 @@ impl Editor {
             }
         }
     }
-    fn script_edit(&mut self, id: &str, value: Option<Value>) {
+    pub(super) fn script_edit(&mut self, id: &str, value: Option<Value>) {
         let before = self.document["world"]["scripts"]
             .as_array()
             .cloned()
@@ -442,7 +537,7 @@ impl Editor {
             0,
         );
     }
-    fn sample(&mut self) {
+    pub(super) fn sample(&mut self) {
         let sample: Value = serde_json::from_str(JOIN_BEACON).expect("checked Studio template");
         let before = self.document["world"]["scripts"]
             .as_array()
@@ -585,8 +680,10 @@ impl Editor {
                     self.expanded[g] = !self.expanded[g];
                 } else if id == "$terrain" {
                     let spec = self.document["world"]["terrain"].clone();
+                    self.commit_script_buffer();
                     self.select(json!({"id":id,"name":"Terrain","spec":spec}));
                 } else if let Some(obj) = self.object(&id).cloned() {
+                    self.commit_script_buffer();
                     self.select(obj);
                 }
             }

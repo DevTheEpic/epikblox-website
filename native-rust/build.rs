@@ -1,7 +1,12 @@
 use std::fmt::Write;
 use std::path::Path;
 
-fn phrase_table(nodes: &[serde_json::Value], parent: i32, next_index: &mut i32, table: &mut String) {
+fn phrase_table(
+    nodes: &[serde_json::Value],
+    parent: i32,
+    next_index: &mut i32,
+    table: &mut String,
+) {
     for node in nodes {
         let index = *next_index;
         *next_index += 1;
@@ -14,8 +19,22 @@ fn phrase_table(nodes: &[serde_json::Value], parent: i32, next_index: &mut i32, 
             encoded.push('"');
             encoded
         };
-        writeln!(table, "{{{}, {}, {}}},", literal("id"), literal("text"), parent).unwrap();
-        phrase_table(node["children"].as_array().expect("Invalid Safe Chat children"), index, next_index, table);
+        writeln!(
+            table,
+            "{{{}, {}, {}}},",
+            literal("id"),
+            literal("text"),
+            parent
+        )
+        .unwrap();
+        phrase_table(
+            node["children"]
+                .as_array()
+                .expect("Invalid Safe Chat children"),
+            index,
+            next_index,
+            table,
+        );
     }
 }
 
@@ -24,13 +43,20 @@ fn main() {
     println!("cargo:rerun-if-changed=vendor/raylib");
     let phrases = "../multiplayer-server/safechat.json";
     println!("cargo:rerun-if-changed={phrases}");
-    let tree: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(phrases).unwrap()).unwrap();
+    let tree: Vec<serde_json::Value> =
+        serde_json::from_slice(&std::fs::read(phrases).unwrap()).unwrap();
     let output = std::env::var_os("OUT_DIR").unwrap();
     let mut table = String::new();
     phrase_table(&tree, -1, &mut 0, &mut table);
     std::fs::write(Path::new(&output).join("safe_chat_tree.inc"), table).unwrap();
     cc::Build::new()
-        .files(["c/gameplay_motion.c","c/world-motion.c","c/r6_playback.c","c/join_retry.c","c/safe_chat.c"])
+        .files([
+            "c/gameplay_motion.c",
+            "c/world-motion.c",
+            "c/r6_playback.c",
+            "c/join_retry.c",
+            "c/safe_chat.c",
+        ])
         .include(&output)
         .include("c")
         .flag_if_supported("-std=c99")
@@ -46,7 +72,13 @@ fn main() {
         .file("c/source_editor.c")
         .file("c/audio.c")
         .file("c/avatar.c")
-        .files(["c/game_hud.c", "c/studio_ui.c", "c/world-effects.c", "c/world_water.c", "c/safe_chat_menu.c"])
+        .files([
+            "c/game_hud.c",
+            "c/studio_ui.c",
+            "c/world-effects.c",
+            "c/world_water.c",
+            "c/safe_chat_menu.c",
+        ])
         .include("c")
         .include("vendor/raylib")
         .flag_if_supported("-std=c99")
@@ -99,7 +131,10 @@ fn main() {
         assert!(result.success(), "Windows app resources could not compile");
         println!("cargo:rustc-link-arg-bin=EpikBlox={}", resource.display());
         println!("cargo:rustc-link-arg-bin=EpikBlox=/MANIFEST:EMBED");
-        println!("cargo:rustc-link-arg-bin=EpikBlox=/MANIFESTINPUT:{}", root.join("c/app.manifest").display());
+        println!(
+            "cargo:rustc-link-arg-bin=EpikBlox=/MANIFESTINPUT:{}",
+            root.join("c/app.manifest").display()
+        );
     }
     build.compile("epik_platform");
 }

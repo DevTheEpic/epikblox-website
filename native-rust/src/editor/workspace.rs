@@ -322,6 +322,11 @@ impl Editor {
         let dock = d.right_width(w);
         let edge = if d.left { x + dock } else { x };
         let available = (h - RIBBON_HEIGHT - 26. - d.bottom(h)).max(1.);
+        let available = if d.toolbox {
+            (available - 105.).max(1.)
+        } else {
+            available
+        };
         let split = RIBBON_HEIGHT + d.tree_height(available);
         if f.left != 0 && f.my > RIBBON_HEIGHT {
             self.workspace.drag = if d.output && (f.my - (h - 26. - d.bottom(h))).abs() <= 5. {
@@ -395,5 +400,48 @@ impl Editor {
 impl Drop for Editor {
     fn drop(&mut self) {
         self.checkpoint(true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::service::Api;
+    use serde_json::json;
+    #[test]
+    fn recovery_requires_the_same_account_place_and_revision() {
+        let location = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let place = Uuid::new_v4().to_string();
+        let doc = |rev| json!({"id":place,"revision":rev,"name":"Baseplate","world":{"version":1,"spawn":[0.,0.55,0.],"parts":[]}});
+        let open = |user, rev| {
+            let mut editor =
+                Editor::new(Api::at("http://127.0.0.1:19040").unwrap(), doc(rev)).unwrap();
+            editor.attach_profile(&location, user);
+            editor
+        };
+        {
+            let mut editor = open("Creator", 2);
+            editor.name = "Unsaved local title".into();
+            editor.workspace.dock.left = true;
+            editor.workspace.dock.output = true;
+        }
+        assert!(!open("Other", 2).recovery_pending());
+        assert!(!open("Creator", 3).recovery_pending());
+        let mut again = open("Creator", 2);
+        assert!(again.workspace.dock.left && again.workspace.dock.output);
+        assert_eq!(again.name, "Baseplate");
+        let (path, saved) = again
+            .workspace
+            .storage
+            .as_mut()
+            .unwrap()
+            .available
+            .take()
+            .unwrap();
+        assert_eq!(saved.name, "Unsaved local title");
+        fs::remove_file(&path).unwrap();
+        drop(again);
+        assert!(!open("Creator", 2).recovery_pending());
+        fs::remove_dir_all(location).unwrap();
     }
 }

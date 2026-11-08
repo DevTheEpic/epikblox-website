@@ -99,13 +99,15 @@ fn segment(a: Vec2, b: Vec2, width: f32, color: u32) {
 
 impl Editor {
     /// Only the displayed copy changes during a drag. Release records one undoable edit.
-    pub fn manipulate(
-        &mut self,
-        f: &Frame,
-        cam: &Camera,
-        map: &mut Arc<Map>,
-        in_view: bool,
-    ) -> bool {
+    pub fn manipulate(&mut self, f: &Frame, cam: &Camera, map: &mut Arc<Map>) -> bool {
+        let in_view = self
+            .workspace
+            .dock
+            .inside_view(f, crate::ui::display_scale())
+            && !self.recovery_pending()
+            && !self.close_confirm
+            && !self.publish_confirm
+            && !self.terrain_confirm;
         if !matches!(self.tool, MOVE | ROTATE | SCALE) || self.busy || self.thumbnail_requested {
             return false;
         }

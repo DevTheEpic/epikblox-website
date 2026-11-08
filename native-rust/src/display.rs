@@ -656,7 +656,8 @@ impl App {
             match reply {
                 Reply::Progress(..) => unreachable!(),
                 Reply::User(_, Ok(value)) => {
-                    if value["loggedIn"]!=true || (self.user["loggedIn"]==true && self.user["username"]!=value["username"]){
+                    if self.user["loggedIn"]==true && (value["loggedIn"]!=true || self.user["username"]!=value["username"]){
+                        self.cancel_join();
                         self.leave_studio();self.game=None;self.scene=None;
                     }
                     self.user = value;
@@ -828,7 +829,6 @@ impl App {
                     self.game = None;
                     self.scene = None;
                     self.pending = None;
-                    self.leave_studio();
                     self.invalidate_join();
                     self.auth_epoch += 1;
                     let epoch = self.auth_epoch;
@@ -975,8 +975,7 @@ impl App {
             editor.thumbnail_requested=false;
             editor.publish();
         }
-        let in_view=f.my>110.*ui::display_scale() && f.my<f.height as f32-26.*ui::display_scale();
-        if !editor.manipulate(f,&cam,&mut game.physics.map,in_view){editor.world_click(f,&cam,&game.physics.map);}
+        if !editor.manipulate(f,&cam,&mut game.physics.map){editor.world_click(f,&cam,&game.physics.map);}
         let action=editor.draw(f,self.lobby.dark,assets,self.busy);
         match action{
             Some(crate::editor::StudioAction::Preview(game))=>self.join(GameRequest{game,server:None},assets),

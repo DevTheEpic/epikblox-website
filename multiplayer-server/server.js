@@ -34,6 +34,7 @@ import {TOOL_GRIPS} from './weapon-grips.js';
 import {createGameStats} from './game-stats.js';
 import {createAdminAudit} from './admin-audit.js';
 
+const localStudio=process.env.EPIK_STUDIO_LOCAL==='1';
 const secret=process.env.MULTIPLAYER_SECRET;
 const origin=new URL(process.env.WEBSITE_ORIGIN||
   'https://epikblox-website.justusguy421.workers.dev').origin;
@@ -41,7 +42,9 @@ const origin=new URL(process.env.WEBSITE_ORIGIN||
 // WEBSITE_ORIGIN remains allowed for existing website game clients.
 const apiOrigin=new URL(process.env.API_ORIGIN||process.env.RENDER_EXTERNAL_URL||origin).origin;
 const allowedOrigins=[...new Set([origin,apiOrigin])];
-const siteAPI=createSiteAPI({origin:apiOrigin});
+if(localStudio && (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)||apiOrigin!==origin))
+  throw Error('Local Studio requires identical literal loopback account and website origins.');
+const siteAPI=localStudio?{configured:false,handle:()=>false,close:()=>Promise.resolve()}:createSiteAPI({origin:apiOrigin});
 // Preserve legacy game-service callbacks until the direct database is configured.
 const dataOrigin=siteAPI.configured?apiOrigin:origin;
 
@@ -180,6 +183,7 @@ const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
 const httpTransport=createHTTPTransport({origin,allowedOrigins,verifyJoin:(data,repeat)=>verify(data.token,false,false,repeat),connect:socket=>wss.emit('connection',socket,false),capacity:identity=>admission.capacity(identity?.id)});
 const avatarImages=createAvatarImages({origin:dataOrigin});
 const server=http.createServer(async(request,response)=>{
+  if(localStudio && !['/health','/api/game-transport'].includes(request.url) && !request.url?.startsWith('/servers?')){response.writeHead(404);response.end();return;}
   if(request.url?.startsWith('/avatar-image?'))return avatarImages(request,response);
   if(request.url==='/api/game-transport')return httpTransport.handle(request,response);
   if(request.url==='/activity'&&request.method==='GET'){activity.subscribe(response);return;}
@@ -631,6 +635,6 @@ process.on('SIGTERM',()=>{
 
 server.listen(
   Number(process.env.PORT)||10000,
-  '0.0.0.0',
+  localStudio||process.env.HOST==='127.0.0.1'?'127.0.0.1':'0.0.0.0',
   ()=>console.log('EpikBlox multiplayer rooms service is ready.')
 );

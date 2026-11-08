@@ -36,7 +36,9 @@ export async function handleBuild(request,env,getUser,database) {
   if(!canVisitBuild(user))return denied();
   const restriction=communityRestriction(user,env);
   if(restriction)return new URL(request.url).pathname.startsWith('/api/')?restrictionResponse(restriction):new Response(null,{status:303,headers:{Location:'/account?restricted='+restriction.code,'Cache-Control':'no-store'}});
-  const url=new URL(request.url),v2=buildPath(url.pathname).startsWith('/api/build/v2/games'),path=buildPath(url.pathname).replace(/^\/api\/build\/v2\/games(?=\/|$)/,'/api/build/games'),method=request.method;
+  const url=new URL(request.url), incoming=buildPath(url.pathname), method=request.method;
+  const path=incoming.replace(/^\/api\/build\/v2\/games(?=\/|$)/,'/api/build/games');
+  const v2=path!==incoming;
   if(!['GET','HEAD','POST','PUT'].includes(method))return reply({error:'Method not allowed.'},405);
   if(method==='POST'||method==='PUT') {
     if(request.headers.get('Origin')!==url.origin || request.headers.get('Sec-Fetch-Site')==='cross-site')return reply({error:'Forbidden.'},403);
