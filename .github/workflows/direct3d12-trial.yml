@@ -64,8 +64,9 @@ jobs:
             $proof=Get-Content -Raw "$out/paired/paired-verification.json" | ConvertFrom-Json
             if (!$proof.visibleVerified -or $proof.build.opengl_renderer -notmatch 'D3D12') { $failures+='expected Direct3D 12 composition' }
           }
-          $env:EPIK_SOAK_WORLD_FILE="$rt/assets/maps/terrian-test.json"
           foreach($role in 'player','studio'){
+            if($role -eq 'player'){ $env:EPIK_SOAK_WORLD_FILE="$rt/assets/maps/terrian-test.json" }
+            else { Remove-Item Env:EPIK_SOAK_WORLD_FILE -ErrorAction SilentlyContinue }
             node native-rust/check-studio-game.mjs --avatar-soak "$rt/EpikBlox.exe" "$out/$role" "$env:RUNNER_TEMP/wardrobe" $role
             if ($LASTEXITCODE) { $failures+=$role }
             $logs=Get-ChildItem "$out/$role" -Filter '*.log' -ErrorAction SilentlyContinue

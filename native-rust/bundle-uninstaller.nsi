@@ -9,7 +9,11 @@ SilentInstall silent
 SetCompressor /SOLID lzma
 !define MUI_ICON "..\native-desktop\assets\source\icon.ico"
 !define MUI_UNICON "..\native-desktop\assets\source\icon.ico"
+!ifdef EPIK_D3D12_TRIAL
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Remove this Direct3D 12 trial and its local profile from this folder?"
+!else
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "Remove EpikBlox, its saved sign-in, settings, caches and shortcuts from this computer? Your online account and saved games will remain."
+!endif
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
@@ -18,7 +22,13 @@ Section
 SectionEnd
 Function un.onInit
  ReadINIStr $0 "$INSTDIR\UserData\Runtime\EpikBlox.ini" "EpikBlox" "bundle"
+ !ifdef EPIK_D3D12_TRIAL
+ ReadINIStr $1 "$INSTDIR\UserData\Runtime\EpikBlox.ini" "EpikBlox" "rendererTrial"
+ ${If} $0 != "0"
+ ${OrIf} $1 != "Direct3D12"
+ !else
  ${If} $0 != "1"
+ !endif
   MessageBox MB_OK|MB_ICONSTOP "EpikBlox's bundle marker is missing. Extract Uninstall.exe beside the app before running it."
   SetErrorLevel 2
   Abort
@@ -28,9 +38,11 @@ Section "Uninstall"
  SetRegView 64
  ; Verify the app is closed before deleting its runtime and encrypted profile.
  probe:
+ !ifndef EPIK_D3D12_TRIAL
  FindWindow $0 "" "EpikBlox"
  StrCmp $0 0 +2
  Goto running
+ !endif
  ClearErrors
  FileOpen $0 "$INSTDIR\EpikBlox.exe" a
  IfErrors running
@@ -51,6 +63,7 @@ Section "Uninstall"
  !include "release\uninstall-files.nsh"
  ; Only the product-owned data location is recursive. Bundle files above are
  ; individually removed, preserving anything else in the extraction folder.
+ !ifndef EPIK_D3D12_TRIAL
  RMDir /r "$LOCALAPPDATA\EpikBloxClient\UserData"
  RMDir /r "$LOCALAPPDATA\EpikBloxClient\Cache"
  RMDir /r "$LOCALAPPDATA\EpikBloxClient\versions"
@@ -82,6 +95,7 @@ Section "Uninstall"
  Goto pins
  pinsDone:
  FindClose $0
+ !endif
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'

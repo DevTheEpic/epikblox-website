@@ -1,0 +1,27 @@
+name: Package verified private Direct3D 12 trial
+on:
+  push:
+    branches: ['diagnostics/direct3d12-windows-package']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: EpikBlox Crossroads Frame Capture, run-id: 42458719861, github-token: '${{ github.token }}', path: candidate}
+      - uses: actions/download-artifact@v4
+        with: {name: EpikBlox Direct3D 12 runtime, run-id: 42463436184, github-token: '${{ github.token }}', path: payload}
+      - name: Build only the portable uninstaller and check the archive
+        run: |
+          $dx=Join-Path $env:RUNNER_TEMP dxc.zip
+          Invoke-WebRequest 'https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/dxc_2026_09_29.zip' -OutFile $dx
+          if (!(Test-Path "${env:ProgramFiles(x86)}/NSIS/makensis.exe") -and !(Get-Command makensis -ErrorAction SilentlyContinue)){choco install nsis -y --no-progress; if ($LASTEXITCODE) {throw 'NSIS installation failed'}}
+          python native-rust/finish-direct3d12.py candidate/EpikBlox-Crossroads-Frame-Capture.zip payload $dx package
+          if($LASTEXITCODE){throw 'Portable package verification failed'}
+      - uses: actions/upload-artifact@v4
+        with: {name: EpikBlox Direct3D 12 Windows trial, path: package, if-no-files-found: error}
