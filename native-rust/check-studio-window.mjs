@@ -86,10 +86,14 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
             };
             await bottom('part-materials');
             await value(3,'0.42'); // Roughness
+            await photo(studio, 'roughness-edited');
             await value(2,'0.37'); // Metalness
+            await photo(studio, 'metalness-edited');
             await property(0); // Add Point
+            await photo(studio, 'point-inserted');
             await bottom('point-light');
             await property(6); // Point to Spot
+            await photo(studio, 'spot-selected');
             await bottom('spot-light');
             await value(5,'47.5'); // Range
             await value(4,'7.25'); // Brightness
@@ -108,6 +112,7 @@ export async function checkWindows({origin,editor,draft,request,creator,replicat
         await ui(studio,'click',636,200); // Cancel returns control to the draft.
         await delay(200);
         await ui(studio,'click',445,55); // Save the edited draft.
+        await photo(studio,'save-requested');
         await wait(()=>observed(`PUT ${writePath}`),'Save did not persist the edited draft');
         await photo(studio,'studio-join-beacon');
         const saved=observed(`PUT ${writePath}`).value;
