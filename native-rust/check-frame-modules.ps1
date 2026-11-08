@@ -4,7 +4,9 @@ param([Parameter(Mandatory=$true)][int]$FixtureProcessId,
 $ErrorActionPreference='Stop'
 $process=Get-Process -Id $FixtureProcessId
 $expected=(Resolve-Path -LiteralPath (Join-Path $Runtime 'EpikBlox.exe')).Path
-if ($process.Path -ne $expected -or (Get-FileHash -LiteralPath $expected).Hash -ne '4586ed9ea3cb517be158a4730b246a945170938699f9b06e3a1f16a879657ef7') { throw 'Refusing unexpected fixture executable.' }
+$engineHash = $env:EPIK_EXPECTED_ENGINE_SHA256
+if (!$engineHash) { $engineHash = '4586ed9ea3cb517be158a4730b246a945170938699f9b06e3a1f16a879657ef7' }
+if ($engineHash -notmatch '^[0-9a-fA-F]{64}$' -or $process.Path -ne $expected -or (Get-FileHash -LiteralPath $expected).Hash -ne $engineHash) { throw 'Refusing unexpected fixture executable.' }
 $listed=@($process.Modules | Where-Object { $_.ModuleName -match '^(dx|d3d|dwm|opengl|lib(gl|egl|gcc|stdc|gallium|llvm|winpthread)|llvm|mesa|vulkan|vk_|dcomp|gdi32|user32|bcrypt|chrome_elf|libcef)' } | ForEach-Object {
   $path=$_.FileName
   $parent=Split-Path -Parent $path

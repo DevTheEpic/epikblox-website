@@ -2,6 +2,7 @@ name: Crossroads input and frame capture
 on:
   push:
     branches: ['diagnostics/crossroads-capture']
+    paths-ignore: ['native-rust/check-frame-modules.ps1', '.github/workflows/verify-crossroads-binary.yml', '.github/workflows/crossroads-capture.yml']
 permissions:
   contents: read
   actions: read
@@ -82,6 +83,7 @@ jobs:
         shell: pwsh
         env: {GALLIUM_DRIVER: llvmpipe, LIBGL_ALWAYS_SOFTWARE: '1', EPIK_NO_AUDIO: '1'}
         run: |
+          $env:EPIK_EXPECTED_ENGINE_SHA256=(Get-Content -Raw capture-package/capture-build.json | ConvertFrom-Json).engineSha256
           npm ci
           if ($LASTEXITCODE) { throw 'Image comparison dependencies could not install' }
           node --test native-rust/check-capture-driver.test.mjs
