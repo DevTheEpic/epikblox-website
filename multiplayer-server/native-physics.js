@@ -52,7 +52,8 @@ export class NativePhysics extends Physics {
       this.child=typeof this.executable==='string'
         ? spawn(this.executable,['--native-room',file],{cwd:path.dirname(this.executable),env,windowsHide:true,stdio:['pipe','pipe','ignore']})
         : this.executable.start(file);
-      this.child.stderr?.resume();
+      let hostError='';
+      this.child.stderr?.on('data',chunk=>{hostError=(hostError+String(chunk)).slice(-2000);});
       this.child.stdin.on('error',error=>this.fail(error));
       let buffer='';
       this.child.stdout.setEncoding('utf8').on('data',chunk=>{
@@ -70,7 +71,9 @@ export class NativePhysics extends Physics {
         this.ready=resolve;this.rejectStart=reject;
         this.deadline=setTimeout(()=>this.fail(Error('Native room did not start.')),30000).unref();
         this.child.once('error',error=>this.fail(error));
-        this.child.once('exit',()=>{if(!this.closing)this.fail(Error('Native room closed.'));});
+        this.child.once('exit',(code,signal)=>{
+          if(!this.closing)this.fail(Error('Native room closed ('+(signal||code)+'). '+hostError.trim()));
+        });
       });
     }catch(error){this.closeHost();throw error;}
   }

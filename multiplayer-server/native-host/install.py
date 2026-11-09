@@ -78,6 +78,9 @@ def install_engine(temp, app):
         raise ValueError("Room executable does not match the tested Studio engine")
     studio.rename(app / "Room.exe")
     (app / (STUDIO + ".config")).rename(app / "Room.exe.config")
+    for assembly in ("Microsoft.VC80.CRT", "Microsoft.VC80.MFC"):
+        for dll in (app / assembly).glob("*.dll"):
+            (app / dll.name).symlink_to(Path(assembly) / dll.name)
     chunk.unlink()
     archive.unlink()
 

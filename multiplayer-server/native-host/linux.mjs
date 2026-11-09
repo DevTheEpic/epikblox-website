@@ -35,7 +35,7 @@ export async function createLinuxRoomHost() {
     XDG_RUNTIME_DIR: root,
     XAUTHORITY: path.join(root, 'Xauthority'),
     WINEPREFIX: prefix,
-    WINEDEBUG: '-all',
+    WINEDEBUG: '-all,err+module,err+seh,err+x11drv',
     WINEDLLOVERRIDES: 'mscoree,mshtml,winemenubuilder.exe=d'
   };
   const options = {env, cwd: root, timeout: 90000, maxBuffer: 512 * 1024};
@@ -46,6 +46,7 @@ export async function createLinuxRoomHost() {
   };
   try {
     await mkdir(rooms, {mode: 0o700});
+    await mkdir('/tmp/.X11-unix',{mode:0o1777}).catch(error=>{if(error.code!=='EEXIST')throw error;});
     const record=Buffer.concat([Buffer.from('ffff000000000012','hex'),Buffer.from('MIT-MAGIC-COOKIE-1'),Buffer.from([0,16]),randomBytes(16)]);
     await writeFile(env.XAUTHORITY,record,{mode:0o600});
     display=spawn(path.join(runtime,'Xvfb'),['-displayfd','3','-screen','0','640x480x24','-nolisten','tcp','-auth',env.XAUTHORITY],
