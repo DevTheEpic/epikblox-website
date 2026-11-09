@@ -726,8 +726,22 @@ static void runUpdater()
 	if(check)check(module);
 }
 
+int runClassicRoom(const char* filename);
+
 BOOL CEpikbloxApp::InitInstance()
 {
+	if (__argc == 3 && strcmp(__argv[1], "--native-room") == 0) {
+		if (!CWinApp::InitInstance() || !AfxOleInit()) return FALSE;
+		try {
+			char executable[MAX_PATH];
+			GetModuleFileNameA(NULL, executable, MAX_PATH);
+			PathRemoveFileSpecA(executable);
+			std::string assets = std::string(executable) + "\\Epikblox Assets";
+			RBX::ContentProvider::singleton().setAssetFolder(assets.c_str());
+			ClassicPlaces::mountMedia();
+			ExitProcess(runClassicRoom(__argv[2]));
+		} catch (...) { ExitProcess(1); }
+	}
 	try {
 		RBX::StandardOut::singleton()->print(RBX::MESSAGE_INFO, "Epikblox InitInstance");
 

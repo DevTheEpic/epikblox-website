@@ -43,6 +43,7 @@ private:
 	Verb* getVerb(const std::string& name) { return workspace->getVerb(name); }
 
 public:
+	void buildPlayerList(DataModel* model);
 	void buildGui(Adorn* adorn, DataModel* dataModel, Workspace* workspace);
 };
 

@@ -28,7 +28,7 @@ private:
 	float blastRadius;     // 0x11c
 	float blastPressure;   // 0x120
 
-	float renderTime() const { return 0.1f; }
+	float renderTime() const { return 0.26f; }
 	float visualRadius() const;
 	float killRadius() const;
 	float blastMaxObjectRadius() const { return 2.0f * blastRadius; }

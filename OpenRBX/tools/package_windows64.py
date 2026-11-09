@@ -73,7 +73,10 @@ def build(args):
     out=args.output;repo=Path(__file__).resolve().parents[2];previous=args.previous/"UserData/Runtime"
     engine=package(args.executable,args.helper,args.dependencies,args.original,out,args.notices,previous/"assets")
     studio=out/"EPIKBLOX Studio.exe";engine.rename(studio);write_player(args.executable,studio,out/"EPIKBLOX Player.exe")
+    for example in sorted((repo/"OpenRBX/assets/examples").glob("*.epik")):
+        copy(example,out/"Examples"/example.name)
     vc80(out)
+    copy(Path(__file__).with_name("websocket-client-LICENSE.txt"),out/"Licenses/websocket-client.txt")
     runtime=out/"Player Runtime";runtime.mkdir()
     copy(args.shell,runtime/"EPIKBLOX Browser.exe")
     copy(args.updater32,out/"EpikbloxUpdater.dll");copy(args.updater64,runtime/"EpikbloxUpdater.dll")
@@ -88,7 +91,7 @@ def build(args):
         if (sdk/name).is_file():copy(sdk/name,out/"Licenses/CEF"/name)
     pack_ui(previous/"ui",runtime/"ui",repo,args.source_repo)
     script=(args.source_repo/"native-rust/src/site-transport.js").read_text(encoding="utf-8")+"\n"+(args.source_repo/"native-rust/src/site-bridge.js").read_text(encoding="utf-8")
-    script=script.replace("@@ORIGIN@@",json.dumps("https://epikblox-website.onrender.com")).replace("@@PUBLIC_ORIGIN@@",json.dumps("https://epikblox-website.justusguy421.workers.dev")).replace("@@VERSION@@",json.dumps("0.5.0"))
+    script=script.replace("@@ORIGIN@@",json.dumps("https://epikblox-website.onrender.com")).replace("@@PUBLIC_ORIGIN@@",json.dumps("https://epikblox-website.justusguy421.workers.dev")).replace("@@VERSION@@",json.dumps("0.5.1"))
     (runtime/"player-bridge.js").write_text(script,encoding="utf-8")
     files=sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
     (out/"epikblox-release.json").write_text(json.dumps({"product":"Epikblox64","build":args.build,"files":files},separators=(",",":")),encoding="utf-8")

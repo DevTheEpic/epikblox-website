@@ -7,12 +7,12 @@ import {forumTextAllowed} from './forum-filter.js';
 import {forumTextAllowed as forumFilter} from '../src/forum-filter.js';
 
 const phrase=JSON.parse(readFileSync(new URL('./safechat.json',import.meta.url),'utf8'))[0].id;
-const player=()=>({id:'player-1',name:'FixturePlayer'});
+const player=()=>({id:'player-1',name:'FixturePlayer',playerId:4});
 test('typed chat uses the exact forum filter and trusted player identity',()=>{
  assert.equal(forumTextAllowed,forumFilter);
  const messages=[];
- assert.equal(handleChat(player(),{type:'chat',text:'  Hello   friends!\nこんにちは  ',id:'owner',name:'Bustus',admin:true},m=>messages.push(m)),true);
- assert.deepEqual(messages,[{type:'chat',id:'player-1',name:'FixturePlayer',text:'Hello friends! こんにちは'}]);
+ assert.equal(handleChat(player(),{type:'chat',text:'  Hello   friends!\nこんにちは  ',id:'owner',name:'Bustus',nameColor:'#000000',admin:true},m=>messages.push(m)),true);
+ assert.deepEqual(messages,[{type:'chat',id:'player-1',name:'FixturePlayer',nameColor:'#ffce7e',text:'Hello friends! こんにちは'}]);
 });
 test('profanity is replaced on the server and broadcast without rejecting the message',()=>{
  for(const text of ['f u c k','%66uck','ＦＵＣＫ','fu\u200bck','sh1t','k i l l y o u r s e l f','fuckfuckfuck','heyfuckifjdjdjfjfshit','dfhuscak','kcuf']){

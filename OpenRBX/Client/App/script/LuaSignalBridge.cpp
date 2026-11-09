@@ -278,7 +278,7 @@ int SignalBridge::wait(lua_State* L)
 
 		*slot.cnction = si->connectGeneric(slot, boost::signals::at_front);
 
-		EpikbloxExtraSpace::get(L)->yieldCaptured = true;
+		ep_capture(L);
 	}
 
 	return lua_yield(L, 0);
@@ -288,6 +288,7 @@ int SignalBridge::wait(lua_State* L)
 // FUNCTION: ROBLOX 0x006019d0
 int SignalBridge::connect(lua_State* L)
 {
+	if(!ep_charge(L,1))return luaL_error(L,"Event connection limit reached");
 	boost::shared_ptr<RBX::Reflection::SignalInstance> si = getObject(L, 1);
 
 	FunctionScriptSlot slot(L, 2);

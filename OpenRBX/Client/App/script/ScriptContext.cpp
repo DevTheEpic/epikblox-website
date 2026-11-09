@@ -19,6 +19,8 @@
 
 #include <G3D/System.h>
 #include <algorithm>
+#include <map>
+#include <cmath>
 #include <boost/bind.hpp>
 #include <boost/date_time/posix_time/posix_time_types.hpp>
 #include <boost/signals/connection.hpp>
@@ -27,7 +29,11 @@
 
 static int contextCount;
 
-bool vvvvv;
+static std::map<RBX::ScriptContext*,lua_State*> clientStates;
+static int guardedCall(lua_CFunction f,lua_State* L){
+	char message[1100];try{return f(L);}catch(const std::exception& e){_snprintf_s(message,sizeof(message),_TRUNCATE,"%s",e.what());}
+	return luaL_error(L,"%s",message);
+}
 
 static void openLibrary(lua_State* L, lua_CFunction function, const char* name)
 {
@@ -59,27 +65,14 @@ const char* Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::className =
 // FUNCTION: ROBLOX 0x0056bd10
 void ScriptContext::sandboxThread(lua_State* thread)
 {
-	lua_newtable(thread);
-	lua_newtable(thread);
-	lua_pushliteral(thread, "__index");
-	lua_pushvalue(thread, LUA_GLOBALSINDEX);
-	lua_settable(thread, -3);
-	lua_setmetatable(thread, -2);
-	lua_replace(thread, LUA_GLOBALSINDEX);
+	ep_sandboxthread(thread);
 }
 
 // FUNCTION: WEBSERVICE 0x1005eb00
 // FUNCTION: ROBLOX 0x0056bd90
 ScriptContext& ScriptContext::getContext(lua_State* thread)
 {
-	lua_pushlightuserdata(thread, (void*) 0x43);
-	lua_gettable(thread, LUA_GLOBALSINDEX);
-
-	ScriptContext* context = static_cast<ScriptContext*>(lua_touserdata(thread, -1));
-
-	lua_settop(thread, -2);
-
-	return *context;
+	return *static_cast<ScriptContext*>(ep_getcontext(thread));
 }
 
 // FUNCTION: WEBSERVICE 0x1005eb40
@@ -143,7 +136,7 @@ void Lua::Color3Bridge::pushColor3(lua_State* L, G3D::Color3 color)
 // FUNCTION: ROBLOX 0x0056cb70
 unsigned int ScriptContext::getThreadCount() const
 {
-	return globalState ? EpikbloxExtraSpace::get(globalState)->getThreadCount() : 0;
+	return globalState ? ep_threads(globalState) : 0;
 }
 
 // FUNCTION: WEBSERVICE 0x1005f9c0
@@ -151,11 +144,12 @@ unsigned int ScriptContext::getThreadCount() const
 int ScriptContext::delay(lua_State* thread)
 {
 	if (lua_gettop(thread) != 2) {
-		throw new std::runtime_error("delay function requires 2 arguments");
+		return luaL_error(thread,"delay expects a time and a function");
 	}
 
-	double timout = lua_tonumber(thread, 1);
-
+	if(lua_type(thread,2)!=LUA_TFUNCTION)return luaL_error(thread,"delay expects a function");
+	double timout=luaL_checknumber(thread,1);
+	if(!_finite(timout)||timout<0||timout>86400)return luaL_error(thread,"delay must be between zero and 86400 seconds");
 	Lua::ThreadRef functor(lua_newthread(thread));
 
 	lua_pushvalue(thread, 2);
@@ -171,9 +165,16 @@ int ScriptContext::delay(lua_State* thread)
 
 // FUNCTION: WEBSERVICE 0x1005fb00
 // FUNCTION: ROBLOX 0x0056ccd0
+int ScriptContext::spawn(lua_State* thread)
+{
+	if(lua_type(thread,1)!=LUA_TFUNCTION)return luaL_error(thread,"spawn expects a function");
+	lua_pushnumber(thread,0);lua_insert(thread,1);return delay(thread);
+}
+
 int ScriptContext::wait(lua_State* thread)
 {
-	double timout = lua_tonumber(thread, 1);
+	double timout = lua_gettop(thread) ? luaL_checknumber(thread, 1) : 0;
+	if (!_finite(timout) || timout < 0 || timout > 86400) return luaL_error(thread, "wait expects 0 to 86400 seconds");
 
 	getContext(thread).yieldEvent->queueWaiter(thread, timout);
 
@@ -200,34 +201,19 @@ int ScriptContext::print(lua_State* L)
 		if (s == NULL) {
 			throw std::runtime_error("'tostring' must return a string to 'print'");
 		}
-		message += s;
+		if (message.size() < 4096) message.append(s, std::min(strlen(s), size_t(4096) - message.size()));
 		if (i > 1) {
 			fputs("\t", stdout);
 		}
 		lua_pop(L, 1);
 	}
 
-	StandardOut::singleton()->print(MESSAGE_OUTPUT, "%s", message.c_str());
+	StandardOut::singleton()->print(MESSAGE_OUTPUT, "[%s] %s",ep_isclient(L)?"Client":"Server",message.substr(0,4096).c_str());
 
 	return 0;
 }
 
 } // namespace RBX
-
-// FUNCTION: WEBSERVICE 0x10061130
-// FUNCTION: ROBLOX 0x0056e240
-static int panic(lua_State* L)
-{
-	std::string error = lua_tostring(L, -1);
-	RBX::StandardOut::singleton()->print(
-		RBX::MESSAGE_ERROR, "Unprotected error in call to Lua API (%s)\n", error.c_str()
-	);
-
-	int* crash = NULL;
-	*crash = crash[1];
-
-	return 0;
-}
 
 // FUNCTION: WEBSERVICE 0x10062ef0
 // FUNCTION: ROBLOX 0x00570310
@@ -251,29 +237,9 @@ namespace RBX {
 // FUNCTION: ROBLOX 0x00570a60
 void ScriptContext::reportError(lua_State* thread)
 {
-	lua_Debug ar;
-	int level = 0;
-
-	if (lua_getstack(thread, level++, &ar)) {
-		StandardOut::singleton()->print(MESSAGE_ERROR, lua_tostring(thread, -1));
-
-		if (DebugSettings::singleton().getStackTracingEnabled()) {
-			if (lua_getstack(thread, level, &ar)) {
-				do {
-					level++;
-					lua_getinfo(thread, "nSlu", &ar);
-					StandardOut::singleton()->print(
-						MESSAGE_INFO, "   stack %s, line %d: %s %s", ar.source, ar.currentline, ar.namewhat, ar.name
-					);
-				} while (lua_getstack(thread, level, &ar));
-
-				StandardOut::singleton()->print(MESSAGE_INFO, "   stack end");
-			}
-		}
-	}
-	else {
-		StandardOut::singleton()->print(MESSAGE_ERROR, lua_tostring(thread, -1));
-	}
+	const char* message=lua_tostring(thread,-1);
+	StandardOut::singleton()->print(MESSAGE_ERROR,"[%s] %s",ep_isclient(thread)?"Client":"Server",message?message:"Script error");
+	if(DebugSettings::singleton().getStackTracingEnabled())StandardOut::singleton()->print(MESSAGE_INFO,"%s",ep_trace(thread));
 }
 
 // FUNCTION: WEBSERVICE 0x100644e0
@@ -331,6 +297,7 @@ void ScriptContext::closeState()
 
 	try {
 		Lua::ThreadRef::Node::get(globalState)->eraseAllRefs();
+		if(clientStates[this])Lua::ThreadRef::Node::get(clientStates[this])->eraseAllRefs();
 
 		std::set<Script*> copy(scripts);
 		std::for_each(copy.begin(), copy.end(), boost::bind(&ScriptContext::disassociateState, this, _1));
@@ -341,6 +308,7 @@ void ScriptContext::closeState()
 		StandardOut::singleton()->print(MESSAGE_ERROR, "Exception thrown while cleaning up Lua: %s", e.what());
 	}
 
+	if(clientStates[this]){lua_close(clientStates[this]);--contextCount;}clientStates.erase(this);
 	lua_close(globalState);
 	contextCount--;
 
@@ -368,7 +336,7 @@ void ScriptContext::closeState()
 // FUNCTION: WEBSERVICE 0x10066200
 // FUNCTION: ROBLOX 0x00572b00
 ScriptContext::ScriptContext()
-	: globalState(NULL), nextPendingScripts(boost::posix_time::second_clock::local_time()), scriptsDisabled(false)
+	: globalState(NULL), nextPendingScripts(boost::posix_time::second_clock::local_time()), scriptsDisabled(false), networkClient(false)
 {
 	setName("Script Context");
 }
@@ -422,12 +390,7 @@ static int loadAux(lua_State* L, int status)
 // FUNCTION: ROBLOX 0x005733d0
 int ScriptContext::loadfile(lua_State* L)
 {
-	Security::Context::current().requirePermission(Security::Administrator, "loadfile");
-
-	ContentId contentId(lua_tostring(L, -1));
-	std::string file = ContentProvider::singleton().getFile(contentId);
-
-	return loadAux(L, luaL_loadfile(L, file.c_str()));
+	return luaL_error(L,"loadfile is unavailable in game scripts");
 }
 
 // FUNCTION: WEBSERVICE 0x10066f20
@@ -447,21 +410,7 @@ int ScriptContext::stats(lua_State* L)
 // FUNCTION: ROBLOX 0x005735e0
 int ScriptContext::dofile(lua_State* L)
 {
-	Security::Context::current().requirePermission(Security::Administrator, "dofile");
-
-	const char* fname = luaL_optstring(L, 1, NULL);
-	int n = lua_gettop(L);
-
-	ContentId contentId(fname);
-	std::string file = ContentProvider::singleton().getFile(contentId);
-
-	if (luaL_loadfile(L, file.c_str()) != 0) {
-		lua_error(L);
-	}
-
-	lua_call(L, 0, LUA_MULTRET);
-
-	return lua_gettop(L) - n;
+	return luaL_error(L,"dofile is unavailable in game scripts");
 }
 
 // FUNCTION: WEBSERVICE 0x10067140
@@ -512,7 +461,7 @@ ScriptContext::Result ScriptContext::resume(lua_State* thread, int narg)
 		return Success;
 
 	case LUA_YIELD:
-		if (!EpikbloxExtraSpace::get(thread)->yieldCaptured) {
+		if (!ep_captured(thread)) {
 			yieldEvent->queueWaiter(thread);
 		}
 		return Yield;
@@ -528,20 +477,7 @@ ScriptContext::Result ScriptContext::resume(lua_State* thread, int narg)
 void ScriptContext::openState()
 {
 	if (!globalState) {
-		if (vvvvv) {
-			lua_getstack(NULL, 0, NULL);
-			lua_getinfo(NULL, NULL, NULL);
-			lua_getlocal(NULL, NULL, 0);
-			lua_setlocal(NULL, NULL, 0);
-			lua_getupvalue(NULL, 0, 0);
-			lua_setupvalue(NULL, 0, 0);
-			lua_sethook(NULL, NULL, 0, 0);
-			lua_gethook(NULL);
-			lua_gethookmask(NULL);
-			lua_gethookcount(NULL);
-		}
-
-		allocator.reset(new LuaAllocator());
+		if(!allocator.get())allocator.reset(new LuaAllocator());
 		globalState = lua_newstate(LuaAllocator::alloc, allocator.get());
 		if (!globalState) {
 			throw std::runtime_error("Failed to create Lua state");
@@ -549,12 +485,7 @@ void ScriptContext::openState()
 
 		contextCount++;
 
-		lua_atpanic(globalState, panic);
-
-		lua_pushlightuserdata(globalState, (void*) 0x43);
-		lua_pushlightuserdata(globalState, this);
-		lua_settable(globalState, LUA_GLOBALSINDEX);
-
+		ep_setcontext(globalState,this);ep_guard(globalState,guardedCall);
 		lua_pop(globalState, luaopen_base(globalState));
 		openLibrary(globalState, luaopen_string, "string");
 		openLibrary(globalState, luaopen_math, "math");
@@ -609,23 +540,10 @@ void ScriptContext::openState()
 		lua_pushcfunction(globalState, delay);
 		lua_settable(globalState, LUA_GLOBALSINDEX);
 
-		lua_pushstring(globalState, "trustedThread");
-		lua_pushcfunction(globalState, trustedThread);
-		lua_settable(globalState, LUA_GLOBALSINDEX);
-
-		lua_pushstring(globalState, "dofile");
-		lua_pushcfunction(globalState, dofile);
-		lua_settable(globalState, LUA_GLOBALSINDEX);
-
-		lua_pushstring(globalState, "loadfile");
-		lua_pushcfunction(globalState, loadfile);
-		lua_settable(globalState, LUA_GLOBALSINDEX);
-
-		lua_pushstring(globalState, "stats");
-		lua_pushcfunction(globalState, stats);
-		lua_settable(globalState, LUA_GLOBALSINDEX);
-
-		yieldEvent.reset(new Lua::YieldingThreads(this));
+		lua_pushcfunction(globalState,spawn);lua_setfield(globalState,LUA_GLOBALSINDEX,"spawn");
+		ep_safecompat(globalState);
+		ep_sandboxstate(globalState);
+		if(!yieldEvent.get())yieldEvent.reset(new Lua::YieldingThreads(this));
 	}
 }
 
@@ -633,19 +551,7 @@ void ScriptContext::openState()
 // FUNCTION: ROBLOX 0x005741e0
 void ScriptContext::setThreadIdentity(lua_State* thread, Security::Identities identity)
 {
-	lua_pushlightuserdata(thread, (void*) 0x54);
-	lua_pushinteger(thread, identity);
-	lua_settable(thread, LUA_GLOBALSINDEX);
-
-	if (DebugSettings::singleton().getioEnabled()) {
-		lua_pushcfunction(thread, luaopen_io);
-		lua_pushstring(thread, "io");
-		lua_call(thread, 1, 0);
-	}
-
-	lua_pushstring(thread, "settings");
-	lua_pushcfunction(thread, settings);
-	lua_settable(thread, LUA_GLOBALSINDEX);
+	ep_setidentity(thread,identity);
 }
 
 // FUNCTION: WEBSERVICE 0x10067cb0
@@ -684,6 +590,7 @@ void ScriptContext::resume(
 // FUNCTION: ROBLOX 0x005743c0
 void ScriptContext::startScript(boost::shared_ptr<Script> script)
 {
+	if (networkClient && !dynamic_cast<LocalScript*>(script.get())) return;
 	if (scriptsDisabled) {
 		pendingScripts.push_back(script);
 		return;
@@ -697,7 +604,13 @@ void ScriptContext::startScript(boost::shared_ptr<Script> script)
 
 	openState();
 
-	lua_State* thread = lua_newthread(globalState);
+	lua_State* parent=globalState;
+	if(dynamic_cast<LocalScript*>(script.get())){
+		lua_State*& client=clientStates[this];
+		if(!client){std::swap(globalState,client);try{openState();ep_setclient(globalState,1);}catch(...){std::swap(globalState,client);throw;}std::swap(globalState,client);}
+		parent=client;
+	}
+	lua_State* thread = lua_newthread(parent);
 	if (!thread) {
 		StandardOut::singleton()->print(
 			MESSAGE_ERROR, "Unable to create a new thread for %s. It did not execute", script->getName().c_str()
@@ -705,16 +618,9 @@ void ScriptContext::startScript(boost::shared_ptr<Script> script)
 		return;
 	}
 
-	Lua::ScopedPopper popper(globalState, 1);
-
-	lua_newtable(thread);
-	lua_newtable(thread);
-	lua_pushliteral(thread, "__index");
-	lua_pushvalue(thread, LUA_GLOBALSINDEX);
-	lua_settable(thread, -3);
-	lua_setmetatable(thread, -2);
-	lua_replace(thread, LUA_GLOBALSINDEX);
-
+	Lua::ScopedPopper popper(parent, 1);
+	ep_scriptbudget(thread);
+	sandboxThread(thread);
 	setThreadIdentity(thread, Security::GameScript);
 
 	script->association().get<boost::shared_ptr<Lua::ThreadRef::Node> >() = Lua::ThreadRef::Node::create(thread);
@@ -724,7 +630,7 @@ void ScriptContext::startScript(boost::shared_ptr<Script> script)
 
 	std::string name = std::string("=") + getFullName(script.get());
 	if (luaL_loadbuffer(thread, code->c_str(), code->size(), name.c_str())) {
-		StandardOut::singleton()->print(MESSAGE_ERROR, lua_tostring(thread, -1));
+		StandardOut::singleton()->print(MESSAGE_ERROR, "[%s] %s",ep_isclient(thread)?"Client":"Server",lua_tostring(thread,-1));
 		lua_pop(thread, 1);
 	}
 	else {

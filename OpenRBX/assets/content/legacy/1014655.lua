@@ -12,9 +12,13 @@ function fly()
 	shaft.Velocity = 7*error
 end
 
+local exploded = false
 function blow()
+	if exploded then return end
+	exploded = true
 	swoosh:stop()
 	explosion = Instance.new("Explosion")
+	explosion.BlastRadius = 12
 	explosion.Position = shaft.Position
 
 

@@ -1,8 +1,9 @@
 import {partProperties,sceneProperties} from './studio-world.js';
+import {cleanClassicScene, cleanClassicRefs, publicClassicScene} from './classic-scene.js';
 import {cleanPlaceScripts} from './place-scripts.js';
 import {cleanTerrainSpec} from '../epikblox-blank/public/procedural-terrain.js';
 export const MAX_PARTS = 1500;
-export const MAX_BUILD_BYTES = 1500000;
+export const MAX_BUILD_BYTES = 5500000;
 export const snap = (value, step = 1) => Math.round(value / step) * step;
 const vector = (value, count, min, max) => Array.isArray(value) && value.length === count && value.every(n => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max);
 const fail = message => { throw new Error(message); };
@@ -33,7 +34,12 @@ export function cleanBuildWorld(value) {
   const parts=value.parts.map(part=>cleanBuildPart(part,ids));
   const terrain=cleanTerrainSpec(value.terrain);
   const scripts=cleanPlaceScripts(value.scripts,parts);
-  return {version:1,spawn:[...value.spawn],parts,...(terrain?{terrain}:{}),...(scripts.length?{scripts}:{}),...sceneProperties(value,parts,scripts)};
+  const native={};
+  if (Object.hasOwn(value, "classicPlace")) {
+    native.classicPlace=cleanClassicScene(value.classicPlace);
+    native.classicPartRefs=cleanClassicRefs(value.classicPartRefs,native.classicPlace,parts.length);
+  }
+  return {version:1,spawn:[...value.spawn],parts,...native,...(terrain?{terrain}:{}),...(scripts.length?{scripts}:{}),...sceneProperties(value,parts,scripts)};
 }
 
 
@@ -41,6 +47,7 @@ export function cleanBuildWorld(value) {
 // can also contain trusted server-side behavior.
 export function publicBuildWorld(value) {
   const {scripts = [], ...world} = cleanBuildWorld(value);
+  if (world.classicPlace) world.classicPlace=publicClassicScene(world.classicPlace);
   const client = scripts.filter(script => script.context === 'client');
   return client.length ? {...world,scripts:client} : world;
 }
@@ -48,7 +55,7 @@ export function publicBuildWorld(value) {
 // Both the editor and published places feed the same map format to the game engine.
 export function buildWorldToMap(value,{name='My game',gameId='build'}={}){
  const world=cleanBuildWorld(value);
- const scene={};
+ const scene=world.classicPlace?{classicPlace:publicClassicScene(world.classicPlace),classicPartRefs:world.classicPartRefs}:{};
  for(const key of ['models','lighting','sounds'])if(world[key])scene[key]=world[key];
  if(world.parts.some(p=>p.anchored===false))scene.studioDynamics=true;
  return {...scene,version:3,name,gameId,tools:world.starterTools??[1,2,3,4],spawns:[world.spawn],...(world.terrain?{terrainSpec:world.terrain}:{}),parts:world.parts.map(part=>({solid:true,anchored:true,alpha:1,...part,surfaces:[0,0,part.surface==='studs'?3:0,part.surface==='studs'?4:0,0,0]}))};

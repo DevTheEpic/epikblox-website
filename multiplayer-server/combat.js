@@ -1,6 +1,7 @@
 import {TOOL_GRIPS} from './weapon-grips.js';
 import {STEP} from './physics.js';
 import {choosePlayerColor} from './player-colors.js';
+import {accountNameColor} from './name-color.js';
 import {PlaceBehaviors} from './place-behaviors.js';
 import {useBuildingTool,paintColor} from './building-tools.js';
 import {cooldownFor,cooldownScaleOf} from './cooldowns.js';
@@ -60,7 +61,7 @@ export class Combat {
   cooldown(player,seconds) {return cooldownFor(this.physics.map.gameId,player.name,seconds)*cooldownScaleOf(player);}
 
   add(player) {
-    player.nameColor=choosePlayerColor(player.name,new Set([...this.players.values()].map(p=>p.nameColor)));
+    player.nameColor=Number.isSafeInteger(player.playerId) && player.playerId>0 ? accountNameColor(player.playerId) : choosePlayerColor(player.name,new Set([...this.players.values()].map(p=>p.nameColor)));
     player.health=player.maxHealth=100;player.kos=player.wipeouts=0;
     player.equipped=0;player.attack=0;player.attackName='';player.dead=false;
     player.protectedUntil=this.time+10;player.respawnAt=0;
@@ -210,20 +211,28 @@ export class Combat {
   }
 
   explode(projectile,p,direct=null) {
+    const radius=12;
+    if(this.physics.engine==='openrbx-2007'){
+      this.physics.explode(p,radius,projectile);
+      return;
+    }
     for(const target of this.players.values()) {
       if(target.dead)continue;
       const center=add(point(target.actor.body),[0,3,0]),delta=sub(center,p),d=length(delta);
-      if(d>12)continue;
-      let damage=target.id===direct?100:Math.round(100*(1-d/12));
+      if(d>radius)continue;
+      let damage=target.id===direct?100:Math.round(100*(1-d/radius));
       if(d>.01) {
         const hit=this.physics.ray(vec(add(p,mul(unit(delta),.08))),vec(unit(delta)),d-.08,null,
           c=>!!c.userData?.map);
         if(hit&&hit.timeOfImpact<d-.5)damage*=.2;
       }
-      if(damage>0)this.damage(target,damage,projectile.owner,add(mul(unit(delta),35),[0,20,0]));
+      const strength=Math.max(0,1-d/radius);
+      const impulse=add(mul(unit(delta),35*strength),[0,20*strength,0]);
+      if(damage>0 && this.damage(target,damage,projectile.owner,impulse) && !target.dead)
+        this.physics.launch(target.actor,vec(impulse));
     }
-    this.physics.parts.blast(p,12);
-    this.event('explosion',{p,radius:12,projectile:projectile.id});
+    this.physics.parts.blast(p,radius);
+    this.event('explosion',{p,radius,projectile:projectile.id});
   }
 
   stepProjectile(projectile) {

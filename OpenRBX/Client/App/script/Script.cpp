@@ -45,7 +45,19 @@ boost::shared_ptr<const std::string> Script::requestCode()
 		return embeddedSource;
 	}
 
-	return ContentProvider::singleton().requestContentString(scriptId);
+	std::string id = scriptId.toString();
+	std::replace(id.begin(), id.end(), '\\', '/');
+	const char* roots[] = {"rbxasset://legacy/", "rbxassetid://", "http://www.roblox.com/asset/?id=", "https://www.roblox.com/asset/?id="};
+	const char* bundled = " 1014475 1014476 1014609 1014610 1014611 1014616 1014617 1014618 1014631 1014650 1014651 1014652 1014653 1014654 1014655 ";
+	for (unsigned i = 0; i < sizeof(roots) / sizeof(*roots); ++i) {
+		if (id.compare(0, strlen(roots[i]), roots[i])) continue;
+		std::string number = id.substr(strlen(roots[i]));
+		if (i == 0 && number.size() > 4 && number.substr(number.size()-4) == ".lua") number.resize(number.size()-4);
+		if (number.size() == 7 && number.find_first_not_of("0123456789") == std::string::npos &&
+		    std::string(bundled).find(" " + number + " ") != std::string::npos)
+			return ContentProvider::singleton().requestContentString(ContentId::fromAssets("legacy/" + number + ".lua"));
+	}
+	throw std::runtime_error("Unsupported LinkedSource on " + getName() + ". Use bundled code or embed the script Source.");
 }
 
 } // namespace RBX

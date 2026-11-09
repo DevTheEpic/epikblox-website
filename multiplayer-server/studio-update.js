@@ -1,5 +1,5 @@
 // Public build compatibility for Studio, the Windows app and the game server.
-export const UPDATE_ID = '0.5.0';
+export const UPDATE_ID = '0.5.1';
 export const STUDIO_UPDATE_PATH = '/api/studio/update';
 
 export function studioUpdate(request, role, appUpdateId) {

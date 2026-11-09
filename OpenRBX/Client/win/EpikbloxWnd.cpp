@@ -460,7 +460,7 @@ int CEpikbloxWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 		return -1;
 	}
 
-	SetTimer(0, 50, NULL);
+	SetTimer(0, ClassicGame::playerMode()?16:50, NULL);
 	SetTimer(1, 100, NULL);
 	return 0;
 }
@@ -706,7 +706,7 @@ void CEpikbloxWnd::FUN_00463c30(CWorkspace* workspace)
 			if (m_unk0x70) {
 				RBX::RunService* runService = m_unk0x70->create<RBX::RunService>();
 				if (runService) {
-					runService->addRunView(this);
+					if (!ClassicGame::playerMode()) runService->addRunView(this);
 				}
 			}
 		}

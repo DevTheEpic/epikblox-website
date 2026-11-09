@@ -1,5 +1,6 @@
 #include "v8datamodel/GuiBuilder.h"
 
+#include "network/Players.h"
 #include "gui/ArrowPanel.h"
 #include "gui/Button.h"
 #include "gui/ChatOutput.h"
@@ -117,9 +118,16 @@ boost::shared_ptr<TopMenuBar> GuiBuilder::buildScoreHud()
 
 	boost::shared_ptr<RelativePanel> hud = Creatable<Instance>::create<RelativePanel>(layout);
 	hud->setName("ScoreHud");
+	dataModel->create<Network::Players>();
 	hud->addGuiItem(Creatable<Instance>::create<ScoreHud>(dataModel));
 
 	return hud;
+}
+
+void GuiBuilder::buildPlayerList(DataModel* model)
+{
+	dataModel=model;workspace=model->getWorkspace();
+	dataModel->getGuiRoot()->addGuiItem(buildScoreHud());
 }
 
 // FUNCTION: ROBLOX 0x00615250

@@ -1,3 +1,6 @@
+#ifndef EPIKBLOX_REFERENCE_LUA
+#include "../../../Luau/engine.h"
+#else
 /*
 ** $Id: lualib.h,v 1.36 2005/12/27 17:12:00 roberto Exp $
 ** Lua standard libraries
@@ -49,5 +52,7 @@ LUALIB_API void (luaL_openlibs) (lua_State *L);
 #define lua_assert(x)	((void)0)
 #endif
 
+
+#endif
 
 #endif

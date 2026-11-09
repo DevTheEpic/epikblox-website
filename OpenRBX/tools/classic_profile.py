@@ -22,7 +22,7 @@ ORIGIN="https://epikblox-website.justusguy421.workers.dev"
 BUILTINS={"2026-epikblox-visor","cheez-hat","cone","teapot-hat"}
 USERNAME=re.compile(r"[A-Za-z0-9_-]{1,32}\Z")
 ASSET=re.compile(r"[A-Za-z0-9_-]{1,80}\Z")
-FORMAT=b"epikblox-classic-outfit-v5"
+FORMAT=b"epikblox-classic-outfit-v6"
 
 class SameOrigin(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -52,7 +52,7 @@ def prepare(user,assets,cache):
     pointer=home/"current.txt"
     if pointer.is_file() and time.time()-pointer.stat().st_mtime<30:
         old=pointer.read_text().strip()
-        if re.fullmatch("[a-f0-9]{24}",old) and (home/old/"character.rbxm").is_file(): return home/old
+        if re.fullmatch("[a-f0-9]{24}",old) and (home/old/"fit-v6").is_file() and (home/old/"character.rbxm").is_file(): return home/old
     data=json.loads(fetch("/api/avatar-profile?user="+quote(user),2*1024*1024))
     profile=data["profile"]
     if profile["username"].casefold()!=user.casefold(): raise ValueError("Avatar profile was not found")
@@ -96,6 +96,10 @@ def prepare(user,assets,cache):
             skin(name,color,face_image,picture(logo),gloss=gloss,**layers).save(staging/filename)
             gloss.save(staging/(filename+".gloss.png"))
             part.find("Item[@class='SpecialMesh']/Properties/Content[@name='TextureId']/url").text=prefix+filename
+        (staging/"fit-v6").touch()
+        color=profile.get("nameColor","")
+        if re.fullmatch(r"#[0-9a-fA-F]{6}",str(color)):
+            (staging/"name-color.txt").write_text(str(int(color[1:],16)),encoding="ascii")
         ET.ElementTree(root).write(staging/"character.rbxm",encoding="utf-8",short_empty_elements=False)
         try: staging.rename(final)
         except OSError:

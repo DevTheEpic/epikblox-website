@@ -1,4 +1,6 @@
 #include "network/Player.h"
+#include "script/Script.h"
+#include "script/ScriptContext.h"
 
 #include "humanoid/Humanoid.h"
 #include "network/Players.h"
@@ -12,6 +14,7 @@
 #include "v8datamodel/Hopper.h"
 #include "v8datamodel/Value.h"
 #include <sstream>
+#include <fstream>
 #include "v8datamodel/ModelInstance.h"
 #include "v8datamodel/SpawnLocation.h"
 #include "v8datamodel/TimerService.h"
@@ -182,6 +185,13 @@ void Player::onCharacterChangedFrontend()
 
 // FUNCTION: WEBSERVICE 0x1018ebc0
 // FUNCTION: ROBLOX 0x004ac3d0
+static void removeRoomToolScripts(Instance* parent)
+{
+	for(size_t i=parent->numChildren();i>0;--i){Instance* child=parent->getChild(i-1);
+		if(child->getClassNameStr()=="Script" || child->getClassNameStr()=="LocalScript")child->setParent(NULL);
+		else removeRoomToolScripts(child);}
+}
+
 void Player::rebuildBackpack()
 {
 	if (!Players::backendProcessing(this, true)) {
@@ -210,7 +220,10 @@ void Player::rebuildBackpack()
 				int slot;
 				while (slots>>slot) {
 					if (slot>=1 && slot<=10 && !added[slot-1]) for (size_t k=0;k<stock.size();++k)
-						if (stock[k]->getName()==names[slot-1]) { stock[k]->setParent(backpack.get()); added[slot-1]=true; break; }
+						if (stock[k]->getName()==names[slot-1]) {
+                            if(starterPack->findFirstChildByName("__EpikbloxOnlineTools"))removeRoomToolScripts(stock[k].get());
+                            stock[k]->setParent(backpack.get());added[slot-1]=true;break;
+                        }
 				}
 				continue;
 			}
@@ -387,6 +400,17 @@ void Player::loadCharacterAppearance()
 // STUB: ROBLOX 0x004af300
 Player::LocalAvatarResolver Player::localAvatarResolver = NULL;
 
+static void addPresentation(const boost::shared_ptr<ModelInstance>& parent, const boost::shared_ptr<Instance>& child, bool asClient)
+{
+	Script* original=dynamic_cast<Script*>(child.get());
+	if(asClient && original && !dynamic_cast<LocalScript*>(original)){
+		boost::shared_ptr<LocalScript> script=Creatable<Instance>::create<LocalScript>();
+		script->setName(original->getName());
+		script->setEmbeddedCode(original->getEmbeddedCode());
+		script->setParent(parent.get());
+	}else child->setParent(parent.get());
+}
+
 void Player::loadCharacter()
 {
 	Workspace* workspace = ServiceProvider::find<Workspace>(this);
@@ -406,6 +430,12 @@ void Player::loadCharacter()
 		if (localName != getName()) setName(localName);
 	}
 	if (!outfit.empty()) {
+		size_t slash=outfit.find_last_of("/\\");
+		std::ifstream in((outfit.substr(0,slash+1)+"name-color.txt").c_str());int rgb;
+		if(in>>rgb && rgb>=0 && rgb<=0xffffff){
+			typedef Value<int,sIntValue> Number;Number* n=dynamic_cast<Number*>(findFirstChildByName("__EpikbloxNameColor"));
+			if(n)Number::desc_Value.setValue(n,rgb);else{boost::shared_ptr<Number> value=Creatable<Instance>::create<Number>();value->setName("__EpikbloxNameColor");Number::desc_Value.setValue(value.get(),rgb);value->setParent(this);}
+		}
 		try { ContentProvider::singleton().load(ContentId::fromFile(outfit), instances); }
 		catch (const std::exception& e) { StandardOut::singleton()->print(MESSAGE_WARNING,"%s",e.what()); instances.clear(); }
 	}
@@ -428,7 +458,8 @@ void Player::loadCharacter()
 	{
 		std::vector<boost::shared_ptr<Instance> > extraSound;
 		ContentProvider::singleton().load(ContentId::fromAssets("fonts\\humanoidSound.rbxm"), extraSound);
-		std::for_each(extraSound.begin(), extraSound.end(), boost::bind(&addChild, model, _1));
+		ScriptContext* context = ServiceProvider::find<ScriptContext>(this);
+		std::for_each(extraSound.begin(), extraSound.end(), boost::bind(&addPresentation, model, _1, context && context->isNetworkClient()));
 	}
 
 	{
@@ -440,7 +471,8 @@ void Player::loadCharacter()
 	{
 		std::vector<boost::shared_ptr<Instance> > extraAnimate;
 		ContentProvider::singleton().load(ContentId::fromAssets("fonts\\humanoidAnimate.rbxm"), extraAnimate);
-		std::for_each(extraAnimate.begin(), extraAnimate.end(), boost::bind(&addChild, model, _1));
+		ScriptContext* context = ServiceProvider::find<ScriptContext>(this);
+		std::for_each(extraAnimate.begin(), extraAnimate.end(), boost::bind(&addPresentation, model, _1, context && context->isNetworkClient()));
 	}
 
 	model->setName(getName());

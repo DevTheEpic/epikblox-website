@@ -216,7 +216,7 @@ export class PartWorld {
 
   apply(states) {
     for(const state of states||[]) {
-      if(!Number.isInteger(state.id)||state.id<0||state.id>=this.originalLength+192)continue;
+      if(!Number.isInteger(state.id)||state.id<0||state.id>=this.originalLength+(this.extraLimit??192))continue;
       if(state.definition&&state.id>=this.originalLength&&JSON.stringify(this.map.parts[state.id])!==JSON.stringify(state.definition)) {
         this.map.parts[state.id]=structuredClone(state.definition);this.restore(state.id);
       }

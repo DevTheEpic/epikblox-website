@@ -1,5 +1,6 @@
 #include "DxUserInput.h"
 #include "ClassicGame.h"
+#include "ClassicNetwork.h"
 #include "v8datamodel/DataModel.h"
 #include "v8datamodel/Workspace.h"
 #include "rbxgraphics/TextureProxyBase.h"
@@ -223,7 +224,7 @@ void DxUserInput::lockPointer(CPoint point)
 		RAWINPUTDEVICE mouse={1,2,0,window->GetSafeHwnd()};
 		rawMouse=RegisterRawInputDevices(&mouse,1,sizeof(mouse))!=FALSE;
 		haveAbsolute=false;
-		lastRawMotion=0;
+		lastRawMotion=rawMouse?GetTickCount():0;
 	}
 	anchor=screen;
 	CRect bounds;
@@ -294,8 +295,8 @@ void DxUserInput::FUN_0046cbc0(UINT message, int wParam, LPARAM lParam)
 		if (wasOpen!=playMenu.open()) syncPointer();
 		applyCursor();return;
 	}
-	if (message==WM_KEYDOWN && wParam>='0' && wParam<='9' && !(lParam&(1L<<30))) ClassicGame::equip(wParam=='0'?10:wParam-'0');
-	if (message==WM_LBUTTONDOWN || message==WM_LBUTTONUP) ClassicGame::activateTool(model.get(),message==WM_LBUTTONDOWN);
+	if(message==WM_KEYDOWN && wParam==VK_SPACE && !(lParam&(1L<<30)))ClassicNetwork::jump(model.get());
+	if (message==WM_LBUTTONDOWN){CRect r;window->GetClientRect(r);ClassicGame::activateTool(model.get(),true,GET_X_LPARAM(lParam),GET_Y_LPARAM(lParam),r.Width(),r.Height());}
 	if (message == WM_KEYDOWN || message == WM_KEYUP || message == WM_SYSKEYDOWN || message == WM_SYSKEYUP) {
 		DWORD scan = ((lParam >> 16) & 0x7f) | ((lParam & (1L<<24)) ? 0x80 : 0);
 		SDLKey key = keyFromScanCode(scan);
@@ -344,7 +345,7 @@ void DxUserInput::FUN_0046cbc0(UINT message, int wParam, LPARAM lParam)
 		break;
 	case WM_MOUSEMOVE:
 		if (pointerLocked) {
-			CPoint screen=p; window->ClientToScreen(&screen);
+			CPoint screen;::GetCursorPos(&screen);
 			if (screen!=anchor) {
 				// Touchpads and remote desktops can stop reporting raw motion while a key is held.
 				if (!lastRawMotion || GetTickCount()-lastRawMotion>75) orbit(screen.x-anchor.x,screen.y-anchor.y);

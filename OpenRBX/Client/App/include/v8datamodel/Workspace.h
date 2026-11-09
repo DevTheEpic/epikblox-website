@@ -83,6 +83,7 @@ public:
 	virtual void render3dSelect(Adorn* adorn, SelectState selectState) {}
 
 private:
+	friend class ServerScriptService;
 	virtual IScriptOwner* scriptShouldRun(Script* script);
 	virtual void runScript(Script* script, ScriptContext* context);
 	virtual void releaseScript(Script* script);

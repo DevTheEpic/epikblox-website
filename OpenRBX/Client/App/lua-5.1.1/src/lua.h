@@ -1,3 +1,6 @@
+#ifndef EPIKBLOX_REFERENCE_LUA
+#include "../../../Luau/engine.h"
+#else
 /*
 ** $Id: lua.h,v 1.218 2006/06/02 15:34:00 roberto Exp $
 ** Lua - An Extensible Extension Language
@@ -381,5 +384,7 @@ struct lua_Debug {
 * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ******************************************************************************/
 
+
+#endif
 
 #endif

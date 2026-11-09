@@ -1,3 +1,4 @@
+import {accountNameColor} from './name-color.js';
 import tree from './safechat.json' with {type:'json'};
 
 
@@ -20,6 +21,6 @@ export function claimChatTurn(player,now=Date.now()) {
 export function handleSafeChat(player,data,broadcast) {
   if (!player || data?.type !== 'safechat' || typeof data.phrase !== 'string' || !phrases.has(data.phrase)) return false;
   if(!claimChatTurn(player))return false;
-  broadcast({type:'safechat',id:player.id,name:player.name,phrase:data.phrase});
+  broadcast({type:'safechat',id:player.id,name:player.name,nameColor:accountNameColor(player.playerId),phrase:data.phrase});
   return true;
 }

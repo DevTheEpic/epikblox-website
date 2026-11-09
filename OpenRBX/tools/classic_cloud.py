@@ -54,13 +54,13 @@ class Api:
             if raw is not None:headers["Content-Type"]="application/json"
         try:
             with self.opener.open(Request(ORIGIN+path,raw,headers,method=method),timeout=20) as resp:
-                contents=resp.read(4*1024*1024+1)
+                contents=resp.read(6*1024*1024+1)
         except HTTPError as error:
             try:message=json.loads(error.read(10000)).get("error")
             except (ValueError,AttributeError):message=None
-            if error.code==409:raise ValueError("This place changed on the website. Your local edits are still open. Reopen the latest revision before saving.") from None
+            if error.code==409:raise ValueError(message or "This place changed on the website. Reopen the latest revision before saving.") from None
             raise ValueError(message or "Website request failed (HTTP %d)."%error.code) from None
-        if len(contents)>4*1024*1024:raise ValueError("Website response is too large")
+        if len(contents)>6*1024*1024:raise ValueError("Website response is too large")
         if login:
             self.cached=next((c.value for c in self.jar if c.name==COOKIE),"")
             return None
@@ -103,12 +103,13 @@ def save_place(api,state,filename,name,publish,save_state):
     if state is not None:
         validate_state(state)
     world=export_world(filename.read_bytes(),(state or {}).get("world"))
+    route="/api/build/v5/games" if "classicPlace" in world else "/api/build/v4/games"
     if not state:
-        created=api.request("POST","/api/build/v4/games",{"name":name})
+        created=api.request("POST",route,{"name":name})
         state={"id":created["id"],"name":name,"revision":created.get("revision",1),"world":created.get("world",{})}
         validate_state(state)
         save_state(state) # retries use the same new draft
-    path="/api/build/v4/games/"+state["id"]
+    path=route+"/"+state["id"]
     body={"name":name,"revision":state["revision"],"world":world}
     if publish:body["thumbnail"]=thumbnail(world)
     reply=api.request("POST" if publish else "PUT",path+"/publish" if publish else path,body)
@@ -225,7 +226,7 @@ def main(argv):
                 def apply(self):self.result=choices[self.list.curselection()[0]]["id"]
             key=Places(root,username+" — Open from Epikblox").result
             if not key:return 2
-            place=api.request("GET","/api/build/v4/games/"+key)
+            place=api.request("GET","/api/build/games/"+key)
             validate_state(place)
             atomic(args.file,import_world(place["world"]))
             atomic(Path(str(args.file)+".title"),place["name"].encode("utf-8"))

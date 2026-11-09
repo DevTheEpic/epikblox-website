@@ -123,8 +123,8 @@ def attachment(model,meta,data,directory,prefix,number):
     angles=f.get("rotation",[0,0,0]);center=list(f.get("position",[0,0,0]));origin=[0,0,0]
     if kind=="2026-epikblox-visor":
         scale=[size[0]*1.12/1.28793*.92]*2+[size[2]*1.07/1.0158*.92];center=[0,size[1]*.23,.1781*scale[2]]
-    elif kind=="cone": scale=[size[0]*.75]*3;center=[0,size[1]*.5,0]
-    elif kind=="cheez-hat": scale=[size[0]*1.5]*3;center=[0,size[1]*.18,0]
+    elif kind=="cone": scale=[size[0]*1.5]*3;center=[0,size[1]*.18,0]
+    elif kind=="cheez-hat": scale=[size[0]*.75]*3;center=[0,size[1]*.5,0]
     elif kind=="teapot-hat": scale=[size[0]*.65,size[1]*.83,size[2]*.65];center=[0,size[1]*.26,0]
     else:
         denominator=max(delta[0],delta[2],delta[1]*.5) if target=="Head" else max(delta)

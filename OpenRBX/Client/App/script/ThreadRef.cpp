@@ -118,8 +118,7 @@ void FunctionRef::removeRef()
 // FUNCTION: ROBLOX 0x005a4bd0
 boost::shared_ptr<ThreadRef::Node> ThreadRef::Node::get(lua_State* thread)
 {
-	lua_pushlightuserdata(thread, (void*) 0x4e);
-	lua_gettable(thread, LUA_GLOBALSINDEX);
+	ep_getassociation(thread);
 
 	boost::shared_ptr<Node>& node = Bridge<boost::shared_ptr<Node>, 1>::getObject(thread, lua_gettop(thread));
 
@@ -283,13 +282,10 @@ FunctionRef lua_tofunction(lua_State* L, int index)
 // FUNCTION: ROBLOX 0x005a5690
 boost::shared_ptr<ThreadRef::Node> ThreadRef::Node::create(lua_State* thread)
 {
-	lua_pushlightuserdata(thread, (void*) 0x4e);
-
 	boost::shared_ptr<Node>& node = Bridge<boost::shared_ptr<Node>, 1>::pushNewObject(thread);
 
-	lua_settable(thread, LUA_GLOBALSINDEX);
-
 	node = boost::shared_ptr<Node>(new Node());
+	ep_saveassociation(thread);
 
 	return node;
 }

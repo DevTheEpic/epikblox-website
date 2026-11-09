@@ -94,8 +94,7 @@ std::string resolve(std::string& playerName)
 	if (!validName(name)) { playerName="Guest"; return ""; }
 	refresh(name);
 	CString file=existing(name);
-	// The original cache predates the taller logo and per-pixel plastic masks.
-	CString gloss=file.IsEmpty()?CString():file.Left(file.ReverseFind('\\')+1)+"Head.png.gloss.png";
+	CString gloss=file.IsEmpty()?CString():file.Left(file.ReverseFind('\\')+1)+"fit-v6";
 	if ((gloss.IsEmpty() || GetFileAttributes(gloss)==INVALID_FILE_ATTRIBUTES) && worker && activeUser.CompareNoCase(name)==0) {
 		CWaitCursor busy;
 		WaitForSingleObject(worker,25000);

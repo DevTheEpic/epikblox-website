@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from classic_profile import ORIGIN
 
-UPDATE_ID = "0.5.0"
+UPDATE_ID = "0.5.1"
 SERVER = "https://epikblox-website.onrender.com"
 
 def fetch(origin, query):

@@ -15,6 +15,8 @@ struct lua_State;
 namespace RBX {
 namespace Lua {
 
+template<class T> void destroyLuauValue(lua_State*,void* data){static_cast<T*>(data)->~T();}
+
 // SIZE 0x1
 template <class T, int Tag>
 class Bridge
@@ -54,7 +56,7 @@ protected:
 template <class T, int Tag>
 T& Bridge<T, Tag>::pushNewObject(lua_State* L)
 {
-	T* object = static_cast<T*>(lua_newuserdata(L, sizeof(T)));
+	T* object = static_cast<T*>(ep_userdata_dtor(L, sizeof(T), destroyLuauValue<T>));
 
 	new (object) T();
 
@@ -88,6 +90,8 @@ template <class T, int Tag>
 void Bridge<T, Tag>::registerClass(lua_State* L)
 {
 	luaL_newmetatable(L, className);
+	lua_pushliteral(L, "protected");
+	lua_setfield(L, -2, "__metatable");
 
 	lua_pushstring(L, "__index");
 	lua_pushcfunction(L, on_index);
@@ -97,9 +101,6 @@ void Bridge<T, Tag>::registerClass(lua_State* L)
 	lua_pushcfunction(L, on_newindex);
 	lua_settable(L, -3);
 
-	lua_pushstring(L, "__gc");
-	lua_pushcfunction(L, on_gc);
-	lua_settable(L, -3);
 
 	if (Tag == 1) {
 		lua_pushstring(L, "__eq");
@@ -132,7 +133,7 @@ template <class T, int Tag>
 template <class U>
 U* Bridge<T, Tag>::pushNewObject(lua_State* L, U param1)
 {
-	U* data = static_cast<U*>(lua_newuserdata(L, sizeof(U)));
+	U* data = static_cast<U*>(ep_userdata_dtor(L, sizeof(U), destroyLuauValue<U>));
 
 	new (data) U(param1);
 
@@ -175,15 +176,12 @@ bool Bridge<T, Tag>::getValue(lua_State* L, unsigned int index, U& value)
 		if (lua_getmetatable(L, index)) {
 			lua_getfield(L, LUA_REGISTRYINDEX, className);
 
-			if (lua_rawequal(L, -1, -2)) {
-				lua_settop(L, -3);
-
+			bool matches = lua_rawequal(L, -1, -2) != 0;
+			lua_pop(L, 2);
+			if (matches) {
 				value = *static_cast<const T*>(userdata);
 				return true;
 			}
-		}
-		else {
-			lua_settop(L, -2);
 		}
 	}
 

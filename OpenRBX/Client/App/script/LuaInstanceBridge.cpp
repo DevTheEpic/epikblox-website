@@ -15,6 +15,8 @@
 #include "v8datamodel/BrickColor.h"
 #include "v8datamodel/Decal.h"
 #include "v8tree/Instance.h"
+#include "network/Players.h"
+#include "v8datamodel/ModelInstance.h"
 
 #include <G3D/Color3.h>
 #include <G3D/CoordinateFrame.h>
@@ -22,6 +24,10 @@
 #include <G3D/format.h>
 #include <lua.h>
 #include <stdexcept>
+#include "util/MeshId.h"
+#include <float.h>
+#include <ctype.h>
+#include <string.h>
 
 namespace RBX {
 namespace Lua {
@@ -190,10 +196,104 @@ boost::shared_ptr<Instance> ObjectBridge::getInstance(lua_State* L, unsigned int
 
 // FUNCTION: WEBSERVICE 0x100ac420
 // FUNCTION: ROBLOX 0x005fd3e0
+
+namespace {
+bool gameCode(lua_State* L)
+{
+	return ep_getidentity(L) == RBX::Security::GameScript;
+}
+
+bool listed(const char* name, const char* words)
+{
+	if (!name || !*name || strchr(name, ' ')) return false;
+	return std::string(words).find(std::string(" ") + name + " ") != std::string::npos;
+}
+
+const char* const editable = " Part SpawnLocation Seat Model Folder Humanoid Tool HopperBin Hat Accoutrement SpecialMesh BlockMesh CylinderMesh Decal Texture Sound Snap Weld Glue Motor Rotate RotateP RotateV StringValue IntValue NumberValue BoolValue ObjectValue CFrameValue Vector3Value Color3Value BrickColorValue BodyVelocity BodyPosition BodyForce BodyGyro BodyAngularVelocity Explosion ForceField Message Hint Team Shirt Pants ShirtGraphic Skin Sky ";
+const char* const services = " Workspace Players Lighting SoundService Soundscape RunService RunServiceInstance Debris StarterPack Teams JointsService ServerScriptService ReplicatedStorage ServerStorage ";
+const char* const localTypes = " Sound Decal Texture Message Hint StringValue IntValue NumberValue BoolValue ";
+const char* const queryMethods = " GetChildren getChildren children FindFirstChild findFirstChild IsA isA IsAncestorOf IsDescendantOf IsDescendentOf GetFullName GetPlayers getPlayers GetPlayerFromCharacter playerFromCharacter PlayerFromCharacter FindService GetService service Service GetMouse GetModelCFrame ";
+const char* const changeMethods = " Clone clone Remove remove Destroy ClearAllChildren BreakJoints breakJoints MakeJoints makeJoints MoveTo SetPrimaryPartCFrame TakeDamage takeDamage Play play Stop stop Pause pause AddItem addItem ";
+char localObjectKey;
+
+void accessible(RBX::Instance* instance)
+{
+	if (!instance) throw std::runtime_error("Expected a game object");
+	const char* cls = instance->getClassName().c_str();
+	if (!(listed(cls, editable) || listed(cls, services) || listed(cls, " DataModel Player Backpack Camera Mouse PlayerMouse PluginMouse Script LocalScript ")))
+		throw std::runtime_error(G3D::format("%s is unavailable to game scripts", cls));
+}
+
+bool localObject(lua_State* L, int index, bool add)
+{
+	lua_pushlightuserdata(L, &localObjectKey);
+	lua_rawget(L, LUA_REGISTRYINDEX);
+	if (lua_isnil(L, -1)) {
+		lua_pop(L, 1);
+		lua_newtable(L);
+		lua_pushlightuserdata(L, &localObjectKey);
+		lua_pushvalue(L, -2);
+		lua_rawset(L, LUA_REGISTRYINDEX);
+	}
+	lua_pushvalue(L, index);
+	if (add) {
+		lua_pushboolean(L, true);
+		lua_rawset(L, -3);
+		lua_pop(L, 1);
+		return true;
+	}
+	lua_rawget(L, -2);
+	const bool present = lua_toboolean(L, -1) != 0;
+	lua_pop(L, 2);
+	return present;
+}
+
+void checkParent(RBX::Instance* child, RBX::Instance* parent)
+{
+	if (!parent) return;
+	accessible(parent);
+	unsigned depth = 0;
+	for (RBX::Instance* p = parent; p; p = p->getParent()) {
+		if (p == child || ++depth > 56) throw std::runtime_error("Invalid or too deeply nested Parent");
+	}
+	if (!child->canSetParent(parent)) throw std::runtime_error("This class cannot be parented here");
+}
+
+void chargeClone(lua_State* L, RBX::Instance* instance, unsigned depth)
+{
+	if (depth > 56 || !ep_charge(L, 0)) throw std::runtime_error("Instance creation limit exceeded");
+	for (unsigned i = 0; i < instance->numChildren(); ++i) chargeClone(L, instance->getChild(i), depth + 1);
+}
+
+std::string safeContent(lua_State* L, int index)
+{
+	size_t size;
+	const char* text = luaL_checklstring(L, index, &size);
+	std::string uri(text, size);
+	if (!gameCode(L) || uri.empty()) return uri;
+	std::replace(uri.begin(), uri.end(), '\\', '/');
+	if (uri.size() > 240 || uri.compare(0, 11, "rbxasset://") != 0 ||
+	    uri.find("..") != std::string::npos || uri.find("//", 11) != std::string::npos ||
+	    uri.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-./", 11) != std::string::npos)
+		throw std::runtime_error("Content must refer to a bundled Epikblox asset");
+	size_t slash = uri.find('/', 11);
+	if (slash == std::string::npos || !listed(uri.substr(11, slash-11).c_str(), " textures sounds fonts meshes accessories legacy "))
+		throw std::runtime_error("Unknown Epikblox asset directory");
+	return uri;
+}
+
+double checkedNumber(lua_State* L, int index)
+{
+	double n = luaL_checknumber(L, index);
+	if (!_finite(n) || fabs(n) > 100000000) throw std::runtime_error("Expected a finite game property value");
+	return n;
+}
+}
+
 static void assignLuaValue(RBX::Reflection::Property p, lua_State* L, int index)
 {
 	if (p.getDescriptor().type == RBX::Reflection::Type::singleton<int>()) {
-		p.setValue<int>(lua_tointeger(L, index));
+		p.setValue<int>(static_cast<int>(checkedNumber(L, index)));
 		return;
 	}
 
@@ -203,12 +303,15 @@ static void assignLuaValue(RBX::Reflection::Property p, lua_State* L, int index)
 	}
 
 	if (p.getDescriptor().type == RBX::Reflection::Type::singleton<float>()) {
-		p.setValue<float>(RBX::Lua::lua_tofloat(L, index));
+		p.setValue<float>(static_cast<float>(checkedNumber(L, index)));
 		return;
 	}
 
 	if (p.getDescriptor().type == RBX::Reflection::Type::singleton<std::string>()) {
-		p.setValue<std::string>(lua_tostring(L, index));
+		size_t size;
+		const char* text = luaL_checklstring(L, index, &size);
+		if (size > 16384) throw std::runtime_error("String property exceeds 16 KiB");
+		p.setValue<std::string>(std::string(text, size));
 		return;
 	}
 
@@ -231,12 +334,21 @@ static void assignLuaValue(RBX::Reflection::Property p, lua_State* L, int index)
 	}
 
 	if (p.getDescriptor().type == RBX::Reflection::Type::singleton<G3D::Vector3>()) {
-		p.setValue<G3D::Vector3>(RBX::Lua::Bridge<G3D::Vector3, 1>::getObject(L, index));
+		const G3D::Vector3& v = RBX::Lua::Bridge<G3D::Vector3, 1>::getObject(L, index);
+		if (!v.isFinite() || v.squaredMagnitude() > 1e16f) throw std::runtime_error("Invalid Vector3 property");
+		p.setValue<G3D::Vector3>(v);
 		return;
 	}
 
 	if (p.getDescriptor().type == RBX::Reflection::Type::singleton<G3D::CoordinateFrame>()) {
-		p.setValue<G3D::CoordinateFrame>(RBX::Lua::Bridge<G3D::CoordinateFrame, 1>::getObject(L, index));
+		const G3D::CoordinateFrame& cf=RBX::Lua::Bridge<G3D::CoordinateFrame, 1>::getObject(L,index);
+		if(!cf.translation.isFinite() || cf.translation.squaredMagnitude()>1e16f)throw std::runtime_error("Invalid CFrame position");
+		for(int k=0;k<3;++k){
+			G3D::Vector3 row=cf.rotation.getColumn(k);
+			if(!row.isFinite() || fabsf(row.squaredMagnitude()-1.f)>.02f)throw std::runtime_error("Invalid CFrame rotation");
+		}
+		if(fabsf(cf.rotation.determinant()-1.f)>.035f)throw std::runtime_error("Invalid CFrame rotation");
+		p.setValue<G3D::CoordinateFrame>(cf);
 		return;
 	}
 
@@ -250,24 +362,28 @@ static void assignLuaValue(RBX::Reflection::Property p, lua_State* L, int index)
 		return;
 	}
 
+	if (dynamic_cast<const RBX::Reflection::TypedPropertyDescriptor<RBX::MeshId>*>(&p.getDescriptor())) {
+		p.setValue<RBX::MeshId>(RBX::MeshId(safeContent(L,index)));
+		return;
+	}
 	const RBX::Reflection::TypedPropertyDescriptor<RBX::Soundscape::SoundId>* soundDescriptor =
 		dynamic_cast<const RBX::Reflection::TypedPropertyDescriptor<RBX::Soundscape::SoundId>*>(&p.getDescriptor());
 	if (soundDescriptor) {
-		p.setValue<RBX::Soundscape::SoundId>(RBX::ContentId(lua_tostring(L, index)));
+		p.setValue<RBX::Soundscape::SoundId>(RBX::ContentId(safeContent(L, index)));
 		return;
 	}
 
 	const RBX::Reflection::TypedPropertyDescriptor<RBX::TextureId>* textureDescriptor =
 		dynamic_cast<const RBX::Reflection::TypedPropertyDescriptor<RBX::TextureId>*>(&p.getDescriptor());
 	if (textureDescriptor) {
-		p.setValue<RBX::TextureId>(RBX::ContentId(lua_tostring(L, index)));
+		p.setValue<RBX::TextureId>(RBX::ContentId(safeContent(L, index)));
 		return;
 	}
 
 	const RBX::Reflection::EnumPropertyDescriptor* enumDescriptor =
 		dynamic_cast<const RBX::Reflection::EnumPropertyDescriptor*>(&p.getDescriptor());
 	if (enumDescriptor) {
-		enumDescriptor->setEnumValue(p.getInstance(), lua_tointeger(L, index));
+		enumDescriptor->setEnumValue(p.getInstance(), static_cast<int>(checkedNumber(L, index)));
 		return;
 	}
 
@@ -298,6 +414,27 @@ void Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_newindex(
 		throw std::runtime_error("The object has been deleted");
 	}
 
+	if (gameCode(L)) {
+		Instance* target = dynamic_cast<Instance*>(object.get());
+		accessible(target);
+		const char* cls=target->getClassName().c_str();
+		if (strcmp(cls,"Player")==0 && !listed(name, " TeamColor Neutral "))
+			throw std::runtime_error(G3D::format("Player.%s is read-only for game scripts",name));
+		if ((listed(cls,services) || strcmp(cls,"DataModel")==0) &&
+		    !(strcmp(cls,"Lighting")==0 && listed(name," TimeOfDay Brightness Ambient OutdoorAmbient ShadowColor FogColor FogStart FogEnd GeographicLatitude ")))
+			throw std::runtime_error(G3D::format("%s.%s is protected",cls,name));
+		if (listed(name, " Source LinkedSource Character CharacterAppearance LocalPlayer UserId userId PlayerId ClassName "))
+			throw std::runtime_error(G3D::format("Scripts cannot set %s", name));
+		const bool mouseIcon = target->getClassName().name == "Mouse" && strcmp(name, "Icon") == 0;
+		const bool motorPose = ep_isclient(L) && target->getClassName().name == "Motor" &&
+		    listed(name, " DesiredAngle MaxVelocity ") && Network::Players::findLocalCharacter(target) &&
+		    target->isDescendentOf(Network::Players::findLocalCharacter(target));
+		if (ep_isclient(L) && !localObject(L, 1, false) && target->getClassName().name != "Camera" && !mouseIcon && !motorPose)
+			throw std::runtime_error(G3D::format("%s.%s requires a server Script", target->getClassName().c_str(), name));
+		if (!ep_isclient(L) && listed(name, " Parent ") && !listed(target->getClassName().c_str(), editable) &&
+		    !listed(target->getClassName().c_str(), " Script LocalScript "))
+			throw std::runtime_error("Cannot reparent this game service or player");
+	}
 	const Name& propName = Name::lookup(name);
 
 	Reflection::MemberDescriptorContainer<Reflection::PropertyDescriptor>::Iterator iter =
@@ -317,6 +454,7 @@ void Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_newindex(
 
 			boost::shared_ptr<Instance> parent = ObjectBridge::getInstance(L, 3);
 			if (instance->getParent() != parent.get()) {
+				if (gameCode(L)) checkParent(instance, parent.get());
 				if (!instance->canSetParent(parent.get())) {
 					StandardOut::singleton()->print(
 						MESSAGE_WARNING,
@@ -345,18 +483,26 @@ void Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_newindex(
 // FUNCTION: ROBLOX 0x005fdc60
 int ObjectBridge::newInstance(lua_State* thread)
 {
-	const Name& className = Name::lookup(lua_tostring(thread, 1));
+	const char* type = luaL_checkstring(thread, 1);
+	if (gameCode(thread)) {
+		if (!listed(type, ep_isclient(thread) ? localTypes : editable))
+			return luaL_error(thread, "Instance.new(%s) is unavailable in this scripting environment", type);
+		if (!ep_charge(thread, 0)) return luaL_error(thread, "Instance creation limit exceeded");
+	}
+	const Name& className = Name::lookup(type);
 
 	boost::shared_ptr<Instance> instance = Instance::create(className);
 	if (!instance) return luaL_error(thread,"Unknown or non-creatable class: %s", luaL_checkstring(thread,1));
 	if (lua_gettop(thread) >= 2) {
 		boost::shared_ptr<Instance> parent = getInstance(thread, 2);
 		if (parent) {
+			if (gameCode(thread)) checkParent(instance.get(), parent.get());
 			instance->setParent(parent.get());
 		}
 	}
 
 	push(thread, instance);
+	if (gameCode(thread) && ep_isclient(thread)) localObject(thread, lua_gettop(thread), true);
 	return 1;
 }
 
@@ -392,6 +538,27 @@ int ObjectBridge::callMemberFunction(lua_State* L)
 		);
 	}
 
+	if (gameCode(L)) {
+		Instance* target = dynamic_cast<Instance*>(instance.get());
+		accessible(target);
+		const char* name = desc->name.name.c_str();
+		if (!listed(name, queryMethods) && !listed(name, changeMethods))
+			throw std::runtime_error(G3D::format("%s.%s is unavailable to game scripts", target->getClassName().c_str(), name));
+		if (listed(name, " GetService FindService service Service ")) {
+			const char* service = luaL_checkstring(L, 2);
+			if (!listed(service, services) || (ep_isclient(L) && listed(service, " ServerStorage ServerScriptService ")))
+				throw std::runtime_error(G3D::format("Service %s is unavailable in this scripting environment", service));
+		}
+		if (listed(name, changeMethods)) {
+			if (ep_isclient(L) && !localObject(L, 1, false) &&
+			    !(target->getClassName().name == "Sound" && listed(name, " Play play Stop stop Pause pause ")))
+				throw std::runtime_error(G3D::format("%s requires a server Script", name));
+			if (listed(name, " Destroy Remove remove Clone clone ClearAllChildren ") && !listed(target->getClassName().c_str(), editable) &&
+			    !(listed(name, " Clone clone ") && listed(target->getClassName().c_str(), " Script LocalScript ")))
+				throw std::runtime_error("Cannot remove or clone this protected object");
+			if (listed(name, " Clone clone ")) chargeClone(L, target, 0);
+		}
+	}
 	LuaArguments args(L, 1);
 	desc->execute(instance.get(), args);
 	return args.pushReturnValue();
@@ -408,6 +575,18 @@ int Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_index(
 		throw std::runtime_error("The object has been deleted");
 	}
 
+	if (!name || !*name) throw std::runtime_error("Empty member name");
+	if (gameCode(L)) {
+		Instance* target = dynamic_cast<Instance*>(object.get());
+		accessible(target);
+		if (ep_isclient(L)) {
+			for (Instance* p = target; p; p = p->getParent())
+				if (listed(p->getClassName().c_str(), " ServerStorage ServerScriptService "))
+					throw std::runtime_error("This object is visible to server Scripts only");
+		}
+		if (listed(name, " Source LinkedSource ")) throw std::runtime_error("Script source is private");
+		if (!ep_isclient(L) && strcmp(name, "LocalPlayer") == 0) { lua_pushnil(L); return 1; }
+	}
 	const Name& memberName = Name::lookup(name);
 
 	{
@@ -425,19 +604,8 @@ int Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_index(
 		if (iter != object->functions_end()) {
 			const Reflection::FunctionDescriptor* descriptor = (*iter).getDescriptor();
 
-			lua_pushlightuserdata(L, (void*) descriptor);
-			lua_rawget(L, LUA_ENVIRONINDEX);
-			if (lua_isnil(L, -1)) {
-				lua_pop(L, 1);
-
-				lua_pushlightuserdata(L, (void*) descriptor);
-				lua_pushcclosure(L, ObjectBridge::callMemberFunction, 1);
-
-				lua_pushlightuserdata(L, (void*) descriptor);
-				lua_pushvalue(L, -2);
-				lua_settable(L, LUA_ENVIRONINDEX);
-			}
-
+			lua_pushlightuserdata(L, (void*)descriptor);
+			lua_pushcclosure(L, ObjectBridge::callMemberFunction, 1);
 			return 1;
 		}
 	}

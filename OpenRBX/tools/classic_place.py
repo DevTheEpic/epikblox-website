@@ -1,4 +1,4 @@
-"""Translate native editor geometry through the website's version 4 place contract."""
+from creator_scene import from_xml, to_xml
 import copy
 import json
 import math
@@ -48,6 +48,8 @@ def quaternion(m):
     length=math.sqrt(sum(x*x for x in q));return [x/length for x in q]
 
 def import_world(world):
+    if "classicPlace" in world:
+        return to_xml(world["classicPlace"])
     root=ET.Element("epikblox",version="4");work,_=add(root,"Workspace","Workspace")
     pack,_=add(root,"StarterPack","StarterPack")
     marker,props=add(pack,"StringValue","__EpikbloxStarterTools")
@@ -81,9 +83,11 @@ def import_world(world):
     return ET.tostring(root,encoding="utf-8",short_empty_elements=False)
 
 def export_world(xml,previous):
+    graph = from_xml(xml)
     root=ET.fromstring(xml)
     workspace=root.find("Item[@class='Workspace']")
     if workspace is None:raise ValueError("This file contains no Workspace.")
+    native = root.find("External") is not None or bool((previous or {}).get("classicPlace"))
     stock_slots=None
     for service in root.findall("Item"):
         if service is workspace:
@@ -99,16 +103,17 @@ def export_world(xml,previous):
                 else: normal.append(child)
             children=normal
         if children:
-            raise ValueError("The website place format cannot store %s in %s. Save the complete place as a local .rbxl."%(children[0].get("class"),service.get("class")))
+            native = True
     world=copy.deepcopy(previous or {"version":1,"spawn":[0,.55,0],"parts":[]})
     if stock_slots is not None and ("starterTools" in world or stock_slots!=[1,2,3,4]):
         world["starterTools"]=stock_slots
     old={i["id"]:i for i in world.get("parts",[])+world.get("models",[])}
-    parts=[];models=[];seen=set()
+    parts=[];models=[];seen=set();part_refs=[]
     def field(obj,name,default=""):
         entry=obj.find("Properties/*[@name='%s']"%name)
         return entry.text if entry is not None and entry.text is not None else default
     def convert(obj,parent=None):
+        nonlocal native
         cls=obj.get("class");name=field(obj,"Name",cls)
         terrain=next((child for child in obj.findall("Item[@class='StringValue']") if field(child,"Name")==TERRAIN_MARKER),None)
         if cls=="Model" and terrain is not None:
@@ -119,8 +124,13 @@ def export_world(xml,previous):
             return
         if cls=="Camera" or (cls=="StringValue" and name==MARKER):return
         if cls=="Decal" and name=="Spawn" and obj.findtext("Properties/Content/url","").lower().replace("\\","/").endswith("/spawnlocation.png"):return
-        if cls not in ("Model","Part","SpawnLocation"):
-            raise ValueError("The website place format cannot store %s (%s). Save the complete place as a local .rbxl."%(name,cls))
+        if cls not in ("Model","Folder","Part","SpawnLocation","Seat"):
+            native = True
+            for child in obj.findall("Item"):
+                convert(child, parent)
+            return
+        if cls in ("Folder", "Seat"):
+            native = True
         marker=next((n for n in obj.findall("Item[@class='StringValue']") if field(n,"Name")==MARKER),None)
         id_=field(marker,"Value") if marker is not None else ""
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",id_) or id_ in seen: id_=uuid.uuid4().hex
@@ -129,7 +139,9 @@ def export_world(xml,previous):
         entry=copy.deepcopy(old.get(id_,{}));entry.update(id=id_,name=name)
         entry.pop("parent",None)
         if parent: entry["parent"]=parent
-        if cls=="Model":models.append(entry)
+        if cls in ("Model","Folder"):
+            if cls=="Folder":entry["kind"]="Folder"
+            models.append(entry)
         else:
             size=obj.find("Properties/Vector3[@name='size']");pose=obj.find("Properties/CoordinateFrame[@name='CFrame']")
             if size is None or pose is None: raise ValueError("Missing geometry for "+name)
@@ -150,9 +162,13 @@ def export_world(xml,previous):
             elif not previous or any(abs(a-b)>1e-4 for a,b in zip(entry["p"],old.get("spawn",{}).get("p",entry["p"]))):
                 world["spawn"]=[entry["p"][0],entry["p"][1]+entry["s"][1]/2+.05,entry["p"][2]]
             parts.append(entry)
-        for child in obj.findall("Item"): convert(child,id_ if cls=="Model" else parent)
+            part_refs.append(obj.get("referent"))
+        for child in obj.findall("Item"): convert(child,id_ if cls in ("Model","Folder") else parent)
     for obj in workspace.findall("Item"):convert(obj)
     world["parts"]=parts
     if models:world["models"]=models
     else:world.pop("models",None)
+    if native:
+        world["classicPlace"] = graph
+        world["classicPartRefs"] = part_refs
     return world

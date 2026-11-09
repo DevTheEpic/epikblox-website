@@ -440,39 +440,25 @@ function(add_engine_library NAME)
   set(OPENRBX_ENGINE_LIBRARIES ${OPENRBX_ENGINE_LIBRARIES} ${NAME} PARENT_SCOPE)
 endfunction()
 
-set(OPENRBX_LUA_SOURCES
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lapi.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lauxlib.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lbaselib.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lcode.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/ldebug.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/ldo.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/ldump.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lfunc.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lgc.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/liolib.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/llex.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lmathlib.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lmem.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lobject.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lopcodes.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lparser.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lstate.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lstring.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lstrlib.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/ltable.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/ltablib.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/ltm.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lundump.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lvm.c"
-  "${PROJECT_SOURCE_DIR}/Client/App/lua-5.1.1/src/lzio.c"
-)
-
-add_engine_library(lua
-  DEFINITIONS _CRT_SECURE_NO_WARNINGS _RELEASE
-  OPTIONS /O2 /Ob2 /Oi /Oy /GF /GS- /fp:fast /TP /EHsc
-  SOURCES ${OPENRBX_LUA_SOURCES}
-)
+set(EPIKBLOX_LUAU_LIB "${CMAKE_BINARY_DIR}/EpikbloxLuau.lib" CACHE FILEPATH "32-bit Epikblox Luau import library")
+if(EPIKBLOX_LUAU_LIB STREQUAL "${CMAKE_BINARY_DIR}/EpikbloxLuau.lib")
+  set(luau_build_dir "${CMAKE_BINARY_DIR}/Luau-compiler-x86")
+  add_custom_command(
+    OUTPUT "${EPIKBLOX_LUAU_LIB}" "${CMAKE_BINARY_DIR}/EpikbloxLuau.dll"
+    COMMAND cmd /d /c call "${PROJECT_SOURCE_DIR}/Client/Luau/build.cmd" "${luau_build_dir}" "${CMAKE_COMMAND}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luau_build_dir}/EpikbloxLuau.lib" "${EPIKBLOX_LUAU_LIB}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${luau_build_dir}/EpikbloxLuau.dll" "${CMAKE_BINARY_DIR}/EpikbloxLuau.dll"
+    DEPENDS Client/Luau/CMakeLists.txt Client/Luau/vm.cpp Client/Luau/build.cmd
+    VERBATIM
+  )
+  add_custom_target(build_epikblox_luau DEPENDS "${EPIKBLOX_LUAU_LIB}" "${CMAKE_BINARY_DIR}/EpikbloxLuau.dll")
+endif()
+add_library(epikblox_luau SHARED IMPORTED)
+if(TARGET build_epikblox_luau)
+  add_dependencies(epikblox_luau build_epikblox_luau)
+endif()
+set_target_properties(epikblox_luau PROPERTIES IMPORTED_IMPLIB "${EPIKBLOX_LUAU_LIB}" IMPORTED_LOCATION "${CMAKE_BINARY_DIR}/EpikbloxLuau.dll")
+list(APPEND OPENRBX_ENGINE_LIBRARIES epikblox_luau)
 
 if (MSVC_FOR_DECOMP)
   list(APPEND OPENRBX_APP_SOURCES Client/boost_1_34_1/libs/iostreams/src/zlib.cpp)
@@ -683,6 +669,7 @@ if (MSVC_FOR_DECOMP)
   add_executable(roblox WIN32
     Client/win/AboutEpikbloxDialog.cpp
     ../native-rust/c/discord_presence.c
+    Client/win/ClassicRoom.cpp
     Client/win/ClassicGame.cpp
     Client/win/ClassicMenu.cpp
     Client/win/ClassicNetwork.cpp
@@ -753,6 +740,7 @@ if (MSVC_FOR_DECOMP)
   endforeach()
 
   target_link_libraries(roblox PRIVATE
+    epikblox_luau
     toolkitpro
     rgmain
     mfc80

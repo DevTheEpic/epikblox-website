@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import ssl
 import PyInstaller.__main__
+import websocket  # Required by the frozen multiplayer transport.
 
 parser=argparse.ArgumentParser()
 parser.add_argument("--output",type=Path,required=True)

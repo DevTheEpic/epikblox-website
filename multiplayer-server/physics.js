@@ -70,7 +70,7 @@ export function roundedPoints(shape,size) {
 }
 
 export class Physics {
-  constructor(R,map,{authoritative=true}={}) {
+  constructor(R,map,{authoritative=true,hitboxes=authoritative}={}) {
     map=expandTerrainMap(map);
     this.R=R;
     this.map=map;
@@ -81,6 +81,7 @@ export class Physics {
 
     this.world=new R.World({x:0,y:-GRAVITY,z:0});
     this.authoritative=authoritative;
+    this.hitboxes=hitboxes;
     this.world.timestep=DT;
 
     this.controller=this.world.createCharacterController(SKIN);
@@ -214,7 +215,7 @@ export class Physics {
 
     // Local R6 bounds measured from avatar-hulls.json. Sensors follow the
     // authoritative body and stay out of locomotion and rigid-body contacts.
-    if (this.parts.authoritative) {
+    if (this.hitboxes) {
       for (const [name,x,y,w,h,d] of [
         ['head',0,5.275,1.44,1.45,1.44],['torso',0,3.515,2.34,2.35,1.18],
         ['rightArm',-1.755,3.515,1.17,2.35,1.18],['leftArm',1.755,3.515,1.17,2.35,1.18],

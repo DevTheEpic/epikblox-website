@@ -53,7 +53,7 @@ export function createRoomAdmission({rooms,players,createRoom,send,maxRooms=72,m
    if(!room){
     if(rooms.size>=maxRooms)return Promise.reject(error('All game servers are busy. Please retry.'));
     const id=identity.gameId+'@'+randomUUID();
-    room=createRoom(id,structuredClone(template.sourceMap||template.map),template.sourceScripts);
+    room=createRoom(id,structuredClone(template.sourceMap||template.map),template.sourceScripts,template.nativeScene);
     room.gameId=identity.gameId;room.community=template.community;room.instance=true;room.lastUsed=now();
    }
   }

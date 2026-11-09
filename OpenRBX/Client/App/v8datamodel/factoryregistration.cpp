@@ -2,6 +2,8 @@
 
 #include "humanoid/Humanoid.h"
 #include "script/Script.h"
+#include "script/ScriptContext.h"
+#include "v8datamodel/Workspace.h"
 #include "util/Name.h"
 #include "util/Sound.h"
 #include "v8datamodel/Accoutrement.h"
@@ -34,10 +36,48 @@
 
 namespace RBX {
 
+extern const char sFolder[] = "Folder";
+extern const char sServerScripts[] = "ServerScriptService";
+extern const char sServerStorage[] = "ServerStorage";
+extern const char sReplicatedStorage[] = "ReplicatedStorage";
+
+class Folder : public DescribedCreatable<Folder, Instance, sFolder> {
+public:
+	Folder() { setName(sFolder); }
+	virtual bool askAddChild(const Instance* child) const { return dynamic_cast<const Service*>(child) == NULL; }
+	virtual bool askSetParent(const Instance* parent) const { return parent != NULL && !dynamic_cast<const ServiceProvider*>(parent); }
+};
+
+template<const char* Name>
+class PlaceStorage : public DescribedCreatable<PlaceStorage<Name>, Instance, Name>, public Service {
+public:
+	PlaceStorage() { setName(Name); }
+	virtual bool askAddChild(const Instance* child) const { return !dynamic_cast<const Service*>(child); }
+};
+
+class ServerScriptService : public DescribedCreatable<ServerScriptService, Instance, sServerScripts>, public Service, public IScriptOwner {
+public:
+	ServerScriptService() { setName(sServerScripts); }
+	virtual bool askAddChild(const Instance* child) const { return !dynamic_cast<const Service*>(child); }
+	virtual IScriptOwner* scriptShouldRun(Script* script) { return dynamic_cast<LocalScript*>(script) ? NULL : this; }
+	virtual void runScript(Script* script, ScriptContext* context) {
+		Workspace* workspace = ServiceProvider::find<Workspace>(this);
+		if (workspace) workspace->runScript(script, context);
+	}
+	virtual void releaseScript(Script* script) {
+		Workspace* workspace = ServiceProvider::find<Workspace>(this);
+		if (workspace) workspace->releaseScript(script);
+	}
+};
+
 // FUNCTION: WEBSERVICE 0x1008e6c0
 // FUNCTION: ROBLOX 0x005cdf40
 FactoryRegistrator::FactoryRegistrator()
 {
+	Folder::classDescriptor();
+	PlaceStorage<sServerStorage>::classDescriptor();
+	PlaceStorage<sReplicatedStorage>::classDescriptor();
+	ServerScriptService::classDescriptor();
 	Accoutrement::classDescriptor();
 	Backpack::classDescriptor();
 	BodyColors::classDescriptor();
@@ -88,6 +128,11 @@ FactoryRegistrator::FactoryRegistrator()
 
 	registerValueClasses();
 }
+
+template class FactoryProduct<Folder, Instance, sFolder>;
+template class FactoryProduct<ServerScriptService, Instance, sServerScripts>;
+template class FactoryProduct<PlaceStorage<sServerStorage>, Instance, sServerStorage>;
+template class FactoryProduct<PlaceStorage<sReplicatedStorage>, Instance, sReplicatedStorage>;
 
 } // namespace RBX
 

@@ -17,6 +17,8 @@
 #include <OgreTextureManager.h>
 #include <OgreViewport.h>
 #include <stdio.h>
+#include <cmath>
+#include <G3D/Sphere.h>
 
 namespace RBX {
 
@@ -161,6 +163,7 @@ void AdornRbxGfx::prepareRenderPass()
 		m_unk0x30->attachObject(geometry);
 		Ogre::Pass* pass=m_unk0x38->getTechnique(0)->getPass(0);
 		pass->setDepthCheckEnabled(true);pass->setDepthWriteEnabled(false);
+		pass->setSceneBlending(Ogre::SBT_TRANSPARENT_ALPHA);
 		pass->setDepthBias(1);pass->setCullingMode(Ogre::CULL_NONE);
 		pass->setVertexColourTracking(Ogre::TVC_DIFFUSE);
 	}
@@ -288,7 +291,26 @@ AdornRbxGfx::AdornRbxGfx(Ogre::VisualEngine* visualEngine) : m_unk0x08(""), m_un
 // STUB: ROBLOX 0x0066e8e0
 void AdornRbxGfx::explosion(const G3D::Sphere& sphere, const G3D::Color4& solid, const G3D::Color4& wire)
 {
-	STUB(0x66e8e0);
+	if (sphere.radius <= 0.0f || solid.a <= 0.0f) return;
+	const unsigned int rows = 12, columns = 32;
+	const float pi = 3.14159265f;
+	G3D::Vector3 ring[2][columns + 1];
+	for (unsigned int row = 0; row <= rows; ++row) {
+		float latitude = pi * (float(row) / rows - 0.5f);
+		float width = sphere.radius * cosf(latitude);
+		float height = sphere.radius * sinf(latitude);
+		for (unsigned int column = 0; column < columns; ++column) {
+			float angle = 2.0f * pi * float(column) / columns;
+			ring[row % 2][column] = sphere.center + G3D::Vector3(width * cosf(angle), height, width * sinf(angle));
+		}
+		ring[row % 2][columns] = ring[row % 2][0];
+		if (row) {
+			const G3D::Vector3* lower = ring[(row - 1) % 2];
+			const G3D::Vector3* upper = ring[row % 2];
+			for (unsigned int col = 0; col < columns; ++col)
+				quad(lower[col], lower[col + 1], upper[col + 1], upper[col], solid);
+		}
+	}
 }
 
 void AdornRbxGfx::lineSegment(const G3D::LineSegment& segment, const G3D::Color4& color, float scale)

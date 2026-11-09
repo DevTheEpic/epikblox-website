@@ -1,3 +1,4 @@
+import {accountNameColor} from './name-color.js';
 import {filteredForumText} from './forum-filter.js';
 import {claimChatTurn} from './safechat.js';
 import {startDance} from './emotes.js';
@@ -12,6 +13,6 @@ export function handleChat(player,data,broadcast,reply=()=>{}) {
     if(!startDance(player)){reply({type:'chat-error',message:'Stand still on the ground to dance.'});return false;}
     reply({type:'chat-command',command:'dance'});return true;
   }
-  broadcast({type:'chat',id:player.id,name:player.name,text:filteredForumText(text)});
+  broadcast({type:'chat',id:player.id,name:player.name,nameColor:accountNameColor(player.playerId),text:filteredForumText(text)});
   return true;
 }

@@ -92,6 +92,8 @@ test('switching off blocks the account insertion primitive; switching on preserv
  assert.equal((await admin(db,{enabled:true,revision:1})).status,200);
  const inserted=await createPlayer(db,{username:'DirectPlayer',usernameKey:'directplayer'});assert.ok(inserted.insertedId);
  assert.equal(db.rows.users.at(-1).playerId,6);
+ assert.equal(db.rows.users.at(-1).nameColor,"#72e0d7");
+ assert.equal(db.rows.users.find(u=>u.username==="FixturePlayer").nameColor,"#d9aeff");
 });
 test('shutdown committed after the early check still blocks an in-flight signup at its transaction',async()=>{
  const db=memoryDatabase({users:[owner],siteSettings:[settings(true)]});let first=true;

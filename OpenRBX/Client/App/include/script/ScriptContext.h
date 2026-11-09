@@ -94,6 +94,8 @@ public:
 	lua_State* state();
 
 	void closeState();
+	void setNetworkClient() { networkClient = true; }
+	bool isNetworkClient() const { return networkClient; }
 	void addScript(Script* script);
 	void removeScript(Script* script);
 
@@ -106,24 +108,12 @@ private:
 	static void sandboxThread(lua_State* thread);
 	static void setThreadIdentity(lua_State* thread, Security::Identities identity);
 
-	static Security::Identities getThreadIdentity(lua_State* thread)
-	{
-		lua_pushlightuserdata(thread, (void*) 0x54);
-		lua_gettable(thread, LUA_GLOBALSINDEX);
-
-		if (!lua_isnumber(thread, -1)) {
-			return Security::Anonymous;
-		}
-
-		Security::Identities identity = static_cast<Security::Identities>(lua_tointeger(thread, -1));
-		lua_settop(thread, -2);
-
-		return identity;
-	}
+	static Security::Identities getThreadIdentity(lua_State* thread){return static_cast<Security::Identities>(ep_getidentity(thread));}
 
 	static int print(lua_State* L);
 	static int tick(lua_State* L);
 	static int wait(lua_State* thread);
+	static int spawn(lua_State* thread);
 	static int delay(lua_State* thread);
 	static int trustedThread(lua_State* thread);
 	static int loadfile(lua_State* L);
@@ -150,6 +140,7 @@ private:
 	boost::shared_ptr<RunService> runService;               // 0x148
 	boost::scoped_ptr<Lua::YieldingThreads> yieldEvent;     // 0x150
 	bool scriptsDisabled;                                   // 0x154
+	bool networkClient;
 	boost::shared_ptr<Stats::Item> statsItem;               // 0x158
 
 	// SIZE 0x4

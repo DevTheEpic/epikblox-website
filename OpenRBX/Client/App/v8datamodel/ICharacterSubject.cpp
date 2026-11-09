@@ -1,6 +1,9 @@
 #include "v8datamodel/ICharacterSubject.h"
 
 #include "util/Math.h"
+#include "util/HitTestFilter.h"
+#include "v8datamodel/PartInstance.h"
+#include "v8world/Primitive.h"
 #include "util/UserInputBase.h"
 #include "v8datamodel/Camera.h"
 #include "v8datamodel/UserController.h"
@@ -10,6 +13,14 @@
 #include <G3D/Ray.h>
 
 namespace RBX {
+namespace {
+class CameraObstacle : public HitTestFilter {
+    virtual Result filterResult(const Primitive* p) const {
+        const PartInstance* part=PartInstance::fromPrimitiveConst(p);
+        return p->getCanCollide() && (!part || part->getTransparencyUi()<.95f) ? INCLUDE_PRIM : IGNORE_PRIM;
+    }
+};
+}
 
 // FUNCTION: WEBSERVICE 0x10107360
 // FUNCTION: ROBLOX 0x0063d580
@@ -39,7 +50,7 @@ CoordinateFrame ICharacterSubject::goalFromDistance(
 // FUNCTION: ROBLOX 0x0063d660
 ICharacterSubject::ICharacterSubject()
 	: focusERA(1.0f), focusOffsetERA(1.0f), lastOffset(G3D::Vector3::ZERO), rotationERA(1.0f), cursorLocked(false),
-	  wasOccluded(false), hasGoalInFocus(false)
+	  wasOccluded(false), unoccludedDistance(0.0f), hasGoalInFocus(false)
 {
 }
 
@@ -49,7 +60,7 @@ bool ICharacterSubject::zoom(const float in, CoordinateFrame& cameraGoal, Coordi
 {
 	G3D::Vector3 focusToGoal = cameraGoal.translation - cameraFocus.translation;
 
-	float currentDistance = focusToGoal.magnitude();
+	float currentDistance = wasOccluded ? unoccludedDistance : focusToGoal.magnitude();
 	float newDistance = std::min(Camera::distanceMaxCharacter(), Camera::getNewZoomDistance(currentDistance, in));
 
 	if (newDistance == currentDistance) {
@@ -58,7 +69,8 @@ bool ICharacterSubject::zoom(const float in, CoordinateFrame& cameraGoal, Coordi
 
 	if (currentDistance<.001f) focusToGoal=G3D::Vector3(0,0,1);
 	cameraGoal.translation = cameraFocus.translation + focusToGoal.direction()*newDistance;
-	wasOccluded=false;
+	unoccludedDistance = newDistance;
+	wasOccluded = false;
 	return true;
 }
 
@@ -77,6 +89,7 @@ bool ICharacterSubject::testOcclusion(
 
 		G3D::Vector3 manLeft = -manLookCamera.rotation.getColumn(0);
 
+		CameraObstacle obstacle;
 		int hits = 0;
 		float originalDistance = (cameraGoal.translation - cameraFocus.translation).magnitude();
 		distance = originalDistance;
@@ -86,7 +99,7 @@ bool ICharacterSubject::testOcclusion(
 			G3D::Ray manToCamera = G3D::Ray::fromOriginAndDirection(pointOnMan, cameraGoal.translation - pointOnMan);
 
 			G3D::Vector3 hitPoint;
-			if (contactManager->getHit(manToCamera, &ignorePrims, NULL, hitPoint)) {
+			if (contactManager->getHit(manToCamera, &ignorePrims, &obstacle, hitPoint)) {
 				hits++;
 				float thisDistance = (hitPoint - pointOnMan).magnitude();
 				distance = std::min(distance, thisDistance);
@@ -119,7 +132,7 @@ void ICharacterSubject::stepGoalAndFocus(
 		offset = G3D::Vector3(0, 3, 10);
 		distance = offset.length();
 	}
-	float wanted = wasOccluded && !cameraExternallyAdjusted ? unoccludedDistance : distance;
+	float wanted = wasOccluded ? unoccludedDistance : distance;
 	cameraFocus = getLocation();
 	cameraGoal.translation = cameraFocus.translation + offset * (wanted / distance);
 	float visible = wanted;
@@ -155,7 +168,7 @@ inline void ICharacterSubject::setCursorCenterLocked(bool value)
 // FUNCTION: ROBLOX 0x0063de60
 void ICharacterSubject::onHeartBeat(CoordinateFrame& cameraGoal, CoordinateFrame& cameraFocus)
 {
-	if (2.75f > (cameraGoal.translation - cameraFocus.translation).magnitude()) {
+	if (2.75f > unoccludedDistance) {
 		setCursorCenterLocked(true);
 	}
 	else {

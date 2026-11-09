@@ -226,11 +226,6 @@ void ScoreHud::BuildBoardData(BoardData& boardData)
 		}
 	}
 
-	for (unsigned int i = 0; i < list->size(); ++i) {
-		if (boardData.data[i][0].size() > 16) {
-			boardData.data[i][0].resize(16);
-		}
-	}
 }
 
 // STUB: ROBLOX 0x0065de40
@@ -286,6 +281,9 @@ void ScoreHud::renderFFALeaderboard(Adorn* adorn)
 				G3D::Color3 color = G3D::Color3::white();
 				if (i == 0) {
 					color = Color::colorFromIndex8(Hash::hash(boardData.data[j][0]) & 7);
+                    Instance* p=players->findFirstChildByName(boardData.data[j][0]);
+                    Value<int,sIntValue>* value=p?dynamic_cast<Value<int,sIntValue>*>(p->findFirstChildByName("__EpikbloxNameColor")):NULL;
+                    if(value){int rgb=value->getValue();color=G3D::Color3(((rgb>>16)&255)/255.f,((rgb>>8)&255)/255.f,(rgb&255)/255.f);}
 				}
 
 				G3D::Vector2 position(rect.low.x, (float) j * fontSize + rect.low.y);
@@ -295,7 +293,7 @@ void ScoreHud::renderFFALeaderboard(Adorn* adorn)
 				}
 
 				adorn->drawFont2D(
-					boardData.data[j][i],
+					i==0?boardData.data[j][i].substr(0,20):boardData.data[j][i],
 					position,
 					fontSize,
 					G3D::Color4(color, 1.0f),

@@ -2,6 +2,7 @@
 export const soundAssets = ['tick','boing','bass','impact'];
 const idPattern=/^[a-zA-Z0-9_-]{1,64}$/;
 export function minimumStudioFormat(world) {
+  if(world.classicPlace)return 5;
   if(world.parts.some(p=>p.light||p.castShadow===false||p.roughness!==undefined||p.metalness!==undefined))return 4;
   if(world.starterTools!==undefined || world.models?.some(m=>m.kind==='Folder'))return 4;
   return world.models?.length || world.sounds?.length || world.lighting ||

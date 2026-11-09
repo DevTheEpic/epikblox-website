@@ -21,10 +21,29 @@ def package(executable, helper, dependencies, original, output, notices=(), play
         shutil.copy2(path, target)
     studio = output / "EpikbloxStudio.exe"
     copy(executable, studio)
+    copy(executable.parent / "EpikbloxLuau.dll", output / "EpikbloxLuau.dll")
+    for name in ("LICENSE.txt","lua_LICENSE.txt"):
+        copy(source.parent / "Client/Luau" / name, licenses / "Luau" / name)
     copy(helper, output / "EpikbloxAvatar.exe")
     for name in ["rgmain.dll","rgdx.dll","rgpar.dll","fmodex.dll","SciLexer.dll"]:
         copy(dependencies / name, output / name)
     copy(source / "AppSettings.xml", output / "AppSettings.xml")
+    engine_root=source.parent
+    notice_files={
+        "Client/boost_1_34_1/LICENSE_1_0.txt":"Boost.txt",
+        "Client/App/lua-5.1.1/COPYRIGHT":"Lua-5.1.txt",
+        "Client/Rendering/SDL-1.2.6/COPYING":"SDL-LGPL.txt",
+        "Client/Rendering/g3d/html/libpng-LICENSE.txt":"libpng.txt",
+        "Client/Rendering/g3d/html/IJG-README.TXT":"IJG.txt",
+        "Client/Rendering/Mesa-6.5/docs/license.html":"Mesa.html",
+        "Client/Rendering/g3d/docsource/license.h":"G3D-notice.txt",
+    }
+    for filename,title in notice_files.items():
+        copy(engine_root/filename,licenses/title)
+    historical=original.parent/"copyrights.txt"
+    if historical.is_file():copy(historical, licenses/"Original-runtime-notices.txt")
+    raknet=(engine_root/"Client/Network/raknet30/Source/RakPeer.cpp").read_text(encoding="latin1")
+    (licenses/"RakNet-3.0.txt").write_text(raknet.split("#include",1)[0].strip()+"\n",encoding="utf-8")
     for path in sorted(dependencies.glob("*LICENSE*.txt")):
         copy(path, licenses / path.name)
     for notice in notices:

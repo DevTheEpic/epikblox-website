@@ -18,7 +18,7 @@ In games and Studio play-tests, A turns the camera left and D turns it right. Cl
 
 The original fonts are visible in **Epikblox Assets/fonts**. The engine carries its game media inside the executables. Each architecture loads its matching **EpikbloxUpdater.dll**. The updater verifies release chunks and the complete ZIP, waits for Player and Studio to close, and replaces the managed app files. Saved places and personal profiles are outside the release file list.
 
-Build the classic client with the toolchain below. Use `tools/build_classic_helper.py` for the frozen Python helper and `tools/build_player_shell.py` in an x64 developer prompt for the CEF host. `tools/package_windows64.py --help` lists the combined release inputs. `scripts/prepare-epikblox64.mjs` prepares the website download and update feed from the verified archive.
+Build the classic client with the toolchain below. Install `websocket-client==1.9.2` in the helper build environment. Use `tools/build_classic_helper.py` for the frozen Python helper and `tools/build_player_shell.py` in an x64 developer prompt for the CEF host. `tools/package_windows64.py --help` lists the combined release inputs. `scripts/prepare-epikblox64.mjs` prepares the website download and update feed from the verified archive.
 
 ## Progress
 

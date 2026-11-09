@@ -1,3 +1,4 @@
+import {accountNameColor} from '../multiplayer-server/name-color.js';
 import {bodyTypeFor} from './avatar-rig.js';
 import {filteredForumText} from './forum-filter.js';
 import {botNamePattern} from './username-policy.js';
@@ -9,13 +10,14 @@ import {ensureRegistrationPolicy,admitRegistration} from './registration-policy.
 
 const SEQUENCE='player-ids-v1';
 const transactionOptions={readConcern:{level:'snapshot'},writeConcern:{w:'majority'},maxCommitTimeMS:10000};
-export const publicProjection={username:1,usernameKey:1,playerId:1,createdAt:1,
+export const publicProjection={username:1,usernameKey:1,playerId:1,nameColor:1,createdAt:1,
   'data.ownedItems':1,'data.bio':1,'data.joinedAt':1,'data.bodyColors':1,'data.avatarMaterial':1,'data.isAlphaUser':1,'data.isBetaUser':1,'data.equippedItems':1,'data.face':1,'data.profileSong':1};
 
 export function publicPlayer(user) {
   const parts=['head','torso','leftarm','rightarm','leftleg','rightleg'];
   return {
     playerId:user.playerId,
+    nameColor:user.nameColor || accountNameColor(user.playerId),
     bodyType:bodyTypeFor(user),
     username:user.username,
     bio:filteredForumText(String(user.data?.bio||'').slice(0,500)),
@@ -58,7 +60,7 @@ export async function ensurePlayerIds(database) {
         .sort({createdAt:1,_id:1}).toArray();
       for(const user of missing) {
         if(!Number.isSafeInteger(++value))throw new Error('Player number limit reached.');
-        await users.updateOne({_id:user._id,playerId:{$exists:false}},{$set:{playerId:value}},{session});
+        await users.updateOne({_id:user._id,playerId:{$exists:false}},{$set:{playerId:value,nameColor:accountNameColor(value)}},{session});
       }
       await counters.updateOne({_id:SEQUENCE},{$set:{value,ready:true}},{session});
     },transactionOptions);
@@ -75,7 +77,7 @@ export async function createPlayer(database,document) {
       const counter=await database.collection('counters').findOneAndUpdate(
         {_id:SEQUENCE},{$inc:{value:1}},{session,returnDocument:'after'});
       if(!Number.isSafeInteger(counter.value)||counter.value<1)throw new Error('Invalid player number.');
-      return database.collection('users').insertOne({...document,playerId:counter.value},{session});
+      return database.collection('users').insertOne({...document,playerId:counter.value,nameColor:accountNameColor(counter.value)},{session});
     },transactionOptions);
   } finally {await session.endSession();}
 }

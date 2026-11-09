@@ -1,3 +1,4 @@
+import {NativePhysics} from './native-physics.js';
 import {createAvatarImages} from './avatar-images.js';
 import {createSiteAPI} from './site-api.js';
 import {createRoomScripts} from './room-scripts.js';
@@ -72,17 +73,31 @@ for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspi
   createRoom(id,map);
 }
 
-function createRoom(id,map,scripts=[]){
+function createRoom(id,map,scripts=[],nativeScene=null){
   const sourceMap=structuredClone(map);
   map=expandTerrainMap(map);
   const room={id,gameId:map.gameId||id,serverId:randomUUID(),sourceMap,map,players:new Map()};
-  room.physics=new Physics(R,map);
+  room.nativeScene=nativeScene;
+  room.nativeTick=0;
+  const host=process.env.EPIKBLOX_OPENRBX_HOST;
+  const supportsNative=!map.terrain && !map.terrainSpec && !id.startsWith('build:');
+  if(nativeScene && (!host || !supportsNative))throw Error('This place needs a native Epikblox game server.');
+  room.physics=host && supportsNative ? new NativePhysics(R,map,host,nativeScene) : new Physics(R,map);
   if(scripts.length){room.sourceScripts=scripts;room.scripts=createRoomScripts(scripts,room.physics);}
   room.broadcast=(message,except)=>{
     const text=JSON.stringify(message);
     for(const p of room.players.values())if(p!==except)send(p.socket,text);
   };
   room.combat=new Combat(room.physics,room.players,room.broadcast,{onDeath:(player,killer)=>{if(!room.preview)gameStats.recordDeath(player,killer);}});
+  if(room.physics.engine==='openrbx-2007'){
+    room.physics.onBlast=effect=>room.combat.event('explosion',effect);
+    room.physics.onHealth=(a,health,owner)=>{
+      const player=room.players.get(a.id);
+      if(!player || player.dead || player.accountPaused)return;
+      if(health<=0)room.combat.kill(player,owner);
+      else player.health=health;
+    };
+  }
   rooms.set(id,room);
   return room;
 }
@@ -103,7 +118,7 @@ async function getPreviewRoom(id,identity){
   if(rooms.has(id))return rooms.get(id);
   if(rooms.size+roomLoads.size>=72)throw Error('Game servers are busy.');
   const map=buildWorldToMap(state.world,{name:state.name,gameId:id});
-  const room=createRoom(id,map,state.world.scripts);
+  const room=createRoom(id,map,state.world.scripts,state.world.classicPlace);
   room.preview=true;room.lastUsed=Date.now();room.accessChecked=Date.now();room.expiresAt=Date.parse(state.expiresAt);
   return room;
 }
@@ -120,7 +135,7 @@ async function getRoom(id,identity){
  const pending=(async()=>{
   const data=await fetchPublishedRoom(dataOrigin,secret,id);
   const map=buildWorldToMap(data.world,{name:data.name,gameId:id});
-  const room=createRoom(id,map,data.world.scripts);room.community=true;room.lastUsed=Date.now();return room;
+  const room=createRoom(id,map,data.world.scripts,data.world.classicPlace);room.community=true;room.lastUsed=Date.now();return room;
  })().finally(()=>roomLoads.delete(id));roomLoads.set(id,pending);return pending;
 }
 
@@ -340,6 +355,7 @@ wss.on('connection',(socket,requirePortable)=>{
             if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
             if(room.build)await getRoom(identity.gameId,identity);
             if(room.preview)await checkPreviewSeat(identity.gameId,identity.playerId);
+            if(room.physics.open)await room.physics.open();
           }catch(error){
             if(previewId(identity.gameId)&&[403,404,410].includes(error.status)){socket.close(4004,'Play test ended or access removed');return;}
             socket.close(error.message==='Editing access removed'?4004:error.code||1013,error.message==='Editing access removed'?'Editing access removed':error.code?error.message:'Game unavailable or updated. Refresh and retry.');return;}
@@ -369,7 +385,7 @@ wss.on('connection',(socket,requirePortable)=>{
             player.lastInput=now;player.disconnectedUntil=0;resetInputTimeline(player,now);
           } else {
             player={
-              ...identity,room,socket,actor:physics.add(identity.id),queue:[],
+              ...identity,room,socket,actor:physics.add(identity.id,undefined,false,identity),queue:[],
               held:{x:0,z:0,j:false},lastReceived:0,lastInput:now,disconnectedUntil:0
             };
             combat.add(player);
@@ -388,6 +404,7 @@ wss.on('connection',(socket,requirePortable)=>{
 
           send(socket,{
             type:'welcome',
+            physicsEngine:physics.engine||'rapier',
             inputBatchSize:32,
             gameId:room.gameId,
             serverId:room.serverId,
@@ -428,6 +445,8 @@ wss.on('connection',(socket,requirePortable)=>{
         if(!room.preview)adminCommand(player,data);
         return;
       }
+
+      if(data.type==='classic-tool'){room.physics.useTool?.(player,data);return;}
 
       if(data.type==='tool') {
         if(data.op==='equip'&&data.equipSeq!==undefined){
@@ -533,18 +552,42 @@ const tick=setInterval(()=>{
       const expired=(room.community||room.build||room.instance)&&Date.now()-room.lastUsed>300000;
       // Empty private simulations never retain a live room slot or a terrain grid.
       if((room.preview||expired)&&!roomAdmission.busy(room)){
-        room.physics.world.free();rooms.delete(room.id);
+        room.physics.dispose();rooms.delete(room.id);
       }
       continue;
     }
     room.lastUsed=Date.now();
-    const {physics,combat,broadcast}=room;
-    for(const player of room.players.values()) {
+    if(room.stepping)continue;
+    const {physics}=room;
+    for(const player of room.players.values()){
       physics.input(player.actor,takeInput(player,Date.now()));
+      if(physics.stepNative && player.nativeHealth!==undefined && player.health!==player.nativeHealth)
+        physics.send('HEALTH '+player.actor.nativeId+' '+player.health);
     }
+    if(physics.stepNative){
+      room.stepping=true;
+      Promise.resolve().then(()=>physics.stepNative()).then(()=>{
+        for(const p of room.players.values())p.nativeHealth=p.health;
+        finishRoomStep(room,++room.nativeTick);
+      }).catch(()=>{
+        physics.fail(Error('Native game server disconnected.'));
+        for(const p of room.players.values())p.socket.close(1011,'Native game server disconnected.');
+        if(rooms.get(room.id)===room)rooms.delete(room.id);
+      }).finally(()=>{room.stepping=false;});
+    }else{
+      physics.step();
+      finishRoomStep(room,ticks);
+    }
+    }
+  }
+},8);
 
-    physics.step();
-    for(const player of room.players.values()){acknowledgeInput(player);catchUpInputs(player,physics,Date.now());}
+function finishRoomStep(room,frame){
+    const {physics,combat,broadcast}=room;
+    for(const player of room.players.values()){
+      acknowledgeInput(player);
+      if(!physics.stepNative)catchUpInputs(player,physics,Date.now());
+    }
     combat.tick();
     for(const player of room.players.values())updateEmote(player);
 
@@ -558,20 +601,18 @@ const tick=setInterval(()=>{
       });
     }
 
-    if(ticks%3===0) {
+    if(frame%3===0) {
       broadcast({
         type:'world',
         epoch:combat.epoch,
         clockHour:combat.clockHour(),
         hint:combat.place.hint(),
         parts:physics.parts.snapshot(),
-        projectiles:ticks%6===0?[...combat.projectiles.values()].map(p=>combat.projectileState(p)):undefined,
+        projectiles:frame%6===0?[...combat.projectiles.values()].map(p=>combat.projectileState(p)):undefined,
         players:[...room.players.values()].filter(p=>p.socket.readyState===WebSocket.OPEN).map(publicPlayer)
       });
     }
-    }
-  }
-},8);
+}
 
 const activityTimer=setInterval(()=>activity.publish(true),15000);
 const roomQueueTimer=setInterval(()=>roomAdmission.drain(),1000);
