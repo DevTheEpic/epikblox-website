@@ -1,0 +1,21 @@
+ClassName: '^(HttpRequest_source|String_sink)$|^[A-Z][a-zA-Z0-9]*$'
+CppMethod: '^operator|^DECLARE_(MESSAGE_MAP|EVENTSINK_MAP|REGISTRY_APPID_RESOURCEID|REGISTRY_RESOURCEID|PROTECT_FINAL_CONSTRUCT)$|^__uuidof$|^processShown_(InTitle|OutOfTitle)$|^OnReceive_ID_TIMESTAMP$|^on_[a-z][a-zA-Z0-9]*$|^onEvent_[a-z][a-zA-Z0-9]*$|^onEvent_HoleAncestorChanged$|^onEvent_(AddedBackend|RemovedBackend|HandleTouched)$|^(upTo|downFrom)_[A-Z][a-zA-Z0-9]*$|^FUN_[a-f0-9]{8}$|^(get|put)_[A-Z][a-zA-Z0-9]*$|^print_exception$|^getfmod_version$|^LEGO_(GRID_MASS|JOINT_K|DEFAULT_ELASTIC_K)$|^disconnect_all_slots$|^c_str$|^(descriptors|members|properties|functions|signals|derivedClasses|chatHistory)_(begin|end)$|^_(setPass|renderScene|renderQueueGroupObjects|queueSkiesForRendering|populateLightList|applySceneAnimations|updateSceneGraph|suppressShadows|suppressRenderStateChanges|renderVisibleObjects|notifyLightsDirty|notifyAutotrackingSceneNode|injectRenderWithPass|getLightsAffectingFrustum|findVisibleObjects|areShadowsSuppressed|areRenderStateChangesSuppressed|update|updateBounds|notifyCurrentCamera|updateRenderQueue)$|^[a-zA-Z][a-zA-Z0-9]*$'
+EnumName: '^\(unnamed|^[A-Z][a-zA-Z0-9]*$'
+EnumConstantName: '^ValueType_[A-Za-z0-9]+$|^c_[a-z][a-zA-Z0-9]*$|^lego_[0-9]+$|^[A-Z][A-Z0-9_]*$|^[A-Z][a-zA-Z0-9]*$'
+FunctionName: '^operator|^IMPLEMENT_(DYNAMIC|DYNCREATE)$|^SafeChat_singleton$|^FUN_[a-f0-9]{8}$|^lua_(pushfunction|tofunction|tofloat)$|^[a-zA-Z][a-zA-Z0-9]*$'
+ParameterName: '^p_unk0x[a-f0-9]{1,8}$|^ysegments_keep$|^_(First|Last|To|St|Endl|Iter|End)$|^L$|^CF$|^[AB]$|^DelayFunction$|^WindowType$|^ExceptionInfo$|^_?[a-z][a-zA-Z0-9]*$|^$'
+StructName: '^\(anon|^\(unnamed|^myLess$|^___Roblox_CWebService_[A-Za-z]+_struct$|^crlf$|^noline$|^lua_State$|^luaL_Reg$|^_TOKEN_MANDATORY_LABEL$|^[A-Z][a-zA-Z0-9]*$'
+TypedefName: '^P?TOKEN_MANDATORY_LABEL$|^[A-Z][a-zA-Z0-9]*$'
+UnionName: '^\(anon|^\(unnamed|^[A-Z][a-zA-Z0-9]*$'
+VariableName:
+    ScopePrefix:
+        Global: ''
+        Static: ''
+        ClassMember: ''
+        StructMember: ''
+    DataTypePrefix:
+        String: ''
+        Integer: ''
+        Bool: ''
+        Pointer: ''
+    Pattern: '^[gmp]_unk0x[a-f0-9]{1,8}$|^m_unk0x[a-f0-9]{1,8}_bit[0-7]$|^(prop|event|desc|signal|func)_[a-zA-Z][a-zA-Z0-9]*$|^desc_Mouse_[A-Z][a-zA-Z0-9]*$|^(tag|name|value)_[a-zA-Z][a-zA-Z0-9]*(_[a-zA-Z][a-zA-Z0-9]*)?$|^(forward|backward|left|right)_(arrow|asdw)$|^workspace_(insertContent|makeJoints|breakJoints|SetThrottleEnabled|zoomToExtents)$|^fmod_channel$|^fmod_sound$|^fmod_version$|^once_SafeChat_singleton$|^once_init$|^(FindFileData|FindOtherFileData)$|^_m$|^listener_(pos|forward|up|vel)$|^sound_desc_[a-zA-Z][a-zA-Z0-9]*$|^sound_(play|pause|stop)Function$|^_type$|^_base64Chars$|^_(From|To|Out|State|spImageData)$|^[xX][yY][zZ]$|^line_octets$|^category_[A-Z][a-zA-Z0-9]*$|^___Roblox_[A-Za-z0-9_]+$|^__LIBID_$|^_soapmap$|^(IsControllable|IsTopFlag|TopPVController|PersistentPart|SurfacesNeedAdorn|FlagHeight|LocalGridExtents|WorldGridExtents|ControllersUsed)$|^(SMTPServer|SMTPAccountName)$|^(AddField|AddTuple)$|^(Top|Bottom|Left|Right|Front|Back)$|^(CPUSpeed|Frequency|StartCounter|EndCounter|Offset|Label)$|^cpu_name$|^num_faces$|^best_count$|^teams_rebalanceTeamsFunction$|^f_(connect|disconnect|GetClientCount)$|^server_startFunction$|^model_moveFunction(Old)?$|^(first_space|first_step|look_for_space)$|^_(cframe|castsShadows|cullable)$|^_(stencilShadows|alphaBlendShadowLights|useAllLightsInUnshadowedPass|skyBox|toneMap|hemisphereLighting|depthBlur|farCullZ|groundLOD|LODShift|shadowsEnabled|stripWidth)$|^[A-Z][A-Z0-9_]*$|^[a-z][a-zA-Z0-9]*$'
