@@ -7,4 +7,8 @@ if(process.env.RENDER==='true'){
  execFileSync(process.platform==='win32'?'npm.cmd':'npm',[
   '--prefix','..','ci','--omit=dev','--ignore-scripts'
  ],{stdio:'inherit'});
+ if(process.platform==='linux'){
+  execFileSync('python3',['native-host/install.py'],{stdio:'inherit'});
+  execFileSync(process.execPath,['native-host/check.mjs'],{stdio:'inherit',timeout:180000});
+ }
 }

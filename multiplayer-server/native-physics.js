@@ -43,13 +43,16 @@ export class NativePhysics extends Physics {
   }
 
   async start() {
-    this.directory=await mkdtemp(path.join(tmpdir(),'epikblox-room-'));
+    this.directory=await mkdtemp(path.join(this.executable.rooms || tmpdir(),'epikblox-room-'));
     try{
       const file=path.join(this.directory,'game.epik');
       await writeFile(file,nativePlaceXML(this.map,this.serverScene),{flag:'wx',mode:0o600});
       const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>
         ['SYSTEMROOT','WINDIR','COMSPEC','PATH','TEMP','TMP','LOCALAPPDATA','APPDATA','USERPROFILE','PROCESSOR_ARCHITECTURE'].includes(key.toUpperCase())));
-      this.child=spawn(this.executable,['--native-room',file],{cwd:path.dirname(this.executable),env,windowsHide:true,stdio:['pipe','pipe','ignore']});
+      this.child=typeof this.executable==='string'
+        ? spawn(this.executable,['--native-room',file],{cwd:path.dirname(this.executable),env,windowsHide:true,stdio:['pipe','pipe','ignore']})
+        : this.executable.start(file);
+      this.child.stderr?.resume();
       this.child.stdin.on('error',error=>this.fail(error));
       let buffer='';
       this.child.stdout.setEncoding('utf8').on('data',chunk=>{

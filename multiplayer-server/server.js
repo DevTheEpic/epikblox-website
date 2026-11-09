@@ -1,4 +1,5 @@
 import {NativePhysics} from './native-physics.js';
+import {createLinuxRoomHost} from './native-host/linux.mjs';
 import {createAvatarImages} from './avatar-images.js';
 import {createSiteAPI} from './site-api.js';
 import {createRoomScripts} from './room-scripts.js';
@@ -65,6 +66,8 @@ const RECONNECT_GRACE=30000;
 const connectedPlayers=()=>[...players.values()].filter(p=>!p.room.preview&&p.socket.readyState===WebSocket.OPEN);
 
 await R.init();
+const linuxHost = process.platform==='linux' && process.env.RENDER==='true' ? await createLinuxRoomHost() : null;
+const host = linuxHost || process.env.EPIKBLOX_OPENRBX_HOST;
 
 const rooms=new Map();
 for(const [id,file] of [['crossroads','./map.json'],['doomspire','./maps/doomspire.json'],['moon-falling','./maps/moon-falling.json'],['fencing','./maps/fencing.json'],['midnight-sword-fight','./maps/midnight-sword-fight.json'],['speeding-wall','./maps/speeding-wall.json'],['terrian-test','./maps/terrian-test.json'],['teapots-of-doom','./maps/teapots-of-doom.json']]) {
@@ -79,7 +82,6 @@ function createRoom(id,map,scripts=[],nativeScene=null){
   const room={id,gameId:map.gameId||id,serverId:randomUUID(),sourceMap,map,players:new Map()};
   room.nativeScene=nativeScene;
   room.nativeTick=0;
-  const host=process.env.EPIKBLOX_OPENRBX_HOST;
   const supportsNative=!map.terrain && !map.terrainSpec && !id.startsWith('build:');
   if(nativeScene && (!host || !supportsNative))throw Error('This place needs a native Epikblox game server.');
   room.physics=host && supportsNative ? new NativePhysics(R,map,host,nativeScene) : new Physics(R,map);
@@ -102,6 +104,15 @@ function createRoom(id,map,scripts=[],nativeScene=null){
   return room;
 }
 const roomLoads=new Map();
+function retireRoom(room) {
+  if(rooms.get(room.id)!==room)return;
+  rooms.delete(room.id);
+  room.physics.dispose();
+  if(!room.preview && !room.community && !room.build && !room.instance) {
+    const fresh=createRoom(room.id,room.sourceMap,room.sourceScripts,room.nativeScene);
+    fresh.serverId=room.serverId;
+  }
+}
 const previewId=id=>/^preview:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 async function checkPreviewSeat(id,playerId){
   const state=await fetchPreviewAccess(dataOrigin,secret,id,[playerId]);
@@ -252,6 +263,7 @@ const server=http.createServer(async(request,response)=>{
           portable:1,
           buildMultiplayer:1,
           accounts:siteAPI.configured?'mongodb':'unconfigured',
+          physics:host?'openrbx-2007':'rapier',
           accountAPI:apiOrigin,
           website:origin,
           map:'Crossroads',
@@ -355,7 +367,10 @@ wss.on('connection',(socket,requirePortable)=>{
             if(rejected){socket.close(rejected==='banned'?4003:4004,rejected==='banned'?'Account banned':'Login ticket revoked');return;}
             if(room.build)await getRoom(identity.gameId,identity);
             if(room.preview)await checkPreviewSeat(identity.gameId,identity.playerId);
-            if(room.physics.open)await room.physics.open();
+            if(room.physics.open){
+              try{await room.physics.open();}
+              catch(error){retireRoom(room);throw error;}
+            }
           }catch(error){
             if(previewId(identity.gameId)&&[403,404,410].includes(error.status)){socket.close(4004,'Play test ended or access removed');return;}
             socket.close(error.message==='Editing access removed'?4004:error.code||1013,error.message==='Editing access removed'?'Editing access removed':error.code?error.message:'Game unavailable or updated. Refresh and retry.');return;}
@@ -551,8 +566,9 @@ const tick=setInterval(()=>{
     if(!room.players.size){
       const expired=(room.community||room.build||room.instance)&&Date.now()-room.lastUsed>300000;
       // Empty private simulations never retain a live room slot or a terrain grid.
-      if((room.preview||expired)&&!roomAdmission.busy(room)){
-        room.physics.dispose();rooms.delete(room.id);
+      const idleHost=room.physics.child && !room.stepping && Date.now()-(room.lastUsed||0)>60000;
+      if((room.preview||expired||idleHost)&&!roomAdmission.busy(room)){
+        retireRoom(room);
       }
       continue;
     }
@@ -571,8 +587,11 @@ const tick=setInterval(()=>{
         finishRoomStep(room,++room.nativeTick);
       }).catch(()=>{
         physics.fail(Error('Native game server disconnected.'));
-        for(const p of room.players.values())p.socket.close(1011,'Native game server disconnected.');
-        if(rooms.get(room.id)===room)rooms.delete(room.id);
+        for(const p of [...room.players.values()]){
+          removePlayer(p);
+          p.socket.close(1011,'Native game server disconnected.');
+        }
+        retireRoom(room);
       }).finally(()=>{room.stepping=false;});
     }else{
       physics.step();
@@ -677,7 +696,8 @@ process.on('SIGTERM',()=>{
     socket.close(1012,'Server restarting');
   }
 
-  Promise.all([gameStats.close(),adminAudit.close(),siteAPI.close()]).finally(()=>server.close(()=>process.exit(0)));
+  for(const room of rooms.values())room.physics.closeHost?.();
+  Promise.all([gameStats.close(),adminAudit.close(),siteAPI.close(),linuxHost?.close()]).finally(()=>server.close(()=>process.exit(0)));
 });
 
 server.listen(
