@@ -1,6 +1,6 @@
 {
   "baseline": "release-epikblox64-assets-manifest.json",
-  "baselineSha256": "e177ba63037713ad82781f7b6e0e0da7bd6feedc16bdfb0000ea01d61a15b39e",
+  "baselineSha256": "a9f9baf456b946a678b7df4f10b7c047d2c86aa54cb25c8a160633257502e8a4",
   "overrides": [
     {
       "path": "/new/fonts.css",
