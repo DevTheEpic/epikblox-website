@@ -1,0 +1,57 @@
+name: Transfer the pinned OpenRBX source tree
+on:
+  push:
+    branches: ['ops/import-openrbx-8dadd1533ad3']
+permissions:
+  contents: write
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOURCE_COMMIT: '8dadd1533ad39f2654c17853d63ec1ac2be68bd8'
+      SOURCE_TREE: '56ecc0d64dcb74c9517885df97d9169acde1f1c2'
+      BASE_COMMIT: '630c772d5339fe8073e6d904079546ce33ecbf52'
+      TOPIC_BRANCH: 'import/openrbx-8dadd1533ad3'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '630c772d5339fe8073e6d904079546ce33ecbf52'
+          fetch-depth: 1
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
+      - name: Fetch public Git objects and import the verified directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE_COMMIT"
+          test -z "$(git ls-tree "$BASE_COMMIT" -- OpenRBX)"
+          git -c http.https://github.com/.extraheader= fetch --no-tags --depth=1 https://github.com/Asphaltian/OpenRBX.git "$SOURCE_COMMIT"
+          test "$(git rev-parse FETCH_HEAD)" = "$SOURCE_COMMIT"
+          test "$(git rev-parse "$SOURCE_COMMIT^{tree}")" = "$SOURCE_TREE"
+          imported_tree="$( { git ls-tree -z "$BASE_COMMIT"; printf '040000 tree %s\tOpenRBX\0' "$SOURCE_TREE"; } | git mktree -z )"
+          test "$(git rev-parse "$imported_tree:OpenRBX")" = "$SOURCE_TREE"
+          python3 - "$BASE_COMMIT" "$imported_tree" "$SOURCE_TREE" <<'PY'
+          import subprocess
+          import sys
+          def root_entries(ref):
+              rows = subprocess.check_output(["git", "ls-tree", "-z", ref]).split(b"\0")
+              return {name: entry for entry, name in (row.split(b"\t", 1) for row in rows if row)}
+          base, imported, source = sys.argv[1:]
+          after = root_entries(imported)
+          assert after.pop(b"OpenRBX") == b"040000 tree " + source.encode("ascii")
+          assert after == root_entries(base), "An existing destination entry changed"
+          names = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", source])
+          assert names.count(b"\0") == 20253, "Unexpected file count"
+          print(f"Confirmed 20253 tracked files and all pre-existing root entries.")
+          PY
+          commit="$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$imported_tree" -p "$BASE_COMMIT" -m 'Import the complete OpenRBX source snapshot' -m "Upstream: https://github.com/Asphaltian/OpenRBX/commit/$SOURCE_COMMIT" -m "Upstream tree: $SOURCE_TREE")"
+          git push --force-with-lease="refs/heads/$TOPIC_BRANCH:" origin "$commit:refs/heads/$TOPIC_BRANCH"
+          echo "Imported commit $commit"
+      - name: Remove the one-time transfer branch
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = 'ops/import-openrbx-8dadd1533ad3'
+          git push --force-with-lease="refs/heads/$GITHUB_REF_NAME:$GITHUB_SHA" origin ":refs/heads/$GITHUB_REF_NAME"
