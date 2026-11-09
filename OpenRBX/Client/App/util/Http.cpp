@@ -142,26 +142,12 @@ bool Http::isScript(const char* url)
 
 // FUNCTION: WEBSERVICE 0x1003ab10
 // FUNCTION: ROBLOX 0x00588b80
-bool Http::isRobloxSite(const char* url)
+bool Http::isEpikbloxSite(const char* url)
 {
 	CUrl crack;
-	crack.CrackUrl(url);
-
-	switch (crack.GetScheme()) {
-	case ATL_URL_SCHEME_FTP:
-	case ATL_URL_SCHEME_HTTP:
-	case ATL_URL_SCHEME_HTTPS: {
-		CString hostName = crack.GetHostName();
-		hostName.MakeLower();
-		if (hostName.Right(10) == "roblox.com") {
-			return true;
-		}
-		return false;
-	}
-
-	default:
-		return false;
-	}
+	return url && crack.CrackUrl(url) && crack.GetScheme() == ATL_URL_SCHEME_HTTPS &&
+		   crack.GetPortNumber() == INTERNET_DEFAULT_HTTPS_PORT && !crack.GetUserNameLength() &&
+		   !crack.GetPasswordLength() && CString(crack.GetHostName()).CompareNoCase("epikblox-website.justusguy421.workers.dev") == 0;
 }
 
 static boost::mutex trustCheckMutex;
@@ -177,11 +163,11 @@ bool Http::trustCheck(const char* url)
 			DWORD value = 0;
 			CRegKey key;
 
-			if (key.Open(HKEY_CURRENT_USER, "Software\\ROBLOX Corporation\\Roblox", KEY_READ) == ERROR_SUCCESS) {
+			if (key.Open(HKEY_CURRENT_USER, "Software\\Epikblox\\Epikblox", KEY_READ) == ERROR_SUCCESS) {
 				key.QueryDWORDValue("SkipTrustCheck", value);
 			}
 
-			if (key.Open(HKEY_LOCAL_MACHINE, "Software\\Roblox", KEY_READ) == ERROR_SUCCESS) {
+			if (key.Open(HKEY_LOCAL_MACHINE, "Software\\Epikblox", KEY_READ) == ERROR_SUCCESS) {
 				key.QueryDWORDValue("SkipTrustCheck", value);
 			}
 
@@ -197,35 +183,10 @@ bool Http::trustCheck(const char* url)
 		return true;
 	}
 
-	if (isRobloxSite(url)) {
+	if (isEpikbloxSite(url)) {
 		return true;
 	}
 
-	if (isScript(url)) {
-		return true;
-	}
-
-	CUrl crack;
-	crack.CrackUrl(url);
-
-	switch (crack.GetScheme()) {
-	case ATL_URL_SCHEME_FTP:
-	case ATL_URL_SCHEME_HTTP:
-	case ATL_URL_SCHEME_HTTPS: {
-		CString hostName = crack.GetHostName();
-		hostName.MakeLower();
-		if (hostName.Right(21) == "googlesyndication.com") {
-			return true;
-		}
-	} break;
-
-	default: {
-		CString sUrl(url);
-		if (sUrl.Find("res:") == 0) {
-			return true;
-		}
-	}
-	}
 
 	return false;
 }
@@ -256,7 +217,7 @@ static void httpGetPost(
 		throw std::runtime_error(G3D::format("'%s' is missing a hostName", url.c_str()));
 	}
 
-	CHINTERNET session(InternetOpen("Roblox", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0));
+	CHINTERNET session(InternetOpen("Epikblox", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0));
 	CHINTERNET connection(InternetConnect(
 		session, u.GetHostName(), u.GetPortNumber(), u.GetUserName(), u.GetPassword(), INTERNET_SERVICE_HTTP, 0, 1
 	));
@@ -271,7 +232,8 @@ static void httpGetPost(
 		NULL,
 		NULL,
 		NULL,
-		INTERNET_FLAG_EXISTING_CONNECT | INTERNET_FLAG_KEEP_CONNECTION | INTERNET_FLAG_NEED_FILE,
+		INTERNET_FLAG_EXISTING_CONNECT | INTERNET_FLAG_KEEP_CONNECTION | INTERNET_FLAG_NEED_FILE |
+			(u.GetScheme() == ATL_URL_SCHEME_HTTPS ? INTERNET_FLAG_SECURE : 0),
 		1
 	));
 	if (!request) {
@@ -322,21 +284,21 @@ static void httpGetPost(
 		const size_t uploadSize = uploadData.size();
 
 		if (uploadSize > 10000) {
-			std::string contentSizeHeader = G3D::format("Roblox-Content-Size: %d\r\n", uploadSize);
+			std::string contentSizeHeader = G3D::format("Epikblox-Content-Size: %d\r\n", uploadSize);
 			if (!HttpAddRequestHeaders(
 					request, contentSizeHeader.c_str(), contentSizeHeader.size(), HTTP_ADDREQ_FLAG_ADD
 				)) {
 				ThrowIfFailure(false, "HttpAddRequestHeaders failed");
 			}
 
-			std::string contentFirstHeader = G3D::format("Roblox-Content-First: %d\r\n", uploadData[0]);
+			std::string contentFirstHeader = G3D::format("Epikblox-Content-First: %d\r\n", uploadData[0]);
 			if (!HttpAddRequestHeaders(
 					request, contentFirstHeader.c_str(), contentFirstHeader.size(), HTTP_ADDREQ_FLAG_ADD
 				)) {
 				ThrowIfFailure(false, "HttpAddRequestHeaders failed");
 			}
 
-			std::string contentLastHeader = G3D::format("Roblox-Content-Last: %d\r\n", uploadData[uploadSize - 1]);
+			std::string contentLastHeader = G3D::format("Epikblox-Content-Last: %d\r\n", uploadData[uploadSize - 1]);
 			if (!HttpAddRequestHeaders(
 					request, contentLastHeader.c_str(), contentLastHeader.size(), HTTP_ADDREQ_FLAG_ADD
 				)) {
@@ -345,7 +307,7 @@ static void httpGetPost(
 
 			boost::scoped_ptr<MD5Hasher> hasher(MD5Hasher::create());
 			hasher->addData(uploadData);
-			std::string contentHashHeader = G3D::format("Roblox-Content-Hash: %s\r\n", hasher->c_str());
+			std::string contentHashHeader = G3D::format("Epikblox-Content-Hash: %s\r\n", hasher->c_str());
 			if (!HttpAddRequestHeaders(
 					request, contentHashHeader.c_str(), contentHashHeader.size(), HTTP_ADDREQ_FLAG_ADD
 				)) {

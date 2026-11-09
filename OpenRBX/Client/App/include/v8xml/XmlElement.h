@@ -97,6 +97,7 @@ extern const RBX::Name& name_root;
 extern const RBX::Name& name_referent;
 extern const RBX::Name& name_DeleteItem;
 extern const RBX::Name& tag_roblox;
+extern const RBX::Name& tag_epikblox;
 extern const RBX::Name& tag_version;
 extern const RBX::Name& tag_External;
 extern const RBX::Name& name_Ref;

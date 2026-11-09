@@ -11,7 +11,7 @@ struct App{
  void post(const json&v){if(view)view->PostWebMessageAsJson(wide(v.dump()).c_str());}
  void reply(int id,const json&v){post({{"kind","response"},{"id",id},{"ok",true},{"value",v}});}
  void error(int id,const std::string&v){post({{"kind","response"},{"id",id},{"ok",false},{"error",v}});}
- void activityState(const std::string&details){writeJSON(activity,enabled?json{{"type",0},{"details",details.substr(0,128)},{"timestamps",{{"start",std::time(nullptr)}}}}:json(nullptr));}
+ void activityState(const std::string&details){writeJSON(activity,enabled?json{{"type",0},{"name","EPIKBLOX"}}:json(nullptr));}
  void startPresence(){if(!enabled||presence.active())return;presence.release();presence=spawn(binaries/L"EpikPresence.exe",{std::to_wstring(GetCurrentProcessId()),activity.wstring()},true);}
  std::string presenceStatus(){if(!enabled)return "Disabled";std::ifstream f(fs::path(activity.wstring()+L".status"));std::string s;std::getline(f,s);return s.empty()?"Waiting for Discord desktop":s.substr(0,120);}
  void openURI(const std::wstring&u){if(u.size()>2048)return;auto target=epik::launch(utf8(u));if(!target&&(!site(u)||u.find(L"/api/")!=std::wstring::npos))return;auto final=target?wide(*target):u;if(view&&ready)view->Navigate(final.c_str());else pendingURI=final;mode.activate(window);}

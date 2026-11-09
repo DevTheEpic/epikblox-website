@@ -36,6 +36,8 @@ public:
 	// SYNTHETIC: ROBLOX 0x00468c70
 	// CScriptDoc::`scalar deleting destructor'
 
+	virtual BOOL OnCmdMsg(UINT id,int code,void* extra,AFX_CMDHANDLERINFO* handler);
+	RBX::Script* script() const { return m_unk0x54.get(); }
 	void FUN_0044eaf0(boost::shared_ptr<RBX::Script> script);
 
 	friend class CScriptEditor;
@@ -74,6 +76,8 @@ protected:
 	virtual void VTable0x08(const RBX::Instance* source, RBX::PropertyChanged event);
 	virtual void VTable0x0c(const RBX::Instance* source, RBX::PropertyChanged event) throw();
 
+	virtual void OnInitialUpdate();
+	virtual void OnChange();
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
 	virtual void PostNcDestroy();
 	virtual void OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint);

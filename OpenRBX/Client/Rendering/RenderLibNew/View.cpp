@@ -31,6 +31,8 @@
 #include <stdio.h>
 #include <windows.h>
 
+#include "util/ClassicSkyFolder.h"
+
 namespace RBX {
 namespace ViewNew {
 
@@ -155,7 +157,7 @@ void View::FUN_0050c5c0(void* rd)
 		bk = lighting->sky->skyBk;
 	}
 
-	std::string skyFolder = ContentProvider::singleton().assetFolder() + "Sky\\";
+	std::string skyFolder = RBX::classicSkyFolder();
 	try {
 		files[0] = ContentProvider::singleton().getFile(ft);
 		files[1] = ContentProvider::singleton().getFile(bk);

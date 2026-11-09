@@ -1,7 +1,7 @@
 // Static-chunk downloads avoid spending Worker requests on the large archive.
 export async function fetchBundle(fetcher=fetch,cryptoAPI=crypto,progress=()=>{}){
  const response=await fetcher('/download/bundle.json',{cache:'no-store'});if(!response.ok)throw Error('The download is unavailable. Try again.');const m=await response.json();
- if(m.filename!=='Epikblox.zip'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Array.isArray(m.parts)||m.parts.length<1||m.parts.length>32||!Number.isSafeInteger(m.size)||m.size<=0)throw Error('Invalid download information.');
+ if(!['Epikblox64.zip','Epikblox.zip'].includes(m.filename)||!/^[a-f0-9]{64}$/.test(m.sha256)||!Array.isArray(m.parts)||m.parts.length<1||m.parts.length>32||!Number.isSafeInteger(m.size)||m.size<=0)throw Error('Invalid download information.');
  const blobs=[];let size=0;
  for(let i=0;i<m.parts.length;i++){
   const p=m.parts[i];if(p.path!==`/download/bundles/${m.sha256}/part-${String(i).padStart(3,'0')}.bin`||!Number.isSafeInteger(p.size)||p.size<1||p.size>25*1024*1024||!/^[a-f0-9]{64}$/.test(p.sha256))throw Error('Invalid download information.');
@@ -16,7 +16,7 @@ if(typeof document!=='undefined'){
  button?.addEventListener('click',async event=>{
   if(!globalThis.crypto?.subtle||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
   event.preventDefault();if(downloading)return;downloading=true;button.setAttribute('aria-disabled','true');
-  try{const blob=await fetchBundle(fetch,crypto,n=>status.textContent=`Downloading… ${n}%`),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=button.download||'Epikblox Windows.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Download ready.';}
+  try{const blob=await fetchBundle(fetch,crypto,n=>status.textContent=`Downloading… ${n}%`),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=button.download||'Epikblox64.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Download ready.';}
   catch(error){status.textContent=error.message;window.alert(error.message);}finally{downloading=false;button.removeAttribute('aria-disabled');}
  });
 }

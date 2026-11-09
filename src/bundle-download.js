@@ -5,9 +5,9 @@ export async function handleBundleDownload(request,env){
  try{
   const origin=new URL(request.url).origin,response=await env.ASSETS.fetch(new Request(origin+'/download/bundle.json'));
   if(!response.ok)return unavailable();const m=await response.json();
-  if(m.filename!=='Epikblox.zip'||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isSafeInteger(m.size)||m.size<1||!Array.isArray(m.parts)||!m.parts.length||m.parts.length>32)return unavailable();
+  if(!['Epikblox64.zip','Epikblox.zip'].includes(m.filename)||!/^[a-f0-9]{64}$/.test(m.sha256)||!Number.isSafeInteger(m.size)||m.size<1||!Array.isArray(m.parts)||!m.parts.length||m.parts.length>32)return unavailable();
   let size=0;for(let i=0;i<m.parts.length;i++){const p=m.parts[i];if(p.path!==`/download/bundles/${m.sha256}/part-${String(i).padStart(3,'0')}.bin`||!Number.isSafeInteger(p.size)||p.size<1||p.size>25*1024*1024)throw Error('Invalid ZIP chunk');size+=p.size;}if(size!==m.size)return unavailable();
-  const filename=new URL(request.url).pathname==='/download/Epikblox%20Windows.zip'?'Epikblox Windows.zip':'Epikblox.zip';
+  const filename=m.filename==='Epikblox64.zip'?'Epikblox64.zip':new URL(request.url).pathname==='/download/Epikblox%20Windows.zip'?'Epikblox Windows.zip':'Epikblox.zip';
   const headers={'Content-Type':'application/zip','Content-Disposition':`attachment; filename="${filename}"`,'Content-Length':String(size),'Cache-Control':'no-store, no-transform','X-Content-Type-Options':'nosniff',ETag:'"'+m.sha256+'"'};
   if(request.method==='HEAD')return new Response(null,{headers});
   const part=async p=>{const r=await env.ASSETS.fetch(new Request(origin+p.path));if(r.status!==200||!r.body){await r.body?.cancel();throw Error('ZIP chunk unavailable');}return r;};

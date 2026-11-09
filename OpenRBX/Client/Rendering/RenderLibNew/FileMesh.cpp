@@ -24,16 +24,19 @@ bool FileMesh::loadFromMeshFile(const G3D::Vector3& scale, const MeshId meshFile
 
 		FILE* f = fopen(filename.c_str(), "r");
 
-		fscanf(f, "version 1.00\n");
+		if (!f) return false;
+		struct CloseFile { FILE* file; ~CloseFile() { fclose(file); } } closeFile = { f };
+		char version[20];
+		if (!fgets(version, sizeof(version), f) || std::string(version) != "version 1.00\n") return false;
 		int num_faces;
-		fscanf(f, "%d\n", &num_faces);
+		if (fscanf(f, "%d", &num_faces) != 1 || num_faces < 1) return false;
 
 		for (int i = 0; i < num_faces; i++) {
 			for (int v = 0; v < 3; v++) {
 				float vx, vy, vz;
 				float nx, ny, nz;
 				float tu, tv, tw;
-				fscanf(f, "[%f,%f,%f][%f,%f,%f][%f,%f,%f]", &vx, &vy, &vz, &nx, &ny, &nz, &tu, &tv, &tw);
+				if (fscanf(f, " [%f,%f,%f][%f,%f,%f][%f,%f,%f]", &vx, &vy, &vz, &nx, &ny, &nz, &tu, &tv, &tw) != 9) return false;
 
 				G3D::Vector3 vertex(vx * 0.5, vy * 0.5, vz * 0.5);
 
@@ -48,7 +51,6 @@ bool FileMesh::loadFromMeshFile(const G3D::Vector3& scale, const MeshId meshFile
 			verts.clear();
 		}
 
-		fclose(f);
 	}
 	catch (...) {
 		return false;

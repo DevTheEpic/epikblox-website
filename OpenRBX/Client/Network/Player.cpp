@@ -10,6 +10,8 @@
 #include "v8datamodel/Camera.h"
 #include "v8datamodel/CharacterAppearance.h"
 #include "v8datamodel/Hopper.h"
+#include "v8datamodel/Value.h"
+#include <sstream>
 #include "v8datamodel/ModelInstance.h"
 #include "v8datamodel/SpawnLocation.h"
 #include "v8datamodel/TimerService.h"
@@ -196,8 +198,24 @@ void Player::rebuildBackpack()
 	if (StarterPackService* starterPack = ServiceProvider::find<StarterPackService>(this)) {
 		for (unsigned int i = 0; i < starterPack->numChildren(); ++i) {
 			Instance* child = starterPack->getChild(i);
+			if (child->getName()=="__EpikbloxStarterTools") {
+				typedef Value<std::string,sStringValue> SlotList;
+				SlotList* marker=dynamic_cast<SlotList*>(child);
+				if (!marker) continue;
+				std::vector<boost::shared_ptr<Instance> > stock;
+				ContentProvider::singleton().load(ContentId::fromAssets("fonts/EpikbloxStarterTools.rbxm"),stock);
+				const char* names[]={"Rocket Launcher","Sword","Slingshot","Superball","Time Bomb","Paintball","Trowel","Hammer","Grab","Clone"};
+				std::istringstream slots(marker->getValue());
+				bool added[10]={false};
+				int slot;
+				while (slots>>slot) {
+					if (slot>=1 && slot<=10 && !added[slot-1]) for (size_t k=0;k<stock.size();++k)
+						if (stock[k]->getName()==names[slot-1]) { stock[k]->setParent(backpack.get()); added[slot-1]=true; break; }
+				}
+				continue;
+			}
 			boost::shared_ptr<Instance> copy = child->clone();
-			copy->setParent(backpack.get());
+			if (copy) copy->setParent(backpack.get());
 		}
 	}
 }
@@ -367,6 +385,8 @@ void Player::loadCharacterAppearance()
 
 // FUNCTION: WEBSERVICE 0x101905d0
 // STUB: ROBLOX 0x004af300
+Player::LocalAvatarResolver Player::localAvatarResolver = NULL;
+
 void Player::loadCharacter()
 {
 	Workspace* workspace = ServiceProvider::find<Workspace>(this);
@@ -379,7 +399,17 @@ void Player::loadCharacter()
 	}
 
 	std::vector<boost::shared_ptr<Instance> > instances;
-	ContentProvider::singleton().load(ContentId::fromAssets("fonts\\character.rbxm"), instances);
+	std::string localName = getName();
+	std::string outfit;
+	if (localAvatarResolver && Players::findLocalPlayer(this) == this) {
+		outfit = localAvatarResolver(localName);
+		if (localName != getName()) setName(localName);
+	}
+	if (!outfit.empty()) {
+		try { ContentProvider::singleton().load(ContentId::fromFile(outfit), instances); }
+		catch (const std::exception& e) { StandardOut::singleton()->print(MESSAGE_WARNING,"%s",e.what()); instances.clear(); }
+	}
+	if (instances.empty()) ContentProvider::singleton().load(ContentId::fromAssets("fonts\\character.rbxm"), instances);
 
 	if (instances.size() != 1) {
 		throw std::runtime_error("character.rbxm should contain a Character model");
@@ -414,6 +444,7 @@ void Player::loadCharacter()
 	}
 
 	model->setName(getName());
+	model->setControllerType(Controller::PLAYER_CONTROLLER);
 
 	humanoid->buildJoints();
 
@@ -430,6 +461,13 @@ void Player::loadCharacter()
 	}
 	else {
 		workspace->moveToPoint(model.get(), G3D::Vector3(0.0f, 20.0f, 25.0f));
+	}
+	if (Players::findLocalPlayer(this)==this && humanoid->getHead()) {
+		G3D::CoordinateFrame head=humanoid->getHead()->getCoordinateFrame();
+		G3D::CoordinateFrame eye(head.translation-head.lookVector()*11.f+G3D::Vector3(0,3.f,0));
+		eye.lookAt(head.translation);
+		workspace->getCamera()->setCameraFocus(head);
+		workspace->getCamera()->setCameraCoordinateFrameNoLerp(eye);
 	}
 }
 

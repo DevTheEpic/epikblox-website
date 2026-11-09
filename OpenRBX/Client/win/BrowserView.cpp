@@ -3,7 +3,7 @@
 #include "BrowserViewExternal.h"
 #include "LogManager.h"
 #include "MainFrm.h"
-#include "Roblox.h"
+#include "Epikblox.h"
 #include "util/Http.h"
 
 #include <algorithm>
@@ -316,7 +316,7 @@ void CBrowserView::OnBeforeNavigate2(
 			m_unk0xf8.pop_front();
 		}
 	}
-	else if (url.Compare("about:blank") && !RBX::Http::isScript(lpszURL) && !RBX::Http::isRobloxSite(lpszURL)) {
+	else if (url.Compare("about:blank") && !RBX::Http::isScript(lpszURL) && !RBX::Http::isEpikbloxSite(lpszURL)) {
 		bool external = url.Left(16) != "res://mshtml.dll";
 		if (external) {
 			external = url.Left(17) != "res://ieframe.dll";
@@ -367,7 +367,7 @@ CPlayBrowserView::CPlayBrowserView()
 }
 
 // FUNCTION: ROBLOX 0x0040d340
-STDMETHODIMP CBrowserViewExternal::get_IsRobloxIDE(VARIANT_BOOL* pVal)
+STDMETHODIMP CBrowserViewExternal::get_IsEpikbloxIDE(VARIANT_BOOL* pVal)
 {
 	AFX_MANAGE_STATE(AfxGetAppModuleState());
 	*pVal = m_unk0x1c;

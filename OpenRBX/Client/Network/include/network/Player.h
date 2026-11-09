@@ -63,6 +63,8 @@ class Player : public DescribedCreatable<Player, Instance, sPlayer>,
 	void registerLocalPlayerNotIdle();
 
 public:
+	typedef std::string (*LocalAvatarResolver)(std::string& playerName);
+	static LocalAvatarResolver localAvatarResolver;
 	static Reflection::BoundProp<int, 1> prop_userId;
 	static Reflection::BoundProp<bool, 1> prop_Under13;
 	static Reflection::BoundProp<bool, 1> prop_SuperSafeChat;

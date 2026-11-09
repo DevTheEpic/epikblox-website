@@ -858,7 +858,7 @@ const String& RbxSceneManager::getTypeName() const
 void RbxSceneManagerFactory::initMetaData() const
 {
 	mMetaData.typeName = FACTORY_TYPE_NAME;
-	mMetaData.description = "The Roblox scene manager";
+	mMetaData.description = "The Epikblox scene manager";
 	mMetaData.sceneTypeMask = ST_GENERIC;
 	mMetaData.worldGeometrySupported = false;
 }

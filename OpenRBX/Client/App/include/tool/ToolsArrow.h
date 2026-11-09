@@ -85,45 +85,47 @@ public:
 
 DECOMP_SIZE_ASSERT(ArrowTool, 0x24)
 
-class MegaDragger;
+class PartInstance;
+namespace ClassicEdit {
+	typedef std::vector<boost::shared_ptr<Instance> > Items;
+	typedef std::vector<boost::shared_ptr<PartInstance> > Parts;
+	Items selectedRoots(Workspace* workspace);
+	Parts selectedParts(Workspace* workspace);
+	void drawSelection(Workspace* workspace, Adorn* adorn);
+	void rotateSelection(Workspace* workspace, bool tilt);
+}
 
-extern char sAxisMoveTool[];
-
-// SIZE 0x78
-class AxisMoveTool : public Named<ArrowToolBase, sAxisMoveTool>
+class ClassicHandlesTool : public ArrowToolBase
 {
-private:
-	std::auto_ptr<MegaDragger> dragger; // 0x24
-	std::string cursor;                 // 0x28
-	bool m_unk0x44;                     // 0x44
-	G3D::Vector2int16 m_unk0x46;        // 0x46
-	G3D::Ray m_unk0x4c;                 // 0x4c
-	undefined4 m_unk0x68;               // 0x68
-	G3D::Vector3 m_unk0x6c;             // 0x6c
-
-	virtual MouseCommand* onMouseDown(const UIEvent& uiEvent);
-	virtual void onMouseIdle(const UIEvent& uiEvent);
-	virtual void onMouseMove(const UIEvent& uiEvent);
-	virtual MouseCommand* onMouseUp(const UIEvent& uiEvent);
-	virtual const std::string getCursorName() const { return cursor; }
-
+	struct Original {
+		boost::shared_ptr<PartInstance> part;
+		G3D::CoordinateFrame frame;
+		G3D::Vector3 size;
+	};
+	std::vector<Original> originals;
+	G3D::Vector2 startMouse, pixelsPerStud;
+	G3D::Vector3 direction, pivot;
+	float extent, increment, lastDistance;
+	int handle;
+	bool resizeMode;
+protected:
+	virtual MouseCommand* onMouseDown(const UIEvent& event);
+	virtual void onMouseMove(const UIEvent& event);
+	virtual MouseCommand* onMouseUp(const UIEvent& event);
+	virtual void cancel();
 public:
-	AxisMoveTool(Workspace* workspace);
-
-	// SYNTHETIC: ROBLOX 0x0063c770
-	// RBX::AxisMoveTool::~AxisMoveTool
-
-	// FUNCTION: ROBLOX 0x0063c820
-	virtual MouseCommand* isSticky() const { return new AxisMoveTool(workspace); }
-
-	// SYNTHETIC: ROBLOX 0x0063c880
-	// RBX::AxisMoveTool::`scalar deleting destructor'
-
+	ClassicHandlesTool(Workspace* workspace) : ArrowToolBase(workspace), handle(-1), resizeMode(false) {}
+	void useResizeHandles() { resizeMode = true; }
 	virtual void render2d(Adorn* adorn);
-	virtual void render3dAdorn(Adorn* adorn);
 };
 
-DECOMP_SIZE_ASSERT(AxisMoveTool, 0x78)
+extern char sAxisMoveTool[];
+class AxisMoveTool : public Named<ClassicHandlesTool, sAxisMoveTool>
+{
+public:
+	AxisMoveTool(Workspace* w) : Named<ClassicHandlesTool, sAxisMoveTool>(w) {}
+	virtual MouseCommand* isSticky() const { return new AxisMoveTool(workspace); }
+};
 
 class DataModel;
 

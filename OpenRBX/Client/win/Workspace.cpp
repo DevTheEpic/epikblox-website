@@ -13,12 +13,6 @@
 #include <boost/bind.hpp>
 #include <fstream>
 
-#define CHECK_HRESULT(expr)                                                                                            \
-	if (expr) {                                                                                                        \
-		LogManager::ReportEvent(EVENTLOG_ERROR_TYPE, expr, __FILE__, __LINE__);                                        \
-		FUN_0046f230(expr, CLSID_Workspace);                                                                           \
-	}
-
 // FUNCTION: ROBLOX 0x0046ee10
 void CWorkspace::onEvent(const RBX::Workspace* source, RBX::DrawChanged event)
 {
@@ -62,11 +56,16 @@ std::auto_ptr<XmlElement> CWorkspace::FUN_0046f040()
 void FUN_0046f230(HRESULT hr, const GUID& guid)
 {
 	COleException* exception = new COleException;
-	exception->m_sc = E_NOTIMPL;
+	exception->m_sc = hr;
 	char message[1024];
 	exception->GetErrorMessage(message, 1024);
 	AtlReportError(guid, message, 0, NULL, GUID_NULL, hr);
 	throw exception;
+}
+
+static void checkResult(HRESULT hr)
+{
+	if (FAILED(hr)) FUN_0046f230(hr, CLSID_Workspace);
 }
 
 // FUNCTION: ROBLOX 0x0046f420
@@ -90,8 +89,8 @@ STDMETHODIMP CWorkspace::ExecUrlScript(
 	BSTR url, VARIANT arg1, VARIANT arg2, VARIANT arg3, VARIANT arg4, SAFEARRAY** result
 )
 {
-	STUB(0x46f970);
-	return S_OK;
+	if (result) *result = NULL;
+	return E_NOTIMPL;
 }
 
 // FUNCTION: ROBLOX 0x0046fd00
@@ -135,19 +134,51 @@ HRESULT CWorkspace::FUN_004700b0(const XmlElement* root, std::ostream& stream)
 {
 	TextXmlWriterWithEmbeddedContent writer(stream);
 	writer.serialize(root);
-	return S_OK;
+	return stream ? S_OK : STG_E_WRITEFAULT;
+}
+
+// Serialize beside the destination, then replace it only after a successful close.
+static HRESULT saveXml(BSTR filename, const XmlElement* root)
+{
+	if (!filename || !*filename) return E_INVALIDARG;
+	wchar_t full[MAX_PATH], temp[MAX_PATH];
+	wchar_t* leaf = NULL;
+	DWORD length = GetFullPathNameW(filename, MAX_PATH, full, &leaf);
+	if (!length || length >= MAX_PATH || !leaf) return STG_E_INVALIDNAME;
+	std::wstring directory(full, leaf - full);
+	if (!GetTempFileNameW(directory.c_str(), L"epk", 0, temp))
+		return HRESULT_FROM_WIN32(GetLastError());
+	HRESULT result = STG_E_WRITEFAULT;
+	try {
+		std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
+		if (stream) {
+			TextXmlWriterWithEmbeddedContent writer(stream);
+			writer.serialize(root);
+			stream.close();
+			if (stream) {
+				if (MoveFileExW(temp, full, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+					return S_OK;
+				result = HRESULT_FROM_WIN32(GetLastError());
+			}
+		}
+	} catch (...) {
+		DeleteFileW(temp);
+		throw;
+	}
+	DeleteFileW(temp);
+	return result;
 }
 
 // FUNCTION: ROBLOX 0x00470120
 STDMETHODIMP CWorkspace::SaveSelectionToFile(BSTR pathName)
 {
 	AFX_MANAGE_STATE(AfxGetAppModuleState());
-	std::ofstream stream;
-	stream.open(CString(pathName), std::ios_base::out);
-
-	RBX::DataModel::Lock lock(m_unk0x24);
-	FUN_004700b0(FUN_0046ffa0().get(), stream);
-	return S_OK;
+	try {
+		RBX::DataModel::Lock lock(m_unk0x24);
+		return saveXml(pathName, FUN_0046ffa0().get());
+	} catch (const std::exception& e) {
+		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), E_FAIL);
+	}
 }
 
 // FUNCTION: ROBLOX 0x004702b0
@@ -167,6 +198,7 @@ void CWorkspace::FUN_004702b0(RBX::ContentId contentId, bool p_unk0x20)
 	try {
 		{
 			std::auto_ptr<std::istream> stream = RBX::ContentProvider::singleton().getContent(contentId);
+			if (!stream.get() || !*stream) throw std::runtime_error("Cannot open model");
 			TextXmlParser machine(stream->rdbuf());
 			std::auto_ptr<XmlElement> root = machine.parse();
 			SerializerV2().loadInstances(root.get(), instances);
@@ -193,17 +225,19 @@ void CWorkspace::FUN_004702b0(RBX::ContentId contentId, bool p_unk0x20)
 STDMETHODIMP CWorkspace::Write(IContent** result)
 {
 	AFX_MANAGE_STATE(AfxGetAppModuleState());
+	if (!result) return E_POINTER;
+	*result = NULL;
 	try {
 		CComObject<CContent>* content = NULL;
-		CHECK_HRESULT(CComObject<CContent>::CreateInstance(&content));
-		CHECK_HRESULT(FUN_004700b0(FUN_0046f040().get(), content->m_unk0x0c));
-
+		checkResult(CComObject<CContent>::CreateInstance(&content));
 		CComPtr<IContent> pointer(content);
-		CHECK_HRESULT(pointer.CopyTo(result));
+		checkResult(FUN_004700b0(FUN_0046f040().get(), content->m_unk0x0c));
+
+		checkResult(pointer.CopyTo(result));
 		return S_OK;
 	}
 	catch (const std::exception& e) {
-		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), S_OK);
+		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), E_FAIL);
 	}
 	catch (CException* e) {
 		HRESULT hr = COleException::Process(e);
@@ -216,17 +250,19 @@ STDMETHODIMP CWorkspace::Write(IContent** result)
 STDMETHODIMP CWorkspace::WriteSelection(IContent** result)
 {
 	AFX_MANAGE_STATE(AfxGetAppModuleState());
+	if (!result) return E_POINTER;
+	*result = NULL;
 	try {
 		CComObject<CContent>* content = NULL;
-		CHECK_HRESULT(CComObject<CContent>::CreateInstance(&content));
-		CHECK_HRESULT(FUN_004700b0(FUN_0046ffa0().get(), content->m_unk0x0c));
-
+		checkResult(CComObject<CContent>::CreateInstance(&content));
 		CComPtr<IContent> pointer(content);
-		CHECK_HRESULT(pointer.CopyTo(result));
+		checkResult(FUN_004700b0(FUN_0046ffa0().get(), content->m_unk0x0c));
+
+		checkResult(pointer.CopyTo(result));
 		return S_OK;
 	}
 	catch (const std::exception& e) {
-		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), S_OK);
+		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), E_FAIL);
 	}
 	catch (CException* e) {
 		HRESULT hr = COleException::Process(e);
@@ -240,8 +276,8 @@ STDMETHODIMP CWorkspace::ExecScript(
 	BSTR script, VARIANT arg1, VARIANT arg2, VARIANT arg3, VARIANT arg4, SAFEARRAY** result
 )
 {
-	STUB(0x470b20);
-	return S_OK;
+	if (result) *result = NULL;
+	return E_NOTIMPL;
 }
 
 // FUNCTION: ROBLOX 0x00470da0
@@ -249,14 +285,11 @@ STDMETHODIMP CWorkspace::SaveToFile(BSTR pathName)
 {
 	AFX_MANAGE_STATE(AfxGetAppModuleState());
 	try {
-		std::ofstream stream;
-		stream.open(CString(pathName), std::ios_base::out | std::ios_base::binary);
-
 		RBX::DataModel::Lock lock(m_unk0x24);
-		return FUN_004700b0(FUN_0046f040().get(), stream);
+		return saveXml(pathName, FUN_0046f040().get());
 	}
 	catch (const std::exception& e) {
-		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), S_OK);
+		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), E_FAIL);
 	}
 }
 
@@ -275,7 +308,7 @@ STDMETHODIMP CWorkspace::Insert(BSTR url)
 		return S_OK;
 	}
 	catch (const std::exception& e) {
-		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), S_OK);
+		return LogManager::ReportCOMError(CLSID_Workspace, e.what(), E_FAIL);
 	}
 }
 

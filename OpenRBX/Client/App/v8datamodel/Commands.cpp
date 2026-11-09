@@ -1,4 +1,5 @@
 #include "v8datamodel/Commands.h"
+#include "tool/ToolsArrow.h"
 
 #include "gui/GUI.h"
 #include "network/Player.h"
@@ -445,7 +446,7 @@ EditSelectionVerb::EditSelectionVerb(VerbContainer* container, std::string name,
 // FUNCTION: ROBLOX 0x0059a350
 bool DuplicateSelectionVerb::isEnabled() const
 {
-	return (dataModel ? dataModel->create<Selection>() : NULL)->size() > 0;
+	return dataModel && dataModel->create<Selection>()->size() > 0;
 }
 
 // FUNCTION: ROBLOX 0x0059a390
@@ -478,19 +479,46 @@ void AllCanSelectCommand::doIt(IDataState* dataState)
 // STUB: ROBLOX 0x0059a9f0
 void GroupSelectionVerb::doIt(IDataState* dataState)
 {
-	STUB(0x59a9f0);
+	ClassicEdit::Items objects=ClassicEdit::selectedRoots(workspace.get());
+	if (objects.empty()) return;
+	boost::shared_ptr<ModelInstance> model=Creatable<Instance>::create<ModelInstance>();
+	Instance* parent=objects.front()->getParent();
+	for (size_t i=1;i<objects.size();++i) if (objects[i]->getParent()!=parent) parent=workspace.get();
+	for (size_t i=0;i<objects.size();++i) if (!objects[i]->canSetParent(model.get())) return;
+	std::auto_ptr<UndoState> before(new UndoState);
+	std::auto_ptr<RedoState> after(new RedoState);
+	before->addParentProperty(*model);model->setParent(parent);after->addParentProperty(*model);
+	for (size_t i=0;i<objects.size();++i) {
+		before->addParentProperty(*objects[i]); objects[i]->setParent(model.get()); after->addParentProperty(*objects[i]);
+	}
+	selection->setSelection(model.get());
+	dataState->pushState("Group",before.release(),after.release());
 }
 
 // STUB: ROBLOX 0x0059aaf0
 void UngroupSelectionVerb::doIt(IDataState* dataState)
 {
-	STUB(0x59aaf0);
+	ClassicEdit::Items roots=ClassicEdit::selectedRoots(workspace.get()), children;
+	std::auto_ptr<UndoState> before(new UndoState);
+	std::auto_ptr<RedoState> after(new RedoState);
+	for (size_t i=0;i<roots.size();++i) {
+		ModelInstance* group=dynamic_cast<ModelInstance*>(roots[i].get());
+		if (!group || !group->getParent()) continue;
+		while (group->numChildren()) {
+			boost::shared_ptr<Instance> child=shared_from(group->getChild(0));
+			before->addParentProperty(*child); child->setParent(group->getParent()); after->addParentProperty(*child);
+			children.push_back(child);
+		}
+		before->addParentProperty(*group); group->setParent(NULL); after->addParentProperty(*group);
+	}
+	selection->setSelection(children.begin(),children.end());
+	if (before->getData()->firstChild()) dataState->pushState("Ungroup",before.release(),after.release());
 }
 
 // STUB: ROBLOX 0x0059ad50
 void RotateAxisCommand::doIt(IDataState* dataState)
 {
-	STUB(0x59ad50);
+	ClassicEdit::rotateSelection(workspace.get(), getName().toString() == "SelectionTilt");
 }
 
 // FUNCTION: ROBLOX 0x0059af30
@@ -681,14 +709,33 @@ void FixedCameraCommand::doIt(IDataState* dataState)
 // STUB: ROBLOX 0x0059b850
 bool BoolPropertyVerb::isChecked() const
 {
-	STUB(0x59b850);
-	return false;
+	ClassicEdit::Parts parts=ClassicEdit::selectedParts(workspace.get());
+	if (parts.empty()) return false;
+	for (size_t i=0;i<parts.size();++i) {
+		if (propertyName.toString()=="Anchored" && !parts[i]->getAnchored()) return false;
+		if (propertyName.toString()=="CanCollide" && !parts[i]->getCanCollide()) return false;
+		if (propertyName.toString()=="Transparent" && PartInstance::prop_Transparency.getValue(parts[i].get())==0) return false;
+	}
+	return true;
 }
 
 // STUB: ROBLOX 0x0059b900
 void BoolPropertyVerb::doIt(IDataState* dataState)
 {
-	STUB(0x59b900);
+	ClassicEdit::Parts parts=ClassicEdit::selectedParts(workspace.get()); bool value=!isChecked();
+	std::auto_ptr<UndoState> before(new UndoState); std::auto_ptr<RedoState> after(new RedoState);
+	for (size_t i=0;i<parts.size();++i) {
+		PartInstance* part=parts[i].get();
+		const Reflection::PropertyDescriptor* descriptor=&PartInstance::prop_Transparency;
+		if (propertyName.toString()=="Anchored") descriptor=&PartInstance::prop_Anchored;
+		else if (propertyName.toString()=="CanCollide") descriptor=&PartInstance::prop_CanCollide;
+		Reflection::Property property(*descriptor,part); before->addProperty(property);
+		if (descriptor==&PartInstance::prop_Anchored) part->setAnchored(value);
+		else if (descriptor==&PartInstance::prop_CanCollide) part->setCanCollide(value);
+		else part->setTransparency(value ? .5f : 0.f);
+		after->addProperty(property);
+	}
+	if (!parts.empty()) dataState->pushState(getName().toString(),before.release(),after.release());
 }
 
 // FUNCTION: ROBLOX 0x0059ba50
@@ -739,7 +786,13 @@ void CameraCenterCommand::doIt(IDataState* dataState)
 // STUB: ROBLOX 0x0059bd90
 void CanNotSelectCommand::doIt(IDataState* dataState)
 {
-	STUB(0x59bd90);
+	ClassicEdit::Parts parts=ClassicEdit::selectedParts(workspace.get());
+	std::auto_ptr<UndoState> before(new UndoState); std::auto_ptr<RedoState> after(new RedoState);
+	for (size_t i=0;i<parts.size();++i) {
+		Reflection::Property p(PartInstance::prop_Locked,parts[i].get());before->addProperty(p);
+		parts[i]->setPartLocked(true); after->addProperty(p);
+	}
+	if (!parts.empty()) dataState->pushState("Lock",before.release(),after.release());
 }
 
 // FUNCTION: ROBLOX 0x0059be40
@@ -817,7 +870,7 @@ bool WeldSelectionVerb::isEnabled() const
 		return false;
 	}
 
-	return (dataModel ? dataModel->create<Selection>() : NULL)->size() > 0;
+	return dataModel && dataModel->create<Selection>()->size() > 0;
 }
 
 bool SnapSelectionVerb::isEnabled() const
@@ -826,7 +879,7 @@ bool SnapSelectionVerb::isEnabled() const
 		return false;
 	}
 
-	return (dataModel ? dataModel->create<Selection>() : NULL)->size() > 0;
+	return dataModel && dataModel->create<Selection>()->size() > 0;
 }
 
 // STUB: ROBLOX 0x0059c1d0
@@ -850,13 +903,56 @@ bool UngroupSelectionVerb::isEnabled() const
 // STUB: ROBLOX 0x0059c2f0
 void DuplicateSelectionVerb::doIt(IDataState* dataState)
 {
-	STUB(0x59c2f0);
+	ClassicEdit::Items roots=ClassicEdit::selectedRoots(workspace.get()), copies;
+	for (size_t i=0;i<roots.size();++i) {
+		boost::shared_ptr<Instance> copy=roots[i]->clone();
+		if (!copy) throw std::runtime_error("The selection contains an object that cannot be duplicated");
+		copies.push_back(copy);
+	}
+	std::auto_ptr<UndoState> before(new UndoState);
+	std::auto_ptr<RedoState> after(new RedoState);
+	for (size_t i=0;i<copies.size();++i) {
+		before->addParentProperty(*copies[i]); copies[i]->setParent(roots[i]->getParent()); after->addParentProperty(*copies[i]);
+	}
+	selection->setSelection(copies.begin(),copies.end());
+	if (!copies.empty()) dataState->pushState("Duplicate",before.release(),after.release());
 }
 
 // STUB: ROBLOX 0x0059c5c0
 void DeleteBase::doIt(IDataState* dataState)
 {
-	STUB(0x59c5c0);
+	typedef std::vector<boost::shared_ptr<Instance> > Items;
+	Items selected(selection->begin(), selection->end());
+	Items roots;
+	Items parents;
+	for (Items::iterator it = selected.begin(); it != selected.end(); ++it) {
+		Instance* parent = (*it)->getParent();
+		if (!parent || dynamic_cast<Service*>(it->get()))
+			throw std::runtime_error("This object cannot be deleted");
+		while (parent && std::find(selected.begin(), selected.end(), shared_from(parent)) == selected.end())
+			parent = parent->getParent();
+		if (!parent) {
+			roots.push_back(*it);
+			parents.push_back(shared_from((*it)->getParent()));
+		}
+	}
+	std::auto_ptr<UndoState> before(new UndoState);
+	std::auto_ptr<RedoState> after(new RedoState);
+	for (size_t i = 0; i < roots.size(); ++i) before->addParentProperty(*roots[i]);
+	size_t removed = 0;
+	try {
+		for (; removed < roots.size(); ++removed) roots[removed]->setParent(NULL);
+	} catch (...) {
+		while (removed) { --removed; roots[removed]->setParent(parents[removed].get()); }
+		selection->setSelection(selected.begin(), selected.end());
+		throw;
+	}
+	selection->clearSelection();
+	if (!roots.empty()) {
+		for (size_t i = 0; i < roots.size(); ++i) after->addParentProperty(*roots[i]);
+		dataState->pushState(getName().toString(), before.release(), after.release());
+		dataModel->setDirty(true);
+	}
 }
 
 // STUB: ROBLOX 0x0059c860
@@ -877,7 +973,7 @@ bool TrackCameraCommand::isEnabled() const
 		return false;
 	}
 
-	return (dataModel ? dataModel->create<Selection>() : NULL)->size() == 1;
+	return dataModel && dataModel->create<Selection>()->size() == 1;
 }
 
 // FUNCTION: ROBLOX 0x0059c9c0 FOLDED
@@ -989,7 +1085,8 @@ void XmlState::addAllProperties(Instance& instance)
 // FUNCTION: ROBLOX 0x0059cd50
 void XmlState::addParentProperty(Instance& instance)
 {
-	XmlElement* element = Instance::propParent.write(&instance, true);
+	// Parent is a runtime reference. Keep the detached subtree alive for Undo.
+	XmlElement* element = new XmlElement(Name::declare("HistoryParent", -1), InstanceHandle(instance.getParent()));
 	addState(element, instance);
 }
 

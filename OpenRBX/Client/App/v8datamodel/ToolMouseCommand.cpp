@@ -63,7 +63,7 @@ MouseCommand* ToolMouseCommand::onMouseUp(const UIEvent& uiEvent)
 	updateTargetPoint(uiEvent);
 	tool->deactivate();
 
-	return ScriptMouseCommand::onMouseDown(uiEvent);
+	return ScriptMouseCommand::onMouseUp(uiEvent);
 }
 
 } // namespace RBX

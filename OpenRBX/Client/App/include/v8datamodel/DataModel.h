@@ -100,6 +100,7 @@ public:
 	int numChatOptions();
 	void buildGui(Adorn*);
 	void processGui(const UIEvent&);
+	bool cursorOverGui() const {return forceArrowCursor;}
 	GuiRoot* getGuiRoot() const { return guiRoot.get(); }
 	GuiRoot* getGuiHooks() const;
 	void clearContents();

@@ -23,7 +23,7 @@ bool LogManager::logsEnabled = true;
 
 // GLOBAL: ROBLOX 0x009538a8
 MainLogManager* LogManager::mainLogManager;
-bool RobloxCrashReporter::silent;
+bool EpikbloxCrashReporter::silent;
 
 // FUNCTION: ROBLOX 0x0042a550
 MainLogManager* LogManager::getMainLogManger()
@@ -111,7 +111,7 @@ RBX::Log* MainLogManager::provideLog()
 
 // FUNCTION: WEBSERVICE 0x100021c0
 // FUNCTION: ROBLOX 0x0042a400
-RobloxCrashReporter::RobloxCrashReporter(const char* outputPath, const char* appName, MINIDUMP_TYPE mdType)
+EpikbloxCrashReporter::EpikbloxCrashReporter(const char* outputPath, const char* appName, MINIDUMP_TYPE mdType)
 {
 	controls.actionToTake = AOC_WRITE_TO_DISK | AOC_SILENT_MODE;
 	controls.minidumpType = mdType;
@@ -127,13 +127,13 @@ RobloxCrashReporter::RobloxCrashReporter(const char* outputPath, const char* app
 
 // FUNCTION: WEBSERVICE 0x100022e0
 // FUNCTION: ROBLOX 0x0042a4f0
-LONG RobloxCrashReporter::ProcessException(_EXCEPTION_POINTERS* info)
+LONG EpikbloxCrashReporter::ProcessException(_EXCEPTION_POINTERS* info)
 {
 	LONG result = CrashReporter::ProcessException(info);
 	static bool showedMessage = silent;
 	if (!showedMessage) {
 		showedMessage = true;
-		MessageBox(NULL, "An unexpected error occurred and ROBLOX needs to quit.  We're sorry!", "ROBLOX Crash", MB_OK);
+		MessageBox(NULL, "An unexpected error occurred and Epikblox needs to quit.  We're sorry!", "Epikblox Crash", MB_OK);
 	}
 
 	return result;
@@ -147,7 +147,7 @@ void MainLogManager::WriteCrashDump()
 	appName += guid;
 	appName.erase(12);
 	appName.erase(4, 3);
-	crashReporter.reset(new RobloxCrashReporter(GetLogPath(), appName.c_str(), MiniDumpWithDataSegs));
+	crashReporter.reset(new EpikbloxCrashReporter(GetLogPath(), appName.c_str(), MiniDumpWithDataSegs));
 	crashReporter->Start();
 }
 
@@ -387,7 +387,7 @@ bool MainLogManager::handleG3DFailure(
 // FUNCTION: ROBLOX 0x0042b3c0
 void FUN_0042b3c0(const std::exception& e)
 {
-	RBX::StandardOut::singleton()->print(RBX::MESSAGE_ERROR, e.what());
+	RBX::StandardOut::singleton()->print(RBX::MESSAGE_ERROR, "%s", e.what());
 }
 
 // FUNCTION: WEBSERVICE 0x100032e0

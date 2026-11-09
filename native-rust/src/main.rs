@@ -12,7 +12,21 @@ fn main() {
             std::process::exit(code);
         }
     }
-    if let Err(error) = epikblox_native::display::run() {
+    #[cfg(target_os = "windows")]
+    unsafe extern "C" {
+        fn ep_discord_start();
+        fn ep_discord_stop();
+    }
+    #[cfg(target_os = "windows")]
+    if std::env::var_os("EPIKBLOX_BUNDLE_PRESENCE").is_none() {
+        unsafe { ep_discord_start(); }
+    }
+    let result = epikblox_native::display::run();
+    #[cfg(target_os = "windows")]
+    unsafe {
+        ep_discord_stop();
+    }
+    if let Err(error) = result {
         eprintln!("EpikBlox: {error:#}");
         if let Some(path) = std::env::var_os("EPIK_DIAGNOSTIC") {
             let _ = std::fs::write(path, format!("{error:#}"));

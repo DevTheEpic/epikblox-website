@@ -58,7 +58,6 @@ XmlElement* SerializerV2::newRootElement()
 
 	root->addAttribute(tag_xmlnsxmime, "http://www.w3.org/2005/05/xmlmime");
 	root->addAttribute(tag_xmlnsxsi, "http://www.w3.org/2001/XMLSchema-instance");
-	root->addAttribute(tag_xsinoNamespaceSchemaLocation, "http://www.roblox.com/roblox.xsd");
 	root->addAttribute(tag_version, 4);
 
 	root->addChild(new XmlElement(tag_External, &value_IDREF_null));
@@ -152,7 +151,29 @@ static void buildIsolationMap(XmlElement* element, std::map<RBX::Instance*, RBX:
 // STUB: ROBLOX 0x005a33f0
 void SerializerV2::FUN_005a33f0(const XmlElement* root, RBX::DataModel* dataModel)
 {
-	STUB(0x5a33f0);
+	if (!root || !dataModel) return;
+	RBX::MergeBinder binder;
+	for (const XmlElement* node = root->firstChild(); node; node = node->nextSibling()) {
+		const XmlAttribute* ref = node->findAttribute(name_referent);
+		RBX::InstanceHandle owner;
+		if (!ref || !ref->getValue(owner) || !owner.getTarget()) continue;
+		RBX::Instance* object = owner.getTarget().get();
+		if (node->getTag() == RBX::Name::lookup("HistoryParent")) {
+			RBX::InstanceHandle parent;
+			node->getValue(parent);
+			object->setParent(parent.getTarget().get());
+		} else if (node->getTag() == tag_Item) {
+			object->readProperties(node->findFirstChildByTag(tag_Properties), binder);
+		} else {
+			const RBX::Name* name = NULL;
+			if (node->findAttributeValue(name_name, name) && name) {
+				RBX::Reflection::MemberDescriptorContainer<RBX::Reflection::PropertyDescriptor>::Iterator property = object->findProperty(*name);
+				if (property != object->properties_end()) (*property).read(node, binder);
+			}
+		}
+	}
+	binder.resolveRefs();
+	dataModel->setDirty(true);
 }
 
 // FUNCTION: WEBSERVICE 0x10098450
@@ -188,7 +209,7 @@ bool ArchiveBinder::processIDREF(
 // FUNCTION: ROBLOX 0x005a40b0
 void SerializerV2::loadInstances(XmlElement* root, std::vector<boost::shared_ptr<RBX::Instance> >& instances)
 {
-	if (root->getTag() == tag_roblox) {
+	if ((root->getTag() == tag_roblox || root->getTag() == tag_epikblox)) {
 		const XmlAttribute* version = root->findAttribute(tag_version);
 		if (version && version->getValue(schemaVersionLoading) && schemaVersionLoading >= 4) {
 			ArchiveBinder binder;
@@ -250,10 +271,10 @@ void SerializerV2::loadXML(std::istream& stream, RBX::DataModel* dataModel)
 	TextXmlParser machine(stream.rdbuf());
 	std::auto_ptr<XmlElement> root = machine.parse();
 
-	if (root->getTag() == tag_roblox) {
+	if ((root->getTag() == tag_roblox || root->getTag() == tag_epikblox)) {
 		const XmlAttribute* version = root->findAttribute(tag_version);
 
-		if (!version->getValue(schemaVersionLoading)) {
+		if (!version || !version->getValue(schemaVersionLoading)) {
 			throw std::runtime_error("SerializerV2::loadXML no version number");
 		}
 
@@ -265,7 +286,7 @@ void SerializerV2::loadXML(std::istream& stream, RBX::DataModel* dataModel)
 	}
 	else {
 		schemaVersionLoading = 1;
-		throw std::runtime_error("SerializerV2::loadXML ill-formed XML. No Roblox tag");
+		throw std::runtime_error("Invalid place file: missing document root");
 	}
 
 	dataModel->setDirty(false);
@@ -291,7 +312,7 @@ void SerializerV2::load(std::istream& stream, RBX::DataModel* dataModel)
 			throw std::runtime_error("SerializerV2::load can't read old fileFormatVersion");
 		}
 		if (fileFormatVersion != 1) {
-			throw std::runtime_error("SerializerV2::load canfileFormatVersion!=1");
+			throw std::runtime_error("Unsupported compound place format");
 		}
 
 		unsigned long contentPos = 0;
@@ -302,9 +323,12 @@ void SerializerV2::load(std::istream& stream, RBX::DataModel* dataModel)
 		if (contentPos != 0) {
 			std::streamoff xmlPos = stream.tellg();
 			stream.clear();
+			stream.seekg(0, std::ios_base::end);
+			if (!stream || std::streamoff(contentPos) > stream.tellg() || std::streamoff(contentPos) <= xmlPos)
+				throw std::runtime_error("Invalid embedded content offset");
 			stream.seekg(contentPos, std::ios_base::beg);
 
-			while (stream.peek()) {
+			while (stream.peek() != EOF && stream.peek() != 0) {
 				char id[33];
 				id[32] = 0;
 				if (!stream.read(id, 32).good()) {

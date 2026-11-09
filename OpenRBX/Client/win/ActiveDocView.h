@@ -1,7 +1,7 @@
 #ifndef ACTIVEDOCVIEW_H
 #define ACTIVEDOCVIEW_H
 
-#include "RobloxDoc.h"
+#include "EpikbloxDoc.h"
 #include "decomp.h"
 #include "v8datamodel/DataModel.h"
 
@@ -12,7 +12,7 @@
 class ActiveDocView
 {
 public:
-	static void FUN_004054f0(bool activate, CRobloxDoc* doc);
+	static void FUN_004054f0(bool activate, CEpikbloxDoc* doc);
 
 	// FUNCTION: ROBLOX 0x00434840
 	static boost::shared_ptr<RBX::DataModel> FUN_00434840() { return g_unk0x00952d9c; }
@@ -30,7 +30,7 @@ protected:
 	) = 0; // vtable+0x00
 
 private:
-	static CRobloxDoc* g_unk0x00952d8c;
+	static CEpikbloxDoc* g_unk0x00952d8c;
 	static std::set<ActiveDocView*> g_unk0x00952d90;
 	static boost::shared_ptr<RBX::DataModel> g_unk0x00952d9c;
 };

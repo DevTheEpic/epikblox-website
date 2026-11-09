@@ -89,7 +89,9 @@ void RunService::runProc(boost::shared_ptr<DataModel> dataModel)
 		boost::xtime xt;
 
 		boost::xtime_get(&xt, boost::TIME_UTC);
-		xt.nsec += (int) (waitTime * 1000000000.0);
+		xt.sec += static_cast<long>(waitTime);
+		xt.nsec += static_cast<long>((waitTime - floor(waitTime)) * 1000000000.0);
+		if (xt.nsec >= 1000000000L) { ++xt.sec; xt.nsec -= 1000000000L; }
 
 		bool signalled;
 
@@ -105,7 +107,7 @@ void RunService::runProc(boost::shared_ptr<DataModel> dataModel)
 			boost::xtime_get(&xt, boost::TIME_UTC);
 			xt.sec += 1;
 
-			boost::mutex::scoped_lock lock(runMutex);
+			boost::mutex::scoped_lock lock(viewMutex);
 
 			if (invalidRunViewCount != 0) {
 				runViewsDoneCondition.timed_wait(lock, xt);
@@ -184,8 +186,11 @@ void RunService::removeRunView(IRunView* runView)
 {
 	boost::mutex::scoped_lock lock(viewMutex);
 
-	runViewValid(runView);
-	views.erase(runView);
+	Views::iterator view = views.find(runView);
+	if (view == views.end()) return;
+	if (!view->second && invalidRunViewCount > 0 && --invalidRunViewCount == 0)
+		runViewsDoneCondition.notify_all();
+	views.erase(view);
 }
 
 // FUNCTION: ROBLOX 0x0056a100

@@ -56,11 +56,9 @@ bool ICharacterSubject::zoom(const float in, CoordinateFrame& cameraGoal, Coordi
 		return false;
 	}
 
-	focusToGoal.y = 0.0f;
-	focusToGoal.unitize();
-	focusToGoal.y = 0.03f * newDistance;
-
-	cameraGoal.translation = cameraFocus.translation + focusToGoal.direction() * newDistance;
+	if (currentDistance<.001f) focusToGoal=G3D::Vector3(0,0,1);
+	cameraGoal.translation = cameraFocus.translation + focusToGoal.direction()*newDistance;
+	wasOccluded=false;
 	return true;
 }
 
@@ -114,57 +112,21 @@ void ICharacterSubject::stepGoalAndFocus(
 	CoordinateFrame& cameraGoal, CoordinateFrame& cameraFocus, bool cameraExternallyAdjusted
 )
 {
-	G3D::Vector3 Offset;
-
-	G3D::Vector3 delta = cameraFocus.translation - cameraGoal.translation;
+	// Preserve the player's orbit in world space while the character's head moves or turns.
+	G3D::Vector3 offset = cameraGoal.translation - cameraFocus.translation;
+	float distance = offset.length();
+	if (distance < 0.01f) {
+		offset = G3D::Vector3(0, 3, 10);
+		distance = offset.length();
+	}
+	float wanted = wasOccluded && !cameraExternallyAdjusted ? unoccludedDistance : distance;
 	cameraFocus = getLocation();
-
-	G3D::Vector3 intended = getIntendedMovementVector() * 16.0f;
-	intended /= 30.0f;
-
-	G3D::Vector3 focusMovement = cameraFocus.translation - focusERA.getAverage() - intended;
-	focusMovement.y = 0.0f;
-
-	Offset = focusOffsetERA.pushAndGetAverage(focusMovement);
-	focusERA.pushAndGetAverage(cameraFocus.translation);
-
-	getIntendedRotationAboutYAxis();
-
-	CoordinateFrame headCF = getLocation();
-	float heading = headCF.getHeading();
-	rotationERA.getAverage();
-	rotationERA.pushAndGetAverage(heading);
-
-	CoordinateFrame focusSpace = Math::getFocusSpace(cameraFocus);
-
-	cameraGoal.translation += Offset;
-
-	float planarDistance = delta.xz().length();
-	G3D::Vector2 planarOffset =
-		(cameraFocus.translation.xz() - cameraGoal.translation.xz()).direction() * planarDistance;
-
-	cameraGoal.translation = cameraFocus.translation - G3D::Vector3(planarOffset.x, delta.y, planarOffset.y);
-
-	goalInFocus = focusSpace.pointToObjectSpace(cameraGoal.translation);
-	hasGoalInFocus = true;
-
-	CoordinateFrame unoccludedGoal =
-		wasOccluded ? goalFromDistance(cameraFocus, cameraGoal, unoccludedDistance) : cameraGoal;
-
-	float occludedDistance;
-	bool nowOccluded = testOcclusion(cameraFocus, unoccludedGoal, occludedDistance);
-	if (nowOccluded) {
-		if (!wasOccluded) {
-			unoccludedDistance = delta.length();
-		}
-		cameraGoal = goalFromDistance(cameraFocus, cameraGoal, occludedDistance);
-	}
-	else if (wasOccluded) {
-		cameraGoal = unoccludedGoal;
-	}
-
-	wasOccluded = nowOccluded;
-	tellCameraNear(occludedDistance);
+	cameraGoal.translation = cameraFocus.translation + offset * (wanted / distance);
+	float visible = wanted;
+	wasOccluded = testOcclusion(cameraFocus, cameraGoal, visible);
+	unoccludedDistance = wanted;
+	if (wasOccluded) cameraGoal.translation = cameraFocus.translation + offset * (visible / distance);
+	tellCameraNear(visible);
 }
 
 inline void ICharacterSubject::setCursorCenterLocked(bool value)
@@ -173,12 +135,12 @@ inline void ICharacterSubject::setCursorCenterLocked(bool value)
 	if (ControllerService* controllerService = ServiceProvider::find<ControllerService>(instance)) {
 		if (Workspace* workspace = ServiceProvider::find<Workspace>(instance)) {
 			if (UserInputBase* hardwareDevice = controllerService->getHardwareDevice()) {
-				if (value) {
+				if (value && !cursorLocked) {
 					hardwareDevice->centerCursor();
 					hardwareDevice->setWrapMode(UserInputBase::WRAP_CENTER);
 					cursorLocked = true;
 				}
-				else if (cursorLocked) {
+				else if (!value && cursorLocked) {
 					if (!workspace->getInMouselookMode()) {
 						hardwareDevice->setWrapMode(UserInputBase::WRAP_AUTO);
 					}

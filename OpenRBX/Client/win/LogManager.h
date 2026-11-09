@@ -56,24 +56,24 @@ DECOMP_SIZE_ASSERT(LogManager, 0x28)
 
 // VTABLE: WEBSERVICE 0x1025af64
 // SIZE 0x7d0
-class RobloxCrashReporter : public CrashReporter
+class EpikbloxCrashReporter : public CrashReporter
 {
 public:
 	static bool silent;
 
-	RobloxCrashReporter(const char* outputPath, const char* appName, MINIDUMP_TYPE mdType);
+	EpikbloxCrashReporter(const char* outputPath, const char* appName, MINIDUMP_TYPE mdType);
 
 	virtual LONG ProcessException(_EXCEPTION_POINTERS* info); // vtable+0x00
 };
 
-DECOMP_SIZE_ASSERT(RobloxCrashReporter, 0x7d0)
+DECOMP_SIZE_ASSERT(EpikbloxCrashReporter, 0x7d0)
 
 // VTABLE: WEBSERVICE 0x1025af50 RBX::ILogProvider
 // VTABLE: WEBSERVICE 0x1025af58 LogManager
 // SIZE 0x4c
 class MainLogManager : public RBX::ILogProvider, public LogManager
 {
-	boost::scoped_ptr<RobloxCrashReporter> crashReporter; // 0x2c
+	boost::scoped_ptr<EpikbloxCrashReporter> crashReporter; // 0x2c
 
 public:
 	MainLogManager(const char* productName);

@@ -1,24 +1,24 @@
 HKCR
 {
-	Roblox.Workspace.1 = s 'Workspace Class'
+	Epikblox.Workspace.1 = s 'Workspace Class'
 	{
-		CLSID = s '{ABB1FABF-E42E-45B8-81B4-39B1CF160142}'
+		CLSID = s '{84D8E91E-DCD6-5CD0-BA79-FB19A635B196}'
 	}
-	Roblox.Workspace = s 'Workspace Class'
+	Epikblox.Workspace = s 'Workspace Class'
 	{
-		CLSID = s '{ABB1FABF-E42E-45B8-81B4-39B1CF160142}'
-		CurVer = s 'Roblox.Workspace.1'
+		CLSID = s '{84D8E91E-DCD6-5CD0-BA79-FB19A635B196}'
+		CurVer = s 'Epikblox.Workspace.1'
 	}
 	NoRemove CLSID
 	{
-		ForceRemove {ABB1FABF-E42E-45B8-81B4-39B1CF160142} = s 'Workspace Class'
+		ForceRemove {84D8E91E-DCD6-5CD0-BA79-FB19A635B196} = s 'Workspace Class'
 		{
-			ProgID = s 'Roblox.Workspace.1'
-			VersionIndependentProgID = s 'Roblox.Workspace'
+			ProgID = s 'Epikblox.Workspace.1'
+			VersionIndependentProgID = s 'Epikblox.Workspace'
 			ForceRemove 'Programmable'
 			LocalServer32 = s '%MODULE%'
 			val AppID = s '%APPID%'
-			'TypeLib' = s '{03E1C8ED-C1C6-47BF-B9B9-A37B677318DD}'
+			'TypeLib' = s '{C7F279EE-DCBE-524C-B06A-C646336BFDCB}'
 		}
 	}
 }

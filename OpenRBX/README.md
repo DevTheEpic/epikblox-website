@@ -8,6 +8,18 @@ We follow the conventions and tooling of the [LEGO Racers decompilation](https:/
 
 Keep in mind that this code reproduces the original release as it was, bugs included. It only builds for 32-bit Windows.
 
+## Epikblox Windows Classic Studio
+
+Extract **Epikblox64.zip** into a writable Windows folder. Open **EPIKBLOX Player.exe** to browse the game and account pages, or **EPIKBLOX Studio.exe** to edit places. Both run games with the classic engine. The 32-bit engine runs on 64-bit Windows alongside the 64-bit bundled Chromium and account helper.
+
+Studio offers **Sign in** and **Guest**. **File > Open** accepts .epik, .rbxl and .rblx. Local saves use .epik. The place and up to nine Lua scripts share the tab bar. Backspace deletes selected parts, Ctrl+Z undoes an edit, and Ctrl+Y redoes it. Cloud saves and publishing require a signed-in account.
+
+In games and Studio play-tests, A turns the camera left and D turns it right. Click the E in the upper-left corner or press Escape for the scoreboard, Reset, Leave and Resume. The scroll bar displays more players when the room is full. Opening a game containing terrain shows an error. Dismissing that screen closes the app. A part named Terrain alone is safe to open.
+
+The original fonts are visible in **Epikblox Assets/fonts**. The engine carries its game media inside the executables. Each architecture loads its matching **EpikbloxUpdater.dll**. The updater verifies release chunks and the complete ZIP, waits for Player and Studio to close, and replaces the managed app files. Saved places and personal profiles are outside the release file list.
+
+Build the classic client with the toolchain below. Use `tools/build_classic_helper.py` for the frozen Python helper and `tools/build_player_shell.py` in an x64 developer prompt for the CEF host. `tools/package_windows64.py --help` lists the combined release inputs. `scripts/prepare-epikblox64.mjs` prepares the website download and update feed from the verified archive.
+
 ## Progress
 
 <p align="center"><a href="https://asphaltian.github.io/OpenRBX/ROBLOXPROGRESS.HTML"><img src="https://asphaltian.github.io/OpenRBX/ROBLOXPROGRESS.SVG" width="45%"></a> <a href="https://asphaltian.github.io/OpenRBX/WEBSERVICEPROGRESS.HTML"><img src="https://asphaltian.github.io/OpenRBX/WEBSERVICEPROGRESS.SVG" width="45%"></a></p>

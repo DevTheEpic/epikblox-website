@@ -1,7 +1,7 @@
 #include "ActiveDocView.h"
 
 // GLOBAL: ROBLOX 0x00952d8c
-CRobloxDoc* ActiveDocView::g_unk0x00952d8c;
+CEpikbloxDoc* ActiveDocView::g_unk0x00952d8c;
 
 // GLOBAL: ROBLOX 0x00952d90
 std::set<ActiveDocView*> ActiveDocView::g_unk0x00952d90;
@@ -10,7 +10,7 @@ std::set<ActiveDocView*> ActiveDocView::g_unk0x00952d90;
 boost::shared_ptr<RBX::DataModel> ActiveDocView::g_unk0x00952d9c;
 
 // FUNCTION: ROBLOX 0x004054f0
-void ActiveDocView::FUN_004054f0(bool activate, CRobloxDoc* doc)
+void ActiveDocView::FUN_004054f0(bool activate, CEpikbloxDoc* doc)
 {
 	boost::shared_ptr<RBX::DataModel> oldDataModel = g_unk0x00952d9c;
 

@@ -16,7 +16,7 @@ DECOMP_SIZE_ASSERT(StandardOutMessage, 0x28)
 // FUNCTION: ROBLOX 0x00413eb0
 void StandardOut::print(MessageType type, const std::exception& exp)
 {
-	print(type, exp.what());
+	print(type, "%s", exp.what());
 }
 
 // FUNCTION: WEBSERVICE 0x10031e40

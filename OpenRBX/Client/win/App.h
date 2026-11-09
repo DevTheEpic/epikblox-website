@@ -1,8 +1,8 @@
 #ifndef APP_H
 #define APP_H
 
-#include "IObjectSafetyRobloxImpl.h"
-#include "Roblox_h.h"
+#include "IObjectSafetyEpikbloxImpl.h"
+#include "Epikblox_h.h"
 #include "decomp.h"
 
 #include <atlbase.h>
@@ -13,9 +13,9 @@
 class __declspec(novtable) CApp : public CComObjectRootEx<CComSingleThreadModel>,
 								  public CComCoClass<CApp, &CLSID_App>,
 								  public ISupportErrorInfoImpl<&IID_IApp>,
-								  public IObjectSafetyRobloxImpl<CApp, INTERFACESAFE_FOR_UNTRUSTED_CALLER>,
+								  public IObjectSafetyEpikbloxImpl<CApp, INTERFACESAFE_FOR_UNTRUSTED_CALLER>,
 								  public IObjectWithSiteImpl<CApp>,
-								  public IDispatchImpl<IApp, &IID_IApp, &LIBID_RobloxLib, 1, 2>
+								  public IDispatchImpl<IApp, &IID_IApp, &LIBID_EpikbloxLib, 1, 2>
 {
 public:
 	DECLARE_REGISTRY_RESOURCEID(110)
@@ -42,7 +42,7 @@ public:
 	STDMETHOD(DeleteErrorFiles)();
 	STDMETHOD(ClearFileCache)();
 	STDMETHOD(get_ID)(BSTR* pVal);
-	STDMETHOD(RobloxAuthenticate)(BSTR url, BSTR ticket);
+	STDMETHOD(EpikbloxAuthenticate)(BSTR url, BSTR ticket);
 
 	static bool FUN_00407300();
 	static void FUN_00407a40(const char* url);

@@ -44,11 +44,7 @@ struct App{
  void reply(int id,const json&v){post({{"kind","response"},{"id",id},{"ok",true},{"value",v}});}
  void error(int id,const std::string&s){post({{"kind","response"},{"id",id},{"ok",false},{"error",s}});}
  void updateState(const std::string&phase,const std::string&message){update["phase"]=phase;update["message"]=message;post({{"kind","update"},{"state",update}});}
- void activityState(const std::string&details,const std::string&url=""){
-  json a={{"type",0},{"details",details.substr(0,128)},{"timestamps",{{"start",std::time(nullptr)}}}};
-  if(url.rfind("/games/",0)==0)a["buttons"]=json::array({{{"label","View game"},{"url",utf8(SITE)+url}}});
-  writeJSON(activity,enabled?a:json(nullptr));
- }
+ void activityState(const std::string&details,const std::string&url=""){writeJSON(activity,enabled?json{{"type",0},{"name","EPIKBLOX"}}:json(nullptr));}
  void startPresence(){if(!enabled||presence.active())return;presence.release();presence=spawn(binaries/L"EpikPresence.exe",{std::to_wstring(GetCurrentProcessId()),activity.wstring()},true);}
  std::string presenceStatus(){if(!enabled)return "Disabled";std::ifstream f(activity.wstring()+L".status");std::string text;std::getline(f,text);return text.empty()?"Waiting for Discord desktop":text.substr(0,120);}
  void showGame(bool visible){if(!game.active())return;struct State{DWORD pid;bool visible;}state{game.id,visible};EnumWindows([](HWND h,LPARAM p)->BOOL{auto*s=reinterpret_cast<State*>(p);DWORD pid;GetWindowThreadProcessId(h,&pid);if(pid==s->pid){ShowWindow(h,s->visible?SW_RESTORE:SW_HIDE);if(s->visible)SetForegroundWindow(h);}return TRUE;},reinterpret_cast<LPARAM>(&state));if(visible){writeJSON(commandFile,{{"command","resume"}});ShowWindow(window,SW_HIDE);}else{ShowWindow(window,SW_RESTORE);SetForegroundWindow(window);}}

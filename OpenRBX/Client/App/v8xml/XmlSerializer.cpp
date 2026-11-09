@@ -55,7 +55,7 @@ bool endsWithClose(const std::string& test)
 // FUNCTION: ROBLOX 0x0059d300
 void TextXmlParser::skipWhitespace()
 {
-	while (whitespaces[(char) buffer->sgetc()]) {
+	while (buffer->sgetc() != EOF && whitespaces[static_cast<unsigned char>(buffer->sgetc())]) {
 		buffer->sbumpc();
 	}
 }
@@ -65,31 +65,11 @@ void TextXmlParser::skipWhitespace()
 std::string TextXmlParser::readFirstTag()
 {
 	skipWhitespace();
-
-	int count = 0;
-	char c;
-	do {
-		if (count++ > 4) {
-			std::string message = "tag expected after Byte-Order-Mark";
-			throw std::runtime_error(message);
-		}
-
-		c = buffer->sbumpc();
-		if (buffer->sgetc() == EOF) {
-			throw std::runtime_error("Expected '<' but got EOF in Xml stream");
-		}
-	} while (c != '<');
-
-	std::string result;
-	result += '<';
-	do {
-		c = buffer->sbumpc();
-		if (buffer->sgetc() == EOF) {
-			throw std::runtime_error("Expected '>' but got EOF in Xml stream");
-		}
-		result += c;
-	} while (c != '>');
-	return result;
+	if (buffer->sgetc() == 0xef) {
+		if (buffer->sbumpc() != 0xef || buffer->sbumpc() != 0xbb || buffer->sbumpc() != 0xbf)
+			throw std::runtime_error("Invalid UTF-8 byte-order mark");
+	}
+	return readTag();
 }
 
 // FUNCTION: WEBSERVICE 0x10084e20
@@ -98,17 +78,24 @@ std::string TextXmlParser::readTag()
 {
 	skipWhitespace();
 
-	char c = buffer->sbumpc();
-	if (c != '<') {
-		throw std::runtime_error("tag expected");
-	}
+	if (buffer->sbumpc() != '<')
+		throw std::runtime_error("Expected an XML tag");
 
-	std::string result;
-	result += '<';
-	do {
-		c = buffer->sbumpc();
-		result += c;
-	} while (c != '>');
+	std::string result("<");
+	int quote = 0;
+	for (;;) {
+		int c = buffer->sbumpc();
+		if (c == EOF)
+			throw std::runtime_error("Unexpected end of file in an XML tag");
+		result += static_cast<char>(c);
+		if (quote) {
+			if (c == quote) quote = 0;
+		} else if (c == '"' || c == 39) {
+			quote = c;
+		} else if (c == '>') {
+			break;
+		}
+	}
 	return result;
 }
 
@@ -145,7 +132,7 @@ std::string decodeString(std::string source)
 			else if (entity == "apos") {
 				result += '\'';
 			}
-			else if (entity[0] == '#') {
+			else if (!entity.empty() && entity[0] == '#') {
 				result += (char) atoi(entity.substr(1).c_str());
 			}
 		}
@@ -160,13 +147,14 @@ std::string decodeString(std::string source)
 // FUNCTION: ROBLOX 0x0059d810
 std::string TextXmlParser::readText(bool decode)
 {
-	skipWhitespace();
 
 	std::string result;
-	while ((char) buffer->sgetc() != '<') {
+	while (buffer->sgetc() != '<') {
+		if (buffer->sgetc() == EOF) throw std::runtime_error("Unexpected end of XML text");
 		result += (char) buffer->sbumpc();
 	}
 
+	if (result.find_first_not_of(" \t\r\n") == std::string::npos) return "";
 	if (decode) {
 		result = decodeString(result);
 	}
@@ -179,12 +167,12 @@ std::string TextXmlParser::readText(bool decode)
 std::string TextXmlParser::removeTag(const std::string& contents, int& index)
 {
 	unsigned int start = 0;
-	while (whitespaces[contents[start]] && start < contents.size()) {
+	while (start < contents.size() && whitespaces[static_cast<unsigned char>(contents[start])]) {
 		start++;
 	}
 
 	unsigned int end = start;
-	while (!whitespaces[contents[end]] && end < contents.size()) {
+	while (end < contents.size() && !whitespaces[static_cast<unsigned char>(contents[end])]) {
 		end++;
 	}
 
@@ -198,7 +186,7 @@ std::string TextXmlParser::removeTag(const std::string& contents, int& index)
 std::string TextXmlParser::findNextToken(const std::string& contents, int& index)
 {
 	unsigned int start = index;
-	while (start < contents.size() && whitespaces[contents[start]]) {
+	while (start < contents.size() && whitespaces[static_cast<unsigned char>(contents[start])]) {
 		start++;
 	}
 
@@ -208,7 +196,7 @@ std::string TextXmlParser::findNextToken(const std::string& contents, int& index
 		if (contents[end] == '"') {
 			inQuotes = !inQuotes;
 		}
-		else if (!inQuotes && whitespaces[contents[end]]) {
+		else if (!inQuotes && whitespaces[static_cast<unsigned char>(contents[end])]) {
 			break;
 		}
 	}
@@ -301,25 +289,27 @@ void TextXmlWriter::encodedWrite(std::ostream& stream, const char* text)
 // FUNCTION: ROBLOX 0x0059ea50
 XmlElement* TextXmlParser::parseAttributes(const std::string& currentTag)
 {
-	std::string tagGuts = currentTag.substr(1, currentTag.size() - 2);
-
-	int index = 0;
-	std::string tagName = removeTag(tagGuts, index);
-	XmlElement* element = new XmlElement(RBX::Name::lookup(tagName));
-
-	std::string attribute = findNextToken(tagGuts, index);
-	while (attribute.size() > 0) {
-		std::string tag = attribute.substr(0, attribute.find("="));
-
-		size_t start = attribute.find('"');
-		size_t end = attribute.rfind('"');
-		std::string text = decodeString(attribute.substr(start + 1, end - start - 1));
-
-		element->addAttribute(RBX::Name::lookup(tag), text);
-		attribute = findNextToken(tagGuts, index);
+	const std::string guts = currentTag.substr(1, currentTag.size() - (endsWithClose(currentTag) ? 3 : 2));
+	const char* space = " \t\r\n";
+	size_t cursor = guts.find_first_of(space);
+	if (guts.empty() || cursor == 0) throw std::runtime_error("Empty XML tag name");
+	std::auto_ptr<XmlElement> element(new XmlElement(RBX::Name::lookup(guts.substr(0, cursor))));
+	while (cursor < guts.size()) {
+		size_t start = guts.find_first_not_of(space, cursor);
+		if (start == std::string::npos) break;
+		size_t end = guts.find_first_of("= \t\r\n", start);
+		if (end == start || end == std::string::npos) throw std::runtime_error("Invalid XML attribute");
+		size_t equals = guts.find_first_not_of(space, end);
+		if (equals == std::string::npos || guts[equals] != '=') throw std::runtime_error("Missing attribute value");
+		size_t quote = guts.find_first_not_of(space, equals + 1);
+		if (quote == std::string::npos || (guts[quote] != '"' && guts[quote] != 39))
+			throw std::runtime_error("Missing XML attribute quote");
+		cursor = guts.find(guts[quote], quote + 1);
+		if (cursor == std::string::npos) throw std::runtime_error("Unterminated XML attribute");
+		element->addAttribute(RBX::Name::lookup(guts.substr(start, end - start)), decodeString(guts.substr(quote + 1, cursor - quote - 1)));
+		++cursor;
 	}
-
-	return element;
+	return element.release();
 }
 
 // FUNCTION: WEBSERVICE 0x10086590
@@ -438,6 +428,7 @@ void TextXmlWriterWithEmbeddedContent::serializeNode(const XmlElement* xmlNode, 
 					stream << "<binary xmime:contentType=\"" << contentId.mimeType().name.c_str() << "\">";
 				}
 
+				if (!contentStream.get() || !*contentStream) throw std::runtime_error("Cannot read embedded content");
 				std::istreambuf_iterator<char> _From(contentStream->rdbuf());
 				std::ostreambuf_iterator<char> _Out(stream.rdbuf());
 				std::istreambuf_iterator<char> _To;
@@ -470,6 +461,8 @@ std::auto_ptr<XmlElement> TextXmlParser::parse()
 		throw std::runtime_error("TextXmlParser::parse empty file");
 	}
 
+	std::auto_ptr<XmlElement> root;
+	std::stack<std::string> openTags;
 	bool firstTimeThrough = true;
 	while (true) {
 		std::string currentTag;
@@ -494,14 +487,28 @@ std::auto_ptr<XmlElement> TextXmlParser::parse()
 				);
 			}
 
+			std::string closingName = currentTag.substr(2, currentTag.find_first_of(" \t\r\n>", 2) - 2);
+			if (openTags.top() != closingName) throw std::runtime_error("Mismatched XML closing tag");
+			openTags.pop();
 			elements.pop();
 
 			if (elements.empty()) {
-				return std::auto_ptr<XmlElement>(currentElement);
+				return root;
 			}
 		}
 		else {
 			XmlElement* newElement = parseAttributes(currentTag);
+			if (currentElement)
+				currentElement->addChild(newElement);
+			else
+				root.reset(newElement);
+			if (endsWithClose(currentTag)) {
+				if (newElement->getTag() == RBX::Reflection::Type::singleton<RBX::ContentId>().tag)
+					newElement->setValue(RBX::ContentId());
+				if (!currentElement) return root;
+				continue;
+			}
+			openTags.push(currentTag.substr(1, currentTag.find_first_of(" \t\r\n/>", 1) - 1));
 			elements.push(newElement);
 
 			if (newElement->getTag() == RBX::Reflection::Type::singleton<RBX::ContentId>().tag) {
@@ -522,7 +529,9 @@ std::auto_ptr<XmlElement> TextXmlParser::parse()
 					}
 
 					std::string contentChild = readTag();
-					std::string tagName = contentChild.substr(1, contentChild.size() - 2);
+					std::string tagName = contentChild.substr(1, contentChild.find_first_of(" \t\r\n/>", 1) - 1);
+					bool emptyChild = endsWithClose(contentChild);
+					if (emptyChild && tagName != "null") throw std::runtime_error("Invalid empty content element");
 
 					if (tagName.substr(0, 6) == "binary") {
 						std::stringbuf encoded(readText(false), std::ios_base::in);
@@ -562,8 +571,8 @@ std::auto_ptr<XmlElement> TextXmlParser::parse()
 						);
 					}
 
-					std::string closingTag = readTag();
-					if (!isCloseTag(closingTag)) {
+					std::string closingTag = emptyChild ? "</null>" : readTag();
+					if (closingTag != "</" + tagName + ">") {
 						throw std::runtime_error(
 							G3D::format(
 								"TextXmlParser::parse - '%s' should be a closing tag", closingTag.substr(0, 32).c_str()
@@ -576,13 +585,6 @@ std::auto_ptr<XmlElement> TextXmlParser::parse()
 				newElement->setValue(readText(true));
 			}
 
-			if (currentElement != NULL) {
-				currentElement->addChild(newElement);
-			}
-
-			if (endsWithClose(currentTag)) {
-				elements.pop();
-			}
 		}
 	}
 }

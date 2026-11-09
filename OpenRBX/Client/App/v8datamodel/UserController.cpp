@@ -330,6 +330,9 @@ void PlayerController::onEvent(const RunService* source, Heartbeat event)
 			localHumanoid->setWalkDirection(move);
 		}
 		else if (nav.asdwKeyDown()) {
+			// The player controller is shared by Studio play-tests and the standalone game.
+			float turn=(nav.left_asdw ? 1.0f : 0.0f)-(nav.right_asdw ? 1.0f : 0.0f);
+			camera->panRadians(turn * event.step * 1.8f);
 			float forwardBackward = nav.forwardBackwardASDW();
 			float leftRight = nav.leftRightASDW();
 

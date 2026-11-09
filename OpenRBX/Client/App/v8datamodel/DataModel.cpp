@@ -511,7 +511,7 @@ void DataModel::initializeContents()
 // STUB: ROBLOX 0x00592680
 void DataModel::renderPass3dAdorn(Adorn* adorn)
 {
-	STUB(0x592680);
+	if (adorn && workspace) workspace->render3dAdorn(adorn);
 }
 
 // FUNCTION: WEBSERVICE 0x100793b0
@@ -702,8 +702,7 @@ DataModel::DataModel()
 // FUNCTION: ROBLOX 0x00594ed0
 boost::shared_ptr<DataModel> DataModel::createDataModel()
 {
-	ContentProvider::singleton().clearContentCache();
-
+	// Embedded assets may still be referenced by other open Studio documents.
 	boost::shared_ptr<DataModel> dataModel = Creatable<Instance>::create<DataModel>();
 
 	{

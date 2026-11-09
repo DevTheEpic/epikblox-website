@@ -146,6 +146,7 @@ bool Camera::setDistanceFromTarget(float newDistance)
 	newDistance = std::max(min, newDistance);
 	newDistance = std::min(max, newDistance);
 
+	if (currentDistance<.001f) {lookVector=cameraGoal.lookVector();currentDistance=1.f;}
 	cameraGoal.translation = cameraFocus.translation - lookVector * newDistance / currentDistance;
 
 	tellCameraMoved();
@@ -372,8 +373,13 @@ void Camera::updateGoal()
 // FUNCTION: ROBLOX 0x005d6e40
 void Camera::onWrapMouse(const G3D::Vector2& wrapMouseDelta)
 {
-	tiltRadians(wrapMouseDelta.y * -0.0052359882f);
-	panRadians(wrapMouseDelta.x * -0.0069813174f);
+	if (!wrapMouseDelta.x && !wrapMouseDelta.y) return;
+	float heading, elevation, distance;
+	getHeadingElevationDistance(heading,elevation,distance);
+	const float limit = (float)G3D::toRadians(81.0);
+	float pitch = G3D::clamp(elevation-wrapMouseDelta.y*.00523599f,-limit,limit);
+	setHeadingElevationDistance(Math::radWrap(heading-wrapMouseDelta.x*.00698132f),pitch,distance);
+	tellCameraMoved();
 }
 
 // FUNCTION: WEBSERVICE 0x100c31e0

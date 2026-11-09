@@ -24,7 +24,7 @@ YieldingThreads::YieldingThreads(ScriptContext* context) : context(context)
 // FUNCTION: ROBLOX 0x00602770
 void YieldingThreads::queueWaiter(lua_State* L, double requestedDelay)
 {
-	RobloxExtraSpace::get(L)->yieldCaptured = true;
+	EpikbloxExtraSpace::get(L)->yieldCaptured = true;
 
 	waitingThreads.push_back(WaitingThread(L, requestedDelay));
 }

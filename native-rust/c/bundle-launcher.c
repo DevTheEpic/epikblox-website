@@ -4,6 +4,7 @@
 #include <shobjidl.h>
 #include <wchar.h>
 #include <stdlib.h>
+#include "discord_presence.c"
 
 static void migrate_session(const WCHAR *profile){
  WCHAR marker[32768],old[32768],saved[32768];
@@ -58,10 +59,18 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE previous,PWSTR command,int show
  WCHAR *parameters=(WCHAR*)calloc(length,sizeof(WCHAR));if(!parameters)return 1;
  swprintf(parameters,length,L"\"%ls\" %ls %ls --data-dir=\"%ls\"",exe,mode,command,profile);
  STARTUPINFOW startup={sizeof(startup)};PROCESS_INFORMATION process={0};
+ SetEnvironmentVariableW(L"EPIKBLOX_BUNDLE_PRESENCE",L"1");
  BOOL started=CreateProcessW(exe,parameters,NULL,NULL,FALSE,0,NULL,runtime,&startup,&process);
  free(parameters);
  if(!started){MessageBoxW(NULL,L"EpikBlox could not start. The UserData folder must stay beside the app.",L"EpikBlox",MB_OK|MB_ICONERROR);return 1;}
- CloseHandle(process.hThread);WaitForSingleObject(process.hProcess,INFINITE);
+ CloseHandle(process.hThread);
+#ifdef EPIK_STUDIO
+ ep_discord_start_for_role(process.dwProcessId,TRUE);
+#else
+ ep_discord_start_for(process.dwProcessId);
+#endif
+ WaitForSingleObject(process.hProcess,INFINITE);
+ ep_discord_stop();
  DWORD code=1;GetExitCodeProcess(process.hProcess,&code);CloseHandle(process.hProcess);
  return (int)code;
 }

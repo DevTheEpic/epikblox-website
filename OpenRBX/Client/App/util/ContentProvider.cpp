@@ -375,12 +375,31 @@ std::string ContentProvider::findFile(ContentId contentId)
 // FUNCTION: ROBLOX 0x005804d0
 std::string ContentProvider::findAsset(ContentId contentId)
 {
-	CPath filePath((assetFolderPath + (contentId.c_str() + 11)).c_str());
-
-	if (!filePath.FileExists()) {
-		return "";
+	std::string name = contentId.c_str() + 11;
+	std::replace(name.begin(),name.end(),'\\','/');
+	while (name.find("//")!=std::string::npos) name.erase(name.find("//"),1);
+	if (name.empty() || name[0]=='/' || name.find(':')!=std::string::npos || name.find("..")!=std::string::npos) return "";
+	std::string base = assetFolderPath;
+	static const std::string outfitPrefix("epik-outfits/");
+	bool outfit=name.compare(0,outfitPrefix.size(),outfitPrefix)==0;
+	if (outfit) {
+		name.erase(0,outfitPrefix.size());
+		if (name.empty() || name.find("..") != std::string::npos || name[0] == '/' ||
+			name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-/.") != std::string::npos) return "";
+		char local[MAX_PATH];
+		if (FAILED(SHGetFolderPath(NULL,CSIDL_LOCAL_APPDATA,NULL,SHGFP_TYPE_CURRENT,local))) return "";
+		base = std::string(local)+"\\Epikblox\\ClassicStudio\\avatars\\";
 	}
-	return (LPCSTR) filePath;
+	CPath filePath((base + name).c_str());
+
+	if (filePath.FileExists()) return (LPCSTR)filePath;
+	char media[MAX_PATH];
+	DWORD length=GetEnvironmentVariableA("EPIKBLOX_STUDIO_MEDIA",media,MAX_PATH);
+	if (!outfit && length && length<MAX_PATH) {
+		CPath embedded((std::string(media)+"\\"+name).c_str());
+		if (embedded.FileExists()) return (LPCSTR)embedded;
+	}
+	return "";
 }
 
 // FUNCTION: WEBSERVICE 0x10052ac0
@@ -441,6 +460,21 @@ worker_thread::work_result ContentProvider::processRequests()
 	return worker_thread::more;
 }
 
+// Archived places use the same asset numbers with several historical URL spellings.
+static std::string classicAssetNumber(const std::string& uri)
+{
+	const char* prefixes[]={"rbxassetid://","http://www.roblox.com/asset/?id=","https://www.roblox.com/asset/?id=",
+		"http://www.roblox.com/asset?id=","https://www.roblox.com/asset?id="};
+	for (size_t i=0;i<sizeof(prefixes)/sizeof(*prefixes);++i) {
+		size_t n=strlen(prefixes[i]);
+		if (uri.compare(0,n,prefixes[i])==0) {
+			std::string id=uri.substr(n);
+			if (!id.empty() && id.size()<=16 && id.find_first_not_of("0123456789")==std::string::npos) return id;
+		}
+	}
+	return "";
+}
+
 // FUNCTION: WEBSERVICE 0x10053050
 // FUNCTION: ROBLOX 0x00580b60
 ContentProvider::CachedContent* ContentProvider::loadContent(ContentId id, HttpRequestType httpRequestType)
@@ -457,6 +491,18 @@ ContentProvider::CachedContent* ContentProvider::loadContent(ContentId id, HttpR
 		}
 	}
 
+	std::string number=classicAssetNumber(id.toString());
+	if (!number.empty()) {
+		std::string file=findAsset(ContentId::fromAssets("legacy/"+number+".lua"));
+		if (number=="1030777") file=findAsset(ContentId::fromAssets("fonts/rocketlauncher.mesh"));
+		if (number=="1030776") file=findAsset(ContentId::fromAssets("textures/rocketlaunchertex.png"));
+		if (!file.empty()) {
+			boost::mutex::scoped_lock lock(contentCacheMutex);
+			CachedContent& entry=contentCache[id];
+			entry.filename.reset(new std::string(file));
+			return &entry;
+		}
+	}
 	if (id.isFile()) {
 		boost::shared_ptr<const std::string> filename(new std::string(findFile(id)));
 		if (filename->empty()) {
@@ -617,24 +663,40 @@ boost::shared_ptr<const std::string> ContentProvider::requestContentString(Conte
 // FUNCTION: ROBLOX 0x00581770
 ContentId ContentProvider::readContent(const char* id, std::istream& stream, unsigned long dataLength)
 {
+	if (!id || strlen(id) != 32 || strspn(id, "0123456789abcdefABCDEF") != 32)
+		throw std::runtime_error("Invalid embedded content identifier");
 	ContentId result(id);
-
-	if (hasContent(result)) {
-		stream.clear();
-		stream.seekg(dataLength, std::ios_base::cur);
+	bool cached = hasContent(result);
+	CPath directory = getLocalCachePath(true);
+	CPath destination(directory);
+	destination.Append(id);
+	char temp[MAX_PATH] = {0};
+	std::ofstream output;
+	if (!cached) {
+		if (!GetTempFileName(directory, "epk", 0, temp)) throw std::runtime_error("Cannot create asset cache file");
+		output.open(temp, std::ios::binary | std::ios::trunc);
 	}
-	else {
-		CPath filePath = getLocalCachePath(true);
-		filePath.Append(result.c_str());
-
-		std::ofstream content;
-		content.open(filePath, std::ios_base::out | std::ios_base::binary);
-
-		for (; dataLength > 0; --dataLength) {
-			char data;
-			stream.get(data);
-			content << data;
+	try {
+		char buffer[8192];
+		while (dataLength) {
+			unsigned long count = dataLength < sizeof(buffer) ? dataLength : sizeof(buffer);
+			if (!stream.read(buffer, count)) throw std::runtime_error("Truncated embedded asset");
+			if (!cached && !output.write(buffer, count)) throw std::runtime_error("Cannot write cached asset");
+			dataLength -= count;
 		}
+		if (!cached) {
+			output.close();
+			if (!output) throw std::runtime_error("Cannot finish cached asset");
+			if (!MoveFileEx(temp, destination, MOVEFILE_WRITE_THROUGH)) {
+				if (GetLastError() != ERROR_ALREADY_EXISTS && GetLastError() != ERROR_FILE_EXISTS)
+					throw std::runtime_error("Cannot publish cached asset");
+				DeleteFile(temp);
+			}
+		}
+	} catch (...) {
+		if (output.is_open()) output.close();
+		if (*temp) DeleteFile(temp);
+		throw;
 	}
 
 	return result;
@@ -646,6 +708,7 @@ void ContentProvider::load(ContentId id, std::vector<boost::shared_ptr<Instance>
 {
 	boost::scoped_ptr<std::istream> stream(getContent(id));
 
+	if (!stream.get() || !*stream) throw std::runtime_error("Cannot open " + id.toString());
 	TextXmlParser machine(stream->rdbuf());
 	boost::scoped_ptr<XmlElement> root(machine.parse());
 
@@ -657,11 +720,8 @@ void ContentProvider::load(ContentId id, std::vector<boost::shared_ptr<Instance>
 ContentProvider::ContentProvider()
 {
 	char path[MAX_PATH];
-	if (SHGetFolderPathAndSubDir(NULL, CSIDL_COMMON_APPDATA, NULL, 0, "Roblox\\content\\", path) == S_OK) {
-		ContentProvider::singleton().setAssetFolder(path);
-	}
-	else {
-		StandardOut::singleton()->print(MESSAGE_WARNING, "Failed to get asset folder");
+	if (SHGetFolderPathAndSubDir(NULL, CSIDL_COMMON_APPDATA, NULL, 0, "Epikblox\\content\\", path) == S_OK) {
+		if (CPath(path).IsDirectory()) setAssetFolder(path);
 	}
 
 	requestProcessor.reset(new worker_thread(boost::bind(&ContentProvider::processRequests, this), "rbx_content"));

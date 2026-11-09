@@ -47,6 +47,7 @@ TextureProxyRef TextureProxy::shade(const G3D::Color3& baseColor, const TextureP
 	answer->root = baseTex;
 	answer->shadeColor = baseColor;
 	answer->shadeTexture = this;
+	answer->filename = filename;
 
 	return answer;
 }

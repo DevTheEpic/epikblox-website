@@ -48,8 +48,8 @@ class DataModel;
 
 template const RBX::Name& RBX::Name::doDeclare<RBX::sWorkspace>();
 
-boost::once_flag flagInitRoblox = BOOST_ONCE_INIT;
-static bool initRobloxFailed;
+boost::once_flag flagInitEpikblox = BOOST_ONCE_INIT;
+static bool initEpikbloxFailed;
 static std::string dotVersion;
 
 extern "C" BOOL WINAPI TerminateExtension(DWORD flags);
@@ -100,7 +100,7 @@ DECOMP_SIZE_ASSERT(StandardOutLog, 0x28)
 static boost::scoped_ptr<StandardOutLog> standardOutLog;
 
 // STUB: WEBSERVICE 0x1000d380
-static void initRoblox()
+static void initEpikblox()
 {
 	static bool firstTime = true;
 	if (!firstTime) {
@@ -108,25 +108,25 @@ static void initRoblox()
 	}
 
 	firstTime = false;
-	initRobloxFailed = false;
+	initEpikbloxFailed = false;
 
 	try {
 		RBX::Profiling::init(true);
 
-		mainLogManager.reset(new MainLogManager("Roblox Web Service"));
+		mainLogManager.reset(new MainLogManager("Epikblox Web Service"));
 
-		RobloxCrashReporter::silent = true;
+		EpikbloxCrashReporter::silent = true;
 		mainLogManager->WriteCrashDump();
 
 		standardOutLog.reset(new StandardOutLog());
-		RBX::StandardOut::singleton()->print(RBX::MESSAGE_INFO, "Intializing Roblox Web Service");
+		RBX::StandardOut::singleton()->print(RBX::MESSAGE_INFO, "Intializing Epikblox Web Service");
 
 		RBX::ContentProvider::singleton();
 
 		char szPath[MAX_PATH] = "";
-		if (SHGetFolderPathAndSubDir(NULL, CSIDL_COMMON_APPDATA, NULL, 0, "Roblox\\content\\", szPath) != S_OK) {
+		if (SHGetFolderPathAndSubDir(NULL, CSIDL_COMMON_APPDATA, NULL, 0, "Epikblox\\content\\", szPath) != S_OK) {
 			RBX::StandardOut::singleton()->print(
-				RBX::MESSAGE_ERROR, "Unable to find CSIDL_COMMON_APPDATA\\Roblox\\content"
+				RBX::MESSAGE_ERROR, "Unable to find CSIDL_COMMON_APPDATA\\Epikblox\\content"
 			);
 		}
 		else {
@@ -157,23 +157,23 @@ static void initRoblox()
 		}
 
 		static ErrorUploader errorUploader;
-		errorUploader.Upload("http://www.roblox.com/Error/Grid.ashx", true);
+		// No legacy crash-report service is configured for this fork.
 	}
 	catch (...) {
-		initRobloxFailed = true;
+		initEpikbloxFailed = true;
 	}
 }
 
 extern "C" const __declspec(selectany) GUID __LIBID_ = {
 	0x7424937a, 0xe183, 0x3486, {0xa9, 0x8f, 0x2c, 0x3b, 0x62, 0xad, 0x01, 0xf3}
 };
-struct __declspec(uuid("7424937a-e183-3486-a98f-2c3b62ad01f3")) RobloxWebService;
+struct __declspec(uuid("7424937a-e183-3486-a98f-2c3b62ad01f3")) EpikbloxWebService;
 
 // SIZE 0x2c
 class CDllMainOverride : public ATL::CAtlDllModuleT<CDllMainOverride>
 {
 public:
-	DECLARE_LIBID(__uuidof(RobloxWebService))
+	DECLARE_LIBID(__uuidof(EpikbloxWebService))
 
 	BOOL WINAPI DllMain(DWORD dwReason, LPVOID lpReserved) { return __super::DllMain(dwReason, lpReserved); }
 };
@@ -243,19 +243,19 @@ BOOL WINAPI DllMain(DLLMAIN_HINSTANCE hInstance, DWORD dwReason, LPVOID lpReserv
 #pragma comment(linker, "/EXPORT:DllCanUnloadNow,PRIVATE")
 #endif
 
-namespace Roblox {
+namespace Epikblox {
 
 CWebService::Jobs CWebService::jobs;
 boost::mutex CWebService::sync;
 
-} // namespace Roblox
+} // namespace Epikblox
 
 // SIZE 0x328
 class CRbxIsapiExtension : public ATL::CIsapiExtension<>
 {
 private:
 	// FUNCTION: WEBSERVICE 0x1000e170
-	const char* GetExtensionDesc() { return "ROBLOX Web Service"; }
+	const char* GetExtensionDesc() { return "Epikblox Web Service"; }
 };
 
 CRbxIsapiExtension theExtension;
@@ -263,9 +263,9 @@ CRbxIsapiExtension theExtension;
 // FUNCTION: WEBSERVICE 0x1000e340
 extern "C" DWORD WINAPI HttpExtensionProc(EXTENSION_CONTROL_BLOCK* lpECB)
 {
-	boost::call_once(initRoblox, flagInitRoblox);
+	boost::call_once(initEpikblox, flagInitEpikblox);
 
-	if (initRobloxFailed) {
+	if (initEpikbloxFailed) {
 		return HSE_STATUS_ERROR;
 	}
 
@@ -281,14 +281,14 @@ extern "C" BOOL WINAPI GetExtensionVersion(HSE_VERSION_INFO* pVer)
 // FUNCTION: WEBSERVICE 0x1000e380
 extern "C" BOOL WINAPI TerminateExtension(DWORD dwFlags)
 {
-	if (dwFlags & HSE_TERM_ADVISORY_UNLOAD && Roblox::CWebService::hasOpenEnvironments()) {
+	if (dwFlags & HSE_TERM_ADVISORY_UNLOAD && Epikblox::CWebService::hasOpenEnvironments()) {
 		return FALSE;
 	}
 
 	return theExtension.TerminateExtension(dwFlags);
 }
 
-namespace Roblox {
+namespace Epikblox {
 
 // FUNCTION: WEBSERVICE 0x1000e3b0
 HRESULT CWebService::ReportException(const std::exception& e)
@@ -804,7 +804,7 @@ HRESULT __stdcall CWebService::GetStandardOutMessages(int maxCount, StandardOutM
 	return S_OK;
 }
 
-} // namespace Roblox
+} // namespace Epikblox
 
 template void RBX::Name::callDoDeclare<RBX::Soundscape::sSoundService>();
 template const RBX::Name& RBX::Name::doDeclare<RBX::Soundscape::sSoundService>();

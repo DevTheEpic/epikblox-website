@@ -54,21 +54,7 @@ void GuiBuilder::buildRightPaletteItems(Adorn* adorn, boost::shared_ptr<TopMenuB
 	);
 	palette->addGuiItem(Creatable<Instance>::create<ImageButton>(adorn, getVerb("ReportAbuse"), "ReportAbuse"));
 
-	boost::shared_ptr<TopMenuBar> cameraLeft = Creatable<Instance>::create<TopMenuBar>("CameraLeft", Layout::VERTICAL);
-	cameraLeft->addGuiItem(Creatable<Instance>::create<ImageButton>(adorn, getVerb("CameraTiltUp"), "Tilt Up"));
-	cameraLeft->addGuiItem(Creatable<Instance>::create<ImageButton>(adorn, getVerb("CameraTiltDown"), "Tilt Down"));
 
-	boost::shared_ptr<TopMenuBar> cameraRight =
-		Creatable<Instance>::create<TopMenuBar>("CameraRight", Layout::VERTICAL);
-	cameraRight->addGuiItem(Creatable<Instance>::create<ImageButton>(adorn, getVerb("CameraZoomIn"), "Zoom In"));
-	cameraRight->addGuiItem(Creatable<Instance>::create<ImageButton>(adorn, getVerb("CameraZoomOut"), "Zoom Out"));
-
-	boost::shared_ptr<TopMenuBar> cameraPanel =
-		Creatable<Instance>::create<TopMenuBar>("CameraPanel", Layout::HORIZONTAL);
-	cameraPanel->addGuiItem(cameraLeft);
-	cameraPanel->addGuiItem(cameraRight);
-
-	palette->addGuiItem(cameraPanel);
 }
 
 // FUNCTION: ROBLOX 0x00614ab0
@@ -285,7 +271,6 @@ void GuiBuilder::buildGui(Adorn* adorn, DataModel* dataModel, Workspace* workspa
 	this->dataModel->getGuiRoot()->addGuiItem(buildChatMenu(adorn));
 	this->dataModel->getGuiRoot()->addGuiItem(buildScoreHud());
 	this->dataModel->getGuiRoot()->addGuiItem(buildHealthHud());
-	this->dataModel->getGuiRoot()->addGuiItem(buildMenu());
 	this->dataModel->getGuiRoot()->addGuiItem(buildRightPalette(adorn));
 	this->dataModel->getGuiRoot()->addGuiItem(buildControlHud(adorn, 20));
 }

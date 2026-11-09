@@ -28,7 +28,7 @@ public:
 
 	static bool trustCheck(const char* url);
 	static bool isScript(const char* url);
-	static bool isRobloxSite(const char* url);
+	static bool isEpikbloxSite(const char* url);
 	static bool isCached(const char* url);
 
 	// SYNTHETIC: WEBSERVICE 0x1000d910

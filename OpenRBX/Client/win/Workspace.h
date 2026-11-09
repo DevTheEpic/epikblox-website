@@ -1,8 +1,8 @@
 #ifndef WORKSPACE_H
 #define WORKSPACE_H
 
-#include "IObjectSafetyRobloxImpl.h"
-#include "Roblox_h.h"
+#include "IObjectSafetyEpikbloxImpl.h"
+#include "Epikblox_h.h"
 #include "decomp.h"
 #include "util/Events.h"
 #include "util/RunStateOwner.h"
@@ -18,11 +18,11 @@
 #include <memory>
 
 // SIZE 0x34
-class __declspec(novtable) CWorkspace : public IDispatchImpl<IWorkspace, &IID_IWorkspace, &LIBID_RobloxLib, 1, 2>,
+class __declspec(novtable) CWorkspace : public IDispatchImpl<IWorkspace, &IID_IWorkspace, &LIBID_EpikbloxLib, 1, 2>,
 										public CComObjectRootEx<CComSingleThreadModel>,
 										public CComCoClass<CWorkspace, &CLSID_Workspace>,
 										public ISupportErrorInfoImpl<&IID_IWorkspace>,
-										public IObjectSafetyRobloxImpl<CWorkspace, INTERFACESAFE_FOR_UNTRUSTED_CALLER>,
+										public IObjectSafetyEpikbloxImpl<CWorkspace, INTERFACESAFE_FOR_UNTRUSTED_CALLER>,
 										public IObjectWithSiteImpl<CWorkspace>,
 										public RBX::Listener<RBX::Selection, RBX::SelectionChanged>,
 										public RBX::Listener<RBX::Workspace, RBX::DrawChanged>
@@ -63,6 +63,7 @@ public:
 	RBX::Workspace* FUN_0046edf0() const { return m_unk0x24 ? m_unk0x24->getWorkspace() : NULL; }
 
 	void FUN_0046ef00(std::istream& stream);
+	void insertModelFile(const char* path,bool into) { FUN_004702b0(RBX::ContentId::fromFile(path),into); }
 
 protected:
 	virtual void onEvent(const RBX::Selection* source, RBX::SelectionChanged event);

@@ -1,4 +1,8 @@
 #include "InstanceExplorer.h"
+#include "v8datamodel/Decal.h"
+#include "v8datamodel/PartInstance.h"
+#include "v8datamodel/DataModel.h"
+#include <fstream>
 
 #include "util/Events.h"
 #include "util/Http.h"
@@ -22,6 +26,19 @@ HRESULT FUN_0041e630(BSTR url)
 	return FUN_0041e610(CString(url));
 }
 
+static void insertObject(RBX::DataModel* model, RBX::Instance* parent, boost::shared_ptr<RBX::Instance> object)
+{
+	if (!object || !parent || !object->canSetParent(parent)) throw std::runtime_error("Choose a compatible parent in Explorer");
+	std::auto_ptr<RBX::UndoState> before(new RBX::UndoState);
+	std::auto_ptr<RBX::RedoState> after(new RBX::RedoState);
+	before->addParentProperty(*object);
+	object->setParent(parent);
+	after->addParentProperty(*object);
+	model->pushState("Insert "+object->getClassName().toString(),before.release(),after.release());
+	model->create<RBX::Selection>()->setSelection(object.get());
+	model->setDirty(true);
+}
+
 // FUNCTION: ROBLOX 0x0041e6d0
 InsertDecal::InsertDecal(RBX::DataModel* dataModel, const char* name) : RBX::EditSelectionVerb(name, dataModel)
 {
@@ -30,14 +47,26 @@ InsertDecal::InsertDecal(RBX::DataModel* dataModel, const char* name) : RBX::Edi
 // STUB: ROBLOX 0x0041f500
 RBX::Instance* InsertDecal::FUN_0041f500() const
 {
-	STUB(0x41f500);
-	return NULL;
+	return selection->size()==1 ? dynamic_cast<RBX::PartInstance*>(selection->front().get()) : NULL;
 }
 
 // STUB: ROBLOX 0x0041f5c0
 void InsertDecal::doIt(RBX::IDataState* dataState)
 {
-	STUB(0x41f5c0);
+	RBX::Instance* target=FUN_0041f500();
+	if (!target) return;
+	CFileDialog dialog(TRUE,NULL,NULL,OFN_FILEMUSTEXIST,"Images (*.png;*.jpg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp||");
+	if (dialog.DoModal()!=IDOK) return;
+	CString suffix=dialog.GetFileExt();suffix.MakeLower();
+	const char* mime=suffix=="png"?"image/png":(suffix=="bmp"?"image/bmp":"image/jpeg");
+	std::ifstream file(dialog.GetPathName(),std::ios::binary);
+	if (!file) throw std::runtime_error("Could not read the image");
+	RBX::ContentId id=RBX::ContentProvider::singleton().registerContent(file,RBX::Name::declare(mime,-1));
+	boost::shared_ptr<RBX::Decal> object;
+	if (getName().toString()=="InsertTexture") object=RBX::Creatable<RBX::Instance>::create<RBX::Texture>();
+	else object=RBX::Creatable<RBX::Instance>::create<RBX::Decal>();
+	object->setTexture(RBX::TextureId(id));
+	insertObject(dataModel,target,object);
 }
 
 // STUB: ROBLOX 0x0041f810
@@ -54,14 +83,23 @@ InsertObject::InsertObject(RBX::DataModel* dataModel) : RBX::RunStateVerb("Inser
 // STUB: ROBLOX 0x0041fb40
 RBX::Instance* InsertObject::FUN_0041fb40() const
 {
-	STUB(0x41fb40);
-	return NULL;
+	RBX::Selection* selected=dataModel->create<RBX::Selection>();
+	return selected->size()==1 ? selected->front().get() : dataModel->getWorkspace();
 }
 
 // STUB: ROBLOX 0x0041fbe0
 void InsertObject::doIt(RBX::IDataState* dataState)
 {
-	STUB(0x41fbe0);
+	RBX::Instance* target=FUN_0041fb40();
+	static const char* classes[]={"Part","SpawnLocation","Model","Script","LocalScript","Tool","Hat","Sound","Camera","Decal","Texture","StringValue","IntValue","BoolValue"};
+	CMenu menu;menu.CreatePopupMenu();
+	for (unsigned i=0;i<sizeof(classes)/sizeof(classes[0]);++i) menu.AppendMenu(MF_STRING,1+i,classes[i]);
+	CPoint point;GetCursorPos(&point);
+	UINT choice=menu.TrackPopupMenu(TPM_RETURNCMD|TPM_NONOTIFY,point.x,point.y,AfxGetMainWnd());
+	if (!choice || choice>sizeof(classes)/sizeof(classes[0])) return;
+	boost::shared_ptr<RBX::Instance> item=RBX::AbstractFactoryProduct<RBX::Instance>::create(RBX::Name::lookup(classes[choice-1]));
+	if (item && !item->canSetParent(target) && item->canSetParent(dataModel->getWorkspace())) target=dataModel->getWorkspace();
+	insertObject(dataModel,target,item);
 }
 
 // STUB: ROBLOX 0x0041fef0

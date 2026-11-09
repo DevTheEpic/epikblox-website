@@ -536,6 +536,7 @@ void Players::onChildRemoving(Instance* child)
 		}
 
 		stopListening(player, this);
+		if (localPlayer.get()==player) localPlayer.reset();
 	}
 }
 

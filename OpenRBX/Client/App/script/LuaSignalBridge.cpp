@@ -278,7 +278,7 @@ int SignalBridge::wait(lua_State* L)
 
 		*slot.cnction = si->connectGeneric(slot, boost::signals::at_front);
 
-		RobloxExtraSpace::get(L)->yieldCaptured = true;
+		EpikbloxExtraSpace::get(L)->yieldCaptured = true;
 	}
 
 	return lua_yield(L, 0);

@@ -1,3 +1,7 @@
+#include <OgreManualObject.h>
+#include <OgreRenderQueue.h>
+#include <OgrePass.h>
+#include <OgreTechnique.h>
 #include "appdraw/AdornRbxGfx.h"
 
 #include "appdraw/RbxEntity.h"
@@ -146,7 +150,29 @@ G3D::ReferenceCountedPointer<TextureProxyBase> AdornRbxGfx::createTextureProxy(c
 // STUB: ROBLOX 0x0066b510
 void AdornRbxGfx::prepareRenderPass()
 {
-	STUB(0x66b510);
+	Ogre::ManualObject* geometry=m_unk0x30->numAttachedObjects() ? static_cast<Ogre::ManualObject*>(m_unk0x30->getAttachedObject((unsigned short)0)) : NULL;
+	if (worldVertices.empty()) {if (geometry) geometry->setVisible(false); return;}
+	if (!geometry) {
+		geometry=m_unk0x04->m_unk0x04->createManualObject(m_unk0x30->getName()+"Edges");
+		geometry->setDynamic(true);
+		geometry->setCastShadows(false);
+		// Test against the completed world depth buffer before the 2D controls draw.
+		geometry->setRenderQueueGroup(Ogre::RENDER_QUEUE_9);
+		m_unk0x30->attachObject(geometry);
+		Ogre::Pass* pass=m_unk0x38->getTechnique(0)->getPass(0);
+		pass->setDepthCheckEnabled(true);pass->setDepthWriteEnabled(false);
+		pass->setDepthBias(1);pass->setCullingMode(Ogre::CULL_NONE);
+		pass->setVertexColourTracking(Ogre::TVC_DIFFUSE);
+	}
+	geometry->clear();
+	geometry->estimateVertexCount(worldVertices.size());
+	geometry->begin(m_unk0x38->getName(),Ogre::RenderOperation::OT_TRIANGLE_LIST);
+	for (size_t i=0;i<worldVertices.size();++i) {
+		const WorldVertex& v=worldVertices[i];
+		geometry->position(v.position.x,v.position.y,v.position.z);
+		geometry->colour(v.colour.r,v.colour.g,v.colour.b,v.colour.a);
+	}
+	geometry->end();geometry->setVisible(true);worldVertices.clear();
 }
 
 // STUB: ROBLOX 0x0066c2b0
@@ -182,7 +208,11 @@ void AdornRbxGfx::quad(
 	const G3D::Color4& color
 )
 {
-	STUB(0x66d350);
+	const G3D::Vector3 points[6]={v0,v1,v2,v0,v2,v3};
+	for (int i=0;i<6;++i) {
+		WorldVertex vertex={m_unk0x94.pointToWorldSpace(points[i]),color};
+		worldVertices.push_back(vertex);
+	}
 }
 
 // STUB: ROBLOX 0x0066da00
@@ -199,6 +229,7 @@ AdornRbxGfx::~AdornRbxGfx()
 	}
 	m_unk0x64.clear();
 
+	if (m_unk0x30->numAttachedObjects()) m_unk0x04->m_unk0x04->destroyManualObject(static_cast<Ogre::ManualObject*>(m_unk0x30->detachObject((unsigned short)0)));
 	m_unk0x04->m_unk0x04->getRootSceneNode()->removeAndDestroyChild(m_unk0x30->getName());
 	m_unk0x04->m_unk0x04->getRootSceneNode()->removeChild(m_unk0x34);
 	delete m_unk0x34;

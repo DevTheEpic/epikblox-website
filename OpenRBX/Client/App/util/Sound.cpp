@@ -203,7 +203,7 @@ void checkResult(FMOD_RESULT result)
 {
 	if (result != FMOD_OK) {
 		std::string message = G3D::format("FMOD %d: %s", result, FMOD_ErrorString(result));
-		RBX::StandardOut::singleton()->print(RBX::MESSAGE_WARNING, message.c_str());
+		RBX::StandardOut::singleton()->print(RBX::MESSAGE_WARNING, "%s", message.c_str());
 		throw std::runtime_error(message);
 	}
 }
@@ -578,7 +578,7 @@ FMOD::Sound* Sound::get()
 		}
 
 		FMOD_MODE mode = is3D ? FMOD_3D : 0;
-		mode |= FMOD_OPENMEMORY | (GameSettings::singleton().softwareSound ? FMOD_SOFTWARE : FMOD_HARDWARE);
+		mode |= FMOD_OPENMEMORY | FMOD_SOFTWARE;
 
 		FMOD_CREATESOUNDEXINFO info;
 		memset(&info, 0, sizeof(FMOD_CREATESOUNDEXINFO));
@@ -637,15 +637,17 @@ void SoundService::openFmod()
 			);
 			checkResult(system->setSpeakerMode(FMOD_SPEAKERMODE_STEREO));
 
-			checkResult(system->init(100, FMOD_INIT_NORMAL, 0));
+			result = system->init(100, FMOD_INIT_NORMAL, 0);
 		}
+		checkResult(result);
 
 		update3DSettings();
 		if (ambientReverb != NoReverb) {
 			updateAmbientReverb();
 		}
 	}
-	catch (const std::exception&) {
+	catch (const std::exception& error) {
+		StandardOut::singleton()->print(MESSAGE_WARNING, "Audio initialization failed: %s", error.what());
 		if (system) {
 			checkResultNoThrow(system->release());
 			system = NULL;
@@ -979,7 +981,6 @@ void SoundChannel::playSound(Instance* context)
 
 		if (soundService) {
 			if (!soundService->enabled()) {
-				soundDisabled = true;
 				return;
 			}
 
@@ -1008,7 +1009,7 @@ void SoundChannel::playSound(Instance* context)
 		}
 	}
 	catch (std::exception& e) {
-		StandardOut::singleton()->print(MESSAGE_ERROR, e.what());
+		StandardOut::singleton()->print(MESSAGE_ERROR, "%s", e.what());
 	}
 }
 
@@ -1284,3 +1285,7 @@ template void RBX::Name::callDoDeclare<sStockSound>();
 template RBX::GameSettings& RBX::GlobalSettingsItem<RBX::GameSettings, RBX::sGameSettings>::singleton();
 template const RBX::FactoryProduct<StockSound, RBX::Soundscape::SoundChannel, sStockSound>::Creator
 	RBX::FactoryProduct<StockSound, RBX::Soundscape::SoundChannel, sStockSound>::creator;
+
+// XML and Lua construct these by class name, independently of the native stock sounds.
+template class RBX::FactoryProduct<RBX::Soundscape::SoundChannel,RBX::Instance,RBX::Soundscape::sSoundChannel>;
+template class RBX::FactoryProduct<RBX::Soundscape::SoundService,RBX::Instance,RBX::Soundscape::sSoundService>;

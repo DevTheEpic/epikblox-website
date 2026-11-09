@@ -238,6 +238,7 @@ set(OPENRBX_APP_SOURCES
   Client/App/tool/NullTool.cpp
   Client/App/tool/PartDragTool.cpp
   Client/App/tool/RunDragger.cpp
+  Client/App/tool/ClassicHandles.cpp
   Client/App/tool/ToolsArrow.cpp
   Client/App/tool/ToolsSurface.cpp
   Client/App/util/RunStateOwner.cpp
@@ -657,18 +658,36 @@ set_property(TARGET webservice PROPERTY SUFFIX ".dll")
 add_custom_target(rbxgs DEPENDS webservice)
 
 if (MSVC_FOR_DECOMP)
-  set(OPENRBX_ROBLOX_MIDL_DIR "${CMAKE_CURRENT_BINARY_DIR}/roblox_midl")
-  file(MAKE_DIRECTORY "${OPENRBX_ROBLOX_MIDL_DIR}")
+  set(OPENRBX_STUDIO_MIDL_DIR "${CMAKE_CURRENT_BINARY_DIR}/studio_midl")
+  file(MAKE_DIRECTORY "${OPENRBX_STUDIO_MIDL_DIR}")
   add_custom_command(
-    OUTPUT "${OPENRBX_ROBLOX_MIDL_DIR}/Roblox_h.h" "${OPENRBX_ROBLOX_MIDL_DIR}/Roblox_i.c"
-    COMMAND midl /nologo /env win32 /h Roblox_h.h /iid Roblox_i.c /tlb Roblox.tlb /proxy Roblox_p.c /dlldata dlldata.c
-            "${PROJECT_SOURCE_DIR}/Client/win/Roblox.idl"
-    DEPENDS "${PROJECT_SOURCE_DIR}/Client/win/Roblox.idl"
-    WORKING_DIRECTORY "${OPENRBX_ROBLOX_MIDL_DIR}"
+    OUTPUT "${OPENRBX_STUDIO_MIDL_DIR}/Epikblox.tlb" "${OPENRBX_STUDIO_MIDL_DIR}/Epikblox_h.h" "${OPENRBX_STUDIO_MIDL_DIR}/Epikblox_i.c"
+    COMMAND midl /nologo /env win32 /h Epikblox_h.h /iid Epikblox_i.c /tlb Epikblox.tlb /proxy Epikblox_p.c /dlldata dlldata.c
+            "${PROJECT_SOURCE_DIR}/Client/win/Epikblox.idl"
+    DEPENDS "${PROJECT_SOURCE_DIR}/Client/win/Epikblox.idl"
+    WORKING_DIRECTORY "${OPENRBX_STUDIO_MIDL_DIR}"
   )
 
+  set_source_files_properties(Client/win/Epikblox.rc PROPERTIES
+    OBJECT_DEPENDS "${OPENRBX_STUDIO_MIDL_DIR}/Epikblox.tlb")
+  # The script tab uses the vendored native editor and its Lua lexer.
+  set(scintilla_root "${OPENRBX_3RDPARTY}/scintilla")
+  file(GLOB scintilla_sources CONFIGURE_DEPENDS "${scintilla_root}/src/*.cxx")
+  add_library(SciLexer SHARED ${scintilla_sources}
+    "${scintilla_root}/win32/ScintillaWin.cxx" "${scintilla_root}/win32/PlatWin.cxx"
+    "${scintilla_root}/win32/Scintilla.def" "${scintilla_root}/win32/ScintRes.rc")
+  target_include_directories(SciLexer PRIVATE "${scintilla_root}/include" "${scintilla_root}/src" "${scintilla_root}/win32")
+  target_compile_definitions(SciLexer PRIVATE SCI_LEXER _CRT_SECURE_NO_DEPRECATE)
+  target_link_libraries(SciLexer PRIVATE user32 gdi32 imm32 ole32)
+  set_source_files_properties(../native-rust/c/discord_presence.c PROPERTIES LANGUAGE CXX)
   add_executable(roblox WIN32
-    Client/win/AboutRobloxDialog.cpp
+    Client/win/AboutEpikbloxDialog.cpp
+    ../native-rust/c/discord_presence.c
+    Client/win/ClassicGame.cpp
+    Client/win/ClassicMenu.cpp
+    Client/win/ClassicNetwork.cpp
+    Client/win/ClassicPlaces.cpp
+    Client/win/ClassicOutfit.cpp
     Client/win/App.cpp
     Client/win/BrowserView.cpp
     Client/win/ChildFrm.cpp
@@ -685,11 +704,11 @@ if (MSVC_FOR_DECOMP)
     Client/win/PropGrid.cpp
     Client/win/RBXImage.cpp
     Client/win/RenderSettings.cpp
-    Client/win/Roblox.cpp
-    Client/win/RobloxDoc.cpp
-    Client/win/RobloxReportView.cpp
-    Client/win/RobloxView.cpp
-    Client/win/RobloxWnd.cpp
+    Client/win/Epikblox.cpp
+    Client/win/EpikbloxDoc.cpp
+    Client/win/EpikbloxReportView.cpp
+    Client/win/EpikbloxView.cpp
+    Client/win/EpikbloxWnd.cpp
     Client/win/ScintillaCtrl.cpp
     Client/win/ScintillaDocView.cpp
     Client/win/ScriptDoc.cpp
@@ -701,21 +720,21 @@ if (MSVC_FOR_DECOMP)
     Client/win/Workspace.cpp
     Client/win/ActiveDocView.cpp
     Client/win/ReflectionMetadata.cpp
-    Client/win/RobloxTreeCtrl.cpp
+    Client/win/EpikbloxTreeCtrl.cpp
     Client/win/Content.cpp
-    Client/win/Roblox.rc
-    "${OPENRBX_ROBLOX_MIDL_DIR}/Roblox_h.h"
-    "${OPENRBX_ROBLOX_MIDL_DIR}/Roblox_i.c"
+    Client/win/Epikblox.rc
+    "${OPENRBX_STUDIO_MIDL_DIR}/Epikblox_h.h"
+    "${OPENRBX_STUDIO_MIDL_DIR}/Epikblox_i.c"
     util/decomp.cpp
   )
   target_compile_definitions(roblox PRIVATE ${OPENRBX_COMMON_DEFINITIONS} _CRT_SECURE_NO_WARNINGS _AFXDLL _XTP_STATICLINK)
   target_precompile_headers(roblox PRIVATE "${PROJECT_SOURCE_DIR}/Client/win/StdAfx.h")
-  set_source_files_properties("${OPENRBX_ROBLOX_MIDL_DIR}/Roblox_i.c" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+  set_source_files_properties("${OPENRBX_STUDIO_MIDL_DIR}/Epikblox_i.c" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
   reccmp_add_target(roblox ID ROBLOX)
 
   target_include_directories(roblox PRIVATE
     "${PROJECT_SOURCE_DIR}/Client/win"
-    "${OPENRBX_ROBLOX_MIDL_DIR}"
+    "${OPENRBX_STUDIO_MIDL_DIR}"
     ${OPENRBX_ENGINE_INCLUDE_DIRS}
     ${OPENRBX_RENDERLIBNEW_INCLUDE_DIRS}
     ${OPENRBX_3RDPARTY_INCLUDE_DIRS}
@@ -766,7 +785,17 @@ if (MSVC_FOR_DECOMP)
     target_link_options(roblox PRIVATE "/NODEFAULTLIB:${lib}")
   endforeach()
 
-  set_property(TARGET roblox PROPERTY OUTPUT_NAME "Roblox")
+  add_dependencies(roblox SciLexer)
+  set_property(TARGET roblox PROPERTY OUTPUT_NAME "EpikbloxStudio")
+  add_custom_target(EpikbloxStudio DEPENDS roblox)
+
+  # Keep the classic content layout. configure_file tracks each source asset.
+  file(GLOB_RECURSE studio_content CONFIGURE_DEPENDS
+    RELATIVE "${PROJECT_SOURCE_DIR}/assets/content" "${PROJECT_SOURCE_DIR}/assets/content/*")
+  foreach(asset IN LISTS studio_content)
+    configure_file("${PROJECT_SOURCE_DIR}/assets/content/${asset}" "content/${asset}" COPYONLY)
+  endforeach()
+  configure_file(assets/AppSettings.xml AppSettings.xml COPYONLY)
 endif()
 
 if (MSVC)

@@ -97,6 +97,7 @@ fn main() {
         );
         build
             .file("c/windows.c")
+            .file("c/discord_presence.c")
             .file("c/observed_swap.c")
             .define("UNICODE", None)
             .define("_UNICODE", None);

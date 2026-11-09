@@ -27,44 +27,20 @@ NewNullTool::~NewNullTool()
 // FUNCTION: ROBLOX 0x00622830
 void NewNullTool::onMouseIdle(const UIEvent& uiEvent)
 {
-	if (getPartByLocalCharacter(uiEvent, waypoint) && characterCanReach(waypoint)) {
-		cursor = "ArrowCursor";
-	}
-	else {
-		cursor = "ArrowFarCursor";
-	}
+
 }
 
 // FUNCTION: WEBSERVICE 0x100c50f0
 // FUNCTION: ROBLOX 0x00622880
 void NewNullTool::onMouseHover(const UIEvent& uiEvent)
 {
-	if (getPartByLocalCharacter(uiEvent, waypoint) && characterCanReach(waypoint)) {
-		cursor = "ArrowCursor";
-		hasWaypoint = true;
-	}
-	else {
-		cursor = "ArrowFarCursor";
-		hasWaypoint = false;
-	}
+
 }
 
 // FUNCTION: WEBSERVICE 0x100c5140
 // FUNCTION: ROBLOX 0x006228d0
 MouseCommand* NewNullTool::onMouseDown(const UIEvent& uiEvent)
 {
-	G3D::Vector3 hitPoint;
-	PartInstance* part = getPartByLocalCharacter(uiEvent, hitPoint);
-	if (part && characterCanReach(hitPoint)) {
-		if (ModelInstance* character = Network::Players::findLocalCharacter(workspace)) {
-			if (!character->contains(part)) {
-				if (Humanoid* humanoid = Humanoid::modelIsCharacter(character)) {
-					humanoid->moveTo(hitPoint, part);
-				}
-			}
-		}
-	}
-
 	return this;
 }
 
@@ -84,15 +60,7 @@ NewNullTool::NewNullTool(Workspace* workspace)
 // FUNCTION: ROBLOX 0x00622bc0
 void NewNullTool::render3dAdorn(Adorn* adorn)
 {
-	if (hasWaypoint) {
-		if (ControllerService* service = ServiceProvider::find<ControllerService>(workspace)) {
-			NavKeys navKeys;
-			service->getHardwareDevice()->getNavKeys(navKeys);
-			if (!navKeys.navKeyDown()) {
-				Humanoid::renderWaypoint(adorn, waypoint);
-			}
-		}
-	}
+
 }
 
 } // namespace RBX

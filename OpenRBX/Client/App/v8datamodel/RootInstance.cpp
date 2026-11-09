@@ -15,6 +15,7 @@
 #include "v8datamodel/PartInstance.h"
 #include "v8datamodel/Sky.h"
 #include "v8datamodel/SpawnLocation.h"
+#include "v8datamodel/Decal.h"
 #include "v8datamodel/Team.h"
 #include "v8datamodel/Teams.h"
 #include "v8datamodel/Tool.h"
@@ -314,6 +315,18 @@ void RootInstance::insert3dView(const std::vector<boost::shared_ptr<Instance> >&
 // FUNCTION: ROBLOX 0x005a1530
 void RootInstance::insertSpawnLocation(SpawnLocation* s)
 {
+	bool decorated = false;
+	for (unsigned i = 0; i < s->numChildren(); ++i) {
+		Decal* decal = dynamic_cast<Decal*>(s->getChild(i));
+		if (decal && decal->getFace() == NORM_Y) decorated = true;
+	}
+	if (!decorated) {
+		boost::shared_ptr<Decal> decal = Creatable<Instance>::create<Decal>();
+		decal->setName("Spawn");
+		decal->setFace(NORM_Y);
+		decal->setTexture(TextureId(ContentId::fromAssets("textures/SpawnLocation.png")));
+		decal->setParent(s);
+	}
 	if (!s->neutral) {
 		Teams* teams = ServiceProvider::create<Teams>(this);
 

@@ -44,6 +44,7 @@ void GlobalSettings::loadState()
 
 	try {
 		std::ifstream stream(fileName.c_str(), std::ios_base::in | std::ios_base::binary);
+		if (!stream) return;
 		TextXmlParser parser(stream.rdbuf());
 		std::auto_ptr<XmlElement> root(parser.parse());
 

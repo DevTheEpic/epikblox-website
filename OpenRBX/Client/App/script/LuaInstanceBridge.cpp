@@ -348,6 +348,7 @@ int ObjectBridge::newInstance(lua_State* thread)
 	const Name& className = Name::lookup(lua_tostring(thread, 1));
 
 	boost::shared_ptr<Instance> instance = Instance::create(className);
+	if (!instance) return luaL_error(thread,"Unknown or non-creatable class: %s", luaL_checkstring(thread,1));
 	if (lua_gettop(thread) >= 2) {
 		boost::shared_ptr<Instance> parent = getInstance(thread, 2);
 		if (parent) {

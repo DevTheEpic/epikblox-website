@@ -10,12 +10,11 @@ function applyActivity() {
   if (!isReady || !client || !client.user) return;
   client.user
     .setActivity({
-      details: currentDetails,
-      state: 'On PC',
-      startTimestamp,
-      largeImageKey: 'epikblox_logo',
-      largeImageText: 'EpikBlox',
-      instance: true,
+      name: 'EPIKBLOX',
+      details: 'EPIKBLOX',
+      statusDisplayType: 2,
+      largeImageKey: 'https://epikblox-website.justusguy421.workers.dev/assets/branding/epikblox-presence.png',
+      largeImageText: 'EPIKBLOX',
     })
     .catch(() => {});
 }
@@ -28,7 +27,7 @@ function scheduleRetry() {
 }
 
 function start(clientId) {
-  if (!clientId || clientId.includes('1553530284912152797')) return;
+  if (!clientId) return;
   if (client) return;
 
   client = new Client({ clientId });

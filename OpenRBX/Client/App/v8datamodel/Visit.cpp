@@ -41,7 +41,7 @@ worker_thread::work_result Visit::ping(std::string url, int interval)
 	}
 	catch (std::exception& exp) {
 		std::string message = G3D::format("ping %s failed: %s", url.c_str(), exp.what());
-		StandardOut::singleton()->print(MESSAGE_WARNING, message.c_str());
+		StandardOut::singleton()->print(MESSAGE_WARNING, "%s", message.c_str());
 	}
 
 	boost::xtime xt;

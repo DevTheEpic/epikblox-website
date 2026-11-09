@@ -12,3 +12,14 @@ test('public Epikblox Windows link downloads the named ZIP and preserves the leg
  assert.equal(response.headers.get('Content-Disposition'),'attachment; filename="Epikblox Windows.zip"');
  assert.equal(response.headers.get('Content-Length'),String(data.length));
 });
+
+test('the public Windows release keeps its filename through every download link',async()=>{
+ const serve=async input=>{const url=typeof input==='string'?input:new URL(input.url).pathname;
+  return url==='/download/bundle.json'?Response.json({...manifest,filename:'Epikblox64.zip',windowsBuild:2026110901}):fixture()(input);};
+ for(const name of ['Epikblox64.zip','Epikblox.zip','Epikblox%20Windows.zip']){
+  const response=await handleBundleDownload(new Request('https://epik.test/download/'+name),{ASSETS:{fetch:serve}});
+  assert.equal(response.headers.get('Content-Disposition'),'attachment; filename="Epikblox64.zip"');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),data);
+ }
+ assert.deepEqual(Buffer.from(await(await fetchBundle(serve,webcrypto)).arrayBuffer()),data);
+});

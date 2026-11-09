@@ -8,13 +8,15 @@
 
 #include <boost/iostreams/copy.hpp>
 #include <memory>
+#include <SciLexer.h>
+#include <shlwapi.h>
 #include <sstream>
 
 // GLOBAL: ROBLOX 0x009544b0
 static HMODULE g_unk0x009544b0;
 
 // GLOBAL: ROBLOX 0x009544b4
-static int g_unk0x009544b4;
+
 
 IMPLEMENT_DYNCREATE(CScriptDoc, CNullDoc)
 IMPLEMENT_DYNCREATE(CScriptEditor, Scintilla::CScintillaView)
@@ -33,15 +35,18 @@ void CScriptEditor::VTable0x08(const RBX::RunService* source, RBX::RunState even
 // FUNCTION: ROBLOX 0x00467e20
 BOOL CScriptEditor::PreCreateWindow(CREATESTRUCT& cs)
 {
-	return CScintillaView::PreCreateWindow(cs) != FALSE;
+	if (!g_unk0x009544b0) {
+		char path[MAX_PATH];
+		if (!GetModuleFileName(NULL,path,MAX_PATH) || !PathRemoveFileSpec(path) || !PathAppend(path,"SciLexer.dll")) return FALSE;
+		g_unk0x009544b0=LoadLibrary(path);
+	}
+	if (!g_unk0x009544b0) {AfxMessageBox("The Lua editor is missing. Extract SciLexer.dll beside EpikbloxStudio.exe.");return FALSE;}
+	return CScintillaView::PreCreateWindow(cs);
 }
 
 // FUNCTION: ROBLOX 0x00467e90
 void CScriptEditor::PostNcDestroy()
 {
-	if (--g_unk0x009544b4 == 0) {
-		FreeLibrary(g_unk0x009544b0);
-	}
 	CScintillaView::PostNcDestroy();
 }
 
@@ -76,6 +81,7 @@ void CScriptEditor::FUN_004696d0()
 {
 	if (m_hWnd) {
 		m_unk0x144 = true;
+		GetCtrl().SetReadOnly(FALSE);
 
 		if (m_unk0x134) {
 			try {
@@ -83,7 +89,10 @@ void CScriptEditor::FUN_004696d0()
 				m_unk0x146 = m_unk0x134->getScriptId().isNull();
 
 				if (m_unk0x146) {
-					GetCtrl().SetText(m_unk0x134->getEmbeddedCode().c_str());
+					const std::string& source=m_unk0x134->getEmbeddedCode();
+					std::vector<char> current(GetCtrl().GetTextLength()+1);
+					GetCtrl().GetText((int)current.size(),&current[0]);
+					if (source!=&current[0]) GetCtrl().SetText(source.c_str());
 				}
 				else {
 					std::auto_ptr<std::istream> stream(
@@ -159,7 +168,7 @@ void CScriptEditor::FUN_00469b30(boost::shared_ptr<RBX::Script> script)
 	}
 
 	if (m_hWnd) {
-		::PostMessage(m_hWnd, 0x465, 0, 0);
+		if (script) {FUN_004696d0(); FUN_00468aa0();}
 	}
 }
 
@@ -168,8 +177,37 @@ void CScriptEditor::onEvent(const RBX::Instance* source, RBX::AncestorChanged ev
 {
 	if (!event.newParent) {
 		FUN_00469b30(boost::shared_ptr<RBX::Script>());
-		::PostMessage(m_unk0x130->m_hWnd, WM_CLOSE, 0, 0);
+		if (m_unk0x130 && ::IsWindow(m_unk0x130->m_hWnd)) m_unk0x130->PostMessage(WM_CLOSE);
 	}
+}
+
+void CScriptEditor::OnInitialUpdate()
+{
+	CScintillaView::OnInitialUpdate();
+	m_unk0x130=GetParentFrame();
+	Scintilla::CScintillaCtrl& editor=GetCtrl();
+	editor.SetCodePage(65001);
+	editor.StyleSetFont(STYLE_DEFAULT,"Consolas");
+	editor.StyleClearAll();
+	editor.SetLexer(SCLEX_LUA);
+	editor.SetKeyWords(0,"and break do else elseif end false for function if in local nil not or repeat return then true until while");
+	editor.StyleSetFore(SCE_LUA_WORD,RGB(0,0,170));
+	editor.StyleSetFore(SCE_LUA_COMMENT,RGB(0,110,38));
+	editor.StyleSetFore(SCE_LUA_COMMENTLINE,RGB(0,110,38));
+	editor.StyleSetFore(SCE_LUA_STRING,RGB(150,36,32));
+	editor.StyleSetFore(SCE_LUA_CHARACTER,RGB(150,36,32));
+	editor.SetMarginWidthN(0,42);
+	editor.SetTabWidth(4);
+}
+
+void CScriptEditor::OnChange()
+{
+	if (m_unk0x144 || !m_unk0x146 || m_unk0x145 || !m_unk0x134) return;
+	std::vector<char> code(GetCtrl().GetTextLength()+1);
+	GetCtrl().GetText((int)code.size(),&code[0]);
+	boost::recursive_mutex::scoped_lock lock(*m_unk0x128);
+	m_unk0x134->setEmbeddedCode(&code[0]);
+	if (RBX::DataModel* world=dynamic_cast<RBX::DataModel*>(m_unk0x134->getRootAncestor())) world->setDirty(true);
 }
 
 // FUNCTION: ROBLOX 0x00469ed0

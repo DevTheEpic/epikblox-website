@@ -1,13 +1,13 @@
 #ifndef WEBTOOLBOX_H
 #define WEBTOOLBOX_H
 
-#include "Roblox_h.h"
+#include "Epikblox_h.h"
 #include "SecureHtmlView.h"
 #include "decomp.h"
 
 #include <atlbase.h>
 
-class CRobloxWnd;
+class CEpikbloxWnd;
 
 // SIZE 0xfc
 class CWebToolbox : public CSecureHtmlView
@@ -33,9 +33,9 @@ public:
 	// ?CreateObject@CWebToolbox@@SGPAVCObject@@XZ
 
 private:
-	friend class CRobloxView;
+	friend class CEpikbloxView;
 
-	CRobloxWnd* m_unk0xf4;         // 0xf4
+	CEpikbloxWnd* m_unk0xf4;         // 0xf4
 	CComPtr<IWorkspace> m_unk0xf8; // 0xf8
 };
 

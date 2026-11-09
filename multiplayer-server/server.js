@@ -24,6 +24,7 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {WebSocketServer,WebSocket} from 'ws';
 import R from '@dimforge/rapier3d-compat';
+import {STUDIO_UPDATE_PATH,UPDATE_ID,studioUpdate} from './studio-update.js';
 import {Physics,STEP,VERSION} from './physics.js';
 import {handleSafeChat} from './safechat.js';
 import {handleChat} from './chat.js';
@@ -183,6 +184,10 @@ const chatCommand=createChatCommands({players,isOpen,adminCommand,send});
 const httpTransport=createHTTPTransport({origin,allowedOrigins,verifyJoin:(data,repeat)=>verify(data.token,false,false,repeat),connect:socket=>wss.emit('connection',socket,false),capacity:identity=>admission.capacity(identity?.id)});
 const avatarImages=createAvatarImages({origin:dataOrigin});
 const server=http.createServer(async(request,response)=>{
+  if(request.url?.split('?',1)[0]===STUDIO_UPDATE_PATH){
+    const result=studioUpdate(new Request(new URL(request.url,origin),{method:request.method==='GET'?'GET':'HEAD'}),'server');
+    response.writeHead(result.status,Object.fromEntries(result.headers));response.end(await result.text());return;
+  }
   if(localStudio && !['/health','/api/game-transport'].includes(request.url) && !request.url?.startsWith('/servers?')){response.writeHead(404);response.end();return;}
   if(request.url?.startsWith('/avatar-image?'))return avatarImages(request,response);
   if(request.url==='/api/game-transport')return httpTransport.handle(request,response);
@@ -307,7 +312,7 @@ wss.on('connection',(socket,requirePortable)=>{
         if(authenticating)return;
         if(data.type!=='join')throw new Error();
 
-        if(data.version!==VERSION&&data.version!==8) {
+        if((data.version!==VERSION&&data.version!==8) || (data.updateId!==undefined && data.updateId!==UPDATE_ID)) {
           socket.close(4002,'Refresh the game for the new version');
           return;
         }
@@ -388,6 +393,7 @@ wss.on('connection',(socket,requirePortable)=>{
             serverId:room.serverId,
             maxPlayers:MAX_ROOM_PLAYERS,
             version:data.version,
+            updateId:UPDATE_ID,
             id:player.id,
             admin:!room.preview&&isAdminName(player.name),
             sampling:data.profileVersion===PROFILE_VERSION&&frameSync.eligible(player),

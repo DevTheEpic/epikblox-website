@@ -25,10 +25,8 @@ func _start_bridge() -> void:
 	bridge_pid = OS.create_process(target,PackedStringArray([str(OS.get_process_id()),activity_path]),false)
 func set_enabled(value: bool) -> void:
 	enabled = value; config.set_value("discord","enabled",value); config.save("user://preferences.cfg"); _write(); _start_bridge()
-func set_activity(details: String,state: String = "",url: String = "") -> void:
-	activity = {"type":0,"details":details.left(128),"timestamps":{"start":int(Time.get_unix_time_from_system())}}
-	if not state.is_empty(): activity.state = state.left(128)
-	if url.begins_with("/games/"): activity.buttons = [{"label":"View game","url":EpikAPI.SITE+url}]
+func set_activity(_details: String, _state: String = "", _url: String = "") -> void:
+	activity = {"type":0, "name":"EPIKBLOX"}
 	_write()
 func _write() -> void:
 	if activity_path.is_empty(): return

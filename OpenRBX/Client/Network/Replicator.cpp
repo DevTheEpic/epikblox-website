@@ -1652,7 +1652,7 @@ void Replicator::readInstanceNew(RakNet::BitStream& inBitstream)
 		instance = Instance::create(*className);
 		if (!instance) {
 			std::string message = G3D::format("Replication: Can't create object of type %s", className->c_str());
-			StandardOut::singleton()->print(MESSAGE_ERROR, message.c_str());
+			StandardOut::singleton()->print(MESSAGE_ERROR, "%s", message.c_str());
 			throw std::runtime_error(message);
 		}
 
@@ -1736,7 +1736,7 @@ void Replicator::readChangedProperty(RakNet::BitStream& inBitstream)
 				name->c_str(),
 				remotePlayerId.ToString()
 			);
-			StandardOut::singleton()->print(MESSAGE_ERROR, message.c_str());
+			StandardOut::singleton()->print(MESSAGE_ERROR, "%s", message.c_str());
 			throw std::runtime_error(message.c_str());
 		}
 

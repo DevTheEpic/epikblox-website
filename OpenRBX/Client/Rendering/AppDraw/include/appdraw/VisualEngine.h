@@ -11,7 +11,7 @@
 #include <OgreSubMesh.h>
 #include <string>
 
-class CRobloxWnd;
+class CEpikbloxWnd;
 
 namespace G3D {
 class Color4;
@@ -143,7 +143,7 @@ public:
 	// Ogre::VisualEngine::`scalar deleting destructor'
 
 private:
-	friend class ::CRobloxWnd;
+	friend class ::CEpikbloxWnd;
 	friend class RBX::AdornRbxGfx;
 	friend class RBX::RenderNew::Mesh;
 	friend class RBX::RenderNew::RenderScene;

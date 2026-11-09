@@ -453,6 +453,7 @@ void VisualEngine::FUN_00673860(
 			}
 
 			RenderSystemList* renderers = g_unk0x0096134c->getAvailableRenderers();
+			if (!renderers || renderers->empty()) throw std::runtime_error("No graphics driver was loaded");
 			g_unk0x0096134c->setRenderSystem(renderers->front());
 
 			ConfigOptionMap& options = Root::getSingleton().getRenderSystem()->getConfigOptions();

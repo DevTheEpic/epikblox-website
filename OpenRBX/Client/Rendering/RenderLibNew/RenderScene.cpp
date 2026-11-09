@@ -27,6 +27,8 @@
 #include <OgreTimer.h>
 #include <stdio.h>
 
+#include "ClassicSurfaceLighting.h"
+
 namespace RBX {
 namespace RenderNew {
 
@@ -137,10 +139,10 @@ void RenderScene::FUN_0052c9b0(Ogre::VisualEngine* engine, bool p_unk0x8e)
 		}
 	}
 
-	G3D::Color3 ambient = (lighting->ambientBottom + lighting->ambientTop) / 2.0f;
-	if (lighting->shadowedLightArray.size() > 0) {
-		G3D::Vector3 direction = lighting->shadowedLightArray[0].position.xyz();
-	}
+	if (lighting->shadowedLightArray.size()>0) {
+		const G3D::GLight& sun=lighting->shadowedLightArray[0];
+		updateStudSun(sun.position.xyz(),sun.color);
+	} else updateStudSun(G3D::Vector3::unitY(),G3D::Color3::black());
 }
 
 // STUB: ROBLOX 0x0052d400
@@ -373,12 +375,18 @@ void RenderScene::render(G3D::RenderDevice* rd, const G3D::GCamera& camera)
 				pass->setAlphaRejectSettings(Ogre::CMPF_GREATER_EQUAL, 1);
 			}
 
+			if (lighting->shadowedLightArray.size()>0) {
+				const G3D::GLight& sun=lighting->shadowedLightArray[0];
+				addClassicLighting(materialLevel->m_unk0x28->getTechnique(0),materialLevel->mBaseTexture->filename,
+					materialLevel->transparent(),sun.position.xyz(),sun.color);
+			}
+
 			if (0.0f < materialLevel->reflect()) {
 				Ogre::TexturePtr sky = Ogre::TextureManager::getSingleton().getByName("skysphmap");
 				if (sky.isNull()) {
 					sky = Ogre::TextureManager::getSingleton().create("skysphmap", "General");
 					Ogre::Image image;
-					std::string path = ContentProvider::singleton().assetFolder() + "Sky\\" + "skyspheremap.jpg";
+					std::string path = ContentProvider::singleton().getAssetFile("sky/skyspheremap.jpg");
 					image.load(path, "General");
 					sky->loadImage(image);
 				}

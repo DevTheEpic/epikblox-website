@@ -37,12 +37,13 @@ protected:
 			typename std::map<UINT, const RBX::Name*>::iterator it = m_unk0x58.find(nID);
 			if (it != m_unk0x58.end() && it->second) {
 				boost::shared_ptr<RBX::DataModel> dataModel = static_cast<T*>(this)->FUN_00403290();
+				if (!dataModel) return Base::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);
 				RBX::DataModel::Lock lock(dataModel);
 				RBX::Verb* verb = static_cast<T*>(this)->FUN_004558a0()->getVerb(*it->second);
 				if (verb) {
 					if (nCode == CN_COMMAND) {
 						try {
-							verb->doIt(dataModel.get());
+							if (verb->isEnabled()) verb->doIt(dataModel.get());
 						}
 						catch (std::exception& e) {
 							AfxMessageBox(e.what());

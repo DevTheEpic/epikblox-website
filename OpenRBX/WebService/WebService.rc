@@ -18,13 +18,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "ROBLOX Corporation"
-            VALUE "FileDescription", "ROBLOX Web Service"
+            VALUE "CompanyName", "Epikblox"
+            VALUE "FileDescription", "Epikblox Web Service"
             VALUE "FileVersion", "0, 3, 676, 0"
             VALUE "InternalName", "WebService.dll"
             VALUE "LegalCopyright", "\xfd 2007 ROBLOX Corporation.  All rights reserved."
             VALUE "OriginalFilename", "WebService.dll"
-            VALUE "ProductName", "ROBLOX"
+            VALUE "ProductName", "Epikblox"
             VALUE "ProductVersion", "0, 3, 676, 0"
         END
     END

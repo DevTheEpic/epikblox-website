@@ -122,7 +122,7 @@ std::string FileSystem::getUserAppDataDirectory(bool create, const char* subDire
 			CString s(lppwstrPath);
 			CoTaskMemFree(lppwstrPath);
 
-			s += "\\Roblox\\";
+			s += "\\Epikblox\\";
 			if (create) {
 				if (!CreateDirectory(s, NULL) && GetLastError() != ERROR_ALREADY_EXISTS) {
 					return "";
@@ -145,7 +145,7 @@ std::string FileSystem::getUserAppDataDirectory(bool create, const char* subDire
 	}
 
 	int flags = create ? CSIDL_FLAG_CREATE : 0;
-	std::string s = "Roblox\\";
+	std::string s = "Epikblox\\";
 	if (subDirectory) {
 		s += subDirectory;
 	}
@@ -185,7 +185,7 @@ std::string FileSystem::getCacheDirectory(bool create)
 			CString s(lppwstrPath);
 			CoTaskMemFree(lppwstrPath);
 
-			s += "\\Roblox\\";
+			s += "\\Epikblox\\";
 			if (create) {
 				if (!CreateDirectory(s, NULL) && GetLastError() != ERROR_ALREADY_EXISTS) {
 					return "";
@@ -200,7 +200,7 @@ std::string FileSystem::getCacheDirectory(bool create)
 
 	char path[MAX_PATH];
 	if (SHGetFolderPathAndSubDir(
-			NULL, (create ? CSIDL_FLAG_CREATE : 0) | CSIDL_COMMON_APPDATA, NULL, 0, "Roblox\\Cache", path
+			NULL, (create ? CSIDL_FLAG_CREATE : 0) | CSIDL_COMMON_APPDATA, NULL, 0, "Epikblox\\Cache", path
 		) == S_OK) {
 		return path;
 	}

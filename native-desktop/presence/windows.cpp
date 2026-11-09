@@ -10,6 +10,7 @@
 #include <vector>
 #include <cstdint>
 #include <fstream>
+#include "../../native-rust/c/discord_activity.h"
 static HANDLE pipeHandle=INVALID_HANDLE_VALUE;
 static bool transfer(void *data,DWORD bytes,bool writing){
  OVERLAPPED ov={};ov.hEvent=CreateEventW(nullptr,TRUE,FALSE,nullptr);if(!ov.hEvent)return false;
@@ -41,6 +42,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int){
  while(WaitForSingleObject(parent,0)==WAIT_TIMEOUT){
   const uint64_t now=GetTickCount64();std::string activity=readFile(activityPath);
   if(activity.empty()){Sleep(200);continue;}
+  if(activity!="null")activity=EPIK_DISCORD_ACTIVITY;
   if(pipeHandle==INVALID_HANDLE_VALUE&&now>=retryAt&&activity!="null"){
    for(int i=0;i<10;i++){std::wstring name=L"\\\\?\\pipe\\discord-ipc-"+std::to_wstring(i);pipeHandle=CreateFileW(name.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,FILE_FLAG_OVERLAPPED,nullptr);if(pipeHandle!=INVALID_HANDLE_VALUE)break;}
    if(pipeHandle!=INVALID_HANDLE_VALUE){if(!frame(0,"{\"v\":1,\"client_id\":\"1563767870075314176\"}"))disconnect();}else retryAt=now+5000;

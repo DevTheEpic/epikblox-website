@@ -1,6 +1,6 @@
 #include "PropGrid.h"
 
-#include "Roblox.h"
+#include "Epikblox.h"
 #include "script/Script.h"
 #include "util/ContentProvider.h"
 #include "v8datamodel/BrickColor.h"
@@ -764,7 +764,7 @@ void ScriptItem::OnInplaceButtonDown(CXTPPropertyGridInplaceButton* pButton)
 				 instance != instancesEnd;
 				 ++instance) {
 				if (RBX::Script* script = dynamic_cast<RBX::Script*>(instance->get())) {
-					static_cast<CRobloxApp*>(AfxGetApp())->FUN_0044ef90(RBX::shared_from(script));
+					static_cast<CEpikbloxApp*>(AfxGetApp())->FUN_0044ef90(RBX::shared_from(script));
 				}
 			}
 		}

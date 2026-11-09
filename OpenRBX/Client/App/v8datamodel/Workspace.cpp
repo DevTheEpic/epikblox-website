@@ -1,4 +1,5 @@
 #include "v8datamodel/Workspace.h"
+#include "tool/ToolsArrow.h"
 
 #include "humanoid/Humanoid.h"
 #include "network/Players.h"
@@ -141,6 +142,14 @@ World* Workspace::getMyWorldFast(const Instance* context)
 
 // FUNCTION: WEBSERVICE 0x1006a830
 // FUNCTION: ROBLOX 0x005b4a70
+void Workspace::cancelMouseCommand()
+{
+	if (currentCommand.get() && currentCommand->captured()) {
+		currentCommand->cancel();
+		setMouseCommand(NULL);
+	}
+}
+
 void Workspace::setNullMouseCommand()
 {
 	stickyCommand.reset();
@@ -700,6 +709,7 @@ void Workspace::selectAll()
 void Workspace::render3dAdorn(Adorn* adorn)
 {
 	viewPort = adorn->getViewport();
+	ClassicEdit::drawSelection(this,adorn);
 
 	ServiceClient<Selection> sel(this);
 	if (sel) {

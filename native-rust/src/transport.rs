@@ -330,7 +330,7 @@ fn refused(error: &anyhow::Error) -> bool {
         if !matches!(response.status().as_u16(), 400 | 404 | 405 | 426 | 501))
 }
 fn websocket_join(token: &str) -> Option<String> {
-    let join = json!({"type":"join","version":VERSION,"token":token}).to_string();
+    let join = json!({"type":"join","version":VERSION,"updateId":env!("CARGO_PKG_VERSION"),"token":token}).to_string();
     (join.len() <= 4096).then_some(join)
 }
 fn run_websocket(
@@ -431,7 +431,7 @@ fn run_https(
         .timeout(Duration::from_secs(15))
         .connect_timeout(Duration::from_secs(8))
         .build()?;
-    let mut body = json!({"join":{"type":"join","version":VERSION,"token":token}}).to_string();
+    let mut body = json!({"join":{"type":"join","version":VERSION,"updateId":env!("CARGO_PKG_VERSION"),"token":token}}).to_string();
     let mut session = None::<String>;
     let mut sequence = 0u64;
     let result = (|| -> Result<()> {

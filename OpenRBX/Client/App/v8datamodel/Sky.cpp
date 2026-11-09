@@ -7,6 +7,8 @@
 #include <GLG3D/Sky.h>
 #include <stdexcept>
 
+#include "util/ClassicSkyFolder.h"
+
 namespace RBX {
 
 char sSky[] = "Sky";
@@ -68,7 +70,7 @@ G3D::SkyRef Sky::getG3DSky(Sky* sky)
 				filenames[5] = testImage(ContentProvider::singleton().getFile(sky->skyLf), image);
 			}
 
-			std::string directory = ContentProvider::singleton().assetFolder() + "Sky\\";
+			std::string directory = RBX::classicSkyFolder();
 			G3D::SkyRef g3dSky = G3D::Sky::fromFile(NULL, directory, filenames, sky->drawCelestialBodies, 1.0);
 
 			if (g3dSky.notNull()) {
@@ -81,11 +83,11 @@ G3D::SkyRef Sky::getG3DSky(Sky* sky)
 			StandardOut::singleton()->print(MESSAGE_WARNING, e);
 		}
 		catch (G3D::GImage::Error& e) {
-			StandardOut::singleton()->print(MESSAGE_WARNING, e.reason.c_str());
+			StandardOut::singleton()->print(MESSAGE_WARNING, "%s", e.reason.c_str());
 		}
 	}
 
-	return G3D::Sky::fromFile(NULL, ContentProvider::singleton().assetFolder() + "Sky\\", "null_plainsky512_*.jpg");
+	return G3D::Sky::fromFile(NULL, RBX::classicSkyFolder(), "null_plainsky512_*.jpg");
 }
 
 // FUNCTION: WEBSERVICE 0x10095110

@@ -3,8 +3,9 @@
 #include "PropGrid.h"
 #include "RBXImage.h"
 #include "RenderSettings.h"
-#include "Roblox.h"
-#include "RobloxReportView.h"
+#include "Epikblox.h"
+#include "EpikbloxView.h"
+#include "EpikbloxReportView.h"
 #include "SelectionCaption.h"
 #include "SettingsDialog.h"
 #include "StandardOutputView.h"
@@ -160,7 +161,7 @@ IMPLEMENT_DYNCREATE(CWrapperView, CView)
 // FUNCTION: ROBLOX 0x00432980
 void CMainFrame::FUN_00432980()
 {
-	static_cast<CRobloxApp*>(AfxGetApp())->FUN_0044e250();
+	static_cast<CEpikbloxApp*>(AfxGetApp())->FUN_0044e250();
 }
 
 // FUNCTION: ROBLOX 0x00432990
@@ -307,6 +308,8 @@ void FUN_004334d0(CXTPImageManager* imageManager)
 static void FUN_004335e0(CXTPImageManager* imageManager)
 {
 	FUN_004334d0(imageManager);
+	FUN_004331e0(imageManager, 0x80f1, "CLASSIC_SCRIPT", xtpImageNormal);
+	FUN_004331e0(imageManager, 0x800c, "CLASSIC_TOOL", xtpImageNormal);
 	imageManager->RemoveIcon(0xe100);
 	FUN_004333d0(imageManager, 0xe100, "new_document", 16);
 	FUN_004333d0(imageManager, 0xe100, "new_document", 32);
@@ -517,7 +520,7 @@ int CMainFrame::OnCreateControl(LPCREATECONTROLSTRUCT lpCreateControl)
 			CXTPControlPopupColor* pPopupColor = (CXTPControlPopupColor*) CXTPControlPopupColor::CreateObject();
 			CXTPPopupToolBar* pColorBar = CXTPPopupToolBar::CreatePopupToolBar(GetCommandBars());
 			pPopupColor->SetCommandBar(pColorBar);
-			pColorBar->GetControls()->Add(new CRobloxControlColorSelector(), 0x8d);
+			pColorBar->GetControls()->Add(new CEpikbloxControlColorSelector(), 0x8d);
 			pColorBar->SetTearOffPopup("Color", 1005, 0);
 			pColorBar->EnableCustomization();
 			pColorBar->InternalRelease();
@@ -571,7 +574,16 @@ void CMainFrame::getMonitorInfo()
 // FUNCTION: ROBLOX 0x00434490
 void CMainFrame::OnActivateApp(BOOL bActive, DWORD dwThreadID)
 {
+	static HWND lastViewport=NULL;
+	CMDIChildWnd* child=MDIGetActive();
+	CEpikbloxView* view=child ? DYNAMIC_DOWNCAST(CEpikbloxView,child->GetActiveView()) : NULL;
+	CWnd* viewport=view ? view->GetDlgItem(1) : NULL;
+	if (!bActive && viewport && ::GetFocus()==viewport->GetSafeHwnd()) lastViewport=viewport->GetSafeHwnd();
 	CXTPMDIFrameWnd::OnActivateApp(bActive, dwThreadID);
+	if (bActive && lastViewport) {
+		if (viewport && viewport->GetSafeHwnd()==lastViewport) viewport->SetFocus();
+		lastViewport=NULL;
+	}
 
 	if (m_unk0xe0 && !m_unk0xe1 && !bActive) {
 		RestoreResolution();
@@ -619,6 +631,20 @@ bool CMainFrame::FUN_00434970(bool p_unk0x04)
 	command->EnableDocking(xtpFlagAlignTop | xtpFlagAlignBottom | xtpFlagFloating | xtpFlagHideWrap | xtpFlagStretched);
 	command->SetVisible(FALSE);
 
+	CXTPToolBar* build=commandBars->Add("Build Tools",xtpBarLeft);
+	if (!build) return false;
+	build->SetBarID(4820);
+	build->EnableDocking(xtpFlagAlignLeft | xtpFlagAlignRight | xtpFlagFloating);
+	build->SetIconSize(CSize(32,32));
+	build->SetButtonSize(CSize(42,42));
+	const UINT buildIds[]={32867,32871,32869,32835,32836};
+	const char* labels[]={"Drag","Move","Scale","Rotate 90 degrees","Tilt 90 degrees"};
+	for (int i=0;i<5;++i) {
+		CXTPControl* control=build->GetControls()->Add(xtpControlButton,buildIds[i]);
+		control->SetCaption(labels[i]);
+		CXTPControls* old=(i<3 ? mouse : standard)->GetControls();
+		if (CXTPControl* duplicate=old->FindControl(buildIds[i])) old->Remove(duplicate);
+	}
 	DockRightOf(test, standard);
 	DockRightOf(mouse, test);
 
@@ -683,7 +709,7 @@ void CMainFrame::OnClose()
 void CMainFrame::FUN_00434d90(CCmdUI* pCmdUI)
 {
 	if (pCmdUI->m_pOther) {
-		CRobloxControlColorSelector* control = static_cast<CRobloxControlColorSelector*>(
+		CEpikbloxControlColorSelector* control = static_cast<CEpikbloxControlColorSelector*>(
 			static_cast<CXTPCommandBar*>(pCmdUI->m_pOther)->GetControls()->GetAt(pCmdUI->m_nIndex)
 		);
 		G3D::Color3uint8 color(RBX::FillTool::color.get().color3());
@@ -857,7 +883,7 @@ LRESULT CMainFrame::FUN_004357f0(WPARAM wParam, LPARAM lParam)
 				return TRUE;
 			}
 			case 0x8c: {
-				CWnd* view = pane->AttachView(this, RUNTIME_CLASS(CRobloxReportPaneView));
+				CWnd* view = pane->AttachView(this, RUNTIME_CLASS(CEpikbloxReportPaneView));
 				if (view && ::IsWindow(view->m_hWnd)) {
 					view->SendMessage(WM_INITIALUPDATE);
 				}
@@ -1095,7 +1121,7 @@ CMainFrame::CMainFrame()
 		DWORD value = 0;
 		ATL::CRegKey key;
 
-		if (key.Open(HKEY_CURRENT_USER, "Software\\ROBLOX Corporation\\Roblox", KEY_READ) == ERROR_SUCCESS) {
+		if (key.Open(HKEY_CURRENT_USER, "Software\\Epikblox\\Epikblox", KEY_READ) == ERROR_SUCCESS) {
 			key.QueryDWORDValue("OverrideLockViewGamelayout", value);
 		}
 

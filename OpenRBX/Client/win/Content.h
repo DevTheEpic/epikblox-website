@@ -1,7 +1,7 @@
 #ifndef CONTENT_H
 #define CONTENT_H
 
-#include "Roblox_h.h"
+#include "Epikblox_h.h"
 #include "decomp.h"
 
 #include <atlbase.h>
@@ -12,7 +12,7 @@
 class __declspec(novtable) CContent : public CComObjectRootEx<CComSingleThreadModel>,
 									  public CComCoClass<CContent, &CLSID_Content>,
 									  public ISupportErrorInfoImpl<&IID_IContent>,
-									  public IDispatchImpl<IContent, &IID_IContent, &LIBID_RobloxLib, 1, 0>
+									  public IDispatchImpl<IContent, &IID_IContent, &LIBID_EpikbloxLib, 1, 0>
 {
 public:
 	// clang-format off

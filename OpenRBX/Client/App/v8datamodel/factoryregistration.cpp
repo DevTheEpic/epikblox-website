@@ -13,6 +13,8 @@
 #include "v8datamodel/Flag.h"
 #include "v8datamodel/FlagStand.h"
 #include "v8datamodel/ForceField.h"
+#include "v8datamodel/Decal.h"
+#include "v8datamodel/custommesh.h"
 #include "v8datamodel/GameSettings.h"
 #include "v8datamodel/GeometryService.h"
 #include "v8datamodel/GlobalSettings.h"
@@ -66,6 +68,9 @@ FactoryRegistrator::FactoryRegistrator()
 	DebrisService::classDescriptor();
 	TimerService::classDescriptor();
 	SpawnerService::classDescriptor();
+	SpawnLocation::classDescriptor();
+	Decal::classDescriptor();
+	SpecialShape::classDescriptor();
 
 	Glue::classDescriptor();
 	Motor::classDescriptor();

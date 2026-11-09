@@ -716,31 +716,31 @@ union luai_Cast { double l_d; long l_l; };
 
 struct lua_State;
 
-class RobloxExtraSpace
+class EpikbloxExtraSpace
 {
 private:
 	boost::shared_ptr<int> threadCount;
 
-	RobloxExtraSpace(RobloxExtraSpace* parent);
+	EpikbloxExtraSpace(EpikbloxExtraSpace* parent);
 
-	~RobloxExtraSpace() { --*threadCount; }
+	~EpikbloxExtraSpace() { --*threadCount; }
 
 public:
 	bool yieldCaptured;
 
 	unsigned int getThreadCount() const { return *threadCount; }
 
-	static RobloxExtraSpace* get(lua_State* L)
+	static EpikbloxExtraSpace* get(lua_State* L)
 	{
-		return L != NULL ? reinterpret_cast<RobloxExtraSpace*>((char*) L - sizeof(RobloxExtraSpace)) : NULL;
+		return L != NULL ? reinterpret_cast<EpikbloxExtraSpace*>((char*) L - sizeof(EpikbloxExtraSpace)) : NULL;
 	}
 
-	static void construct(lua_State* L, RobloxExtraSpace* parent) { new (get(L)) RobloxExtraSpace(parent); }
+	static void construct(lua_State* L, EpikbloxExtraSpace* parent) { new (get(L)) EpikbloxExtraSpace(parent); }
 
-	static void destroy(lua_State* L) { get(L)->~RobloxExtraSpace(); }
+	static void destroy(lua_State* L) { get(L)->~EpikbloxExtraSpace(); }
 };
 
-inline RobloxExtraSpace::RobloxExtraSpace(RobloxExtraSpace* parent) : yieldCaptured(false)
+inline EpikbloxExtraSpace::EpikbloxExtraSpace(EpikbloxExtraSpace* parent) : yieldCaptured(false)
 {
 	if (parent != NULL) {
 		threadCount = parent->threadCount;
@@ -751,7 +751,7 @@ inline RobloxExtraSpace::RobloxExtraSpace(RobloxExtraSpace* parent) : yieldCaptu
 	}
 }
 
-#define LUAI_EXTRASPACE		sizeof(RobloxExtraSpace)
+#define LUAI_EXTRASPACE		sizeof(EpikbloxExtraSpace)
 
 
 /*
@@ -759,11 +759,11 @@ inline RobloxExtraSpace::RobloxExtraSpace(RobloxExtraSpace* parent) : yieldCaptu
 ** CHANGE them if you defined LUAI_EXTRASPACE and need to do something
 ** extra when a thread is created/deleted/resumed/yielded.
 */
-#define luai_userstateopen(L)		RobloxExtraSpace::construct(L, NULL)
-#define luai_userstateclose(L)		RobloxExtraSpace::destroy(L)
-#define luai_userstatethread(L,L1)	RobloxExtraSpace::construct(L1, RobloxExtraSpace::get(L))
-#define luai_userstatefree(L)		RobloxExtraSpace::destroy(L)
-#define luai_userstateresume(L,n)	(RobloxExtraSpace::get(L)->yieldCaptured = false)
+#define luai_userstateopen(L)		EpikbloxExtraSpace::construct(L, NULL)
+#define luai_userstateclose(L)		EpikbloxExtraSpace::destroy(L)
+#define luai_userstatethread(L,L1)	EpikbloxExtraSpace::construct(L1, EpikbloxExtraSpace::get(L))
+#define luai_userstatefree(L)		EpikbloxExtraSpace::destroy(L)
+#define luai_userstateresume(L,n)	(EpikbloxExtraSpace::get(L)->yieldCaptured = false)
 #define luai_userstateyield(L,n)	((void)L)
 
 

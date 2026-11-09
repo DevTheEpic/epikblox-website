@@ -17,6 +17,7 @@ const RBX::Name& name_root = RBX::Name::declare("root", 6);
 const RBX::Name& name_referent = RBX::Name::declare("referent", 7);
 const RBX::Name& name_DeleteItem = RBX::Name::declare("DeleteItem", 8);
 const RBX::Name& tag_roblox = RBX::Name::declare("roblox", 9);
+const RBX::Name& tag_epikblox = RBX::Name::declare("epikblox", -1);
 const RBX::Name& tag_version = RBX::Name::declare("version", 10);
 const RBX::Name& tag_External = RBX::Name::declare("External", 11);
 const RBX::Name& name_Ref = RBX::Name::declare("Ref", 12);

@@ -1,6 +1,7 @@
+#include "Workspace.h"
 #include "App.h"
 
-#include "Roblox.h"
+#include "Epikblox.h"
 #include "util/ContentProvider.h"
 #include "v8datamodel/DebugSettings.h"
 
@@ -11,7 +12,7 @@
 STDMETHODIMP CApp::LaunchIDE()
 {
 	AFX_MANAGE_STATE(AfxGetAppModuleState());
-	return static_cast<CRobloxApp*>(AfxGetApp())->FUN_0044dac0(false) ? S_OK : E_FAIL;
+	return static_cast<CEpikbloxApp*>(AfxGetApp())->FUN_0044dac0(false) ? S_OK : E_FAIL;
 }
 
 // FUNCTION: ROBLOX 0x00407270
@@ -33,7 +34,7 @@ bool CApp::FUN_00407300()
 STDMETHODIMP CApp::get_Version(BSTR* pVal)
 {
 	AFX_MANAGE_STATE(AfxGetAppModuleState());
-	CComBSTR version(static_cast<CRobloxApp*>(AfxGetApp())->m_unk0xf0.c_str());
+	CComBSTR version(static_cast<CEpikbloxApp*>(AfxGetApp())->m_unk0xf0.c_str());
 	return version.CopyTo(pVal);
 }
 
@@ -95,8 +96,16 @@ STDMETHODIMP CApp::get_IsUploadingErrorFiles(VARIANT_BOOL* pVal)
 // STUB: ROBLOX 0x00408920
 STDMETHODIMP CApp::CreateGame(WINDOW_TYPE WindowType, IWorkspace** result)
 {
-	STUB(0x408920);
-	return S_OK;
+	AFX_MANAGE_STATE(AfxGetAppModuleState());
+	if (!result) return E_POINTER;
+	*result = NULL;
+	if (WindowType == PlayWindowType) return theApp.createPlaceWindow(result);
+	if (WindowType != NoWindowType) return E_INVALIDARG;
+	CComObject<CWorkspace>* raw = NULL;
+	HRESULT hr = CComObject<CWorkspace>::CreateInstance(&raw);
+	if (FAILED(hr)) return hr;
+	CComPtr<IWorkspace> workspace(raw);
+	return workspace.CopyTo(result);
 }
 
 // FUNCTION: ROBLOX 0x00409060
@@ -108,10 +117,9 @@ STDMETHODIMP CApp::get_ErrorReporting(ERROR_REPORTING* pVal)
 }
 
 // STUB: ROBLOX 0x00409ab0
-STDMETHODIMP CApp::RobloxAuthenticate(BSTR url, BSTR ticket)
+STDMETHODIMP CApp::EpikbloxAuthenticate(BSTR url, BSTR ticket)
 {
-	STUB(0x409ab0);
-	return S_OK;
+	return E_NOTIMPL;
 }
 
 // FUNCTION: ROBLOX 0x00409d20

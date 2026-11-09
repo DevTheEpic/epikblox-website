@@ -143,7 +143,7 @@ void Lua::Color3Bridge::pushColor3(lua_State* L, G3D::Color3 color)
 // FUNCTION: ROBLOX 0x0056cb70
 unsigned int ScriptContext::getThreadCount() const
 {
-	return globalState ? RobloxExtraSpace::get(globalState)->getThreadCount() : 0;
+	return globalState ? EpikbloxExtraSpace::get(globalState)->getThreadCount() : 0;
 }
 
 // FUNCTION: WEBSERVICE 0x1005f9c0
@@ -207,7 +207,7 @@ int ScriptContext::print(lua_State* L)
 		lua_pop(L, 1);
 	}
 
-	StandardOut::singleton()->print(MESSAGE_OUTPUT, message.c_str());
+	StandardOut::singleton()->print(MESSAGE_OUTPUT, "%s", message.c_str());
 
 	return 0;
 }
@@ -512,7 +512,7 @@ ScriptContext::Result ScriptContext::resume(lua_State* thread, int narg)
 		return Success;
 
 	case LUA_YIELD:
-		if (!RobloxExtraSpace::get(thread)->yieldCaptured) {
+		if (!EpikbloxExtraSpace::get(thread)->yieldCaptured) {
 			yieldEvent->queueWaiter(thread);
 		}
 		return Yield;
@@ -789,7 +789,7 @@ void ScriptContext::executeInNewThread(
 		std::string err = lua_tostring(thread, -1);
 		lua_pop(thread, 1);
 
-		StandardOut::singleton()->print(MESSAGE_ERROR, err.c_str());
+		StandardOut::singleton()->print(MESSAGE_ERROR, "%s", err.c_str());
 		throw std::runtime_error(err);
 	}
 

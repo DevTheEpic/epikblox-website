@@ -160,9 +160,6 @@ MaterialFactory::MaterialFactory(G3D::TextureManager* textureManager)
 	surfacesTexture = new RenderNew::TextureProxy(
 		*textureManager, ContentProvider::singleton().getAssetFile("textures\\surfaces.png"), true
 	);
-	fileMeshTexture = new RenderNew::TextureProxy(
-		*textureManager, ContentProvider::singleton().getAssetFile("textures\\JohnTex.png"), false
-	);
 	megaTexture =
 		new MegaTextureProxy(*textureManager, ContentProvider::singleton().getAssetFile("textures\\SurfacesStrip.png"));
 }

@@ -25,7 +25,7 @@ class Value;
 }
 } // namespace RBX
 
-namespace Roblox {
+namespace Epikblox {
 
 enum LuaType
 {
@@ -257,9 +257,9 @@ public:
 	HRESULT CallFunction(void* pvParam, const wchar_t* wszLocalName, int cchLocalName, size_t nItem);
 };
 
-__if_not_exists(___Roblox_LuaType_entries)
+__if_not_exists(___Epikblox_LuaType_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaType_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaType_entries[] = {
 		{0x380E5A7D, "LUA_TTABLE", L"LUA_TTABLE", sizeof("LUA_TTABLE") - 1, 5, SOAPFLAG_FIELD, 0, NULL, NULL, -1},
 		{0x38E50DCC, "LUA_TSTRING", L"LUA_TSTRING", sizeof("LUA_TSTRING") - 1, 4, SOAPFLAG_FIELD, 0, NULL, NULL, -1},
 		{0x2D4A7E5E, "LUA_TNUMBER", L"LUA_TNUMBER", sizeof("LUA_TNUMBER") - 1, 3, SOAPFLAG_FIELD, 0, NULL, NULL, -1},
@@ -268,15 +268,15 @@ __if_not_exists(___Roblox_LuaType_entries)
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaType_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaType_map = {
 		0xF2410524,
 		"LuaType",
 		L"LuaType",
 		sizeof("LuaType") - 1,
 		sizeof("LuaType") - 1,
 		SOAPMAP_ENUM,
-		___Roblox_LuaType_entries,
-		sizeof(::Roblox::LuaType),
+		___Epikblox_LuaType_entries,
+		sizeof(::Epikblox::LuaType),
 		1,
 		-1,
 		SOAPFLAG_NONE,
@@ -287,9 +287,9 @@ __if_not_exists(___Roblox_LuaType_entries)
 	};
 }
 
-__if_not_exists(___Roblox_MessageType_entries)
+__if_not_exists(___Epikblox_MessageType_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_MessageType_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_MessageType_entries[] = {
 		{0x59A0014E,
 		 "MESSAGE_ERROR",
 		 L"MESSAGE_ERROR",
@@ -324,15 +324,15 @@ __if_not_exists(___Roblox_MessageType_entries)
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_MessageType_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_MessageType_map = {
 		0x4CEF5547,
 		"MessageType",
 		L"MessageType",
 		sizeof("MessageType") - 1,
 		sizeof("MessageType") - 1,
 		SOAPMAP_ENUM,
-		___Roblox_MessageType_entries,
-		sizeof(::Roblox::MessageType),
+		___Epikblox_MessageType_entries,
+		sizeof(::Epikblox::MessageType),
 		1,
 		-1,
 		SOAPFLAG_NONE,
@@ -343,16 +343,16 @@ __if_not_exists(___Roblox_MessageType_entries)
 	};
 }
 
-__if_not_exists(___Roblox_Status_entries)
+__if_not_exists(___Epikblox_Status_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_Status_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_Status_entries[] = {
 		{0x6F40CEE6,
 		 "version",
 		 L"version",
 		 sizeof("version") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::Status, version),
+		 offsetof(::Epikblox::Status, version),
 		 NULL,
 		 NULL,
 		 0},
@@ -362,22 +362,22 @@ __if_not_exists(___Roblox_Status_entries)
 		 sizeof("environmentCount") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::Status, environmentCount),
+		 offsetof(::Epikblox::Status, environmentCount),
 		 NULL,
 		 NULL,
 		 0},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_Status_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_Status_map = {
 		0xCA067464,
 		"Status",
 		L"Status",
 		sizeof("Status") - 1,
 		sizeof("Status") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_Status_entries,
-		sizeof(::Roblox::Status),
+		___Epikblox_Status_entries,
+		sizeof(::Epikblox::Status),
 		2,
 		-1,
 		SOAPFLAG_NONE,
@@ -388,18 +388,18 @@ __if_not_exists(___Roblox_Status_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue10_entries)
+__if_not_exists(___Epikblox_LuaValue10_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue10_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue10_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue10, type),
+		 offsetof(::Epikblox::LuaValue10, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -407,22 +407,22 @@ __if_not_exists(___Roblox_LuaValue10_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue10, value),
+		 offsetof(::Epikblox::LuaValue10, value),
 		 NULL,
 		 NULL,
 		 0},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue10_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue10_map = {
 		0xBB2D6540,
 		"LuaValue10",
 		L"LuaValue10",
 		sizeof("LuaValue10") - 1,
 		sizeof("LuaValue10") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue10_entries,
-		sizeof(::Roblox::LuaValue10),
+		___Epikblox_LuaValue10_entries,
+		sizeof(::Epikblox::LuaValue10),
 		2,
 		-1,
 		SOAPFLAG_NONE,
@@ -433,18 +433,18 @@ __if_not_exists(___Roblox_LuaValue10_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue9_entries)
+__if_not_exists(___Epikblox_LuaValue9_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue9_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue9_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue9, type),
+		 offsetof(::Epikblox::LuaValue9, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -452,7 +452,7 @@ __if_not_exists(___Roblox_LuaValue9_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue9, value),
+		 offsetof(::Epikblox::LuaValue9, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -462,7 +462,7 @@ __if_not_exists(___Roblox_LuaValue9_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue9, tableLength),
+		 offsetof(::Epikblox::LuaValue9, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -472,22 +472,22 @@ __if_not_exists(___Roblox_LuaValue9_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue9, table),
+		 offsetof(::Epikblox::LuaValue9, table),
 		 NULL,
-		 &___Roblox_LuaValue10_map,
+		 &___Epikblox_LuaValue10_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue9_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue9_map = {
 		0x898D0318,
 		"LuaValue9",
 		L"LuaValue9",
 		sizeof("LuaValue9") - 1,
 		sizeof("LuaValue9") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue9_entries,
-		sizeof(::Roblox::LuaValue9),
+		___Epikblox_LuaValue9_entries,
+		sizeof(::Epikblox::LuaValue9),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -498,18 +498,18 @@ __if_not_exists(___Roblox_LuaValue9_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue8_entries)
+__if_not_exists(___Epikblox_LuaValue8_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue8_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue8_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue8, type),
+		 offsetof(::Epikblox::LuaValue8, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -517,7 +517,7 @@ __if_not_exists(___Roblox_LuaValue8_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue8, value),
+		 offsetof(::Epikblox::LuaValue8, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -527,7 +527,7 @@ __if_not_exists(___Roblox_LuaValue8_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue8, tableLength),
+		 offsetof(::Epikblox::LuaValue8, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -537,22 +537,22 @@ __if_not_exists(___Roblox_LuaValue8_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue8, table),
+		 offsetof(::Epikblox::LuaValue8, table),
 		 NULL,
-		 &___Roblox_LuaValue9_map,
+		 &___Epikblox_LuaValue9_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue8_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue8_map = {
 		0x898D0317,
 		"LuaValue8",
 		L"LuaValue8",
 		sizeof("LuaValue8") - 1,
 		sizeof("LuaValue8") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue8_entries,
-		sizeof(::Roblox::LuaValue8),
+		___Epikblox_LuaValue8_entries,
+		sizeof(::Epikblox::LuaValue8),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -563,18 +563,18 @@ __if_not_exists(___Roblox_LuaValue8_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue7_entries)
+__if_not_exists(___Epikblox_LuaValue7_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue7_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue7_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue7, type),
+		 offsetof(::Epikblox::LuaValue7, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -582,7 +582,7 @@ __if_not_exists(___Roblox_LuaValue7_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue7, value),
+		 offsetof(::Epikblox::LuaValue7, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -592,7 +592,7 @@ __if_not_exists(___Roblox_LuaValue7_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue7, tableLength),
+		 offsetof(::Epikblox::LuaValue7, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -602,22 +602,22 @@ __if_not_exists(___Roblox_LuaValue7_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue7, table),
+		 offsetof(::Epikblox::LuaValue7, table),
 		 NULL,
-		 &___Roblox_LuaValue8_map,
+		 &___Epikblox_LuaValue8_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue7_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue7_map = {
 		0x898D0316,
 		"LuaValue7",
 		L"LuaValue7",
 		sizeof("LuaValue7") - 1,
 		sizeof("LuaValue7") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue7_entries,
-		sizeof(::Roblox::LuaValue7),
+		___Epikblox_LuaValue7_entries,
+		sizeof(::Epikblox::LuaValue7),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -628,18 +628,18 @@ __if_not_exists(___Roblox_LuaValue7_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue6_entries)
+__if_not_exists(___Epikblox_LuaValue6_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue6_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue6_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue6, type),
+		 offsetof(::Epikblox::LuaValue6, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -647,7 +647,7 @@ __if_not_exists(___Roblox_LuaValue6_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue6, value),
+		 offsetof(::Epikblox::LuaValue6, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -657,7 +657,7 @@ __if_not_exists(___Roblox_LuaValue6_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue6, tableLength),
+		 offsetof(::Epikblox::LuaValue6, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -667,22 +667,22 @@ __if_not_exists(___Roblox_LuaValue6_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue6, table),
+		 offsetof(::Epikblox::LuaValue6, table),
 		 NULL,
-		 &___Roblox_LuaValue7_map,
+		 &___Epikblox_LuaValue7_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue6_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue6_map = {
 		0x898D0315,
 		"LuaValue6",
 		L"LuaValue6",
 		sizeof("LuaValue6") - 1,
 		sizeof("LuaValue6") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue6_entries,
-		sizeof(::Roblox::LuaValue6),
+		___Epikblox_LuaValue6_entries,
+		sizeof(::Epikblox::LuaValue6),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -693,18 +693,18 @@ __if_not_exists(___Roblox_LuaValue6_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue5_entries)
+__if_not_exists(___Epikblox_LuaValue5_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue5_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue5_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue5, type),
+		 offsetof(::Epikblox::LuaValue5, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -712,7 +712,7 @@ __if_not_exists(___Roblox_LuaValue5_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue5, value),
+		 offsetof(::Epikblox::LuaValue5, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -722,7 +722,7 @@ __if_not_exists(___Roblox_LuaValue5_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue5, tableLength),
+		 offsetof(::Epikblox::LuaValue5, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -732,22 +732,22 @@ __if_not_exists(___Roblox_LuaValue5_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue5, table),
+		 offsetof(::Epikblox::LuaValue5, table),
 		 NULL,
-		 &___Roblox_LuaValue6_map,
+		 &___Epikblox_LuaValue6_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue5_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue5_map = {
 		0x898D0314,
 		"LuaValue5",
 		L"LuaValue5",
 		sizeof("LuaValue5") - 1,
 		sizeof("LuaValue5") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue5_entries,
-		sizeof(::Roblox::LuaValue5),
+		___Epikblox_LuaValue5_entries,
+		sizeof(::Epikblox::LuaValue5),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -758,18 +758,18 @@ __if_not_exists(___Roblox_LuaValue5_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue4_entries)
+__if_not_exists(___Epikblox_LuaValue4_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue4_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue4_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue4, type),
+		 offsetof(::Epikblox::LuaValue4, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -777,7 +777,7 @@ __if_not_exists(___Roblox_LuaValue4_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue4, value),
+		 offsetof(::Epikblox::LuaValue4, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -787,7 +787,7 @@ __if_not_exists(___Roblox_LuaValue4_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue4, tableLength),
+		 offsetof(::Epikblox::LuaValue4, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -797,22 +797,22 @@ __if_not_exists(___Roblox_LuaValue4_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue4, table),
+		 offsetof(::Epikblox::LuaValue4, table),
 		 NULL,
-		 &___Roblox_LuaValue5_map,
+		 &___Epikblox_LuaValue5_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue4_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue4_map = {
 		0x898D0313,
 		"LuaValue4",
 		L"LuaValue4",
 		sizeof("LuaValue4") - 1,
 		sizeof("LuaValue4") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue4_entries,
-		sizeof(::Roblox::LuaValue4),
+		___Epikblox_LuaValue4_entries,
+		sizeof(::Epikblox::LuaValue4),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -823,18 +823,18 @@ __if_not_exists(___Roblox_LuaValue4_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue3_entries)
+__if_not_exists(___Epikblox_LuaValue3_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue3_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue3_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue3, type),
+		 offsetof(::Epikblox::LuaValue3, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -842,7 +842,7 @@ __if_not_exists(___Roblox_LuaValue3_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue3, value),
+		 offsetof(::Epikblox::LuaValue3, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -852,7 +852,7 @@ __if_not_exists(___Roblox_LuaValue3_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue3, tableLength),
+		 offsetof(::Epikblox::LuaValue3, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -862,22 +862,22 @@ __if_not_exists(___Roblox_LuaValue3_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue3, table),
+		 offsetof(::Epikblox::LuaValue3, table),
 		 NULL,
-		 &___Roblox_LuaValue4_map,
+		 &___Epikblox_LuaValue4_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue3_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue3_map = {
 		0x898D0312,
 		"LuaValue3",
 		L"LuaValue3",
 		sizeof("LuaValue3") - 1,
 		sizeof("LuaValue3") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue3_entries,
-		sizeof(::Roblox::LuaValue3),
+		___Epikblox_LuaValue3_entries,
+		sizeof(::Epikblox::LuaValue3),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -888,18 +888,18 @@ __if_not_exists(___Roblox_LuaValue3_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue2_entries)
+__if_not_exists(___Epikblox_LuaValue2_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue2_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue2_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue2, type),
+		 offsetof(::Epikblox::LuaValue2, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -907,7 +907,7 @@ __if_not_exists(___Roblox_LuaValue2_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue2, value),
+		 offsetof(::Epikblox::LuaValue2, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -917,7 +917,7 @@ __if_not_exists(___Roblox_LuaValue2_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue2, tableLength),
+		 offsetof(::Epikblox::LuaValue2, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -927,22 +927,22 @@ __if_not_exists(___Roblox_LuaValue2_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue2, table),
+		 offsetof(::Epikblox::LuaValue2, table),
 		 NULL,
-		 &___Roblox_LuaValue3_map,
+		 &___Epikblox_LuaValue3_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue2_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue2_map = {
 		0x898D0311,
 		"LuaValue2",
 		L"LuaValue2",
 		sizeof("LuaValue2") - 1,
 		sizeof("LuaValue2") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue2_entries,
-		sizeof(::Roblox::LuaValue2),
+		___Epikblox_LuaValue2_entries,
+		sizeof(::Epikblox::LuaValue2),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -953,18 +953,18 @@ __if_not_exists(___Roblox_LuaValue2_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaValue1_entries)
+__if_not_exists(___Epikblox_LuaValue1_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaValue1_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaValue1_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::LuaValue1, type),
+		 offsetof(::Epikblox::LuaValue1, type),
 		 NULL,
-		 &___Roblox_LuaType_map,
+		 &___Epikblox_LuaType_map,
 		 0},
 		{0x088E571D,
 		 "value",
@@ -972,7 +972,7 @@ __if_not_exists(___Roblox_LuaValue1_entries)
 		 sizeof("value") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue1, value),
+		 offsetof(::Epikblox::LuaValue1, value),
 		 NULL,
 		 NULL,
 		 0},
@@ -982,7 +982,7 @@ __if_not_exists(___Roblox_LuaValue1_entries)
 		 sizeof("tableLength") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaValue1, tableLength),
+		 offsetof(::Epikblox::LuaValue1, tableLength),
 		 NULL,
 		 NULL,
 		 0},
@@ -992,22 +992,22 @@ __if_not_exists(___Roblox_LuaValue1_entries)
 		 sizeof("table") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaValue1, table),
+		 offsetof(::Epikblox::LuaValue1, table),
 		 NULL,
-		 &___Roblox_LuaValue2_map,
+		 &___Epikblox_LuaValue2_map,
 		 2},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaValue1_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaValue1_map = {
 		0x898D0310,
 		"LuaValue1",
 		L"LuaValue1",
 		sizeof("LuaValue1") - 1,
 		sizeof("LuaValue1") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaValue1_entries,
-		sizeof(::Roblox::LuaValue1),
+		___Epikblox_LuaValue1_entries,
+		sizeof(::Epikblox::LuaValue1),
 		4,
 		-1,
 		SOAPFLAG_NONE,
@@ -1018,16 +1018,16 @@ __if_not_exists(___Roblox_LuaValue1_entries)
 	};
 }
 
-__if_not_exists(___Roblox_LuaArguments_entries)
+__if_not_exists(___Epikblox_LuaArguments_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_LuaArguments_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_LuaArguments_entries[] = {
 		{0x073E5849,
 		 "count",
 		 L"count",
 		 sizeof("count") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::LuaArguments, count),
+		 offsetof(::Epikblox::LuaArguments, count),
 		 NULL,
 		 NULL,
 		 0},
@@ -1037,22 +1037,22 @@ __if_not_exists(___Roblox_LuaArguments_entries)
 		 sizeof("items") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::LuaArguments, items),
+		 offsetof(::Epikblox::LuaArguments, items),
 		 NULL,
-		 &___Roblox_LuaValue1_map,
+		 &___Epikblox_LuaValue1_map,
 		 0},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_LuaArguments_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_LuaArguments_map = {
 		0xDE10C238,
 		"LuaArguments",
 		L"LuaArguments",
 		sizeof("LuaArguments") - 1,
 		sizeof("LuaArguments") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_LuaArguments_entries,
-		sizeof(::Roblox::LuaArguments),
+		___Epikblox_LuaArguments_entries,
+		sizeof(::Epikblox::LuaArguments),
 		2,
 		-1,
 		SOAPFLAG_NONE,
@@ -1063,16 +1063,16 @@ __if_not_exists(___Roblox_LuaArguments_entries)
 	};
 }
 
-__if_not_exists(___Roblox_ScriptExecution_entries)
+__if_not_exists(___Epikblox_ScriptExecution_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_ScriptExecution_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_ScriptExecution_entries[] = {
 		{0x003DFCC1,
 		 "name",
 		 L"name",
 		 sizeof("name") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::ScriptExecution, name),
+		 offsetof(::Epikblox::ScriptExecution, name),
 		 NULL,
 		 NULL,
 		 0},
@@ -1082,7 +1082,7 @@ __if_not_exists(___Roblox_ScriptExecution_entries)
 		 sizeof("script") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::ScriptExecution, script),
+		 offsetof(::Epikblox::ScriptExecution, script),
 		 NULL,
 		 NULL,
 		 0},
@@ -1092,22 +1092,22 @@ __if_not_exists(___Roblox_ScriptExecution_entries)
 		 sizeof("arguments") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::ScriptExecution, arguments),
+		 offsetof(::Epikblox::ScriptExecution, arguments),
 		 NULL,
-		 &___Roblox_LuaArguments_map,
+		 &___Epikblox_LuaArguments_map,
 		 0},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_ScriptExecution_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_ScriptExecution_map = {
 		0xE610FFE9,
 		"ScriptExecution",
 		L"ScriptExecution",
 		sizeof("ScriptExecution") - 1,
 		sizeof("ScriptExecution") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_ScriptExecution_entries,
-		sizeof(::Roblox::ScriptExecution),
+		___Epikblox_ScriptExecution_entries,
+		sizeof(::Epikblox::ScriptExecution),
 		3,
 		-1,
 		SOAPFLAG_NONE,
@@ -1118,16 +1118,16 @@ __if_not_exists(___Roblox_ScriptExecution_entries)
 	};
 }
 
-__if_not_exists(___Roblox_Strings_entries)
+__if_not_exists(___Epikblox_Strings_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_Strings_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_Strings_entries[] = {
 		{0x073E5849,
 		 "count",
 		 L"count",
 		 sizeof("count") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::Strings, count),
+		 offsetof(::Epikblox::Strings, count),
 		 NULL,
 		 NULL,
 		 0},
@@ -1137,22 +1137,22 @@ __if_not_exists(___Roblox_Strings_entries)
 		 sizeof("items") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::Strings, items),
+		 offsetof(::Epikblox::Strings, items),
 		 NULL,
 		 NULL,
 		 0},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_Strings_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_Strings_map = {
 		0x0C027A6A,
 		"Strings",
 		L"Strings",
 		sizeof("Strings") - 1,
 		sizeof("Strings") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_Strings_entries,
-		sizeof(::Roblox::Strings),
+		___Epikblox_Strings_entries,
+		sizeof(::Epikblox::Strings),
 		2,
 		-1,
 		SOAPFLAG_NONE,
@@ -1163,18 +1163,18 @@ __if_not_exists(___Roblox_Strings_entries)
 	};
 }
 
-__if_not_exists(___Roblox_StandardOutMessage_entries)
+__if_not_exists(___Epikblox_StandardOutMessage_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_StandardOutMessage_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_StandardOutMessage_entries[] = {
 		{0x0041AD82,
 		 "type",
 		 L"type",
 		 sizeof("type") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::StandardOutMessage, type),
+		 offsetof(::Epikblox::StandardOutMessage, type),
 		 NULL,
-		 &___Roblox_MessageType_map,
+		 &___Epikblox_MessageType_map,
 		 0},
 		{0x0041690F,
 		 "time",
@@ -1182,7 +1182,7 @@ __if_not_exists(___Roblox_StandardOutMessage_entries)
 		 sizeof("time") - 1,
 		 SOAPTYPE_LONG,
 		 SOAPFLAG_FIELD,
-		 offsetof(::Roblox::StandardOutMessage, time),
+		 offsetof(::Epikblox::StandardOutMessage, time),
 		 NULL,
 		 NULL,
 		 0},
@@ -1192,22 +1192,22 @@ __if_not_exists(___Roblox_StandardOutMessage_entries)
 		 sizeof("text") - 1,
 		 SOAPTYPE_STRING,
 		 SOAPFLAG_FIELD | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::StandardOutMessage, text),
+		 offsetof(::Epikblox::StandardOutMessage, text),
 		 NULL,
 		 NULL,
 		 0},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_StandardOutMessage_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_StandardOutMessage_map = {
 		0x46A169AE,
 		"StandardOutMessage",
 		L"StandardOutMessage",
 		sizeof("StandardOutMessage") - 1,
 		sizeof("StandardOutMessage") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_StandardOutMessage_entries,
-		sizeof(::Roblox::StandardOutMessage),
+		___Epikblox_StandardOutMessage_entries,
+		sizeof(::Epikblox::StandardOutMessage),
 		3,
 		-1,
 		SOAPFLAG_NONE,
@@ -1218,16 +1218,16 @@ __if_not_exists(___Roblox_StandardOutMessage_entries)
 	};
 }
 
-__if_not_exists(___Roblox_StandardOutMessages_entries)
+__if_not_exists(___Epikblox_StandardOutMessages_entries)
 {
-	extern __declspec(selectany) const _soapmapentry ___Roblox_StandardOutMessages_entries[] = {
+	extern __declspec(selectany) const _soapmapentry ___Epikblox_StandardOutMessages_entries[] = {
 		{0x073E5849,
 		 "count",
 		 L"count",
 		 sizeof("count") - 1,
 		 SOAPTYPE_INT,
 		 SOAPFLAG_FIELD | SOAPFLAG_SIZEIS,
-		 offsetof(::Roblox::StandardOutMessages, count),
+		 offsetof(::Epikblox::StandardOutMessages, count),
 		 NULL,
 		 NULL,
 		 0},
@@ -1237,22 +1237,22 @@ __if_not_exists(___Roblox_StandardOutMessages_entries)
 		 sizeof("items") - 1,
 		 SOAPTYPE_UNK,
 		 SOAPFLAG_FIELD | SOAPFLAG_DYNARR | SOAPFLAG_NULLABLE,
-		 offsetof(::Roblox::StandardOutMessages, items),
+		 offsetof(::Epikblox::StandardOutMessages, items),
 		 NULL,
-		 &___Roblox_StandardOutMessage_map,
+		 &___Epikblox_StandardOutMessage_map,
 		 0},
 		{0x00000000}
 	};
 
-	extern __declspec(selectany) const _soapmap ___Roblox_StandardOutMessages_map = {
+	extern __declspec(selectany) const _soapmap ___Epikblox_StandardOutMessages_map = {
 		0x1ACE9FE1,
 		"StandardOutMessages",
 		L"StandardOutMessages",
 		sizeof("StandardOutMessages") - 1,
 		sizeof("StandardOutMessages") - 1,
 		SOAPMAP_STRUCT,
-		___Roblox_StandardOutMessages_entries,
-		sizeof(::Roblox::StandardOutMessages),
+		___Epikblox_StandardOutMessages_entries,
+		sizeof(::Epikblox::StandardOutMessages),
 		2,
 		-1,
 		SOAPFLAG_NONE,
@@ -1263,12 +1263,12 @@ __if_not_exists(___Roblox_StandardOutMessages_entries)
 	};
 }
 
-struct ___Roblox_CWebService_HelloWorld_struct
+struct ___Epikblox_CWebService_HelloWorld_struct
 {
 	BSTR bstrOutput;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_HelloWorld_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_HelloWorld_entries[] = {
 
 	{
 		0xF6041A8C,
@@ -1277,7 +1277,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_HelloWorl
 		sizeof("bstrOutput") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_HelloWorld_struct, bstrOutput),
+		offsetof(___Epikblox_CWebService_HelloWorld_struct, bstrOutput),
 		NULL,
 		NULL,
 		-1,
@@ -1286,15 +1286,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_HelloWorl
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_HelloWorld_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_HelloWorld_map = {
 	0x46BA99FC,
 	"HelloWorld",
 	L"HelloWorld",
 	sizeof("HelloWorld") - 1,
 	sizeof("HelloWorld") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_HelloWorld_entries,
-	sizeof(___Roblox_CWebService_HelloWorld_struct),
+	___Epikblox_CWebService_HelloWorld_entries,
+	sizeof(___Epikblox_CWebService_HelloWorld_struct),
 	0,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1305,16 +1305,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_HelloWorld_map
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_HelloWorld_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_HelloWorld_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_HelloWorld_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_HelloWorld_atlsoapheader_map = {
 	0x46BA99FC,
 	"HelloWorld",
 	L"HelloWorld",
 	sizeof("HelloWorld") - 1,
 	sizeof("HelloWorld") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_HelloWorld_atlsoapheader_entries,
+	___Epikblox_CWebService_HelloWorld_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1324,12 +1324,12 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_HelloWorld_atl
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_GetVersion_struct
+struct ___Epikblox_CWebService_GetVersion_struct
 {
 	BSTR result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetVersion_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_GetVersion_entries[] = {
 
 	{
 		0x1150D23F,
@@ -1338,7 +1338,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetVersio
 		sizeof("result") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_GetVersion_struct, result),
+		offsetof(___Epikblox_CWebService_GetVersion_struct, result),
 		NULL,
 		NULL,
 		-1,
@@ -1347,15 +1347,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetVersio
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetVersion_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetVersion_map = {
 	0xF1D48246,
 	"GetVersion",
 	L"GetVersion",
 	sizeof("GetVersion") - 1,
 	sizeof("GetVersion") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_GetVersion_entries,
-	sizeof(___Roblox_CWebService_GetVersion_struct),
+	___Epikblox_CWebService_GetVersion_entries,
+	sizeof(___Epikblox_CWebService_GetVersion_struct),
 	0,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1366,16 +1366,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetVersion_map
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_GetVersion_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_GetVersion_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetVersion_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetVersion_atlsoapheader_map = {
 	0xF1D48246,
 	"GetVersion",
 	L"GetVersion",
 	sizeof("GetVersion") - 1,
 	sizeof("GetVersion") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_GetVersion_atlsoapheader_entries,
+	___Epikblox_CWebService_GetVersion_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1385,12 +1385,12 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetVersion_atl
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_GetStatus_struct
+struct ___Epikblox_CWebService_GetStatus_struct
 {
-	::Roblox::Status result;
+	::Epikblox::Status result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetStatus_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_GetStatus_entries[] = {
 
 	{
 		0x1150D23F,
@@ -1399,24 +1399,24 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetStatus
 		sizeof("result") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_GetStatus_struct, result),
+		offsetof(___Epikblox_CWebService_GetStatus_struct, result),
 		NULL,
-		&___Roblox_Status_map,
+		&___Epikblox_Status_map,
 		-1,
 	},
 
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStatus_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetStatus_map = {
 	0x2FE64FE4,
 	"GetStatus",
 	L"GetStatus",
 	sizeof("GetStatus") - 1,
 	sizeof("GetStatus") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_GetStatus_entries,
-	sizeof(___Roblox_CWebService_GetStatus_struct),
+	___Epikblox_CWebService_GetStatus_entries,
+	sizeof(___Epikblox_CWebService_GetStatus_struct),
 	0,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1427,16 +1427,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStatus_map 
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_GetStatus_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_GetStatus_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStatus_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetStatus_atlsoapheader_map = {
 	0x2FE64FE4,
 	"GetStatus",
 	L"GetStatus",
 	sizeof("GetStatus") - 1,
 	sizeof("GetStatus") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_GetStatus_atlsoapheader_entries,
+	___Epikblox_CWebService_GetStatus_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1446,12 +1446,12 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStatus_atls
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_Update_struct
+struct ___Epikblox_CWebService_Update_struct
 {
 	BSTR url;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Update_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_Update_entries[] = {
 
 	{
 		0x000200D3,
@@ -1460,7 +1460,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Update_en
 		sizeof("url") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_NONE | SOAPFLAG_IN | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_Update_struct, url),
+		offsetof(___Epikblox_CWebService_Update_struct, url),
 		NULL,
 		NULL,
 		-1,
@@ -1468,15 +1468,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Update_en
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Update_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_Update_map = {
 	0xCE69B7C3,
 	"Update",
 	L"Update",
 	sizeof("Update") - 1,
 	sizeof("Update") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_Update_entries,
-	sizeof(___Roblox_CWebService_Update_struct),
+	___Epikblox_CWebService_Update_entries,
+	sizeof(___Epikblox_CWebService_Update_struct),
 	1,
 	-1,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1486,16 +1486,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Update_map = {
 	sizeof("urn:Roblox") - 1
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Update_atlsoapheader_entries[] = {{0x00000000}};
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_Update_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Update_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_Update_atlsoapheader_map = {
 	0xCE69B7C3,
 	"Update",
 	L"Update",
 	sizeof("Update") - 1,
 	sizeof("Update") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_Update_atlsoapheader_entries,
+	___Epikblox_CWebService_Update_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1505,15 +1505,15 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Update_atlsoap
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_OpenJob_struct
+struct ___Epikblox_CWebService_OpenJob_struct
 {
 	BSTR jobID;
-	::Roblox::ScriptExecution script;
+	::Epikblox::ScriptExecution script;
 	double timeout;
-	::Roblox::LuaArguments result;
+	::Epikblox::LuaArguments result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_OpenJob_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_OpenJob_entries[] = {
 
 	{
 		0x1150D23F,
@@ -1522,9 +1522,9 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_OpenJob_e
 		sizeof("result") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_OpenJob_struct, result),
+		offsetof(___Epikblox_CWebService_OpenJob_struct, result),
 		NULL,
-		&___Roblox_LuaArguments_map,
+		&___Epikblox_LuaArguments_map,
 		-1,
 	},
 
@@ -1535,7 +1535,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_OpenJob_e
 		sizeof("jobID") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_NONE | SOAPFLAG_IN | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_OpenJob_struct, jobID),
+		offsetof(___Epikblox_CWebService_OpenJob_struct, jobID),
 		NULL,
 		NULL,
 		-1,
@@ -1547,9 +1547,9 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_OpenJob_e
 		sizeof("script") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_OpenJob_struct, script),
+		offsetof(___Epikblox_CWebService_OpenJob_struct, script),
 		NULL,
-		&___Roblox_ScriptExecution_map,
+		&___Epikblox_ScriptExecution_map,
 		-1,
 	},
 	{
@@ -1559,7 +1559,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_OpenJob_e
 		sizeof("timeout") - 1,
 		SOAPTYPE_DOUBLE,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_OpenJob_struct, timeout),
+		offsetof(___Epikblox_CWebService_OpenJob_struct, timeout),
 		NULL,
 		NULL,
 		-1,
@@ -1567,15 +1567,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_OpenJob_e
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_OpenJob_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_OpenJob_map = {
 	0xCDDBCC0D,
 	"OpenJob",
 	L"OpenJob",
 	sizeof("OpenJob") - 1,
 	sizeof("OpenJob") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_OpenJob_entries,
-	sizeof(___Roblox_CWebService_OpenJob_struct),
+	___Epikblox_CWebService_OpenJob_entries,
+	sizeof(___Epikblox_CWebService_OpenJob_struct),
 	3,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1585,16 +1585,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_OpenJob_map = 
 	sizeof("urn:Roblox") - 1
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_OpenJob_atlsoapheader_entries[] = {{0x00000000}};
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_OpenJob_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_OpenJob_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_OpenJob_atlsoapheader_map = {
 	0xCDDBCC0D,
 	"OpenJob",
 	L"OpenJob",
 	sizeof("OpenJob") - 1,
 	sizeof("OpenJob") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_OpenJob_atlsoapheader_entries,
+	___Epikblox_CWebService_OpenJob_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1604,13 +1604,13 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_OpenJob_atlsoa
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_TouchJob_struct
+struct ___Epikblox_CWebService_TouchJob_struct
 {
 	BSTR jobID;
 	double timeout;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_TouchJob_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_TouchJob_entries[] = {
 
 	{
 		0x07BCAE08,
@@ -1619,7 +1619,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_TouchJob_
 		sizeof("jobID") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_NONE | SOAPFLAG_IN | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_TouchJob_struct, jobID),
+		offsetof(___Epikblox_CWebService_TouchJob_struct, jobID),
 		NULL,
 		NULL,
 		-1,
@@ -1631,7 +1631,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_TouchJob_
 		sizeof("timeout") - 1,
 		SOAPTYPE_DOUBLE,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_TouchJob_struct, timeout),
+		offsetof(___Epikblox_CWebService_TouchJob_struct, timeout),
 		NULL,
 		NULL,
 		-1,
@@ -1639,15 +1639,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_TouchJob_
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_TouchJob_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_TouchJob_map = {
 	0xFE3F8DDE,
 	"TouchJob",
 	L"TouchJob",
 	sizeof("TouchJob") - 1,
 	sizeof("TouchJob") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_TouchJob_entries,
-	sizeof(___Roblox_CWebService_TouchJob_struct),
+	___Epikblox_CWebService_TouchJob_entries,
+	sizeof(___Epikblox_CWebService_TouchJob_struct),
 	2,
 	-1,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1658,16 +1658,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_TouchJob_map =
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_TouchJob_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_TouchJob_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_TouchJob_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_TouchJob_atlsoapheader_map = {
 	0xFE3F8DDE,
 	"TouchJob",
 	L"TouchJob",
 	sizeof("TouchJob") - 1,
 	sizeof("TouchJob") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_TouchJob_atlsoapheader_entries,
+	___Epikblox_CWebService_TouchJob_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1677,14 +1677,14 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_TouchJob_atlso
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_Execute_struct
+struct ___Epikblox_CWebService_Execute_struct
 {
 	BSTR jobID;
-	::Roblox::ScriptExecution script;
-	::Roblox::LuaArguments result;
+	::Epikblox::ScriptExecution script;
+	::Epikblox::LuaArguments result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Execute_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_Execute_entries[] = {
 
 	{
 		0x1150D23F,
@@ -1693,9 +1693,9 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Execute_e
 		sizeof("result") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_Execute_struct, result),
+		offsetof(___Epikblox_CWebService_Execute_struct, result),
 		NULL,
-		&___Roblox_LuaArguments_map,
+		&___Epikblox_LuaArguments_map,
 		-1,
 	},
 
@@ -1706,7 +1706,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Execute_e
 		sizeof("jobID") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_NONE | SOAPFLAG_IN | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_Execute_struct, jobID),
+		offsetof(___Epikblox_CWebService_Execute_struct, jobID),
 		NULL,
 		NULL,
 		-1,
@@ -1718,23 +1718,23 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Execute_e
 		sizeof("script") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_Execute_struct, script),
+		offsetof(___Epikblox_CWebService_Execute_struct, script),
 		NULL,
-		&___Roblox_ScriptExecution_map,
+		&___Epikblox_ScriptExecution_map,
 		-1,
 	},
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Execute_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_Execute_map = {
 	0xDEB960F3,
 	"Execute",
 	L"Execute",
 	sizeof("Execute") - 1,
 	sizeof("Execute") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_Execute_entries,
-	sizeof(___Roblox_CWebService_Execute_struct),
+	___Epikblox_CWebService_Execute_entries,
+	sizeof(___Epikblox_CWebService_Execute_struct),
 	2,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1744,16 +1744,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Execute_map = 
 	sizeof("urn:Roblox") - 1
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_Execute_atlsoapheader_entries[] = {{0x00000000}};
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_Execute_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Execute_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_Execute_atlsoapheader_map = {
 	0xDEB960F3,
 	"Execute",
 	L"Execute",
 	sizeof("Execute") - 1,
 	sizeof("Execute") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_Execute_atlsoapheader_entries,
+	___Epikblox_CWebService_Execute_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1763,12 +1763,12 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_Execute_atlsoa
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_CloseJob_struct
+struct ___Epikblox_CWebService_CloseJob_struct
 {
 	BSTR jobID;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseJob_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_CloseJob_entries[] = {
 
 	{
 		0x07BCAE08,
@@ -1777,7 +1777,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseJob_
 		sizeof("jobID") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_NONE | SOAPFLAG_IN | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_CloseJob_struct, jobID),
+		offsetof(___Epikblox_CWebService_CloseJob_struct, jobID),
 		NULL,
 		NULL,
 		-1,
@@ -1785,15 +1785,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseJob_
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseJob_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseJob_map = {
 	0x5A12A3D1,
 	"CloseJob",
 	L"CloseJob",
 	sizeof("CloseJob") - 1,
 	sizeof("CloseJob") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_CloseJob_entries,
-	sizeof(___Roblox_CWebService_CloseJob_struct),
+	___Epikblox_CWebService_CloseJob_entries,
+	sizeof(___Epikblox_CWebService_CloseJob_struct),
 	1,
 	-1,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1804,16 +1804,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseJob_map =
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_CloseJob_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_CloseJob_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseJob_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseJob_atlsoapheader_map = {
 	0x5A12A3D1,
 	"CloseJob",
 	L"CloseJob",
 	sizeof("CloseJob") - 1,
 	sizeof("CloseJob") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_CloseJob_atlsoapheader_entries,
+	___Epikblox_CWebService_CloseJob_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1823,15 +1823,15 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseJob_atlso
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_BatchJob_struct
+struct ___Epikblox_CWebService_BatchJob_struct
 {
 	BSTR jobID;
-	::Roblox::ScriptExecution script;
+	::Epikblox::ScriptExecution script;
 	double timeout;
-	::Roblox::LuaArguments result;
+	::Epikblox::LuaArguments result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_BatchJob_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_BatchJob_entries[] = {
 
 	{
 		0x1150D23F,
@@ -1840,9 +1840,9 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_BatchJob_
 		sizeof("result") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_BatchJob_struct, result),
+		offsetof(___Epikblox_CWebService_BatchJob_struct, result),
 		NULL,
-		&___Roblox_LuaArguments_map,
+		&___Epikblox_LuaArguments_map,
 		-1,
 	},
 
@@ -1853,7 +1853,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_BatchJob_
 		sizeof("jobID") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_NONE | SOAPFLAG_IN | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_BatchJob_struct, jobID),
+		offsetof(___Epikblox_CWebService_BatchJob_struct, jobID),
 		NULL,
 		NULL,
 		-1,
@@ -1865,9 +1865,9 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_BatchJob_
 		sizeof("script") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_BatchJob_struct, script),
+		offsetof(___Epikblox_CWebService_BatchJob_struct, script),
 		NULL,
-		&___Roblox_ScriptExecution_map,
+		&___Epikblox_ScriptExecution_map,
 		-1,
 	},
 	{
@@ -1877,7 +1877,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_BatchJob_
 		sizeof("timeout") - 1,
 		SOAPTYPE_DOUBLE,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_BatchJob_struct, timeout),
+		offsetof(___Epikblox_CWebService_BatchJob_struct, timeout),
 		NULL,
 		NULL,
 		-1,
@@ -1885,15 +1885,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_BatchJob_
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_BatchJob_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_BatchJob_map = {
 	0x299A1ADD,
 	"BatchJob",
 	L"BatchJob",
 	sizeof("BatchJob") - 1,
 	sizeof("BatchJob") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_BatchJob_entries,
-	sizeof(___Roblox_CWebService_BatchJob_struct),
+	___Epikblox_CWebService_BatchJob_entries,
+	sizeof(___Epikblox_CWebService_BatchJob_struct),
 	3,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1904,16 +1904,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_BatchJob_map =
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_BatchJob_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_BatchJob_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_BatchJob_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_BatchJob_atlsoapheader_map = {
 	0x299A1ADD,
 	"BatchJob",
 	L"BatchJob",
 	sizeof("BatchJob") - 1,
 	sizeof("BatchJob") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_BatchJob_atlsoapheader_entries,
+	___Epikblox_CWebService_BatchJob_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1923,13 +1923,13 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_BatchJob_atlso
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_GetTimeout_struct
+struct ___Epikblox_CWebService_GetTimeout_struct
 {
 	BSTR jobID;
 	double timeout;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetTimeout_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_GetTimeout_entries[] = {
 
 	{
 		0xDE3EEA67,
@@ -1938,7 +1938,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetTimeou
 		sizeof("timeout") - 1,
 		SOAPTYPE_DOUBLE,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_GetTimeout_struct, timeout),
+		offsetof(___Epikblox_CWebService_GetTimeout_struct, timeout),
 		NULL,
 		NULL,
 		-1,
@@ -1951,7 +1951,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetTimeou
 		sizeof("jobID") - 1,
 		SOAPTYPE_STRING,
 		SOAPFLAG_NONE | SOAPFLAG_IN | SOAPFLAG_NULLABLE,
-		offsetof(___Roblox_CWebService_GetTimeout_struct, jobID),
+		offsetof(___Epikblox_CWebService_GetTimeout_struct, jobID),
 		NULL,
 		NULL,
 		-1,
@@ -1959,15 +1959,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetTimeou
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetTimeout_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetTimeout_map = {
 	0x60D29DC7,
 	"GetTimeout",
 	L"GetTimeout",
 	sizeof("GetTimeout") - 1,
 	sizeof("GetTimeout") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_GetTimeout_entries,
-	sizeof(___Roblox_CWebService_GetTimeout_struct),
+	___Epikblox_CWebService_GetTimeout_entries,
+	sizeof(___Epikblox_CWebService_GetTimeout_struct),
 	1,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -1978,16 +1978,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetTimeout_map
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_GetTimeout_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_GetTimeout_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetTimeout_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetTimeout_atlsoapheader_map = {
 	0x60D29DC7,
 	"GetTimeout",
 	L"GetTimeout",
 	sizeof("GetTimeout") - 1,
 	sizeof("GetTimeout") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_GetTimeout_atlsoapheader_entries,
+	___Epikblox_CWebService_GetTimeout_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -1997,13 +1997,13 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetTimeout_atl
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_CloseOrphanedJobs_struct
+struct ___Epikblox_CWebService_CloseOrphanedJobs_struct
 {
-	::Roblox::Strings activeJobs;
+	::Epikblox::Strings activeJobs;
 	int result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseOrphanedJobs_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_CloseOrphanedJobs_entries[] = {
 
 	{
 		0x1150D23F,
@@ -2012,7 +2012,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseOrph
 		sizeof("result") - 1,
 		SOAPTYPE_INT,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_CloseOrphanedJobs_struct, result),
+		offsetof(___Epikblox_CWebService_CloseOrphanedJobs_struct, result),
 		NULL,
 		NULL,
 		-1,
@@ -2025,23 +2025,23 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseOrph
 		sizeof("activeJobs") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_CloseOrphanedJobs_struct, activeJobs),
+		offsetof(___Epikblox_CWebService_CloseOrphanedJobs_struct, activeJobs),
 		NULL,
-		&___Roblox_Strings_map,
+		&___Epikblox_Strings_map,
 		-1,
 	},
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseOrphanedJobs_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseOrphanedJobs_map = {
 	0x70A02135,
 	"CloseOrphanedJobs",
 	L"CloseOrphanedJobs",
 	sizeof("CloseOrphanedJobs") - 1,
 	sizeof("CloseOrphanedJobs") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_CloseOrphanedJobs_entries,
-	sizeof(___Roblox_CWebService_CloseOrphanedJobs_struct),
+	___Epikblox_CWebService_CloseOrphanedJobs_entries,
+	sizeof(___Epikblox_CWebService_CloseOrphanedJobs_struct),
 	1,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -2052,16 +2052,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseOrphanedJ
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_CloseOrphanedJobs_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_CloseOrphanedJobs_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseOrphanedJobs_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseOrphanedJobs_atlsoapheader_map = {
 	0x70A02135,
 	"CloseOrphanedJobs",
 	L"CloseOrphanedJobs",
 	sizeof("CloseOrphanedJobs") - 1,
 	sizeof("CloseOrphanedJobs") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_CloseOrphanedJobs_atlsoapheader_entries,
+	___Epikblox_CWebService_CloseOrphanedJobs_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -2071,24 +2071,24 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseOrphanedJ
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_CloseAllJobs_struct
+struct ___Epikblox_CWebService_CloseAllJobs_struct
 {
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseAllJobs_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_CloseAllJobs_entries[] = {
 
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseAllJobs_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseAllJobs_map = {
 	0xEC85F5FD,
 	"CloseAllJobs",
 	L"CloseAllJobs",
 	sizeof("CloseAllJobs") - 1,
 	sizeof("CloseAllJobs") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_CloseAllJobs_entries,
-	sizeof(___Roblox_CWebService_CloseAllJobs_struct),
+	___Epikblox_CWebService_CloseAllJobs_entries,
+	sizeof(___Epikblox_CWebService_CloseAllJobs_struct),
 	0,
 	-1,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -2099,16 +2099,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseAllJobs_m
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_CloseAllJobs_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_CloseAllJobs_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseAllJobs_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseAllJobs_atlsoapheader_map = {
 	0xEC85F5FD,
 	"CloseAllJobs",
 	L"CloseAllJobs",
 	sizeof("CloseAllJobs") - 1,
 	sizeof("CloseAllJobs") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_CloseAllJobs_atlsoapheader_entries,
+	___Epikblox_CWebService_CloseAllJobs_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -2118,12 +2118,12 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseAllJobs_a
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_CloseTimedoutJobs_struct
+struct ___Epikblox_CWebService_CloseTimedoutJobs_struct
 {
 	int result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseTimedoutJobs_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_CloseTimedoutJobs_entries[] = {
 
 	{
 		0x1150D23F,
@@ -2132,7 +2132,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseTime
 		sizeof("result") - 1,
 		SOAPTYPE_INT,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_CloseTimedoutJobs_struct, result),
+		offsetof(___Epikblox_CWebService_CloseTimedoutJobs_struct, result),
 		NULL,
 		NULL,
 		-1,
@@ -2141,15 +2141,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_CloseTime
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseTimedoutJobs_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseTimedoutJobs_map = {
 	0x83BD5BEF,
 	"CloseTimedoutJobs",
 	L"CloseTimedoutJobs",
 	sizeof("CloseTimedoutJobs") - 1,
 	sizeof("CloseTimedoutJobs") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_CloseTimedoutJobs_entries,
-	sizeof(___Roblox_CWebService_CloseTimedoutJobs_struct),
+	___Epikblox_CWebService_CloseTimedoutJobs_entries,
+	sizeof(___Epikblox_CWebService_CloseTimedoutJobs_struct),
 	0,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -2160,16 +2160,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseTimedoutJ
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_CloseTimedoutJobs_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_CloseTimedoutJobs_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseTimedoutJobs_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_CloseTimedoutJobs_atlsoapheader_map = {
 	0x83BD5BEF,
 	"CloseTimedoutJobs",
 	L"CloseTimedoutJobs",
 	sizeof("CloseTimedoutJobs") - 1,
 	sizeof("CloseTimedoutJobs") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_CloseTimedoutJobs_atlsoapheader_entries,
+	___Epikblox_CWebService_CloseTimedoutJobs_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -2179,12 +2179,12 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_CloseTimedoutJ
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_GetAllJobs_struct
+struct ___Epikblox_CWebService_GetAllJobs_struct
 {
-	::Roblox::Strings result;
+	::Epikblox::Strings result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetAllJobs_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_GetAllJobs_entries[] = {
 
 	{
 		0x1150D23F,
@@ -2193,24 +2193,24 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetAllJob
 		sizeof("result") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_GetAllJobs_struct, result),
+		offsetof(___Epikblox_CWebService_GetAllJobs_struct, result),
 		NULL,
-		&___Roblox_Strings_map,
+		&___Epikblox_Strings_map,
 		-1,
 	},
 
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetAllJobs_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetAllJobs_map = {
 	0xB11EAC27,
 	"GetAllJobs",
 	L"GetAllJobs",
 	sizeof("GetAllJobs") - 1,
 	sizeof("GetAllJobs") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_GetAllJobs_entries,
-	sizeof(___Roblox_CWebService_GetAllJobs_struct),
+	___Epikblox_CWebService_GetAllJobs_entries,
+	sizeof(___Epikblox_CWebService_GetAllJobs_struct),
 	0,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -2221,16 +2221,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetAllJobs_map
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_GetAllJobs_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_GetAllJobs_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetAllJobs_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetAllJobs_atlsoapheader_map = {
 	0xB11EAC27,
 	"GetAllJobs",
 	L"GetAllJobs",
 	sizeof("GetAllJobs") - 1,
 	sizeof("GetAllJobs") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_GetAllJobs_atlsoapheader_entries,
+	___Epikblox_CWebService_GetAllJobs_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -2240,13 +2240,13 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetAllJobs_atl
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-struct ___Roblox_CWebService_GetStandardOutMessages_struct
+struct ___Epikblox_CWebService_GetStandardOutMessages_struct
 {
 	int maxCount;
-	::Roblox::StandardOutMessages result;
+	::Epikblox::StandardOutMessages result;
 };
 
-extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetStandardOutMessages_entries[] = {
+extern __declspec(selectany) const _soapmapentry ___Epikblox_CWebService_GetStandardOutMessages_entries[] = {
 
 	{
 		0x1150D23F,
@@ -2255,9 +2255,9 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetStanda
 		sizeof("result") - 1,
 		SOAPTYPE_UNK,
 		SOAPFLAG_RETVAL | SOAPFLAG_OUT,
-		offsetof(___Roblox_CWebService_GetStandardOutMessages_struct, result),
+		offsetof(___Epikblox_CWebService_GetStandardOutMessages_struct, result),
 		NULL,
-		&___Roblox_StandardOutMessages_map,
+		&___Epikblox_StandardOutMessages_map,
 		-1,
 	},
 
@@ -2268,7 +2268,7 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetStanda
 		sizeof("maxCount") - 1,
 		SOAPTYPE_INT,
 		SOAPFLAG_NONE | SOAPFLAG_IN,
-		offsetof(___Roblox_CWebService_GetStandardOutMessages_struct, maxCount),
+		offsetof(___Epikblox_CWebService_GetStandardOutMessages_struct, maxCount),
 		NULL,
 		NULL,
 		-1,
@@ -2276,15 +2276,15 @@ extern __declspec(selectany) const _soapmapentry ___Roblox_CWebService_GetStanda
 	{0x00000000}
 };
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStandardOutMessages_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetStandardOutMessages_map = {
 	0x64772B61,
 	"GetStandardOutMessages",
 	L"GetStandardOutMessages",
 	sizeof("GetStandardOutMessages") - 1,
 	sizeof("GetStandardOutMessages") - 1,
 	SOAPMAP_FUNC,
-	___Roblox_CWebService_GetStandardOutMessages_entries,
-	sizeof(___Roblox_CWebService_GetStandardOutMessages_struct),
+	___Epikblox_CWebService_GetStandardOutMessages_entries,
+	sizeof(___Epikblox_CWebService_GetStandardOutMessages_struct),
 	1,
 	0,
 	SOAPFLAG_NONE | SOAPFLAG_RPC | SOAPFLAG_ENCODED,
@@ -2295,16 +2295,16 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStandardOut
 };
 
 extern __declspec(selectany)
-const _soapmapentry ___Roblox_CWebService_GetStandardOutMessages_atlsoapheader_entries[] = {{0x00000000}};
+const _soapmapentry ___Epikblox_CWebService_GetStandardOutMessages_atlsoapheader_entries[] = {{0x00000000}};
 
-extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStandardOutMessages_atlsoapheader_map = {
+extern __declspec(selectany) const _soapmap ___Epikblox_CWebService_GetStandardOutMessages_atlsoapheader_map = {
 	0x64772B61,
 	"GetStandardOutMessages",
 	L"GetStandardOutMessages",
 	sizeof("GetStandardOutMessages") - 1,
 	sizeof("GetStandardOutMessages") - 1,
 	SOAPMAP_HEADER,
-	___Roblox_CWebService_GetStandardOutMessages_atlsoapheader_entries,
+	___Epikblox_CWebService_GetStandardOutMessages_atlsoapheader_entries,
 	0,
 	0,
 	-1,
@@ -2314,54 +2314,54 @@ extern __declspec(selectany) const _soapmap ___Roblox_CWebService_GetStandardOut
 	L"urn:Roblox",
 	sizeof("urn:Roblox") - 1
 };
-extern __declspec(selectany) const _soapmap* ___Roblox_CWebService_funcs[] = {
-	&___Roblox_CWebService_HelloWorld_map,
-	&___Roblox_CWebService_GetVersion_map,
-	&___Roblox_CWebService_GetStatus_map,
-	&___Roblox_CWebService_Update_map,
-	&___Roblox_CWebService_OpenJob_map,
-	&___Roblox_CWebService_TouchJob_map,
-	&___Roblox_CWebService_Execute_map,
-	&___Roblox_CWebService_CloseJob_map,
-	&___Roblox_CWebService_BatchJob_map,
-	&___Roblox_CWebService_GetTimeout_map,
-	&___Roblox_CWebService_CloseOrphanedJobs_map,
-	&___Roblox_CWebService_CloseAllJobs_map,
-	&___Roblox_CWebService_CloseTimedoutJobs_map,
-	&___Roblox_CWebService_GetAllJobs_map,
-	&___Roblox_CWebService_GetStandardOutMessages_map,
+extern __declspec(selectany) const _soapmap* ___Epikblox_CWebService_funcs[] = {
+	&___Epikblox_CWebService_HelloWorld_map,
+	&___Epikblox_CWebService_GetVersion_map,
+	&___Epikblox_CWebService_GetStatus_map,
+	&___Epikblox_CWebService_Update_map,
+	&___Epikblox_CWebService_OpenJob_map,
+	&___Epikblox_CWebService_TouchJob_map,
+	&___Epikblox_CWebService_Execute_map,
+	&___Epikblox_CWebService_CloseJob_map,
+	&___Epikblox_CWebService_BatchJob_map,
+	&___Epikblox_CWebService_GetTimeout_map,
+	&___Epikblox_CWebService_CloseOrphanedJobs_map,
+	&___Epikblox_CWebService_CloseAllJobs_map,
+	&___Epikblox_CWebService_CloseTimedoutJobs_map,
+	&___Epikblox_CWebService_GetAllJobs_map,
+	&___Epikblox_CWebService_GetStandardOutMessages_map,
 	NULL
 };
 
-extern __declspec(selectany) const _soapmap* ___Roblox_CWebService_headers[] = {
-	&___Roblox_CWebService_HelloWorld_atlsoapheader_map,
-	&___Roblox_CWebService_GetVersion_atlsoapheader_map,
-	&___Roblox_CWebService_GetStatus_atlsoapheader_map,
-	&___Roblox_CWebService_Update_atlsoapheader_map,
-	&___Roblox_CWebService_OpenJob_atlsoapheader_map,
-	&___Roblox_CWebService_TouchJob_atlsoapheader_map,
-	&___Roblox_CWebService_Execute_atlsoapheader_map,
-	&___Roblox_CWebService_CloseJob_atlsoapheader_map,
-	&___Roblox_CWebService_BatchJob_atlsoapheader_map,
-	&___Roblox_CWebService_GetTimeout_atlsoapheader_map,
-	&___Roblox_CWebService_CloseOrphanedJobs_atlsoapheader_map,
-	&___Roblox_CWebService_CloseAllJobs_atlsoapheader_map,
-	&___Roblox_CWebService_CloseTimedoutJobs_atlsoapheader_map,
-	&___Roblox_CWebService_GetAllJobs_atlsoapheader_map,
-	&___Roblox_CWebService_GetStandardOutMessages_atlsoapheader_map,
+extern __declspec(selectany) const _soapmap* ___Epikblox_CWebService_headers[] = {
+	&___Epikblox_CWebService_HelloWorld_atlsoapheader_map,
+	&___Epikblox_CWebService_GetVersion_atlsoapheader_map,
+	&___Epikblox_CWebService_GetStatus_atlsoapheader_map,
+	&___Epikblox_CWebService_Update_atlsoapheader_map,
+	&___Epikblox_CWebService_OpenJob_atlsoapheader_map,
+	&___Epikblox_CWebService_TouchJob_atlsoapheader_map,
+	&___Epikblox_CWebService_Execute_atlsoapheader_map,
+	&___Epikblox_CWebService_CloseJob_atlsoapheader_map,
+	&___Epikblox_CWebService_BatchJob_atlsoapheader_map,
+	&___Epikblox_CWebService_GetTimeout_atlsoapheader_map,
+	&___Epikblox_CWebService_CloseOrphanedJobs_atlsoapheader_map,
+	&___Epikblox_CWebService_CloseAllJobs_atlsoapheader_map,
+	&___Epikblox_CWebService_CloseTimedoutJobs_atlsoapheader_map,
+	&___Epikblox_CWebService_GetAllJobs_atlsoapheader_map,
+	&___Epikblox_CWebService_GetStandardOutMessages_atlsoapheader_map,
 	NULL
 };
 
 // FUNCTION: WEBSERVICE 0x1000dcc0
 ATL_NOINLINE inline const _soapmap** CWebService::GetFunctionMap()
 {
-	return ___Roblox_CWebService_funcs;
+	return ___Epikblox_CWebService_funcs;
 }
 
 // FUNCTION: WEBSERVICE 0x1000dcd0
 ATL_NOINLINE inline const _soapmap** CWebService::GetHeaderMap()
 {
-	return ___Roblox_CWebService_headers;
+	return ___Epikblox_CWebService_headers;
 }
 
 // FUNCTION: WEBSERVICE 0x1000dce0
@@ -2382,78 +2382,78 @@ ATL_NOINLINE inline HRESULT CWebService::CallFunction(
 
 	switch (nItem) {
 	case 0: {
-		___Roblox_CWebService_HelloWorld_struct* p = (___Roblox_CWebService_HelloWorld_struct*) pvParam;
+		___Epikblox_CWebService_HelloWorld_struct* p = (___Epikblox_CWebService_HelloWorld_struct*) pvParam;
 		hr = HelloWorld(&p->bstrOutput);
 		break;
 	}
 	case 1: {
-		___Roblox_CWebService_GetVersion_struct* p = (___Roblox_CWebService_GetVersion_struct*) pvParam;
+		___Epikblox_CWebService_GetVersion_struct* p = (___Epikblox_CWebService_GetVersion_struct*) pvParam;
 		hr = GetVersion(&p->result);
 		break;
 	}
 	case 2: {
-		___Roblox_CWebService_GetStatus_struct* p = (___Roblox_CWebService_GetStatus_struct*) pvParam;
+		___Epikblox_CWebService_GetStatus_struct* p = (___Epikblox_CWebService_GetStatus_struct*) pvParam;
 		hr = GetStatus(&p->result);
 		break;
 	}
 	case 3: {
-		___Roblox_CWebService_Update_struct* p = (___Roblox_CWebService_Update_struct*) pvParam;
+		___Epikblox_CWebService_Update_struct* p = (___Epikblox_CWebService_Update_struct*) pvParam;
 		hr = Update(p->url);
 		break;
 	}
 	case 4: {
-		___Roblox_CWebService_OpenJob_struct* p = (___Roblox_CWebService_OpenJob_struct*) pvParam;
+		___Epikblox_CWebService_OpenJob_struct* p = (___Epikblox_CWebService_OpenJob_struct*) pvParam;
 		hr = OpenJob(p->jobID, p->script, p->timeout, &p->result);
 		break;
 	}
 	case 5: {
-		___Roblox_CWebService_TouchJob_struct* p = (___Roblox_CWebService_TouchJob_struct*) pvParam;
+		___Epikblox_CWebService_TouchJob_struct* p = (___Epikblox_CWebService_TouchJob_struct*) pvParam;
 		hr = TouchJob(p->jobID, p->timeout);
 		break;
 	}
 	case 6: {
-		___Roblox_CWebService_Execute_struct* p = (___Roblox_CWebService_Execute_struct*) pvParam;
+		___Epikblox_CWebService_Execute_struct* p = (___Epikblox_CWebService_Execute_struct*) pvParam;
 		hr = Execute(p->jobID, p->script, &p->result);
 		break;
 	}
 	case 7: {
-		___Roblox_CWebService_CloseJob_struct* p = (___Roblox_CWebService_CloseJob_struct*) pvParam;
+		___Epikblox_CWebService_CloseJob_struct* p = (___Epikblox_CWebService_CloseJob_struct*) pvParam;
 		hr = CloseJob(p->jobID);
 		break;
 	}
 	case 8: {
-		___Roblox_CWebService_BatchJob_struct* p = (___Roblox_CWebService_BatchJob_struct*) pvParam;
+		___Epikblox_CWebService_BatchJob_struct* p = (___Epikblox_CWebService_BatchJob_struct*) pvParam;
 		hr = BatchJob(p->jobID, p->script, p->timeout, &p->result);
 		break;
 	}
 	case 9: {
-		___Roblox_CWebService_GetTimeout_struct* p = (___Roblox_CWebService_GetTimeout_struct*) pvParam;
+		___Epikblox_CWebService_GetTimeout_struct* p = (___Epikblox_CWebService_GetTimeout_struct*) pvParam;
 		hr = GetTimeout(p->jobID, &p->timeout);
 		break;
 	}
 	case 10: {
-		___Roblox_CWebService_CloseOrphanedJobs_struct* p = (___Roblox_CWebService_CloseOrphanedJobs_struct*) pvParam;
+		___Epikblox_CWebService_CloseOrphanedJobs_struct* p = (___Epikblox_CWebService_CloseOrphanedJobs_struct*) pvParam;
 		hr = CloseOrphanedJobs(p->activeJobs, &p->result);
 		break;
 	}
 	case 11: {
-		___Roblox_CWebService_CloseAllJobs_struct* p = (___Roblox_CWebService_CloseAllJobs_struct*) pvParam;
+		___Epikblox_CWebService_CloseAllJobs_struct* p = (___Epikblox_CWebService_CloseAllJobs_struct*) pvParam;
 		hr = CloseAllJobs();
 		break;
 	}
 	case 12: {
-		___Roblox_CWebService_CloseTimedoutJobs_struct* p = (___Roblox_CWebService_CloseTimedoutJobs_struct*) pvParam;
+		___Epikblox_CWebService_CloseTimedoutJobs_struct* p = (___Epikblox_CWebService_CloseTimedoutJobs_struct*) pvParam;
 		hr = CloseTimedoutJobs(&p->result);
 		break;
 	}
 	case 13: {
-		___Roblox_CWebService_GetAllJobs_struct* p = (___Roblox_CWebService_GetAllJobs_struct*) pvParam;
+		___Epikblox_CWebService_GetAllJobs_struct* p = (___Epikblox_CWebService_GetAllJobs_struct*) pvParam;
 		hr = GetAllJobs(&p->result);
 		break;
 	}
 	case 14: {
-		___Roblox_CWebService_GetStandardOutMessages_struct* p =
-			(___Roblox_CWebService_GetStandardOutMessages_struct*) pvParam;
+		___Epikblox_CWebService_GetStandardOutMessages_struct* p =
+			(___Epikblox_CWebService_GetStandardOutMessages_struct*) pvParam;
 		hr = GetStandardOutMessages(p->maxCount, &p->result);
 		break;
 	}
@@ -2577,8 +2577,8 @@ DECOMP_SIZE_ASSERT(CWebService, 0x180)
 // `dynamic atexit destructor for 'Roblox::CWebService::sync''
 // clang-format on
 
-} // namespace Roblox
+} // namespace Epikblox
 
-HANDLER_ENTRY_SDL("Default", CWebService, ::Roblox::CWebService, WSDL)
+HANDLER_ENTRY_SDL("Default", CWebService, ::Epikblox::CWebService, WSDL)
 
 #endif // WEBSERVICE_WEBSERVICE_H

@@ -1,24 +1,24 @@
 HKCR
 {
-	Roblox.BrowserViewExternal.1 = s 'BrowserViewExternal Class'
+	Epikblox.BrowserViewExternal.1 = s 'BrowserViewExternal Class'
 	{
-		CLSID = s '{70EBD57E-FD0D-4032-B090-9244AA7DED6E}'
+		CLSID = s '{74A2DAAA-9990-5D28-89D2-83675E28F2B8}'
 	}
-	Roblox.BrowserViewExternal = s 'BrowserViewExternal Class'
+	Epikblox.BrowserViewExternal = s 'BrowserViewExternal Class'
 	{
-		CLSID = s '{70EBD57E-FD0D-4032-B090-9244AA7DED6E}'
-		CurVer = s 'Roblox.BrowserViewExternal.1'
+		CLSID = s '{74A2DAAA-9990-5D28-89D2-83675E28F2B8}'
+		CurVer = s 'Epikblox.BrowserViewExternal.1'
 	}
 	NoRemove CLSID
 	{
-		ForceRemove {70EBD57E-FD0D-4032-B090-9244AA7DED6E} = s 'BrowserViewExternal Class'
+		ForceRemove {74A2DAAA-9990-5D28-89D2-83675E28F2B8} = s 'BrowserViewExternal Class'
 		{
-			ProgID = s 'Roblox.BrowserViewExternal.1'
-			VersionIndependentProgID = s 'Roblox.BrowserViewExternal'
+			ProgID = s 'Epikblox.BrowserViewExternal.1'
+			VersionIndependentProgID = s 'Epikblox.BrowserViewExternal'
 			ForceRemove 'Programmable'
 			LocalServer32 = s '%MODULE%'
 			val AppID = s '%APPID%'
-			'TypeLib' = s '{03E1C8ED-C1C6-47BF-B9B9-A37B677318DD}'
+			'TypeLib' = s '{C7F279EE-DCBE-524C-B06A-C646336BFDCB}'
 		}
 	}
 }

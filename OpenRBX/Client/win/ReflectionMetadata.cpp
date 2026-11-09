@@ -95,6 +95,7 @@ void Reflection::FUN_00447e50(std::string fileName)
 	}
 
 	std::ifstream stream(fileName.c_str(), std::ios_base::in | std::ios_base::binary);
+	if (!stream) return;
 	TextXmlParser parser(stream.rdbuf());
 	std::auto_ptr<XmlElement> root(parser.parse());
 
@@ -129,7 +130,10 @@ boost::shared_ptr<Reflection> Reflection::FUN_004480c0()
 		CString directory((LPCTSTR) fileName);
 		PathRemoveFileSpec(directory.GetBuffer(directory.GetLength()));
 		directory.ReleaseBuffer();
-		g_unk0x00953a24->FUN_00447e50((LPCTSTR) (directory + "\\ReflectionMetadata.xml"));
+		char media[MAX_PATH];
+		DWORD length=GetEnvironmentVariableA("EPIKBLOX_STUDIO_MEDIA",media,MAX_PATH);
+		CString metadata=(length && length<MAX_PATH)?CString(media)+"\\metadata\\reflectionmetadata.xml":directory+"\\ReflectionMetadata.xml";
+		g_unk0x00953a24->FUN_00447e50((LPCTSTR)metadata);
 	}
 	return g_unk0x00953a24;
 }

@@ -1,0 +1,25 @@
+<epikblox version="4">
+  <Item class="Workspace" referent="Workspace">
+    <Properties><string name="Name">Workspace</string></Properties>
+    <Item class="Part" referent="Baseplate">
+      <Properties>
+        <string name="Name">Baseplate</string><bool name="Anchored">true</bool><bool name="Locked">true</bool>
+        <int name="BrickColor">194</int><token name="TopSurface">3</token>
+        <Vector3 name="size"><X>128</X><Y>1</Y><Z>128</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>0</X><Y>-0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+    </Item>
+    <Item class="SpawnLocation" referent="SpawnPad">
+      <Properties>
+        <string name="Name">SpawnLocation</string><bool name="Anchored">true</bool><bool name="Neutral">true</bool>
+        <int name="BrickColor">1</int><token name="TopSurface">0</token>
+        <Vector3 name="size"><X>6</X><Y>1</Y><Z>6</Z></Vector3>
+        <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+      </Properties>
+      <Item class="Decal" referent="SpawnGraphic"><Properties>
+        <string name="Name">Spawn</string><token name="Face">1</token>
+        <Content name="Texture"><url>rbxasset://textures/SpawnLocation.png</url></Content>
+      </Properties></Item>
+    </Item>
+  </Item>
+</epikblox>

@@ -31,7 +31,8 @@ private:
 	Ogre::SceneNode* m_unk0x30;                     // 0x30
 	Ogre::RbxSceneNode* m_unk0x34;                  // 0x34
 	Ogre::MaterialPtr m_unk0x38;                    // 0x38
-	std::vector<undefined4> m_unk0x44;              // 0x44
+	struct WorldVertex {G3D::Vector3 position; G3D::Color4 colour;};
+	std::vector<WorldVertex> worldVertices;              // 0x44
 	std::vector<undefined4> m_unk0x54;              // 0x54
 	std::map<std::string, Ogre::MeshPtr> m_unk0x64; // 0x64
 	Ogre::RbxEntity* m_unk0x70;                     // 0x70
