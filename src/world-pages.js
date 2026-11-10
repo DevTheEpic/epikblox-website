@@ -12,6 +12,22 @@ const targetBytes=384*1024;
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const encoder=new TextEncoder();
 
+export function restorePublishedMapParts(world) {
+  const refs=world?.classicPartRefs, scene=world?.classicPlace;
+  if (!Array.isArray(scene?.objects) || !Array.isArray(refs) || refs.length!==world.parts?.length || !refs.length) return world;
+  const inWorkspace=new Set(), outside=new Set();
+  for (const entry of scene.objects) {
+    if (entry.class==='Workspace' || inWorkspace.has(entry.parent)) inWorkspace.add(entry.id);
+    else if (CLASSIC_PART_CLASSES.has(entry.class)) outside.add(entry.id);
+  }
+  if (!refs.some(id=>outside.has(id))) return world;
+  const parts=[], classicPartRefs=[];
+  for (let i=0;i<refs.length;i++) {
+    if (!outside.has(refs[i])) { parts.push(world.parts[i]); classicPartRefs.push(refs[i]); }
+  }
+  return {...world,parts,classicPartRefs};
+}
+
 export function countWorldParts(world){
   if(!world.classicPlace)return world.parts.length;
   let count=0;
@@ -92,37 +108,53 @@ function assembler(){
   };
 }
 
-export async function readPagedUpload(request){
-  let compressed=0,total=0,buffer='',body=null;
+async function readPages(stream,kind){
+  let total=0,buffer='',body=null,pages=0;
   const assembly=assembler();
-  if(!request.body)throw Error('Missing compressed place upload.');
-  const limited=new TransformStream({transform(bytes,controller){
-    compressed+=bytes.byteLength;if(compressed>MAX_COMPRESSED)throw Error('Compressed place upload exceeds 48 MiB.');
-    controller.enqueue(bytes);
-  }});
-  const reader=request.body.pipeThrough(limited).pipeThrough(new DecompressionStream('gzip')).getReader();
+  const reader=stream.getReader();
   const decoder=new TextDecoder('utf-8',{fatal:true});
   function line(text){
     if(text.length>MAX_LINE)throw Error('A single place page exceeds 5 MiB.');
     const entry=JSON.parse(text);
     if(!body){
-      if(!Array.isArray(entry)||entry.length!==2||entry[0]!=='request'||!entry[1]||typeof entry[1]!=='object'||Array.isArray(entry[1])||Object.hasOwn(entry[1],'world'))throw Error('Invalid place request header.');
+      if(!Array.isArray(entry)||entry.length!==2||entry[0]!==kind||!entry[1]||typeof entry[1]!=='object'||Array.isArray(entry[1])||Object.hasOwn(entry[1],'world'))throw Error('Invalid place '+kind+' header.');
       body=entry[1];return;
     }
     assembly.add(entry);
+    pages++;
   }
   try{
     for(;;){
       const {value,done}=await reader.read();if(done)break;
-      total+=value.byteLength;if(total>MAX_RAW)throw Error('Expanded place upload exceeds 512 MiB.');
+      total+=value.byteLength;if(total>MAX_RAW)throw Error(kind==='request'?'Expanded place upload exceeds 512 MiB.':'Expanded place response exceeds 512 MiB.');
       buffer+=decoder.decode(value,{stream:true});let pos;
       while((pos=buffer.indexOf('\n'))>=0){if(pos)line(buffer.slice(0,pos));buffer=buffer.slice(pos+1);}
       if(buffer.length>MAX_LINE)throw Error('A single place page exceeds 5 MiB.');
     }
     buffer+=decoder.decode();if(buffer)line(buffer);
-    if(!body)throw Error('Missing place request header.');
-    return {...body,world:assembly.result()};
+    if(!body)throw Error('Missing place '+kind+' header.');
+    if(kind==='response' && body.pages!==undefined && body.pages!==pages)throw Error('Incomplete place response.');
+    return {body,world:assembly.result()};
   }finally{await reader.cancel().catch(()=>{});}
+}
+
+export async function readPagedUpload(request){
+  let compressed=0;
+  if(!request.body)throw Error('Missing compressed place upload.');
+  const limited=new TransformStream({transform(bytes,controller){
+    compressed+=bytes.byteLength;if(compressed>MAX_COMPRESSED)throw Error('Compressed place upload exceeds 48 MiB.');
+    controller.enqueue(bytes);
+  }});
+  const stream=request.body.pipeThrough(limited).pipeThrough(new DecompressionStream('gzip'));
+  const {body,world}=await readPages(stream,'request');
+  return {...body,world};
+}
+
+export async function readPagedRoom(response){
+  if(!response.body)throw Error('Missing game room.');
+  const {body,world}=await readPages(response.body,'response');
+  if(body.field!=='world'||!body.payload||typeof body.payload!=='object'||Array.isArray(body.payload)||Object.hasOwn(body.payload,'world'))throw Error('Invalid game room header.');
+  return {...body.payload,world};
 }
 
 export const archived=world=>world?.worldStorage===1 && Array.isArray(world.pages);
@@ -189,7 +221,7 @@ export async function loadWorld(db,world){
 
 export function pagedResponse(db,world,payload,field='world'){
   async function* generate(){
-    yield JSON.stringify(['response',{field,payload}])+'\n';
+    yield JSON.stringify(['response',{field,payload,...(archived(world)?{pages:world.pages.length}:{})}])+'\n';
     const lines=archived(world)?storedLines(db,world):worldLines(world);
     for await(const line of lines)yield line+'\n';
   }

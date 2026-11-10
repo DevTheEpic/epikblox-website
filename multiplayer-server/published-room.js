@@ -1,13 +1,23 @@
+import {PAGE_TYPE,readPagedRoom,restorePublishedMapParts} from '../src/world-pages.js';
 import {signModerationRequest} from './moderation-auth.js';
 
 async function fetchRoom(origin,secret,gameId,path,data,purpose) {
   const body = JSON.stringify(data);
-  const response = await fetch(new URL('/api/build/internal/'+path,origin), {
-    method:'POST', headers:await signModerationRequest(secret,body,purpose), body,
-    redirect:'error', signal:AbortSignal.timeout(12000)
-  });
+  const headers=new Headers(await signModerationRequest(secret,body,purpose));
+  if(!data.checkOnly)headers.set('Accept',PAGE_TYPE+', application/json');
+  const opening=new AbortController();
+  const openingTimer=setTimeout(()=>opening.abort(new Error('Game room did not respond.')),12000);
+  let response;
+  try{
+    response=await fetch(new URL('/api/build/internal/'+path,origin),{
+      method:'POST',headers,body,redirect:'error',
+      signal:AbortSignal.any([opening.signal,AbortSignal.timeout(data.checkOnly?12000:120000)])
+    });
+  }finally{clearTimeout(openingTimer);}
   if (!response.ok) throw Object.assign(Error('Game version or play test is unavailable.'),{status:response.status});
-  const room = await response.json();
+  const paged=response.headers.get('content-type')?.split(';')[0]===PAGE_TYPE;
+  const room=paged?await readPagedRoom(response):await response.json();
+  if(paged && path==='publication')room.world=restorePublishedMapParts(room.world);
   if (room.gameId !== gameId || (!data.checkOnly && !room.world)) throw Error('Invalid game version.');
   return room;
 }

@@ -1,6 +1,5 @@
-import {CLASSIC_PART_CLASSES} from './part-limits.js';
 import {migratePublishedMedia, PlaceAssetError, preparePlaceMedia} from './classic-media.js';
-import {archived,loadWorld,storeWorld} from './world-pages.js';
+import {archived,hasEmbeddedMedia,loadWorld,pagedResponse,PAGE_TYPE,restorePublishedMapParts,storeWorld} from './world-pages.js';
 import {buildWorldToMap, publicBuildWorld, redactBuildWorld} from './build-model.js';
 import {buildAccessQuery} from './build-collaboration.js';
 import {ensureDatabaseSetup} from './database-setup.js';
@@ -35,26 +34,13 @@ export async function writePublication(db, session, previous, next, stored=next.
   await db.collection('publishedGames').updateOne({_id:next.id}, {$set:{...next, world:await storeWorld(db,redactBuildWorld(next.world),session), versioned:true, publicWorldFormat:PUBLIC_WORLD_FORMAT}}, {upsert:true, session});
 }
 
-export function restorePublishedMapParts(world) {
-  const refs=world?.classicPartRefs, scene=world?.classicPlace;
-  if (!Array.isArray(scene?.objects) || !Array.isArray(refs) || refs.length!==world.parts?.length || !refs.length) return world;
-  const inWorkspace=new Set(), outside=new Set();
-  for (const entry of scene.objects) {
-    if (entry.class==='Workspace' || inWorkspace.has(entry.parent)) inWorkspace.add(entry.id);
-    else if (CLASSIC_PART_CLASSES.has(entry.class)) outside.add(entry.id);
-  }
-  if (!refs.some(id=>outside.has(id))) return world;
-  const parts=[], classicPartRefs=[];
-  for (let i=0;i<refs.length;i++) {
-    if (!outside.has(refs[i])) { parts.push(world.parts[i]); classicPartRefs.push(refs[i]); }
-  }
-  return {...world,parts,classicPartRefs};
-}
+export {restorePublishedMapParts} from './world-pages.js';
 
-export async function readVersion(db, head, revision) {
+export async function readVersion(db, head, revision, {preferPages=false}={}) {
   if (!head || !positive(revision)) return null;
   const version=!head.versioned && (head.revision||1)===revision?head:await db.collection(versions).findOne({_id:versionId(head.placeId,revision)});
   if (!version) return null;
+  if (preferPages && archived(version.world) && !await hasEmbeddedMedia(db,version.world)) return version;
   const world=await loadWorld(db,version.world);
   return migratePublishedMedia(db,{...version,world:restorePublishedMapParts(world)});
 }
@@ -97,11 +83,11 @@ async function previewTeam(db, id, includeWorld) {
   return team.has(test._id) ? {test,team} : null;
 }
 
-export async function findPreview(db, id, playerId, {includeWorld=true,env}={}) {
+export async function findPreview(db, id, playerId, {includeWorld=true,env,loadArchive=true}={}) {
   if (!uuid(id) || !positive(playerId)) return null;
   const entry = await previewTeam(db,id,includeWorld);
   if(!entry || !(entry.team.has(playerId)||env?.[LOCAL_PREVIEW_SEAT]?.(id,playerId)))return null;
-  if(includeWorld && archived(entry.test.world))entry.test.world=await loadWorld(db,entry.test.world);
+  if(includeWorld && loadArchive && archived(entry.test.world))entry.test.world=await loadWorld(db,entry.test.world);
   return entry.test;
 }
 
@@ -133,14 +119,19 @@ export async function internalPlace(request, env, useDatabase, readBody, preview
       if (!entry) return missing();
       return reply({gameId:'preview:'+data.id,allowed:data.playerIds.filter(id=>entry.team.has(id)||env?.[LOCAL_PREVIEW_SEAT]?.(data.id,id)),expiresAt:entry.test.expiresAt});
     }
+    const preferPages = !data.checkOnly && request.headers.get('accept')?.includes(PAGE_TYPE);
     if (preview) {
-      const test = await findPreview(db,data.id,data.playerId,{includeWorld:data.checkOnly !== true,env});
+      const test = await findPreview(db,data.id,data.playerId,{includeWorld:data.checkOnly !== true,loadArchive:!preferPages,env});
       if (!test) return missing();
-      return reply({gameId:'preview:'+test.id,name:test.name,expiresAt:test.expiresAt,...(test.world?{world:test.world}:{})});
+      const details={gameId:'preview:'+test.id,name:test.name,expiresAt:test.expiresAt};
+      if (preferPages && test.world) return pagedResponse(db,test.world,details);
+      return reply({...details,...(test.world?{world:test.world}:{})});
     }
     const head = await db.collection('publishedGames').findOne({placeId:data.placeId});
-    const game = await readVersion(db,head,data.revision);
+    const game = await readVersion(db,head,data.revision,{preferPages});
     if (!game) return missing();
-    return reply({gameId:placeGameId(game),name:game.name,revision:game.revision||1,world:game.world});
+    const details={gameId:placeGameId(game),name:game.name,revision:game.revision||1};
+    if (preferPages) return pagedResponse(db,game.world,details);
+    return reply({...details,world:game.world});
   });
 }
