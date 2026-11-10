@@ -1,9 +1,11 @@
+import bundledMedia from './classic-bundled-media.json' with {type:'json'};
 import {classicProperties} from './classic-properties.js';
+import {CLASSIC_PART_CLASSES as partClasses,classicObjectCounter} from './part-limits.js';
 
+const bundledPaths = new Set(bundledMedia);
 const safeId = /^[A-Za-z0-9_{}:-]{1,96}$/;
 const digest = /^[a-f0-9]{64}$/;
-const roots = new Set('Workspace Players Lighting SoundService StarterPack RunService ScriptContext Selection ControllerService Debris JointsService Teams ServerScriptService ServerStorage ReplicatedStorage'.split(' '));
-const partClasses = new Set(['Part','SpawnLocation','Seat','FlagStand']);
+const roots = new Set('Workspace Players Lighting SoundService StarterPack RunService ScriptContext Selection ControllerService Debris Geometry JointsService Teams ServerScriptService ServerStorage ReplicatedStorage'.split(' '));
 const joints = new Set(['Snap','Weld','Glue','Motor','Rotate','RotateP','RotateV']);
 const components = {Vector3:3,Vector2:2,Color3:3,CoordinateFrame:12};
 const integers = new Set(['int','int64','token','BrickColor']);
@@ -12,6 +14,23 @@ const maxImageBytes = 512 * 1024;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = message => { throw new Error(message); };
 const validText = value => typeof value === 'string' && value.isWellFormed() && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value);
+
+const assetPrefix = 'epikbloxassetid://';
+
+export function registeredAssetId(uri) {
+  if (typeof uri !== 'string' || !uri.startsWith(assetPrefix)) return null;
+  const digits = uri.slice(assetPrefix.length);
+  if (!/^[1-9][0-9]{0,15}$/.test(digits)) return null;
+  const id = Number(digits);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
+export function classicMediaKind(field) {
+  if (field === 'MeshId') return 'mesh';
+  if (field === 'SoundId') return 'sound';
+  if (['Texture','TextureId','Graphic','SkyboxBk','SkyboxDn','SkyboxFt','SkyboxLf','SkyboxRt','SkyboxUp'].includes(field)) return 'image';
+  return null;
+}
 
 function content(value, cls, name, images, used) {
   if (value === null) return;
@@ -23,8 +42,9 @@ function content(value, cls, name, images, used) {
   }
   if (typeof value.url === 'string') {
     const url = value.url;
-    const asset = /^rbxasset:\/\/(textures|sounds|fonts|meshes|accessories|legacy|sky)\/([A-Za-z0-9 ._/-]{1,200})$/i.exec(url);
-    if (asset && asset[2].split('/').every(piece => piece && piece !== '.' && piece !== '..')) {
+    if (registeredAssetId(url) && classicMediaKind(name)) return;
+    const asset = /^rbxasset:\/\/(textures|sounds|fonts|meshes|accessories|legacy|sky|music)\/([A-Za-z0-9 ._/-]{1,200})$/i.exec(url);
+    if (asset && bundledPaths.has((asset[1]+'/'+asset[2]).replace(/\/{2,}/g,'/').toLowerCase())) {
       if (name === 'LinkedSource' && !/^rbxasset:\/\/legacy\/\d+\.lua$/.test(url)) fail('LinkedSource requires a bundled classic script.');
       if (name === 'LinkedSource' && !legacyIds.has(url.match(/\d+/)[0])) fail('Unknown bundled script.');
       return;
@@ -32,7 +52,7 @@ function content(value, cls, name, images, used) {
     const legacy = /^(?:https?:\/\/www\.roblox\.com\/asset\/?\?id=|rbxassetid:\/\/)(\d+)$/.exec(url);
     if (legacy && legacyIds.has(legacy[1]) && (name !== 'LinkedSource' || !['1030776','1030777'].includes(legacy[1]))) return;
   }
-  fail('Unsupported content in '+cls+'.'+name+'. Insert an original PNG or use a bundled asset.');
+  fail('Unsupported content in '+cls+'.'+name+'. Upload the media at /assets/upload and use its Epikblox asset ID.');
 }
 
 function frame(value, label) {
@@ -45,8 +65,10 @@ function frame(value, label) {
 }
 
 export function cleanClassicScene(scene) {
-  if (!object(scene) || scene.version!==1 || !Array.isArray(scene.objects) || scene.objects.length>2500 || !object(scene.images))
-    fail('Invalid classic place or more than 2,500 objects.');
+  if (!object(scene) || scene.version!==1 || !Array.isArray(scene.objects) || !object(scene.images))
+    fail('Invalid classic place header.');
+  const countObject=classicObjectCounter();
+  for (const item of scene.objects) countObject(item);
   const images = scene.images, keys = Object.keys(images);
   if (keys.length>64) fail('A place can embed up to 64 distinct PNGs.');
   let total=0;
@@ -63,14 +85,18 @@ export function cleanClassicScene(scene) {
   for (const entry of scene.objects) {
     if (!object(entry) || typeof entry.id!=='string' || !safeId.test(entry.id) || seen.has(entry.id)) fail('Duplicate or invalid classic place referent.');
     const cls=entry.class, schema=Object.hasOwn(classicProperties,cls) && classicProperties[cls];
-    if (!schema) fail('Unsupported classic class '+String(cls).slice(0,80));
+    if (!schema) {
+      const named=Array.isArray(entry.properties) && entry.properties.find(p=>Array.isArray(p) && p[0]==='string' && p[1]==='Name' && typeof p[2]==='string');
+      fail('Unsupported classic class '+String(cls).slice(0,80)+' on '+(named?named[2].slice(0,100):entry.id)+' (referent '+entry.id+', parent '+String(entry.parent??'game').slice(0,96)+').');
+    }
     const root=entry.parent===null;
     const parent=root?null:seen.get(entry.parent);
     if (root!==roots.has(cls) || (root && rootClasses.has(cls)) || (!root && !parent)) fail('Invalid or missing parent for '+cls);
     const depth=root?0:parent.depth+1;
     if (depth>56) fail('Classic place hierarchy is too deep.');
     if (root) rootClasses.add(cls);
-    if (!Array.isArray(entry.properties) || entry.properties.length>140 || (properties+=entry.properties.length)>130000) fail('Too many properties in this place.');
+    if (!Array.isArray(entry.properties) || entry.properties.length>140) fail('Invalid property list or more than 140 properties on '+cls+'.');
+    if ((properties+=entry.properties.length)>12000000) fail('This game exceeds the 12 million saved-property limit.');
     const names=new Set();
     seen.set(entry.id,{cls,depth});
     for (const prop of entry.properties) {
@@ -113,23 +139,36 @@ export function cleanClassicScene(scene) {
 
 export function publicClassicScene(scene) {
   const hidden=new Set(), used=new Set();
-  let objects=[];
+  const objects=[];
   for (const entry of scene.objects) {
-    if (['ServerStorage','ServerScriptService'].includes(entry.class) || hidden.has(entry.parent)) { hidden.add(entry.id); continue; }
+    if (entry.class==='ServerStorage' || entry.class==='ServerScriptService' || hidden.has(entry.parent)) hidden.add(entry.id);
+  }
+  for (const entry of scene.objects) {
+    if (hidden.has(entry.id)) continue;
     let props=entry.properties;
     if (entry.class==='Script') props=[...props.filter(([,n])=>!['Source','LinkedSource','Disabled'].includes(n)),['bool','Disabled',true]];
-    objects.push({...entry,properties:props});
+    for (let i=0;i<props.length;i++) {
+      const [tag,name,value]=props[i];
+      if(tag==='Content' && value?.png)used.add(value.png);
+      if(tag==='Ref' && hidden.has(value)){
+        if(props===entry.properties)props=props.slice();
+        props[i]=[tag,name,null];
+      }
+    }
+    objects.push(props===entry.properties?entry:{...entry,properties:props});
   }
-  objects=objects.map(entry=>({...entry,properties:entry.properties.map(([tag,name,value])=>{
-    if (tag==='Content' && value?.png) used.add(value.png);
-    return [tag,name,tag==='Ref' && hidden.has(value)?null:value];
-  })}));
   return {version:1,objects,images:Object.fromEntries([...used].map(key=>[key,scene.images[key]]))};
 }
 
 export function cleanClassicRefs(refs,scene,count) {
   if (!Array.isArray(refs) || refs.length!==count || new Set(refs).size!==count) fail('Classic brick references do not match the map.');
-  const parts=new Set(scene.objects.filter(item=>partClasses.has(item.class)).map(item=>item.id));
-  if (!refs.every(ref=>parts.has(ref))) fail('The map references a missing classic brick.');
+  const inWorkspace=new Set(), parts=new Set();
+  for(const item of scene.objects){
+    if(item.class==='Workspace'||inWorkspace.has(item.parent)){
+      inWorkspace.add(item.id);
+      if(partClasses.has(item.class))parts.add(item.id);
+    }
+  }
+  if (!refs.every(ref=>parts.has(ref))) fail('The map references a missing brick or a brick outside Workspace.');
   return refs;
 }

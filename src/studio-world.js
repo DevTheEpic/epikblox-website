@@ -1,3 +1,4 @@
+import {MAX_AUXILIARY_OBJECTS} from './part-limits.js';
 // Scene features introduced after Studio format 2. Positions are world-space.
 export const soundAssets = ['tick','boing','bass','impact'];
 const idPattern=/^[a-zA-Z0-9_-]{1,64}$/;
@@ -8,7 +9,7 @@ export function minimumStudioFormat(world) {
   return world.models?.length || world.sounds?.length || world.lighting ||
     world.parts.some(p=>p.parent || p.anchored===false || p.solid===false || (p.alpha??1)!==1) ? 3 : 2;
 }
-export function partProperties(part) {
+export function partProperties(part,classic=false) {
   const fields={};
   for(const key of ['roughness','metalness']){
     if(part[key]===undefined)continue;
@@ -36,7 +37,7 @@ export function partProperties(part) {
     if(typeof part.parent!=='string'||!idPattern.test(part.parent))throw Error('Invalid parent model ID.');
     fields.parent=part.parent;
   }
-  if(part.id==='spawn' && Object.keys(fields).length)throw Error('The spawn marker is locked.');
+  if(part.id==='spawn' && !classic && Object.keys(fields).length)throw Error('The spawn marker is locked.');
   return fields;
 }
 export function sceneProperties(value,parts,scripts) {
@@ -44,7 +45,7 @@ export function sceneProperties(value,parts,scripts) {
   function object(item){
     if(!item||typeof item.id!=='string'||!idPattern.test(item.id)||ids.has(item.id))throw Error('Invalid or duplicate object ID.');
     ids.add(item.id);
-    if(typeof item.name!=='string'||!item.name.trim()||item.name.trim().length>60)throw Error('Use an object name between 1 and 60 characters.');
+    if(typeof item.name!=='string'||!item.name.trim()||item.name.trim().length>(value.classicPlace?256:60))throw Error('Invalid object name length.');
     const name=item.name.trim().toWellFormed();
     if(item.parent!==undefined && (typeof item.parent!=='string'||!idPattern.test(item.parent)))throw Error('Invalid parent model ID.');
     return {id:item.id,name,...(item.parent?{parent:item.parent}:{})};
@@ -54,7 +55,7 @@ export function sceneProperties(value,parts,scripts) {
     if(!Array.isArray(value[key])||value[key].length>max)throw Error('Invalid '+key+' list (maximum '+max+').');
     return value[key];
   };
-  const models=list('models',256).map(item=>{
+  const models=list('models',MAX_AUXILIARY_OBJECTS).map(item=>{
     const model=object(item);
     if(item.kind!==undefined && item.kind!=='Folder')throw Error('Unsupported container type.');
     return item.kind==='Folder'?{...model,kind:'Folder'}:model;
@@ -74,7 +75,7 @@ export function sceneProperties(value,parts,scripts) {
   for(const item of [...models,...parts,...sounds]){
     let parent=item.parent;
     for(let depth=0;parent;depth++){
-      if(depth>=32||parent===item.id)throw Error('Model hierarchy contains a cycle or exceeds 32 parents.');
+      if(depth>=56||parent===item.id)throw Error('Model hierarchy contains a cycle or exceeds 56 parents.');
       const model=byId.get(parent);
       if(!model)throw Error('Parent model does not exist.');
       parent=model.parent;

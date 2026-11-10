@@ -91,7 +91,8 @@ export function createSiteAPI({origin,env=process.env,useDatabase,assets=createL
    try{
     let body;
     if(!['GET','HEAD'].includes(incoming.method)){
-     let bytes=0;const limited=new Transform({transform(chunk,_encoding,callback){bytes+=chunk.length;callback(bytes>16*1024*1024?Object.assign(Error('Request too large.'),{status:413}):null,chunk);}});
+     const maxBytes=headers.get("content-type")==="application/vnd.epikblox.place-pages+gzip" && /^\/api\/build\/v5\/games\//.test(url.pathname)?48*1024*1024:16*1024*1024;
+     let bytes=0;const limited=new Transform({transform(chunk,_encoding,callback){bytes+=chunk.length;callback(bytes>maxBytes?Object.assign(Error('Request too large.'),{status:413}):null,chunk);}});
      incoming.pipe(limited);body=Readable.toWeb(limited);
     }
     const request=new Request(url,{method:incoming.method,headers,signal:controller.signal,...body?{body,duplex:'half'}:{}});

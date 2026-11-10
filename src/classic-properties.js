@@ -327,6 +327,7 @@ export const classicProperties = {
   FlagStand: flagStandProperties,
   Folder: instance,
   ForceField: instance,
+  Geometry: instance,
   Glue: snapProperties,
   Hat: hatProperties,
   Hint: messageProperties,

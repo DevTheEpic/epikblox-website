@@ -1,8 +1,10 @@
+import {migratePublishedMedia} from './classic-media.js';
+import {archived,hasEmbeddedMedia,loadWorld,PAGE_TYPE,pagedResponse} from './world-pages.js';
 import {loadThumbnailTextures} from './thumbnail-textures.js';
 import {renderGameThumbnail,THUMBNAIL_VERSION} from './game-thumbnail.js';
 import {communityGamePage} from './community-game-page.js';
 import {ensurePlaceIds,placeURL,placeSlug,placeGameId} from './place-ids.js';
-import {readVersion} from './place-publications.js';
+import {PUBLIC_WORLD_FORMAT, readVersion, restorePublishedMapParts} from './place-publications.js';
 import {buildWorldToMap,publicBuildWorld} from './build-model.js';
 import {communityAppClient} from './community-access.js';
 import {gameOwners} from './game-owners75.js';
@@ -56,7 +58,19 @@ export async function handleCommunityGames(request,env,useDatabase){
    }
   }
   let info=metadata(game);
-  if(api?.[2]==='thumbnail'){let image=game.thumbnail,fresh=false;if(request.method!=='HEAD'){try{image=await closeThumbnail(game,info,db,env);fresh=true;}catch{console.warn('Close game thumbnail will retry.');}}if(!image)return new Response(null,{status:404});return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(image),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':fresh?'public,max-age=60':'no-store','X-Content-Type-Options':'nosniff'}});}
+  if(api && !api[2] && url.searchParams.get("summary")==="1")return reply(metadata((await gameOwners(db,[game]))[0]));
+  const stored=archived(game.world);
+  if (api && api[2]!=='thumbnail') {
+    const verifiedPublicHead = game.versioned === true && game.publicWorldFormat === PUBLIC_WORLD_FORMAT;
+    if ((!verifiedPublicHead && (stored || game.world?.classicPlace)) || await hasEmbeddedMedia(db,game.world)) {
+      const safeWorld = publicBuildWorld(restorePublishedMapParts(await loadWorld(db,game.world)));
+      game = await migratePublishedMedia(db,{...game,world:safeWorld});
+    }
+  }
+  if(stored && api?.[2]==="map" && request.headers.get("accept")?.includes(PAGE_TYPE))return pagedResponse(db,game.world,{name:game.name,gameId:info.gameId},"map");
+  if(stored && api && !api[2] && !url.searchParams.has("revision") && request.headers.get("accept")?.includes(PAGE_TYPE))return pagedResponse(db,game.world,info);
+  if(archived(game.world) && (api && api[2]!=='thumbnail' || api?.[2]==='thumbnail'&&!game.thumbnail))game.world=await loadWorld(db,game.world);
+  if(api?.[2]==='thumbnail'){let image=game.thumbnail,fresh=false;if(request.method!=='HEAD' && (!stored||!image)){try{image=await closeThumbnail(game,info,db,env);fresh=true;}catch{console.warn('Close game thumbnail will retry.');}}if(!image)return new Response(null,{status:404});return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(image),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':fresh?'public,max-age=60':'no-store','X-Content-Type-Options':'nosniff'}});}
   if(api?.[2]==='map'){
    return reply(buildWorldToMap(game.world,{name:game.name,gameId:info.gameId}));
   }
