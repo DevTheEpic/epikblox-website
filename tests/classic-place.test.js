@@ -44,3 +44,14 @@ test('broken joint endpoints, unsupported classes, local files, size and corrupt
   await assert.rejects(verifyClassicImages({[key]:broken.toString('base64')}),/reference/);
   await assert.rejects(verifyClassicImages({[digest(broken)]:broken.toString('base64')}),/Checksum/);
 });
+
+test('classic uploads accept rounded unit rotations and diagnose malformed rotations',()=>{
+  const original=scene();
+  const part={id:'A',name:'Stairs',p:[0,0,0],s:[4,1,4],q:[0,0,0,1.000001937498123],shape:1,color:'#a3a2a4',surface:'smooth'};
+  const world={version:1,spawn:[0,1,0],parts:[part],classicPartRefs:['A'],classicPlace:original};
+  assert.deepEqual(cleanBuildWorld(world).parts[0].q,[0,0,0,1]);
+  assert.deepEqual(cleanBuildWorld(world).classicPlace,original);
+  for(const q of [[0,0,0,2],[0,0,0,0],[1,1,0,0],[0,0,0]]){
+    assert.throws(()=>cleanBuildWorld({...world,parts:[{...part,q}]}),/Invalid brick rotation/);
+  }
+});

@@ -21,7 +21,9 @@ export function newBuildWorld() {
 export function cleanBuildPart(part,ids=new Set(),classic=false) {
     if(!part || typeof part.id!=='string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(part.id) || ids.has(part.id)) fail('Invalid or duplicate brick ID.');
     ids.add(part.id);
-    if(!vector(part.p,3,classic?-99999:-2048,classic?99999:2048)||!vector(part.s,3,classic?Number.MIN_VALUE:.25,classic?2048:256)||!vector(part.q,4,-1,1)) fail('Brick position or size is outside the supported range.');
+    if(!vector(part.p,3,classic?-99999:-2048,classic?99999:2048)||!vector(part.s,3,classic?Number.MIN_VALUE:.25,classic?2048:256)) fail('Brick position or size is outside the supported range.');
+    const rotationLimit=classic?1.01:1;
+    if(!vector(part.q,4,-rotationLimit,rotationLimit)) fail('Invalid brick rotation.');
     const length=Math.hypot(...part.q);
     if(length<.99||length>1.01)fail('Invalid brick rotation.');
     if(![0,1,3].includes(part.shape)||!/^#[0-9a-f]{6}$/i.test(part.color)||!['studs','smooth'].includes(part.surface)) fail('Invalid brick appearance.');
