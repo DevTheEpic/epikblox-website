@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html data-site-finish="silver" data-epik-theme="silver" lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Download Epikblox</title>
-  <link rel="icon" href="/download/page-assets/0.4.3/Epic.ico">
+  <link rel="icon" href="/Epic.ico?v=epik">
   
   
   
@@ -1278,74 +1278,7 @@ body.new-search-page .search-pages125 a{display:flex;align-items:center;min-heig
 body.new-search-page #SearchContainer :is(a,button,input):focus-visible{outline:2px solid var(--new-text);outline-offset:3px}
 @media(max-width:700px){body.new-search-page .search-grid125{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
 @media(max-width:480px){body.new-search-page .search-grid125{grid-template-columns:repeat(2,minmax(0,1fr))}body.new-search-page #SearchContainer h1{font-size:25px}body.new-search-page .search-card125{padding:10px}}
-</style><script>(() => {
-  'use strict';
-
-  const storageKey = 'epik.new.theme';
-  const connectedButtons = new WeakSet();
-  const updateButtons = new Set();
-  let theme = 'white';
-
-  // This classic script runs in the head, before the page can paint.
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved === 'white' || saved === 'black') theme = saved;
-  } catch {
-    // Storage may be unavailable in private or restricted browsers.
-  }
-
-  function applyTheme() {
-    document.documentElement.dataset.epikTheme = theme;
-    document.documentElement.style.colorScheme = theme === 'black' ? 'dark' : 'light';
-  }
-
-  applyTheme();
-
-  function connectButton() {
-    const buttons = new Set([
-      document.getElementById('new-theme-toggle'),
-      document.getElementById('site-theme-toggle'),
-      ...(document.querySelectorAll?.('[data-epik-theme-toggle]') || [])
-    ]);
-    for (const button of buttons) {
-      if (!button || connectedButtons.has(button)) continue;
-      connectedButtons.add(button);
-
-      function updateButton() {
-        const black = theme === 'black';
-        button.textContent = black ? 'White theme' : 'Black theme';
-        // Keep the accessible toggle name stable; pressed means black is active.
-        button.setAttribute('aria-label', 'Black theme');
-        button.setAttribute('aria-pressed', String(black));
-        button.title = black
-          ? 'Black theme is on. Switch to white theme.'
-          : 'Black theme is off. Switch to black theme.';
-      }
-
-      updateButtons.add(updateButton);
-      updateButton();
-      button.addEventListener('click', () => {
-        theme = theme === 'black' ? 'white' : 'black';
-        applyTheme();
-        updateButtons.forEach(update => update());
-        try {
-          localStorage.setItem(storageKey, theme);
-        } catch {
-          // The button still works for this page when preferences cannot save.
-        }
-      });
-    }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', connectButton, {once: true});
-  } else {
-    connectButton();
-  }
-
-  // Unbuilt pages can fetch their shared navbar after DOM ready.
-  document.addEventListener('epik:navigation-ready', connectButton);
-})();
+</style><script>document.documentElement.dataset.epikTheme = "silver";
 
 (() => {
  'use strict';
@@ -1408,7 +1341,7 @@ body.new-search-page #SearchContainer :is(a,button,input):focus-visible{outline:
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',ready,{once:true,signal:abort.signal});else ready();
  win.addEventListener('pagehide',event=>{if(event.persisted){setHidden(false);clearNotice();}else api.destroy();},{signal:abort.signal});
 })();
-</script></head>
+</script><link rel="stylesheet" href="/site-appearance.css"></head>
 <body class="epik-site-2016">
   <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
 <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
@@ -1417,7 +1350,7 @@ body.new-search-page #SearchContainer :is(a,button,input):focus-visible{outline:
     <div class="container-fluid site-topbar">
       <div class="rbx-navbar-header">
         <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
-        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/home" aria-label="EpikBlox home"><img class="site-logo" src="/download/page-assets/0.4.3/assets/branding/epikblox-monochrome-2015-o.png" width="118" height="30" alt="EpikBlox"></a></div>
+        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/home" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-beta.png" width="118" height="30" alt="EpikBlox"></a></div>
       </div>
       <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
         <a class="nav-menu-title" href="/games">Games</a>
@@ -1427,7 +1360,7 @@ body.new-search-page #SearchContainer :is(a,button,input):focus-visible{outline:
       <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/search" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
       <div class="rbx-navbar-right">
         <div class="site-auth"><span data-guest><a href="/login">Log In</a><a href="/signup">Sign Up</a></span><div data-member hidden><form action="/logout" method="post"><button type="submit">Log out</button></form></div></div>
-        <button id="site-theme-toggle" type="button" aria-label="Black theme" aria-pressed="true">White theme</button>
+        <span hidden data-site-account-tools></span>
       </div>
     </div>
   </div>

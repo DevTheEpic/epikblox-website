@@ -8,10 +8,32 @@ import {parse} from 'acorn';
 import {classicTempPages,transformTempHTML} from '../src/temp-pages.js';
 import {classicLogoPath,tempOriginalPath,tempURL} from '../src/temp-paths.js';
 import {transformTempClient} from '../src/temp-client.js';
+import {startCommunityUI} from '../epikblox-blank/public/community-ui.js';
 const navigationBundle=await build({entryPoints:[fileURLToPath(new URL('../src/temp-navigation.js',import.meta.url))],bundle:true,format:'iife',platform:'browser',write:false});
 const classicNavigation=navigationBundle.outputFiles[0].text;
 const origin='https://epik.example';
 const html=(body='<main><a href="/games">Games</a></main>')=>'<!doctype html><html><head><title>Test</title></head><body>'+body+'</body></html>';
+test('signed-in Home keeps one stable Inventory link under repeated navigation updates',async()=>{
+ for(const [home,expected] of [['/home','/inventory'],['/temp/home','/temp/inventory']]){
+  const dom=new JSDOM(html('<a id="nav-inventory" href="/inventory">Inventory</a>'),{url:origin+home,runScripts:'outside-only'}),w=dom.window;
+  const link=w.document.querySelector('#nav-inventory');
+  if(home.startsWith('/temp/')) w.eval(classicNavigation);
+  const events=[];
+  let ui;
+  const watch=new w.MutationObserver(records=>{
+   events.push(...records);
+   if(events.length>12){ui.dispose();w.dispatchEvent(new w.Event('pagehide'));watch.disconnect();}
+  });
+  watch.observe(link,{attributes:true,childList:true});
+  try{
+   ui=startCommunityUI(w,async()=>Response.json({}));
+   for(let i=0;i<3;i++){w.document.body.append(w.document.createElement('div'));await new Promise(resolve=>setTimeout(resolve,0));}
+   assert.equal(link.getAttribute('href'),expected);
+   assert.equal(link.textContent,'Inventory');
+   assert.ok(events.length<=5,'Inventory and presentation observers must converge');
+  }finally{ui?.dispose();watch.disconnect();w.dispatchEvent(new w.Event('pagehide'));w.close();}
+ }
+});
 function fixture(handler){const calls=[];const previous={scheduled(){},async fetch(request,env,ctx){calls.push({request,env,ctx});return handler(request,env,ctx);}};return {calls,previous,site:classicTempPages(previous)};}
 test('normal requests are untouched, including APIs/assets and scheduled handler',async()=>{
  const response=new Response('unchanged',{headers:{ETag:'v1'}});const {site,calls,previous}=fixture(()=>response);
@@ -129,7 +151,7 @@ test('the supplied logo replaces header, secondary and dynamic brand images only
  assert.equal(doc.querySelector('#MainLogoImage').getAttribute('src'),classicLogoPath);
  assert.equal(doc.querySelector('#MainLogoImage').hasAttribute('srcset'),false);
  assert.equal(doc.querySelector('source').getAttribute('srcset'),classicLogoPath);
- assert.equal(doc.querySelector('link[rel=icon]').getAttribute('href'),classicLogoPath);
+ assert.equal(doc.querySelector('link[rel=icon]').getAttribute('href'),'/Epic.ico?v=epik');
  assert.equal(doc.querySelector('img[alt=Windows]').getAttribute('src'),'/download/windows.svg');
  assert.equal(doc.querySelector('img[alt=Avatar]').getAttribute('src'),'/api/avatar-image?id=7');
  w.eval(classicNavigation);const img=doc.createElement('img');img.src='/src/Logo.png';doc.body.append(img);

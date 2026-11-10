@@ -70,6 +70,30 @@
     {
       "path": "/new/help/index.html",
       "source": "epikblox-blank/public/new/help/index.html"
+    },
+    {
+      "path": "/assets/branding/epikblox-beta.png",
+      "source": "epikblox-blank/public/temp/_logo.png"
+    },
+    {
+      "path": "/site-appearance.css",
+      "source": "epikblox-blank/public/site-appearance.css"
+    },
+    {
+      "path": "/new/theme.js",
+      "source": "epikblox-blank/public/new/theme.js"
+    },
+    {
+      "path": "/new/header124.js",
+      "source": "epikblox-blank/public/new/header124.js"
+    },
+    {
+      "path": "/community-ui.js",
+      "source": "epikblox-blank/public/community-ui.js"
+    },
+    {
+      "path": "/Epic.ico",
+      "source": "epikblox-blank/public/Epic.ico"
     }
   ],
   "config": {

@@ -1,7 +1,10 @@
 export function startCommunityUI(win=window,fetcher=win.fetch.bind(win)){
  const doc=win.document,prefix=win.location.pathname.startsWith('/new')?'/new':'',menus=new Set();let scheduled=false,disposed=false;
  const make=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
- const inv=id=>prefix+(id?'/users/'+id+'/inventory':'/inventory');
+ const inv=id=>{
+  const url=prefix+(id?'/users/'+id+'/inventory':'/inventory');
+  return win.__epikTempURL ? win.__epikTempURL(url) : url;
+ };
  function closeMenus(except){for(const m of menus)if(m!==except)m.open=false;}
  function menuFor(container,id,button){
   if(!id||container.querySelector(':scope > .friend-options'))return;

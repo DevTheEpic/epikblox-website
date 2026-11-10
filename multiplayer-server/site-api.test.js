@@ -3,12 +3,38 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import {once} from 'node:events';
 import {ObjectId} from 'mongodb';
-import {createSiteAPI,trustedClientAddress} from './site-api.js';
+import {createLocalAssets,createSiteAPI,trustedClientAddress} from './site-api.js';
 import {createHTTPTransport} from './http-transport.js';
 import {memoryDatabase} from '../tests/helpers/memory-database.js';
 
 const origin='https://accounts.epik.test';
 const secret='isolated-account-adapter-fixture-secret';
+test('the account host serves the website wordmark and styles HTML while preserving session headers',async t=>{
+ const assets=createLocalAssets();
+ const logo=await assets.fetch(new Request(origin+'/assets/branding/epikblox-beta.png'));
+ const original=await assets.fetch(new Request(origin+'/temp/_logo.png'));
+ assert.equal(logo.status,200);
+ assert.equal(logo.headers.get('content-type'),'image/png');
+ assert.deepEqual(await logo.arrayBuffer(),await original.arrayBuffer());
+ const css=await assets.fetch(new Request(origin+'/site-appearance.css'));
+ assert.equal(css.status,200);
+ const body='<html><head></head><body><main>Sign in</main></body></html>';
+ const api=createSiteAPI({origin,useDatabase:async()=>{},dispatch:()=>{
+   const headers=new Headers({'Content-Type':'text/html','Content-Length':String(body.length),ETag:'"before-theme"'});
+   headers.append('Set-Cookie','session=sample; HttpOnly; Secure');
+   headers.append('Set-Cookie','theme=; Max-Age=0');
+   return new Response(body,{status:401,headers});
+ }});
+ t.after(()=>api.close());
+ const result=await api.fetch(new Request(origin+'/login'));
+ assert.equal(result.status,401);
+ assert.equal(result.headers.getSetCookie().length,2);
+ assert.equal(result.headers.has('Content-Length'),false);
+ assert.equal(result.headers.has('ETag'),false);
+ assert.match(await result.text(),/href="\/site-appearance\.css"/);
+ const raw=await api.fetch(new Request(origin+'/api/test'));
+ assert.equal(await raw.text(),body);
+});
 async function passwordRecord(password){
  const salt=crypto.getRandomValues(new Uint8Array(16));
  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);

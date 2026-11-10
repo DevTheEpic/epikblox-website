@@ -1,3 +1,4 @@
+import {siteAppearanceHTML} from './site-appearance.js';
 import {canScopeScript,classicLogoPath,classicScriptPath,isBrandImage,resourceURL,tempOriginalPath,tempURL,tempClientURL} from './temp-paths.js';
 import {transformTempClient} from './temp-client.js';
 import {classicCSS,classicHeader} from './temp-assets.js';
@@ -79,7 +80,7 @@ export function transformTempHTML(html,base) {
   });
   result=result.replace(/<body\b/i,'<body data-temp-classic');
   result=result.replace(/<head\b[^>]*>/i,tag=>tag+'<script src="'+classicScriptPath+'"></script>');
-  return result.replace(/<\/head\s*>/i,'<link rel="icon" type="image/png" href="'+classicLogoPath+'"><link rel="stylesheet" href="/temp/_style.css"></head>');
+  return siteAppearanceHTML(result.replace(/<\/head\s*>/i,'<link rel="icon" href="/Epic.ico?v=epik"><link rel="stylesheet" href="/temp/_style.css"></head>'));
 }
 
 function remap(request,url) {
@@ -143,7 +144,7 @@ export function classicTempPages(previous) {
       const escape=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
       const message=plain?'<p>'+escape(plain)+'</p>':'';
       headers.set('Content-Type','text/html; charset=utf-8');
-      return new Response(transformTempHTML('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' – Epikblox</title></head><body><main><h1>'+title+'</h1>'+message+'</main></body></html>',target.href),options);
+      return new Response(transformTempHTML('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' â Epikblox</title></head><body><main><h1>'+title+'</h1>'+message+'</main></body></html>',target.href),options);
     }
     return missing();
   }};

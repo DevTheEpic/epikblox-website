@@ -12,14 +12,14 @@ function page(request, title, body, status=200) {
 }
 function uploadForm(error='') {
   return '<nav><a href="/assets">Asset library</a></nav>'+(error?'<p role="alert">'+escape(error)+'</p>':'')+
-    '<form method="post" action="/assets/upload" enctype="multipart/form-data"><label for="asset-name">Asset name</label><input id="asset-name" name="name" type="text" maxlength="80" required><label for="asset-file">File</label><input id="asset-file" name="file" type="file" accept=".png,.wav,.mesh" aria-describedby="formats" required><p id="formats">PNG images up to 512 KiB and 2048 × 2048 pixels, PCM WAV sounds up to 5 MiB and two minutes, or classic .mesh 1.00 files up to 1 MiB and 4096 triangles.</p><p>Uploading adds the file and your creator name to the public asset library.</p><button>Upload asset</button></form>';
+    '<form method="post" action="/assets/upload" enctype="multipart/form-data"><label for="asset-name">Asset name</label><input id="asset-name" name="name" type="text" maxlength="80" required><label for="asset-file">File</label><input id="asset-file" name="file" type="file" accept=".png,.wav,.mesh" aria-describedby="formats" required><p id="formats">PNG images up to 512 KiB and 2048 × 2048 pixels, PCM WAV sounds up to 5 MiB and two minutes, or classic .mesh 1.00 files up to 1 MiB and 4096 triangles.</p><p>Your asset ID and creator name will be public. Games can use the asset by ID.</p><button>Upload asset</button></form>';
 }
 function assetDetails(a) {
-  const content='/api/assets/'+a.id+'/content';
-  const preview=a.type==='image'?'<img class="asset-preview" src="'+content+'" width="'+a.width+'" height="'+a.height+'" alt="'+escape(a.name)+'">':a.type==='sound'?'<audio class="asset-preview" controls preload="metadata" src="'+content+'"></audio>':'';
+  const content='/api/assets/'+a.id+'/preview';
+  const preview=a.type==='image'?'<img class="asset-preview" src="'+content+'" width="'+a.width+'" height="'+a.height+'" alt="'+escape(a.name)+'">':a.type==='sound'?'<audio class="asset-preview" controls controlslist="nodownload" preload="metadata" src="'+content+'"></audio>':'';
   const dimension=a.type==='image'?'<dt>Dimensions</dt><dd>'+a.width+' × '+a.height+'</dd>':a.type==='sound'?'<dt>Duration</dt><dd>'+a.duration.toFixed(2)+' seconds</dd>':'<dt>Triangles</dt><dd>'+a.triangles+'</dd>';
   return '<nav><a href="/assets">Asset library</a><a href="/assets/upload">Upload an asset</a></nav>'+preview+
-    '<dl class="asset-details"><dt>Creator</dt><dd><a href="/users/'+a.creatorId+'">'+escape(a.creator)+'</a></dd><dt>Type</dt><dd>'+typeName[a.type]+'</dd><dt>Asset ID</dt><dd>'+a.id+'</dd>'+dimension+'<dt>File size</dt><dd>'+a.size.toLocaleString('en-US')+' bytes</dd></dl><label for="asset-uri">Studio asset reference</label><input type="text" id="asset-uri" readonly value="'+escape(a.uri)+'"><p><a download href="'+content+'">Download file</a></p>';
+    '<dl class="asset-details"><dt>Creator</dt><dd><a href="/users/'+a.creatorId+'">'+escape(a.creator)+'</a></dd><dt>Type</dt><dd>'+typeName[a.type]+'</dd><dt>Asset ID</dt><dd>'+a.id+'</dd>'+dimension+'<dt>File size</dt><dd>'+a.size.toLocaleString('en-US')+' bytes</dd></dl><label for="asset-uri">Studio asset reference</label><input type="text" id="asset-uri" readonly value="'+escape(a.uri)+'">';
 }
 export const assetPagePath=path=>/^\/assets(?:\/(?:upload|[1-9]\d{0,15}))?\/?$/.test(path);
 export async function handleAssetPage(request,env,getUser,useDatabase) {
@@ -38,6 +38,6 @@ export async function handleAssetPage(request,env,getUser,useDatabase) {
   if(upload)return new Response(null,{status:303,headers:{Location:'/assets/'+data.asset.id,'Cache-Control':'no-store'}});
   if(data.asset)return page(request,data.asset.name,assetDetails(data.asset));
   const type=url.searchParams.get('type'), links=[['','All assets'],...Object.entries(types)].map(([key,title])=>'<a '+((type||'')===key?'aria-current="page" ':'')+'href="/assets'+(key?'?type='+key:'')+'">'+title+'</a>').join(' ');
-  const rows=data.assets.map(a=>'<li><a href="/assets/'+a.id+'">'+(a.type==='image'?'<img loading="lazy" src="/api/assets/'+a.id+'/content" alt="">':'<span class="asset-type">'+typeName[a.type]+'</span>')+escape(a.name)+'</a><small>by '+escape(a.creator)+'</small></li>').join('');
+  const rows=data.assets.map(a=>'<li><a href="/assets/'+a.id+'">'+(a.type==='image'?'<img loading="lazy" src="/api/assets/'+a.id+'/preview" alt="">':'<span class="asset-type">'+typeName[a.type]+'</span>')+escape(a.name)+'</a><small>by '+escape(a.creator)+'</small></li>').join('');
   return page(request,'Asset library','<a href="/assets/upload">Upload an asset</a><nav aria-label="Asset type">'+links+'</nav>'+(rows?'<ul class="asset-list">'+rows+'</ul>':'<p>No assets in this view yet.</p>')+(data.nextBefore?'<a href="/assets?before='+data.nextBefore+(type?'&amp;type='+type:'')+'">Older assets</a>':''));
 }

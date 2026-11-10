@@ -5,6 +5,7 @@ import path from 'node:path';
 import {isIP} from 'node:net';
 import {createRequire} from 'node:module';
 import worker from '../src/worker.js';
+import {siteAppearanceHTML,siteWordmark} from '../src/site-appearance.js';
 import {search125} from '../src/search125.bundle.js';
 import {DatabasePool} from '../src/database-pool.js';
 import {UI_RESOLVED} from '../src/site-routing.js';
@@ -31,7 +32,7 @@ export function createLocalAssets(root=publicRoot){
    resolvedRoot??=await realpath(root);
    const pathname=decodeURIComponent(new URL(request.url).pathname);
    if(pathname.includes('\0')||pathname.includes('\\'))return new Response(null,{status:400});
-   let target=path.resolve(resolvedRoot,'.'+pathname);
+   let target=path.resolve(resolvedRoot,'.'+(pathname===siteWordmark?'/temp/_logo.png':pathname));
    if(target!==resolvedRoot&&!target.startsWith(resolvedRoot+path.sep))return new Response(null,{status:404});
    let info=await stat(target);if(info.isDirectory()){target=path.join(target,'index.html');info=await stat(target);}
    target=await realpath(target);
@@ -74,7 +75,15 @@ export function createSiteAPI({origin,env=process.env,useDatabase,assets=createL
   }
   const scoped={...bindings,[TRUSTED_NETWORK_KEY]:await networkKeyForAddress(networkAddress,bindings)};
   if(url.pathname==='/api/search')return search125(request,useDatabase);
-  return dispatch(request,scoped,context);
+  const response=await dispatch(request,scoped,context);
+  if(!response.body || !/^text\/html\b/i.test(response.headers.get('content-type')||'') ||
+     url.pathname.startsWith('/api/') || url.pathname.startsWith('/client-ui/'))return response;
+  const html=await response.text();
+  const rendered=siteAppearanceHTML(html);
+  const headers=new Headers(response.headers);
+  for(const key of ['content-length','content-encoding','etag','last-modified'])headers.delete(key);
+  headers.set('Cache-Control','private, no-store');
+  return new Response(rendered,{status:response.status,statusText:response.statusText,headers});
  }
 
  return {

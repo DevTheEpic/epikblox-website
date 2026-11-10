@@ -1,3 +1,4 @@
+import {siteAppearanceHTML} from './site-appearance.js';
 import {canonicalPagePath130,pageURL130} from '../epikblox-blank/public/site-paths130.js';
 export {canonicalPagePath130,pageURL130};
 
@@ -48,10 +49,12 @@ export function cleanRoutes130(previous){
   if(!location&&!isHTML)return response;
   const headers=new Headers(response.headers);
   if(location)headers.set('Location',pageURL130(location,url.origin));
-  if(isHTML&&request.method==='GET'){
+  if(isHTML&&request.method!=='HEAD'){
    for(const key of ['Content-Length','Content-Encoding','ETag','Last-Modified'])headers.delete(key);
    headers.set('Cache-Control','private, no-store');
-   return new Response(cleanPageHTML130(await response.text(),url.origin),{status:response.status,statusText:response.statusText,headers});
+   const page=cleanPageHTML130(await response.text(),url.origin);
+   const siteDocument=!/^\/(?:api|native|native-desktop|native-preview|client-ui|app-bridge)(?:\/|$)/i.test(url.pathname);
+   return new Response(siteDocument?siteAppearanceHTML(page):page,{status:response.status,statusText:response.statusText,headers});
   }
   return new Response(request.method==='HEAD'?null:response.body,{status:response.status,statusText:response.statusText,headers});
  }};

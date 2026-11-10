@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import { Buffer } from 'node:buffer';
 import { MongoClient } from 'mongodb';
 import { inspectAssetFile } from '../src/asset-media.js';
+import { assetRendition } from '../src/asset-renditions.js';
+import { handleAssetPage } from '../src/asset-pages.js';
+import { decodePNG, encodePNG } from '../src/clothing-png.js';
 import {
   handleAssets, importLegacyPng, loadAssetMetadata, loadAssetMetadataBatch, loadOwnedAssetByDigest, prepareAssetRegistry
 } from '../src/asset-registry.js';
@@ -18,6 +21,43 @@ wave.writeUInt32LE(8000, 24); wave.writeUInt32LE(8000, 28);
 wave.writeUInt16LE(1, 32); wave.writeUInt16LE(8, 34);
 wave.write('data', 36); wave.writeUInt32LE(8000, 40);
 const hash = value => createHash('sha256').update(value).digest('hex');
+
+test('public previews reduce images and audio; native renditions validate and preserve gameplay content',async()=>{
+  const pixels=new Uint8ClampedArray(512*256*4);
+  for(let i=0;i<pixels.length;i+=4)pixels.set([i%251,76,209,i%3 ? 255 : 0],i);
+  const image=Buffer.from(await encodePNG({width:512,height:256,pixels}));
+  const info=await inspectAssetFile(image,'image.png');
+  const pngPreview=await assetRendition(image,info,true), native=await assetRendition(image,info,false);
+  assert.notEqual(hash(native),hash(image));
+  const decoded=await decodePNG(native);
+  assert.deepEqual(decoded.pixels,pixels);
+  assert.deepEqual([(await decodePNG(pngPreview)).width,(await decodePNG(pngPreview)).height],[256,128]);
+  const long=Buffer.concat([wave,wave.subarray(44),wave.subarray(44),wave.subarray(44),wave.subarray(44),
+    wave.subarray(44),wave.subarray(44),wave.subarray(44),wave.subarray(44)]);
+  long.writeUInt32LE(long.length-8,4);long.writeUInt32LE(long.length-44,40);
+  const sound=await inspectAssetFile(long,'tone.wav'),clip=await assetRendition(long,sound,true);
+  assert.equal((await inspectAssetFile(clip,'clip.wav')).duration,8);
+  const wav=await assetRendition(long,sound,false);
+  assert.notEqual(hash(wav),hash(long));
+  assert.equal((await inspectAssetFile(wav,'runtime.wav')).duration,9);
+  const model=await inspectAssetFile(mesh,'triangle.mesh'), rendered=await assetRendition(mesh,model,false);
+  assert.notEqual(hash(rendered),hash(mesh));
+  assert.equal((await inspectAssetFile(rendered,'runtime.mesh')).triangles,1);
+});
+
+test('native PNG renditions expand transparency to four channels for the classic decoder',async()=>{
+  for(const encoded of [
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAQMAAADO7O3JAAAABlBMVEWAAAAKFB5i4cL3AAAAAnRSTlMFvic9p/YAAAAKSURBVHicY3AAAABCAEEpN/TvAAAAAElFTkSuQmCC',
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAQAAABeK7cBAAAADUlEQVR4nGOczblrHwAEwwIe9sbXvQAAAABJRU5ErkJggg==',
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABnRSTlMAgAAAAADfQLcDAAAAD0lEQVR4nGNoYGAwsnEDAARbATXyEURTAAAAAElFTkSuQmCC',
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAAAAADRSSBWAAAAAnRSTlMAE/ItjOYAAAALSURBVHicYxDeDwAA6ADTWIuhYgAAAABJRU5ErkJggg=='
+  ]) {
+    const input=Buffer.from(encoded,'base64');
+    const output=await assetRendition(input,await inspectAssetFile(input,'alpha.png'),false);
+    assert.equal(output[25],6);
+    assert.deepEqual((await decodePNG(output)).pixels,(await decodePNG(input)).pixels);
+  }
+});
 
 test('PNG pixels, PCM samples and native text-mesh vertices are actually validated', async () => {
   const image = await inspectAssetFile(png, 'decal.png', 'image/png');
@@ -100,29 +140,49 @@ test('real Mongo uploads, public reads, ownership, quotas and publication migrat
   assert.notEqual(other.id, image.id);
   assert.equal(other.creatorId, guest.playerId);
   assert.equal(await db.collection('mediaAssetFiles').countDocuments(), 3);
+  const runtime={'User-Agent':'Epikblox Assets'};
+  const damaged=Buffer.from(png);damaged[16]^=1;
+  await db.collection('mediaAssetFiles').updateOne({_id:image.sha256},{$set:{bytes:damaged}});
+  await value(await request('/api/assets/'+image.id+'/preview'),503);
+  await db.collection('mediaAssetFiles').updateOne({_id:image.sha256},{$set:{bytes:png}});
+  const sitePage=async path=>(await handleAssetPage(new Request(origin+path),{},async()=>null,database)).text();
+  const catalog=await sitePage('/assets');
+  assert.ok(catalog.includes('/api/assets/'+image.id+'/preview'));assert.ok(!catalog.includes('/content'));
+  const outputs=new Map();
   for (const [asset, data] of [[image, png], [sound, wave], [geometry, mesh]]) {
     const route = '/api/assets/' + asset.id;
     assert.deepEqual((await value(await request(route), 200)).asset, asset);
-    const file = await request(route + '/content');
+    const details=await sitePage('/assets/'+asset.id);
+    assert.ok(details.includes(asset.uri));assert.doesNotMatch(details,/Download file|\/content/);
+    for (const init of [{},{method:'HEAD'},{headers:{Cookie:'session=signed'}},{headers:{Range:'bytes=0-2'}},
+      {headers:{'If-None-Match':'*'}},{headers:{...runtime,'Sec-Fetch-Dest':'document'}}])
+      assert.equal((await request(route+'/content',init)).status,403);
+    const preview=await request(route+'/preview',{headers:{'Sec-Fetch-Dest':asset.type==='image'?'image':'audio'}});
+    assert.equal(preview.status,asset.type==='mesh'?404:200);
+    if(preview.ok)assert.notEqual(hash(Buffer.from(await preview.arrayBuffer())),asset.sha256);
+    assert.equal((await request(route+'/preview',{headers:{'Sec-Fetch-Dest':'document'}})).status,403);
+    assert.equal((await request(route+'/original')).status,404);
+    const file = await request(route + '/content',{headers:runtime});
     assert.equal(file.status, 200);
     assert.equal(file.headers.get('content-type'), asset.mediaType);
-    assert.equal(Number(file.headers.get('content-length')), data.length);
-    assert.equal(file.headers.get('x-content-sha256'), hash(data));
+    const bytes=Buffer.from(await file.arrayBuffer());outputs.set(asset.id,bytes);
+    assert.equal(Number(file.headers.get('content-length')), bytes.length);
+    assert.notEqual(hash(bytes),hash(data));
+    assert.equal(file.headers.get('x-content-sha256'), hash(bytes));
     assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
-    assert.deepEqual(Buffer.from(await file.arrayBuffer()), data);
-    const head = await request(route + '/content', {method: 'HEAD'});
+    const head = await request(route + '/content', {method: 'HEAD', headers:runtime});
     assert.equal(head.status, 200);
-    assert.equal(head.headers.get('etag'), '"' + hash(data) + '"');
+    assert.equal(head.headers.get('etag'), '"' + hash(bytes) + '"');
     assert.equal((await head.arrayBuffer()).byteLength, 0);
-    const cached = await request(route + '/content', {headers: {'if-none-match': file.headers.get('etag')}});
+    const cached = await request(route + '/content', {headers: {...runtime,'if-none-match': file.headers.get('etag')}});
     assert.equal(cached.status, 304);
   }
   const audioUrl = '/api/assets/' + sound.id + '/content';
-  const ranged = await request(audioUrl, {headers: {Range: 'bytes=40-43'}});
+  const ranged = await request(audioUrl, {headers: {...runtime,Range: 'bytes=40-43'}});
   assert.equal(ranged.status, 206);
-  assert.equal(ranged.headers.get('content-range'), 'bytes 40-43/' + wave.length);
-  assert.deepEqual(Buffer.from(await ranged.arrayBuffer()), wave.subarray(40, 44));
-  assert.equal((await request(audioUrl, {headers: {Range: 'bytes=10000-10001'}})).status, 416);
+  assert.equal(ranged.headers.get('content-range'), 'bytes 40-43/' + outputs.get(sound.id).length);
+  assert.deepEqual(Buffer.from(await ranged.arrayBuffer()), outputs.get(sound.id).subarray(40, 44));
+  assert.equal((await request(audioUrl, {headers: {...runtime,Range: 'bytes='+outputs.get(sound.id).length+'-'}})).status, 416);
   const first = await value(await request('/api/assets?limit=2'), 200);
   const next = await value(await request('/api/assets?limit=2&before=' + first.nextBefore), 200);
   assert.equal(new Set([...first.assets, ...next.assets].map(item => item.id)).size, 4);
@@ -135,7 +195,7 @@ test('real Mongo uploads, public reads, ownership, quotas and publication migrat
   await value(await request('/api/assets/' + image.id, {method: 'DELETE'}), 405);
   await db.collection('mediaAssets').insertOne({_id: 999999, type: 'image', visibility: 'private', sha256: image.sha256,
     name: 'Private fixture', creatorId: 123456, createdAt: new Date()});
-  await value(await request('/api/assets/999999/content'), 404);
+  await value(await request('/api/assets/999999/content',{headers:runtime}), 404);
   assert.equal(await loadAssetMetadata(db, 999999), null);
   assert.equal(await loadOwnedAssetByDigest(db, pending, hash(png)), null);
   assert.equal((await loadOwnedAssetByDigest(db, actor, hash(png))).id, image.id);

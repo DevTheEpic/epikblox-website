@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { AssetError, inspectAssetFile, MAX_FILE_BYTES } from './asset-media.js';
+import { assetRendition } from './asset-renditions.js';
 import { activeBan, bannedResponse } from './moderation.js';
 import { agreementRestriction, restrictionResponse } from './community-policy.js';
 import { ensureDatabaseSetup } from './database-setup.js';
@@ -220,34 +221,52 @@ function parseRange(header, size) {
   return Number.isSafeInteger(first) && Number.isSafeInteger(last) && first <= last && first < size ? [first, last] : null;
 }
 
-async function serveFile(request, db, asset) {
-  const tag = '"' + asset.sha256 + '"';
-  const headers = {'Content-Type': asset.mediaType, ETag: tag, 'X-Content-SHA256': asset.sha256,
-    'Cache-Control': 'public, max-age=31536000, immutable', 'Accept-Ranges': 'bytes',
+async function rendition(db, asset, preview) {
+  const id = 'v1:' + (preview ? 'preview:' : 'runtime:') + asset.sha256;
+  const files = db.collection('mediaAssetRenditions');
+  const saved = await files.findOne({_id:id});
+  if (saved) return saved;
+  const original = await db.collection('mediaAssetFiles').findOne({_id:asset.sha256});
+  if (!original) throw new AssetError('Asset content is temporarily unavailable.',503);
+  const source = original.bytes instanceof Uint8Array ? original.bytes : original.bytes.value();
+  if (source.length !== asset.size || Buffer.from(await crypto.subtle.digest('SHA-256',source)).toString('hex')!==asset.sha256)
+    throw new AssetError('Stored asset content failed verification.',503);
+  const bytes = await assetRendition(Buffer.from(source.buffer,source.byteOffset,source.byteLength),asset,preview);
+  const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+  if (sha256===asset.sha256 || !bytes.length || bytes.length>MAX_FILE_BYTES)
+    throw new AssetError('The asset could not be prepared for playback.',503);
+  const data = {bytes,sha256};
+  await files.updateOne({_id:id},{$setOnInsert:data},{upsert:true});
+  return data;
+}
+
+async function serveFile(request, db, asset, preview) {
+  const file = await rendition(db,asset,preview);
+  const bytes = file.bytes instanceof Uint8Array ? file.bytes : file.bytes.value();
+  const tag = '"' + file.sha256 + '"';
+  const headers = {'Content-Type': asset.mediaType, ETag: tag, 'X-Content-SHA256': file.sha256,
+    'Cache-Control': 'private, no-store', 'Vary':'User-Agent, Sec-Fetch-Dest', 'Accept-Ranges': 'bytes',
+    'Content-Disposition':'inline', 'Cross-Origin-Resource-Policy':'same-origin',
     'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox"};
   const tags = (request.headers.get('if-none-match') || '').split(',').map(value => value.trim().replace(/^W\//, ''));
   if (tags.includes('*') || tags.includes(tag)) return new Response(null, {status: 304, headers});
-  let status = 200, start = 0, end = asset.size - 1;
+  let status = 200, start = 0, end = bytes.length - 1;
   const range = request.headers.get('range'), ifRange = request.headers.get('if-range');
   if (range && (!ifRange || ifRange === tag)) {
-    const selected = parseRange(range, asset.size);
-    if (!selected) return new Response(null, {status: 416, headers: {...headers, 'Content-Range': 'bytes */' + asset.size}});
+    const selected = parseRange(range, bytes.length);
+    if (!selected) return new Response(null, {status: 416, headers: {...headers, 'Content-Range': 'bytes */' + bytes.length}});
     [start, end] = selected;
-    headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + asset.size;
+    headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + bytes.length;
     status = 206;
   }
   headers['Content-Length'] = String(end - start + 1);
   if (request.method === 'HEAD') return new Response(null, {status, headers});
-  const file = await db.collection('mediaAssetFiles').findOne({_id: asset.sha256});
-  if (!file) return json({error: 'Asset content is temporarily unavailable.'}, 503, {'Retry-After': '5'});
-  const bytes = file.bytes instanceof Uint8Array ? file.bytes : file.bytes.value();
-  if (bytes.length !== asset.size) return json({error: 'Asset content is incomplete.'}, 503);
   return new Response(bytes.subarray(start, end + 1), {status, headers});
 }
 
 export async function handleAssets(request, env, getUser, useDatabase) {
   const url = new URL(request.url);
-  const path = /^\/api\/assets(?:\/([1-9]\d{0,15})(\/content)?)?\/?$/.exec(url.pathname);
+  const path = /^\/api\/assets(?:\/([1-9]\d{0,15})(\/(?:content|preview))?)?\/?$/.exec(url.pathname);
   if (!path || (path[1] && !numericId(path[1]))) return json({error: 'Asset not found.'}, 404);
   try {
     if (request.method === 'POST' && !path[1]) {
@@ -269,6 +288,12 @@ export async function handleAssets(request, env, getUser, useDatabase) {
     }
     if (request.method !== 'GET' && request.method !== 'HEAD')
       return json({error: 'Unsupported asset request method.'}, 405, {Allow: path[1] ? 'GET, HEAD' : 'GET, HEAD, POST'});
+    const dest = request.headers.get('sec-fetch-dest');
+    const native = request.headers.get('user-agent')==='Epikblox Assets' && !dest;
+    if (path[2]==='/content' && !native)
+      return json({error:'Asset downloads are disabled. Use the asset ID in Studio.'},403,{'Vary':'User-Agent, Sec-Fetch-Dest'});
+    if (path[2]==='/preview' && (dest==='document' || dest==='iframe' || request.headers.get('sec-fetch-site')==='cross-site'))
+      return json({error:'Open the asset page to view its preview.'},403);
     return await useDatabase(env, async db => {
       let response;
       if (!path[1]) {
@@ -276,7 +301,8 @@ export async function handleAssets(request, env, getUser, useDatabase) {
       } else {
         const asset = await loadAssetMetadata(db, path[1]);
         if (!asset) return json({error: 'Asset not found.'}, 404);
-        if (path[2]) return serveFile(request, db, asset);
+        if (path[2]==='/preview' && asset.type==='mesh') return json({error:'No media preview is available for this mesh.'},404);
+        if (path[2]) return serveFile(request,db,asset,path[2]==='/preview');
         response = json({asset});
       }
       return request.method === 'HEAD' ? new Response(null, {status: response.status, headers: response.headers}) : response;

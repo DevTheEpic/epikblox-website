@@ -38,8 +38,8 @@ export function installBobuxHeader(doc = document, win = window, loadSession) {
   }
 
   function mount() {
-    const theme = doc.querySelector('#site-theme-toggle, #new-theme-toggle');
-    if (!theme || theme.parentElement.querySelector('[data-bobux-menu]')) return;
+    const anchor = doc.querySelector('[data-site-account-tools], #site-theme-toggle, #new-theme-toggle');
+    if (!anchor || anchor.parentElement.querySelector('[data-bobux-menu]')) return;
     const root = doc.createElement('div');
     root.className = 'site-bobux124'; root.dataset.bobuxMenu = '';
     const button = doc.createElement('button');
@@ -54,7 +54,7 @@ export function installBobuxHeader(doc = document, win = window, loadSession) {
     for (const [label, href] of [['Bobux', "/bobux/"], ['Terms', "/terms/#purchases-and-chargebacks"]]) {
       const link = doc.createElement('a'); link.textContent = label; link.href = href; nav.append(link);
     }
-    panel.append(detail, nav); root.append(button, panel); theme.before(root);
+    panel.append(detail, nav); root.append(button, panel); anchor.before(root);
     function close(restore = false) { panel.hidden = true; button.setAttribute('aria-expanded', 'false'); if (restore) button.focus(); }
     function open() { for (const state of controllers) state.close(); panel.hidden = false; button.setAttribute('aria-expanded', 'true'); refresh(false, 2000); }
     button.addEventListener('click', () => panel.hidden ? open() : close());
