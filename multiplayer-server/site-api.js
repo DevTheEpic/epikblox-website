@@ -19,7 +19,7 @@ configureAvatarWebP(await WebAssembly.compile(await readFile(createRequire(impor
 const publicRoot=new URL('../epikblox-blank/public/',import.meta.url);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.glb':'model/gltf-binary','.wasm':'application/wasm','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.mp3':'audio/mpeg','.ogg':'audio/ogg','.wav':'audio/wav'};
 const authPath=/^\/(?:new\/)?(?:login|signup|logout)(?:\/|\/index\.html)?$/;
-const dynamicPath=/^\/(?:games\/(?:community\/|[1-9][0-9]*)|users\/[1-9][0-9]*|inventory(?:\/|$)|create(?:\/|$)|admin(?:\/|$)|banned(?:\/|$)|appeals(?:\/|$)|play(?:\/|$))/;
+const dynamicPath=/^\/(?:games\/(?:community\/|[1-9][0-9]*)|users\/[1-9][0-9]*|(?:new\/)?assets(?:\/(?:upload|[1-9]\d{0,15}))?\/?$|inventory(?:\/|$)|create(?:\/|$)|admin(?:\/|$)|banned(?:\/|$)|appeals(?:\/|$)|play(?:\/|$))/;
 const staticPath=/\.(?:html|js|css|json|svg|png|webp|jpe?g|gif|glb|wasm|woff2?|ttf|mp3|ogg|wav)$/i;
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 

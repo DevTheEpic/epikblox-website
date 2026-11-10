@@ -42,6 +42,8 @@ import {handleAccountStats} from './player-stats.js';
 import {handleStatsEvents} from './game-stats.js';
 import {handleAdminAuditEvents} from './admin-audit.js';
 import {handleBuild,buildPath} from './build.js';
+import {handleAssets} from './asset-registry.js';
+import {handleAssetPage,assetPagePath} from './asset-pages.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations,handleSongs} from './create.js';
 import {handleProfileSong} from './profile-song.js';
@@ -690,6 +692,8 @@ async function dispatch(request, env, context) {
         if(restriction)return redirect('/account?restricted='+restriction.code+(restriction.code==='DISCORD_REQUIRED'?'#discord-settings':''));
       }
       if(/^\/api\/game-transport\/?$/.test(path))return await handleGameTransport(request,env);
+      if(path==='/api/assets'||path.startsWith('/api/assets/'))return await handleAssets(request,env,getSignedInUser,useDatabase);
+      if(assetPagePath(path))return await handleAssetPage(request,env,getSignedInUser,useDatabase);
       if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);
       if(/^\/(?:api\/)?create(?:\/|$)/i.test(path))return await handleCreate(request,env,getSignedInUser,useDatabase);
       const sharedHeaderRequest =
@@ -891,7 +895,7 @@ const worker={async fetch(request,env,context){
  if(env.API_BACKEND&&typeof env.USE_DATABASE!=='function'){
   const path=new URL(request.url).pathname;
   const light=new Set(['/api/game-transport','/api/game-transport/','/api/games/live','/api/games/servers','/api/portable-bridge']);
-  if(!light.has(path)&&(path.startsWith('/api/')||isSignupPath(path)||!['GET','HEAD'].includes(request.method)||buildPath(path)||/^\/(?:inventory|create|admin|banned|users|play)(?:\/|$)/i.test(path)||/^\/games\/(?:community\/|[1-9][0-9]*)/.test(path))){
+  if(!light.has(path)&&(path.startsWith('/api/')||isSignupPath(path)||!['GET','HEAD'].includes(request.method)||assetPagePath(path)||buildPath(path)||/^\/(?:inventory|create|admin|banned|users|play)(?:\/|$)/i.test(path)||/^\/games\/(?:community\/|[1-9][0-9]*)/.test(path))){
    const headers=new Headers(request.headers);
    // Never accept a browser's claimed network hash. Derive it from trusted
    // Cloudflare metadata before crossing the private service binding.

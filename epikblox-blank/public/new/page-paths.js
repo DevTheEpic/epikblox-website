@@ -18,6 +18,7 @@ export function isSitePagePath(path) {
   if (/^\/parents\/[^/]+$/.test(clean) && parentPages.has(clean.split('/')[2])) return true;
   if (/^\/users(?:\/[1-9][0-9]{0,14})?$/.test(clean)) return true;
   if (/^\/users\/[1-9][0-9]{0,14}\/inventory$/.test(clean)) return true;
+  if (/^\/assets(?:\/(?:upload|[1-9]\d{0,15}))?$/.test(clean)) return true;
   if (clean === '/games') return true;
   if (/^\/games\/[^/]+$/.test(clean) && officialGames.has(clean.split('/')[2])) return true;
   if (/^\/games\/[1-9][0-9]{0,14}(?:\/[a-z0-9-]+)?$/.test(clean)) return true;

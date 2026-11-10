@@ -54,6 +54,18 @@
     {
       "path": "/download/Epikblox-SHA256SUMS.txt",
       "source": "epikblox-blank/public/download/Epikblox-SHA256SUMS.txt"
+    },
+    {
+      "path": "/new/navbar.html",
+      "source": "epikblox-blank/public/new/navbar.html"
+    },
+    {
+      "path": "/new/page-paths.js",
+      "source": "epikblox-blank/public/new/page-paths.js"
+    },
+    {
+      "path": "/site-paths130.js",
+      "source": "epikblox-blank/public/site-paths130.js"
     }
   ],
   "config": {

@@ -116,6 +116,11 @@ async function verify(bytes,budget) {
   }
   if ((budget.pixelBytes+=rows.reduce((sum,n)=>sum+n,0))>67108864)bad("Decoded place images exceed 64 MiB.");
   await checkScanlines(chunks,rows);
+  return {width,height};
+}
+
+export function verifyAssetPng(bytes) {
+  return verify(bytes,{pixelBytes:0,metadata:0});
 }
 
 export async function verifyClassicImages(images) {
