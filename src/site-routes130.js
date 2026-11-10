@@ -36,7 +36,8 @@ export function cleanRoutes130(previous){
    target.pathname=canonical==='/home'?'/new/':'/new'+canonical+(['GET','HEAD'].includes(request.method)&&!dynamicGame?'/':'');
    forwarded=new Request(target,new Request(request,{...(request.cf?{cf:request.cf}:{})}));
   }
-  const response=await previous.fetch(forwarded,env,ctx);
+  if(canonical==='/help'&& !['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+  const response=canonical==='/help' && env?.ASSETS ? await env.ASSETS.fetch(forwarded) : await previous.fetch(forwarded,env,ctx);
   const repairedType=repairContentType130(url.pathname,response);
   if(repairedType){
    const repairedHeaders=new Headers(response.headers);
