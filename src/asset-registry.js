@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { AssetError, inspectAssetFile, MAX_FILE_BYTES } from './asset-media.js';
 import { activeBan, bannedResponse } from './moderation.js';
-import { communityRestriction, restrictionResponse } from './community-policy.js';
+import { agreementRestriction, restrictionResponse } from './community-policy.js';
 import { ensureDatabaseSetup } from './database-setup.js';
 
 const uploadBodyLimit = MAX_FILE_BYTES + 16384;
@@ -256,7 +256,7 @@ export async function handleAssets(request, env, getUser, useDatabase) {
       const actor = await getUser(request, env);
       requireOwner(actor);
       if (activeBan(actor)) return bannedResponse(actor);
-      const restriction = communityRestriction(actor, env);
+      const restriction = agreementRestriction(actor);
       if (restriction) return restrictionResponse(restriction);
       return await useDatabase(env, async db => {
         await prepareAssetRegistry(db);

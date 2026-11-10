@@ -16,9 +16,13 @@ export function communityStatus(user, env) {
     discordLinked: linked, suspended: discordRequired(env) && !linked
   };
 }
+export function agreementRestriction(user) {
+  if (!user || acceptedPolicy(user)) return null;
+  return {code:'POLICY_AGREEMENT_REQUIRED', error:'Please review and agree to the updated Terms of Service before continuing.', accountUrl:'/account', termsUrl:'/terms', privacyUrl:'/privacy'};
+}
 export function communityRestriction(user, env) {
-  if (!user) return null;
-  if (!acceptedPolicy(user)) return {code:'POLICY_AGREEMENT_REQUIRED', error:'Please review and agree to the updated Terms of Service before continuing.', accountUrl:'/account', termsUrl:'/terms', privacyUrl:'/privacy'};
+  const agreement = agreementRestriction(user);
+  if (agreement || !user) return agreement;
   if (discordRequired(env) && !user.discord?.id) return {code:'DISCORD_REQUIRED', error:'Link your Discord account in Settings to play games.', accountUrl:'/account#discord-settings'};
   return null;
 }

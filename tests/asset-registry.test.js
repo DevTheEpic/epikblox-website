@@ -61,7 +61,7 @@ test('real Mongo uploads, public reads, ownership, quotas and publication migrat
   const accounts = {signed: actor, second: guest, suspended: banned, pending};
   const origin = 'https://epikblox.example';
   const database = (_env, run) => run(db);
-  const request = (route, init = {}) => handleAssets(new Request(origin + route, init), {},
+  const request = (route, init = {}) => handleAssets(new Request(origin + route, init), {DISCORD_REQUIRED: 'true'},
     async req => accounts[req.headers.get('Cookie')?.replace(/^session=/, '')], database);
   function upload(bytes, filename, name = 'Fixture', session = 'signed', headers = {}, extra) {
     const data = new FormData();
