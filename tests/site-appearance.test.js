@@ -20,7 +20,7 @@ test('page appearance uses the supplied branding and keeps user images, forms an
   assert.equal(doc.querySelector('body > img').getAttribute('src'),userImage);
   assert.equal(doc.querySelector('form').getAttribute('action'),'/login');
   assert.ok(doc.querySelector('body script').textContent.includes(old));
-  assert.ok(doc.querySelector('link[href="/site-appearance.css"]'));
+  assert.ok(doc.querySelector('link[href="/site-appearance.css?v=nav-2"]'));
   assert.ok(doc.querySelector('[data-site-account-tools]'));
   assert.equal(doc.querySelector('#site-theme-toggle'),null);
   const dom=new JSDOM(styled,{url:'https://example.test',runScripts:'outside-only'});
@@ -53,12 +53,12 @@ test('direct downloads and scoped pages retain their links and the same styleshe
     const html=await read(path);
     const doc=new JSDOM(html).window.document;
     assert.equal(doc.querySelector('img.site-logo').getAttribute('src'),siteWordmark);
-    assert.equal(doc.querySelector('link[href="/site-appearance.css"]').rel,'stylesheet');
+    assert.equal(doc.querySelector('link[href="/site-appearance.css?v=nav-2"]').rel,'stylesheet');
     assert.equal(doc.querySelector('[data-epik-installer]').getAttribute('href'),'/download/einstall.exe');
     assert.equal(html.includes("localStorage.getItem(storageKey)"),false);
     const scoped=new JSDOM(transformTempHTML(html,'https://example.test/download/')).window.document;
     assert.equal(scoped.querySelectorAll('#temp-header').length,1);
-    assert.equal(scoped.querySelectorAll('link[href="/site-appearance.css"]').length,1);
+    assert.equal(scoped.querySelectorAll('link[href="/site-appearance.css?v=nav-2"]').length,1);
     assert.equal(scoped.querySelector('#temp-header img').getAttribute('src'),'/temp/_logo.png');
     assert.equal(scoped.querySelector('[data-epik-installer]').getAttribute('href'),'/download/einstall.exe');
   }

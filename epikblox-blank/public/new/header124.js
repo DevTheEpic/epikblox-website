@@ -1,3 +1,5 @@
+import {markPageLinks,updatePageAccount} from './nav-account.js';
+
 export function compactBobux(value) {
   if (!Number.isSafeInteger(value) || value < 0) return '—';
   for (const [scale, suffix] of [[1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']]) {
@@ -14,6 +16,11 @@ export function installBobuxHeader(doc = document, win = window, loadSession) {
   const initial = loadSession || (() => import('/new/client/site.js?v=build-59').then(module => module.getSession()));
 
   function render() {
+    const header = doc.querySelector('[data-page-navigation]');
+    if (header) {
+      updatePageAccount(header, user);
+      markPageLinks(header, win.location.pathname);
+    }
     const value = user?.loggedIn && Number.isSafeInteger(user.data?.bobux) && user.data.bobux >= 0 ? user.data.bobux : null;
     const exact = value === null ? null : value.toLocaleString('en-US');
     const label = failed ? 'Balance unavailable. Open again to retry.' : !user ? 'Loading Bobux balance…' : !user.loggedIn ? 'Sign in to see your balance.' : exact === null ? 'Balance unavailable.' : exact + ' Bobux';

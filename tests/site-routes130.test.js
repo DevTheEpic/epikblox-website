@@ -36,9 +36,18 @@ test('authorization failures and account redirects are preserved without templat
  }
  const worker=cleanRoutes130({fetch:async()=>new Response(null,{status:303,headers:{Location:'/new/login?return=%2Fnew%2Fhome'}})});assert.equal((await worker.fetch(new Request(origin+'/home'))).headers.get('Location'),'/login?return=%2Fnew%2Fhome');
 });
-test('API, protocol, download and private asset requests pass through unchanged',async()=>{
+test('API, protocol, download and private asset requests keep their destination and bytes',async()=>{
  for(const route of ['/api/search?q=hello','/api/account/discord/callback?code=fixture','/play/fencing/','/download/Epikblox.exe','/new/build/hub.js','/new/client/site.js','/native-desktop/updates/latest.json']){
- let received;const raw=new Response('binary',{headers:{'Content-Type':'application/octet-stream',ETag:'original'}}),worker=cleanRoutes130({fetch:async r=>{received=r;return raw;}}),request=new Request(origin+route);assert.equal(await worker.fetch(request),raw);assert.equal(received,request);
+ const raw=new Response('binary',{headers:{'Content-Type':'application/octet-stream',ETag:'original'}});
+ let received;
+ const worker=cleanRoutes130({fetch:async r=>{received=r;return raw;}});
+ const request=new Request(origin+route),response=await worker.fetch(request);
+ assert.equal(received,request);
+ const expectedType=route.endsWith('.js')?'text/javascript':route.endsWith('.json')?'application/json':null;
+ if(expectedType)assert.equal(response.headers.get('Content-Type'),expectedType);
+ else assert.equal(response,raw);
+ assert.equal(response.headers.get('ETag'),'original');
+ assert.equal(await response.text(),'binary');
  }
 });
 test('HTML transformation preserves script bodies, artwork, forms and styles',()=>{

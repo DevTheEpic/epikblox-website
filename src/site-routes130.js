@@ -37,8 +37,9 @@ export function cleanRoutes130(previous){
    target.pathname=canonical==='/home'?'/new/':'/new'+canonical+(['GET','HEAD'].includes(request.method)&&!dynamicGame?'/':'');
    forwarded=new Request(target,new Request(request,{...(request.cf?{cf:request.cf}:{})}));
   }
-  if(canonical==='/help'&& !['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
-  const response=canonical==='/help' && env?.ASSETS ? await env.ASSETS.fetch(forwarded) : await previous.fetch(forwarded,env,ctx);
+  const helpPage=canonical==='/help'||canonical?.startsWith('/help/');
+  if(helpPage&&!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+  const response=helpPage&&env?.ASSETS ? await env.ASSETS.fetch(forwarded) : await previous.fetch(forwarded,env,ctx);
   const repairedType=repairContentType130(url.pathname,response);
   if(repairedType){
    const repairedHeaders=new Headers(response.headers);
@@ -54,7 +55,7 @@ export function cleanRoutes130(previous){
    headers.set('Cache-Control','private, no-store');
    const page=cleanPageHTML130(await response.text(),url.origin);
    const siteDocument=!/^\/(?:api|native|native-desktop|native-preview|client-ui|app-bridge)(?:\/|$)/i.test(url.pathname);
-   return new Response(siteDocument?siteAppearanceHTML(page):page,{status:response.status,statusText:response.statusText,headers});
+   return new Response(siteDocument?siteAppearanceHTML(page,canonical):page,{status:response.status,statusText:response.statusText,headers});
   }
   return new Response(request.method==='HEAD'?null:response.body,{status:response.status,statusText:response.statusText,headers});
  }};

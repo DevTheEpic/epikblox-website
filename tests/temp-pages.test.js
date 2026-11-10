@@ -76,7 +76,7 @@ test('client compiler rebases navigation, pathname aliases and module imports, n
 });
 test('real login template retains all login/2FA fields and functionality scripts',async()=>{
  const input=await readFile(new URL('../epikblox-blank/public/new/login/index.html',import.meta.url),'utf8');const out=transformTempHTML(input,origin+'/login');const doc=new JSDOM(out).window.document;
- assert.equal(doc.querySelector('form#loginForm').action,'/temp/login');for(const name of ['identifier','password','twoFactorCode'])assert.ok(doc.querySelector('[name="'+name+'"]'));assert.equal(doc.querySelectorAll('#temp-header').length,1);assert.equal(doc.querySelectorAll('#site-header').length,0);assert.equal(doc.querySelector('#login-factor').hidden,true);assert.ok(doc.querySelector('script[src="/temp/_client/new/client/pages/auth.js"]'));assert.equal(doc.querySelector('script[src*="shared-header"]'),null);assert.equal(doc.querySelector('head script').src,'/temp/_navigation.js');
+ assert.equal(doc.querySelector('form#loginForm').action,'/temp/login');for(const name of ['identifier','password','twoFactorCode'])assert.ok(doc.querySelector('[name="'+name+'"]'));assert.equal(doc.querySelectorAll('#temp-header').length,1);assert.equal(doc.querySelectorAll('#site-header').length,0);assert.equal(doc.querySelector('#login-factor').hidden,true);assert.ok(doc.querySelector('script[src="/temp/_client/new/client/pages/auth.js"]'));assert.equal(doc.querySelector('script[src*="shared-header"]'),null);assert.equal(doc.querySelector('head script').src,'/temp/_navigation.js?v=nav-2');
 });
 test('real downloads template retains download URLs and unavailable platforms',async()=>{
  const input=await readFile(new URL('../epikblox-blank/public/new/download/index.html',import.meta.url),'utf8');const doc=new JSDOM(transformTempHTML(input,origin+'/download')).window.document;assert.equal(doc.querySelector('a[download="einstall.exe"]').getAttribute('href'),'/download/einstall.exe');assert.equal(doc.querySelectorAll('button[disabled]').length,2);
@@ -88,6 +88,19 @@ test('navigation handles dynamically inserted links/forms, immediate clicks and 
  w.dispatchEvent(new w.Event('pagehide'));a.href='/games';w.dispatchEvent(new w.Event('pageshow'));assert.equal(a.pathname,'/temp/games');
  for(const path of ['/home','/login','/download','/users/123/inventory','/games/123/slug','/parents/safety'])assert.equal(w.__epikTempURL(path),tempURL(path,origin));
  const binary=w.document.createElement('a');binary.href='/download/Epikblox.zip';w.document.body.append(binary);await Promise.resolve();assert.equal(binary.pathname,'/download/Epikblox.zip');w.dispatchEvent(new w.Event('pagehide'));w.close();
+});
+test('Android updates keep the native bridge path after temp navigation observes the link',async()=>{
+ const page=transformTempHTML(html(),origin+'/help');
+ const dom=new JSDOM(page,{url:origin+'/temp/help',runScripts:'outside-only'}),w=dom.window;
+ w.document.documentElement.dataset.epikApp='android';
+ w.fetch=async()=>({ok:true,json:async()=>({loggedIn:false})});
+ w.eval(classicNavigation);
+ await new Promise(resolve=>setTimeout(resolve,5));
+ const update=w.document.querySelector('[data-page-updates]');
+ assert.equal(update?.pathname,'/app/check-updates');
+ assert.ok(w.document.querySelector('#temp-header a[href="/temp/downloads"]'));
+ w.dispatchEvent(new w.Event('pagehide'));
+ w.close();
 });
 test('review: module-relative assets keep their original base and shadowed params are not rewritten',()=>{
  const src=`const loc=globalThis.location; const x=new URL('./a.wasm',import.meta.url); function other(loc){return loc.pathname;} function y(location){return location.pathname;} window.open('/account');`;
@@ -164,7 +177,7 @@ test('all HTML and denial documents include the classic header and preserve thei
   const {site}=fixture(()=>new Response(content,{status,headers:{'content-type':type}}));
   const res=await site.fetch(new Request(origin+'/temp/special/page'));
   assert.equal(res.status,status);const doc=new JSDOM(await res.text()).window.document;
-  assert.equal(doc.querySelectorAll('#temp-header').length,1);assert(doc.querySelector('body[data-temp-classic]'));assert(doc.querySelector('head script[src="/temp/_navigation.js"]'));
+  assert.equal(doc.querySelectorAll('#temp-header').length,1);assert(doc.querySelector('body[data-temp-classic]'));assert(doc.querySelector('head script[src="/temp/_navigation.js?v=nav-2"]'));
  }
 });
 test('logo file, browser router and both Windows ZIP URLs use their original bytes',async()=>{

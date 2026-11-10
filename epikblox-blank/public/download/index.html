@@ -1341,50 +1341,37 @@ body.new-search-page #SearchContainer :is(a,button,input):focus-visible{outline:
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',ready,{once:true,signal:abort.signal});else ready();
  win.addEventListener('pagehide',event=>{if(event.persisted){setHidden(false);clearNotice();}else api.destroy();},{signal:abort.signal});
 })();
-</script><link rel="stylesheet" href="/site-appearance.css"></head>
+</script><link rel="stylesheet" href="/site-appearance.css?v=nav-2"><script type="module" src="/new/header124.js?v=nav-2"></script></head>
 <body class="epik-site-2016">
   <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
 <!-- Shared shell adapted from the preserved 2016 header/navigation in /new. -->
-<header id="site-header" class="site-header site-shell-2016" data-no-icons>
-  <div class="navbar-fixed-top rbx-header">
-    <div class="container-fluid site-topbar">
-      <div class="rbx-navbar-header">
-        <button id="site-menu-toggle" class="rbx-nav-collapse site-menu-toggle" type="button" aria-label="Open navigation" aria-controls="site-navigation" aria-expanded="false"><span class="icon-nav-menu" aria-hidden="true"></span></button>
-        <div class="navbar-header"><a class="navbar-brand site-logo-link" href="/home" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-beta.png" width="118" height="30" alt="EpikBlox"></a></div>
-      </div>
-      <nav class="rbx-navbar site-primary-links" aria-label="Primary navigation">
-        <a class="nav-menu-title" href="/games">Games</a>
-        <a class="nav-menu-title" href="/catalog">Catalog</a>
-        <a class="nav-menu-title" href="/bobux"><span class="icon-nav-robux" aria-hidden="true"></span> Bobux</a>
-      </nav>
-      <form id="navbar-universal-search" class="rbx-navbar-search" role="search" action="/search" method="get"><div class="input-group"><input class="form-control input-field" type="search" placeholder="Search" maxlength="120" name="q" aria-label="Search games"><button class="input-addon-btn" type="submit" aria-label="Search games"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
-      <div class="rbx-navbar-right">
-        <div class="site-auth"><span data-guest><a href="/login">Log In</a><a href="/signup">Sign Up</a></span><div data-member hidden><form action="/logout" method="post"><button type="submit">Log out</button></form></div></div>
-        <span hidden data-site-account-tools></span>
-      </div>
-    </div>
-  </div>
-  <div id="site-navigation" class="rbx-left-col site-navigation" tabindex="-1">
-    <div class="site-drawer-heading"><strong class="text-lead" data-username>EpikBlox</strong><button id="site-menu-close" type="button" aria-label="Close navigation">Close</button></div>
-    <div class="rbx-scrollbar">
-      <nav class="site-nav" aria-label="Main navigation">
-        <ul>
-          <li><a href="/home"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a></li>
-          <li data-personal-profile hidden><a href="/account"><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a></li>
-          <li><a href="/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a></li>
-          <li><a href="/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a></li>
-          <li><a href="/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a></li>
-          <li><a href="/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a></li>
-        </ul>
-        <div class="site-extra-links">
-          <a href="/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
-          <a href="/download" data-browser-only><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
-        </div>
-      </nav>
-    </div>
-  </div>
-  <button class="site-menu-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
-</header>
+<header id="site-header" class="site-header site-shell-2016" data-page-navigation data-no-icons>
+  <div class="rbx-header navbar-fixed-top"><div class="container-fluid site-topbar">
+    <div class="rbx-navbar-header"><div class="navbar-header"><a class="navbar-brand site-logo-link" href="/home" aria-label="EpikBlox home"><img class="site-logo" src="/assets/branding/epikblox-beta.png" alt="EpikBlox" width="148" height="26"></a></div></div>
+    <nav class="site-primary-links" aria-label="Primary navigation"><a class="nav-menu-title" href="/games"><span>Games</span></a>
+<a class="nav-menu-title" href="/catalog"><span>Catalog</span></a>
+<a class="nav-menu-title" href="/assets"><span>Assets</span></a>
+<a class="nav-menu-title" href="/bobux"><span>Bobux</span></a></nav>
+    <form class="rbx-navbar-search" id="navbar-universal-search" action="/search" method="get" role="search"><div class="input-group"><input class="input-field" name="q" type="search" maxlength="120" placeholder="Search" aria-label="Search players and games"><button class="input-addon-btn" type="submit" aria-label="Search"><span class="icon-nav-search" aria-hidden="true"></span></button></div></form>
+    <div class="rbx-navbar-right"><div class="site-auth"><span data-guest><a href="/login">Log In</a><a href="/signup">Sign Up</a></span><div data-member hidden><form action="/logout" method="post"><button type="submit">Log out</button></form></div></div><span hidden data-site-account-tools></span></div>
+  </div></div>
+  <div class="rbx-left-col site-navigation" id="site-navigation"><div class="rbx-scrollbar"><div class="site-drawer-heading" data-page-identity hidden><strong data-page-name></strong></div><nav class="site-nav" aria-label="Main navigation">
+    <a href="/home"><span class="icon-nav-home" aria-hidden="true"></span><span>Home</span></a>
+<a href="/login" data-page-profile><span class="icon-nav-profile" aria-hidden="true"></span><span>Profile</span></a>
+<a href="/character"><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Avatar</span></a>
+<a href="/inventory" data-inventory-nav><span class="icon-nav-inventory" aria-hidden="true"></span><span>Inventory</span></a>
+<a href="/friends"><span class="icon-nav-friends" aria-hidden="true"></span><span>Friends</span></a>
+<a href="/members"><span class="icon-nav-profile" aria-hidden="true"></span><span>People</span></a>
+<a href="/search"><span class="icon-nav-search" aria-hidden="true"></span><span>Search</span></a>
+<a href="/account"><span class="icon-nav-settings" aria-hidden="true"></span><span>Settings</span></a>
+<a href="/build"><span class="icon-nav-inventory" aria-hidden="true"></span><span>Build</span></a>
+<a href="/assets/upload" data-page-create><span class="icon-nav-charactercustomizer" aria-hidden="true"></span><span>Create</span></a>
+<a href="/BrickNews"><span class="icon-nav-blog" aria-hidden="true"></span><span>BrickNews</span></a>
+<a href="/parents"><span class="icon-nav-profile" aria-hidden="true"></span><span>Parents</span></a>
+<a href="/download/" aria-current="page"><span class="icon-nav-trade" aria-hidden="true"></span><span>Downloads</span></a>
+<a href="/help"><span class="icon-nav-blog" aria-hidden="true"></span><span>Help</span></a>
+    <span data-account-pages></span>
+  </nav></div></div></header>
 
 
 
@@ -1434,85 +1421,5 @@ body.new-search-page #SearchContainer :is(a,button,input):focus-visible{outline:
     </nav>
     &copy; EpikBlox Corporation <span data-year>2026</span>
   </footer>
-<script>function installNavigation(header, win = window) {
-  if (!header || header.dataset.navigationReady) return;
-  const doc = header.ownerDocument, panel = header.querySelector('#site-navigation');
-  const toggle = header.querySelector('#site-menu-toggle'), close = header.querySelector('#site-menu-close');
-  const backdrop = header.querySelector('.site-menu-backdrop');
-  if (!panel || !toggle || !close || !backdrop) return;
-  header.dataset.navigationReady = 'true';
-  const compact = win.matchMedia('(max-width: 991px)');
-  let opened = false, desktopCollapsed = false, previousFocus, oldOverflow, inerted = [];
-  const focusable = () => [...panel.querySelectorAll('a[href],button,[tabindex="0"]')].filter(el => !el.hidden && !el.disabled && el.getClientRects().length);
-
-  function updateState() {
-    const visible = compact.matches ? opened : !desktopCollapsed;
-    header.classList.toggle('navigation-open', compact.matches && opened);
-    header.classList.toggle('navigation-collapsed', !compact.matches && desktopCollapsed);
-    doc.documentElement.classList.toggle('site-sidebar-collapsed', !compact.matches && desktopCollapsed);
-    toggle.setAttribute('aria-expanded', String(visible));
-    toggle.setAttribute('aria-label', visible ? 'Close navigation' : 'Open navigation');
-    backdrop.hidden = !(compact.matches && opened);
-    panel.inert = !visible;
-  }
-
-  function setOpen(value, restoreFocus = true) {
-    value = !!value && compact.matches;
-    if (value === opened) { updateState(); return; }
-    opened = value;
-    if (value) {
-      previousFocus = doc.activeElement; oldOverflow = doc.body.style.overflow;
-      doc.body.style.overflow = 'hidden';
-      panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', 'Navigation');
-      for (let node = panel; node && node !== doc.body; node = node.parentElement) {
-        for (const sibling of node.parentElement.children) {
-          if (sibling !== node && sibling !== backdrop && !sibling.inert) { sibling.inert = true; inerted.push(sibling); }
-        }
-      }
-      updateState();
-      close.focus();
-    } else {
-      for (const node of inerted) node.inert = false;
-      inerted = []; doc.body.style.overflow = oldOverflow || '';
-      panel.removeAttribute('role'); panel.removeAttribute('aria-modal'); panel.removeAttribute('aria-label');
-      updateState();
-      if (restoreFocus) (previousFocus?.isConnected ? previousFocus : toggle).focus();
-    }
-  }
-
-  function resize() { setOpen(false, false); updateState(); }
-  toggle.addEventListener('click', () => {
-    if (compact.matches) setOpen(!opened);
-    else { desktopCollapsed = !desktopCollapsed; updateState(); }
-  });
-  close.addEventListener('click', () => setOpen(false));
-  backdrop.addEventListener('click', () => setOpen(false));
-  panel.addEventListener('click', event => { if (event.target.closest('a[href]')) setOpen(false, false); });
-  doc.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && opened) { event.preventDefault(); setOpen(false); }
-    if (opened && event.key === 'Tab') {
-      const items = focusable(), first = items[0], last = items.at(-1);
-      if (event.shiftKey && (doc.activeElement === first || !panel.contains(doc.activeElement))) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && (doc.activeElement === last || !panel.contains(doc.activeElement))) { event.preventDefault(); first?.focus(); }
-    }
-  });
-  compact.addEventListener('change', resize);
-  if (doc.documentElement.dataset.epikApp) header.querySelectorAll('[data-browser-only]').forEach(el => el.remove());
-  if (doc.documentElement.dataset.epikApp === 'android') {
-    const link = doc.createElement('a'); link.href = '/app/check-updates';
-    const icon = doc.createElement('span'); icon.className = 'icon-nav-settings'; icon.setAttribute('aria-hidden', 'true');
-    const label = doc.createElement('span'); label.textContent = 'App updates'; link.append(icon, label);
-    header.querySelector('.site-extra-links')?.append(link);
-  }
-  resize();
-}
-
-const doc=document; function installLogoFilter(){
-  if(doc.getElementById('epik-logo-yellow'))return;
-  const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('aria-hidden','true');svg.classList.add('social-logo-filter');
-  const defs=doc.createElementNS(svg.namespaceURI,'defs'),filter=doc.createElementNS(svg.namespaceURI,'filter');filter.id='epik-logo-yellow';filter.setAttribute('color-interpolation-filters','sRGB');
-  const matrix=doc.createElementNS(svg.namespaceURI,'feColorMatrix');matrix.setAttribute('type','matrix');matrix.setAttribute('values','1 0 0 0 0  0 0.84 0 0 0  0 0 0.05 0 0  0 0 0 1 0');filter.append(matrix);defs.append(filter);svg.append(defs);doc.body.append(svg);
- }
- installLogoFilter();
-installNavigation(document.getElementById('site-header'));document.querySelectorAll('[data-year]').forEach(e=>e.textContent=new Date().getFullYear());</script><script type="module" src="/download/bundle-download.js"></script></body>
+<script type="module" src="/download/bundle-download.js"></script></body>
 </html>

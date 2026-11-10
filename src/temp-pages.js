@@ -1,4 +1,4 @@
-import {siteAppearanceHTML} from './site-appearance.js';
+import {siteAppearanceHTML,navigationVersion} from './site-appearance.js';
 import {canScopeScript,classicLogoPath,classicScriptPath,isBrandImage,resourceURL,tempOriginalPath,tempURL,tempClientURL} from './temp-paths.js';
 import {transformTempClient} from './temp-client.js';
 import {classicCSS,classicHeader} from './temp-assets.js';
@@ -79,8 +79,8 @@ export function transformTempHTML(html,base) {
     return tag;
   });
   result=result.replace(/<body\b/i,'<body data-temp-classic');
-  result=result.replace(/<head\b[^>]*>/i,tag=>tag+'<script src="'+classicScriptPath+'"></script>');
-  return siteAppearanceHTML(result.replace(/<\/head\s*>/i,'<link rel="icon" href="/Epic.ico?v=epik"><link rel="stylesheet" href="/temp/_style.css"></head>'));
+  result=result.replace(/<head\b[^>]*>/i,tag=>tag+'<script src="'+classicScriptPath+'?v='+navigationVersion+'"></script>');
+  return siteAppearanceHTML(result.replace(/<\/head\s*>/i,'<link rel="icon" href="/Epic.ico?v=epik"><link rel="stylesheet" href="/temp/_style.css?v='+navigationVersion+'"></head>'));
 }
 
 function remap(request,url) {

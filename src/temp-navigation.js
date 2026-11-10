@@ -1,4 +1,5 @@
 import {classicLogoPath,isBrandImage,originalDocumentURL,tempOriginalPath,tempURL} from './temp-paths.js';
+import {markPageLinks,updatePageAccount} from '../epikblox-blank/public/new/nav-account.js';
 
 const scope = value => tempURL(value,location.href);
 globalThis.__epikTempURL = scope;
@@ -20,7 +21,7 @@ function update(el) {
     }
     return;
   }
-  if (el.hasAttribute('download')) return;
+  if (el.hasAttribute('download') || el.hasAttribute('data-page-updates')) return;
   const attr=el.matches('[formaction]')?'formaction':el.matches('form')?'action':el.matches('iframe')?'src':'href';
   const old=el.getAttribute(attr);
   const next=scope(old);
@@ -52,19 +53,20 @@ document.addEventListener('DOMContentLoaded',async()=>{
   scan(document);
   const member=document.querySelector('[data-temp-member]');
   if(!member)return;
+  const header=document.getElementById('temp-header');
+  updatePageAccount(header,null,scope);
+  markPageLinks(header,location.pathname);
   try {
     const r=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!r.ok)return;
     const u=await r.json();
+    updatePageAccount(header,u,scope);
+    markPageLinks(header,location.pathname);
     if(!u.loggedIn)return;
     document.querySelector('[data-temp-guest]').hidden=true;
     member.hidden=false;
     const name=document.querySelector('[data-temp-name]');
     name.textContent=u.username;
     name.href=Number.isSafeInteger(u.playerId)?'/temp/users/'+u.playerId:'/temp/account';
-    const extra=document.querySelector('[data-temp-authorized]');
-    for(const [ok,path,title] of [[true,'build','Build'],[u.canCreate,'create','Create'],[u.admin,'admin','Admin']]){
-      if(ok){const a=document.createElement('a');a.href='/temp/'+path;a.textContent=title;extra.append(' | ',a);}
-    }
   } catch {}
 });

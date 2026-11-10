@@ -24,14 +24,19 @@ export async function prepareSiteAssets(root){
   const source=path.resolve(root,entry.source),relative=path.relative(root,source);
   if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('Asset source is outside the project.');
   let file=source;
-  if(entry.bundle){
+  if(entry.helpGuide){
+   const {renderHelpGuide}=await import('./build-help.mjs');
+   file=path.join(output,'pages',entry.path.slice(1));
+   await mkdir(path.dirname(file),{recursive:true});
+   await writeFile(file,renderHelpGuide(await readFile(source,'utf8'),entry.helpGuide));
+  }else if(entry.bundle){
    const {build}=await import('esbuild');
    file=path.join(output,'browser',entry.path.slice(1));
    await build({entryPoints:[source],outfile:file,platform:'browser',format:'iife',target:'es2020',bundle:true,minify:true,logLevel:'silent'});
   }
   const bytes=await readFile(file);
   manifest[entry.path]={hash:assetHash(bytes,entry.path),size:bytes.length};
-  sources[entry.path]=entry.bundle?path.relative(root,file).split(path.sep).join('/'):entry.source;
+  sources[entry.path]=path.relative(root,file).split(path.sep).join('/');
  }
  validateManifest(manifest);
  await writeFile(path.join(output,'assets.json'),JSON.stringify({manifest,sources}));

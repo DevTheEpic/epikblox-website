@@ -72,6 +72,21 @@
       "source": "epikblox-blank/public/new/help/index.html"
     },
     {
+      "path": "/new/help/studio/index.html",
+      "source": "epikblox-blank/public/new/help/index.html",
+      "helpGuide": "studio"
+    },
+    {
+      "path": "/new/help/tutorials/index.html",
+      "source": "epikblox-blank/public/new/help/index.html",
+      "helpGuide": "tutorials"
+    },
+    {
+      "path": "/new/help/troubleshooting/index.html",
+      "source": "epikblox-blank/public/new/help/index.html",
+      "helpGuide": "troubleshooting"
+    },
+    {
       "path": "/assets/branding/epikblox-beta.png",
       "source": "epikblox-blank/public/temp/_logo.png"
     },
@@ -86,6 +101,10 @@
     {
       "path": "/new/header124.js",
       "source": "epikblox-blank/public/new/header124.js"
+    },
+    {
+      "path": "/new/nav-account.js",
+      "source": "epikblox-blank/public/new/nav-account.js"
     },
     {
       "path": "/community-ui.js",

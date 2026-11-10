@@ -5,6 +5,7 @@ export function canonicalPagePath130(path){
  if(typeof path!=='string'||!path.startsWith('/')||/[\\%\s\u0000-\u001f]/.test(path)||path.includes('//'))return null;
  let p=path.replace(/^\/new(?=\/|$)/,'').replace(/\/index\.html$/,'').replace(/\/$/,'');
  if(/^\/assets(?:\/(?:upload|[1-9]\d{0,15}))?$/.test(p))return p;
+ if(/^\/help\/(?:studio|tutorials|troubleshooting)$/.test(p))return p;
  if(!p||p==='/home')return '/home';
  if(/^\/(?:forums(?:\.html)?|epikclub|epicclubtesting\.html|bonus)$/.test(p))return '/bobux';
  if(/^\/[^/]+$/.test(p)&&pages.has(p.slice(1)))return p;

@@ -1,4 +1,5 @@
-import {classicLogoPath} from './temp-paths.js';
+import {classicLogoPath,scopedPagePath} from './temp-paths.js';
+import {navigationLinks,primaryPages,sidePages} from './page-navigation.js';
 export const classicCSS=String.raw`
 html body[data-temp-classic] { width:min(960px,100%); margin:0 auto!important; padding:12px!important; box-sizing:border-box; color:var(--new-text); background:var(--new-canvas); font:15px/1.45 'Source Sans Pro',Arial,sans-serif; }
 body[data-temp-classic] [hidden] { display:none!important; }
@@ -18,4 +19,4 @@ body[data-temp-classic] .site-footer { position:static; padding:10px; text-align
 body[data-temp-classic] .site-theme-standalone { display:none; }
 @media(max-width:650px) {html body[data-temp-classic]{padding:6px!important;}#temp-header nav a{min-height:42px;padding:0 8px;}body[data-temp-classic] .download-platforms{grid-template-columns:1fr;} }
 `;
-export const classicHeader=`<header id="temp-header"><div class="temp-brand"><a href="/temp"><img data-temp-logo src="${classicLogoPath}" width="275" height="49" alt="Epikblox Beta"></a></div><nav aria-label="Main navigation"><a href="/temp">Home</a><a href="/temp/games">Games</a><a href="/temp/catalog">Catalog</a><a href="/temp/assets">Assets</a><a href="/temp/character">My Character</a><a href="/temp/members">People</a><a href="/temp/BrickNews">News</a><a href="/temp/downloads">Downloads</a></nav><div class="temp-account"><span data-temp-guest><a href="/temp/login">Login</a> | <a href="/temp/signup">Register</a></span><span data-temp-member hidden>Welcome, <a data-temp-name href="/temp/account"></a>! | <a href="/temp/account">My Account</a> | <a href="/temp/friends">Friends</a> | <form action="/temp/logout" method="post"><button type="submit">Logout</button></form></span><span data-temp-authorized></span></div></header>`;
+export const classicHeader=`<header id="temp-header"><div class="temp-brand"><a href="/temp"><img data-temp-logo src="${classicLogoPath}" width="275" height="49" alt="Epikblox Beta"></a></div><nav aria-label="Main navigation">${navigationLinks([...primaryPages,...sidePages],scopedPagePath)}<span data-account-pages></span></nav><div class="temp-account"><span data-temp-guest><a href="/temp/login">Login</a> | <a href="/temp/signup">Register</a></span><span data-temp-member hidden>Welcome, <a data-temp-name href="/temp/account"></a>! | <form action="/temp/logout" method="post"><button type="submit">Logout</button></form></span></div></header>`;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Studio Help | EpikBlox</title>
+  <title>Help | EpikBlox</title>
   <link rel="icon" href="/Epic.ico">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/new/fonts.css">
@@ -13,26 +13,44 @@
   <script type="module" src="/new/header124.js?v=silver-1"></script>
   <script type="module" src="/site-navigation130.js"></script>
   <style>
-    .studio-help{max-width:48rem;margin:2rem auto;padding:0 1.25rem;line-height:1.55}
-    .studio-help h2{margin:1.5rem 0 .25rem}
-    .studio-help p{margin:.25rem 0 .75rem}
-    .studio-help kbd{font-family:inherit;font-weight:600}
+    .studio-help{max-width:62rem;min-width:0;margin:2rem auto;line-height:1.55;overflow-wrap:break-word}
+    body.epik-site-2016 main.site-main.studio-help{padding:clamp(14px,2vw,26px)!important;min-height:0!important;background-color:#fff!important}
+    .studio-help h1,.studio-help h2,.studio-help h3{line-height:1.22;text-wrap:balance}
+    .studio-help h1{margin:.2em 0}
+    .studio-help h2{margin:1.25em 0 .4em}
+    .studio-help h3{margin:1.1em 0 .3em}
+    .studio-help p{margin:.35em 0 .8em}
+    .studio-help section{max-width:74ch;scroll-margin-top:5rem}
+    .studio-help section+section{border-top:1px solid #b8c1c8;margin-top:2em}
+    .studio-help :is(ol,ul){padding-inline-start:1.55em}
+    .studio-help li+li{margin-top:.35em}
+    .studio-help pre{box-sizing:border-box;max-width:100%;padding:1em;background:#eff2f4;border:1px solid #bcc5ca;border-radius:3px;white-space:pre;overflow-x:auto;line-height:1.45;color:#1d303c}
+    .studio-help code{font-family:Consolas,monospace;overflow-wrap:anywhere}
+    .studio-help kbd{font-family:inherit;font-size:.95em;font-weight:600}
+    .help-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));gap:.8rem;margin:1.25rem 0}
+    .help-guides a{display:block;padding:1rem;border:1px solid #a0aab2;border-top:3px solid #738691;border-radius:3px;background:linear-gradient(#fff,#edf0f2);color:#233440;text-decoration:none}
+    .help-guides a:is(:hover,:focus-visible){background:#e8eff3;text-decoration:underline}
+    .help-guides strong,.help-guides span{display:block}
+    .help-guides strong{font-size:1.12em}
+    .help-guides span{margin-top:.3em;line-height:1.45}
+    .help-contents{margin:1.2em 0;padding:.7em 1em;background:#f3f5f6;border:1px solid #c7cdd1;scroll-margin-top:5rem}
+    .help-contents h2{margin:.2em 0;font-size:1.15em}
+    .help-contents ul{margin:.4em 0}
+    .studio-help nav:not(.help-guides) a,.studio-help section a,.help-back a{color:#235470;text-decoration:underline;text-underline-offset:2px}
   </style>
 </head>
 <body class="epik-site-2016">
   <div id="shared-header"></div>
   <main class="site-main studio-help">
-    <h1>Studio Help</h1>
-    <h2>Create and save a place</h2>
-    <p>Choose <b>File → New</b> for a new place, or <b>File → Open</b> to edit an existing one. Save your work locally as an <code>.epik</code> file. Sign in to Studio to publish it to your account.</p>
-    <h2>Edit parts</h2>
-    <p>Use <b>Insert → Object → Part</b> to add a brick. Select it in Explorer to change its name or BrickColor in Properties. Use Move to drag along an axis, or Resize to change one side. Press <kbd>Ctrl+Z</kbd> to undo and <kbd>Ctrl+Y</kbd> to redo.</p>
-    <h2>Use decals and textures</h2>
-    <p><a href="/assets/upload">Upload a PNG</a> or choose an image in the <a href="/assets?type=image">asset library</a>. Copy its EpikBlox asset ID, select a part in Studio, then insert a Decal or Texture and enter the ID.</p>
-    <h2>Run scripts</h2>
-    <p>Put server Scripts in ServerScriptService and shared objects in ReplicatedStorage. Use <b>View → Output</b> during a playtest to read messages and errors. Stop a playtest to return to editing.</p>
-    <h2>Play a game</h2>
-    <p><a href="/download">Download the Windows apps</a>, sign in, then open a place from the <a href="/games">Games page</a>.</p>
+    <header class="help-intro">
+      <h1>Help</h1>
+      <p>Build your first place, make a game you can play with a friend, or look up a problem by its symptoms.</p>
+    </header>
+    <nav class="help-guides" aria-label="Guides">
+      <a href="/help/studio"><strong>How to use Studio</strong><span>Build a place, add a script, test it, and publish it to your account.</span></a>
+      <a href="/help/tutorials"><strong>Game tutorials</strong><span>Choose a genre and follow a playable project from setup through testing.</span></a>
+      <a href="/help/troubleshooting"><strong>Troubleshooting</strong><span>Find checks for installation, game launches, scripts, assets, and publishing.</span></a>
+    </nav>
   </main>
   <script src="/new/shared-header.js" defer></script>
 </body>
