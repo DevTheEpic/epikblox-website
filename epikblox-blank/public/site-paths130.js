@@ -1,4 +1,4 @@
-const pages=new Set(['home','account','catalog','character','characters','login','signup','logout','inventory','forgot','friends','members','about','terms','privacy','BrickNews','download','parents','create','build','admin','banned','appeals','403','404','secret-button','bobux','search','checkout','games','users']);
+const pages=new Set(['home','account','catalog','character','characters','login','signup','logout','inventory','forgot','friends','members','help','about','terms','privacy','BrickNews','download','parents','create','build','admin','banned','appeals','403','404','secret-button','bobux','search','checkout','games','users']);
 const parents=new Set(['guide','safety','community','faqs','membership','learning']);
 const games=new Set(['crossroads','doomspire','fencing','midnight-sword-fight','moon-falling','speeding-wall','teapots-of-doom','terrian-test']);
 export function canonicalPagePath130(path){

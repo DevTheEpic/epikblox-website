@@ -2,7 +2,7 @@
 // In particular, an asset filename is never inferred to be a public page.
 const simplePages = new Set([
   'home','account','catalog','character','characters','login','signup','logout',
-  'inventory','forgot','friends','members','about','forums','terms','privacy','BrickNews',
+  'inventory','forgot','friends','members','help','about','forums','terms','privacy','BrickNews',
   'download','epikclub','parents','create','build','admin','banned','appeals',
   '403','404','secret-button','bonus','bobux'
 ]);

@@ -66,6 +66,10 @@
     {
       "path": "/site-paths130.js",
       "source": "epikblox-blank/public/site-paths130.js"
+    },
+    {
+      "path": "/new/help/index.html",
+      "source": "epikblox-blank/public/new/help/index.html"
     }
   ],
   "config": {
