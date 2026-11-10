@@ -57,7 +57,7 @@ test('real login template retains all login/2FA fields and functionality scripts
  assert.equal(doc.querySelector('form#loginForm').action,'/temp/login');for(const name of ['identifier','password','twoFactorCode'])assert.ok(doc.querySelector('[name="'+name+'"]'));assert.equal(doc.querySelectorAll('#temp-header').length,1);assert.equal(doc.querySelectorAll('#site-header').length,0);assert.equal(doc.querySelector('#login-factor').hidden,true);assert.ok(doc.querySelector('script[src="/temp/_client/new/client/pages/auth.js"]'));assert.equal(doc.querySelector('script[src*="shared-header"]'),null);assert.equal(doc.querySelector('head script').src,'/temp/_navigation.js');
 });
 test('real downloads template retains download URLs and unavailable platforms',async()=>{
- const input=await readFile(new URL('../epikblox-blank/public/new/download/index.html',import.meta.url),'utf8');const doc=new JSDOM(transformTempHTML(input,origin+'/download')).window.document;assert.equal(doc.querySelector('a[download="Epikblox64.zip"]').getAttribute('href'),'/download/Epikblox64.zip');assert.equal(doc.querySelectorAll('button[disabled]').length,2);
+ const input=await readFile(new URL('../epikblox-blank/public/new/download/index.html',import.meta.url),'utf8');const doc=new JSDOM(transformTempHTML(input,origin+'/download')).window.document;assert.equal(doc.querySelector('a[download="einstall.exe"]').getAttribute('href'),'/download/einstall.exe');assert.equal(doc.querySelectorAll('button[disabled]').length,2);
 });
 test('navigation handles dynamically inserted links/forms, immediate clicks and back/forward lifecycle',async()=>{
  const dom=new JSDOM(html(),{url:origin+'/temp/catalog',runScripts:'outside-only'}),{window:w}=dom;w.eval(classicNavigation);
@@ -155,5 +155,5 @@ test('logo file, browser router and both Windows ZIP URLs use their original byt
  assert.deepEqual(Buffer.from(await (await site.fetch(new Request(origin+classicLogoPath),env)).arrayBuffer()),bytes);
  assert.equal((await site.fetch(new Request(origin+classicLogoPath,{method:'POST'}),env)).status,405);
  await site.fetch(new Request(origin+'/temp/_navigation.js',{method:'HEAD'}),env);assert.deepEqual(seen,[classicLogoPath,'/temp/_navigation.js']);
- for(const path of ['/download/Epikblox.zip','/download/Epikblox%20Windows.zip','/download/Epikblox64.zip'])assert.equal(tempURL(path,origin),path);
+ for(const path of ['/download/einstall.exe','/download/Epikblox.zip','/download/Epikblox%20Windows.zip','/download/Epikblox64.zip'])assert.equal(tempURL(path,origin),path);
 });

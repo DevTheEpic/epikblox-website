@@ -1,5 +1,27 @@
 // A single ZIP download, streamed from immutable static chunks.
 const unavailable=()=>new Response('The EpikBlox ZIP is temporarily unavailable. Please try again.',{status:503,headers:{'Cache-Control':'no-store'}});
+export async function handleInstallerDownload(request,env){
+ if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+ const failed=()=>new Response('The Windows installer is temporarily unavailable. Please try again.',{status:503,headers:{'Cache-Control':'no-store'}});
+ try{
+  const load=path=>env.ASSETS.fetch(new Request(new URL(path,request.url)));
+  const feed=await load('/download/bundle.json');
+  if(!feed.ok)return failed();
+  const installer=(await feed.json()).windowsInstaller;
+  if(installer?.filename!=='einstall.exe'||!Number.isSafeInteger(installer.size)||installer.size<=0||installer.size>25*1024*1024||
+      !/^[a-f0-9]{64}$/.test(installer.sha256)||installer.path!=='/download/installers/'+installer.sha256+'/einstall.exe')return failed();
+  const headers={'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="einstall.exe"',
+   'Content-Length':String(installer.size),'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','ETag':'"'+installer.sha256+'"'};
+  if(request.method==='HEAD')return new Response(null,{headers});
+  const asset=await load(installer.path);
+  if(!asset.ok)return failed();
+  const bytes=await asset.arrayBuffer();
+  if(bytes.byteLength!==installer.size)return failed();
+  const sum=await crypto.subtle.digest('SHA-256',bytes);
+  const hex=Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('');
+  return hex===installer.sha256?new Response(bytes,{headers}):failed();
+ }catch{return failed();}
+}
 export async function handleBundleDownload(request,env){
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
  try{

@@ -12,11 +12,13 @@ export async function fetchBundle(fetcher=fetch,cryptoAPI=crypto,progress=()=>{}
  if(size!==m.size)throw Error('The download is incomplete. Try again.');return new Blob(blobs,{type:'application/zip'});
 }
 if(typeof document!=='undefined'){
- const button=document.querySelector('a[data-epik-bundle]'),status=document.getElementById('windows-download-status');let downloading=false;
- button?.addEventListener('click',async event=>{
-  if(!globalThis.crypto?.subtle||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-  event.preventDefault();if(downloading)return;downloading=true;button.setAttribute('aria-disabled','true');
-  try{const blob=await fetchBundle(fetch,crypto,n=>status.textContent=`Downloading… ${n}%`),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=button.download||'Epikblox64.zip';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Download ready.';}
-  catch(error){status.textContent=error.message;window.alert(error.message);}finally{downloading=false;button.removeAttribute('aria-disabled');}
- });
+ const button=document.querySelector('a[data-epik-installer],a[data-epik-bundle]');
+ if(button){
+  button.href='/download/einstall.exe';
+  button.download='einstall.exe';
+  button.addEventListener('click',()=>{
+   const status=document.getElementById('windows-download-status');
+   if(status)status.textContent='Downloading';
+  });
+ }
 }

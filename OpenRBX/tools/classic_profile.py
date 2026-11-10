@@ -111,6 +111,10 @@ def prepare(user,assets,cache):
 
 if __name__=="__main__":
     import sys
+    if len(sys.argv)>=7 and sys.argv[1]=="--update-launch":
+        from classic_update import agent
+        agent(Path(sys.argv[2]),Path(sys.argv[3]),(sys.argv[4],sys.argv[5],sys.argv[7:]))
+        raise SystemExit(0)
     if len(sys.argv)==4 and sys.argv[1]=="--update-agent":
         from classic_update import agent
         agent(Path(sys.argv[2]),Path(sys.argv[3]))
