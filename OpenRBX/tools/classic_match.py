@@ -1,5 +1,6 @@
 """Join the same published rooms as the Windows Player and drive the classic engine."""
 from classic_transport import RoomConnection
+from collections import deque
 import concurrent.futures
 import hashlib
 import http.client
@@ -21,6 +22,8 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 from classic_place import add, matrix, nearest, scalar, vec
+from creator_scene import MAX_PARTS, PART_LIMIT_ERROR
+from world_pages import PAGE_TYPE, read_response
 from functools import lru_cache
 
 ACCOUNT="https://epikblox-website.onrender.com"
@@ -69,20 +72,18 @@ class Api:
         if self.conn is None:
             cls=http.client.HTTPSConnection if u.scheme=="https" else http.client.HTTPConnection
             self.conn=cls(u.hostname,u.port,timeout=14)
-        headers={"Accept":"application/json","User-Agent":"EpikbloxApp/Desktop/1.290.11430 EpikbloxClassic/0.5.1","Origin":self.origin}
+        headers={"Accept":PAGE_TYPE+", application/json","User-Agent":"EpikbloxApp/Desktop/1.290.11430 EpikbloxClassic/0.5.2","Origin":self.origin}
         if self.cookie:headers["Cookie"]=self.cookie
         if bearer:headers["Authorization"]="Bearer "+bearer
         if method=="POST":headers["Content-Type"]="application/json"
         data=None if body is None else json.dumps(body,separators=(",",":")).encode()
         try:
             self.conn.request(method,path,body=data,headers=headers);r=self.conn.getresponse()
-            raw=r.read(12*1024*1024+1)
-            if len(raw)>12*1024*1024:raise ValueError("Game data is too large.")
             if not 200<=r.status<300:
-                try:reason=json.loads(raw).get("error")
+                try:reason=json.loads(r.read(16384)).get("error")
                 except (ValueError,AttributeError):reason=None
                 raise ValueError(str(reason or f"The game service returned {r.status}.")[:220])
-            return json.loads(raw or b"{}")
+            return read_response(r)
         except (OSError,http.client.HTTPException):
             self.close();raise
 
@@ -97,32 +98,40 @@ def terrain_file(work):
 
 def map_place(data,slots,out):
     if data.get("classicPlace") and not (data.get("terrain") or data.get("terrainSpec")):
-        from creator_scene import to_xml
-        document=ET.fromstring(to_xml(data["classicPlace"]))
-        pack=document.find("Item[@class='StarterPack']")
-        if pack is None:pack,_=add(document,"StarterPack","StarterPack")
-        add(pack,"BoolValue","__EpikbloxOnlineTools")
-        workspace=document.find("Item[@class='Workspace']")
-        if workspace is None:raise ValueError("Published place has no Workspace.")
-        by_ref={part.get("referent"):part for part in workspace.iter("Item")}
-        for tool in document.findall(".//Item[@class='Tool']"):
-            _,properties=add(tool,"StringValue","__EpikbloxToolId")
-            scalar(properties,"string","Value",tool.attrib["referent"])
-        for index,ref in enumerate(data.get("classicPartRefs",[])):
-            if ref in by_ref:
-                part=by_ref[ref]
-                anchored=part.find("Properties/bool[@name='Anchored']")
-                if anchored is not None:anchored.text="true"
-                else:scalar(part.find("Properties"),"bool","Anchored","true")
-                _,properties=add(part,"IntValue","__EpikbloxNetId")
-                scalar(properties,"int","Value",index)
-        ET.ElementTree(document).write(out,encoding="utf-8",short_empty_elements=False)
+        from creator_scene import write_xml
+        graph=data["classicPlace"]
+        objects=graph["objects"]
+        if not any(obj["class"]=="Workspace" and obj["parent"] is None for obj in objects):
+            raise ValueError("Published place has no Workspace.")
+        ids={obj["id"] for obj in objects}
+        prefix="EpikNet_"
+        while any(ref.startswith(prefix) for ref in ids):prefix+="_"
+        if not any(obj["class"]=="StarterPack" and obj["parent"] is None for obj in objects):
+            graph=dict(graph,objects=[*objects,{"class":"StarterPack","id":prefix+"Pack","parent":None,"properties":[["string","Name","StarterPack"]]}])
+        refs=data.get("classicPartRefs",[])
+        if len(refs)>MAX_PARTS:raise ValueError(PART_LIMIT_ERROR)
+        indices={ref:index for index,ref in enumerate(refs)}
+        def decorate(obj):
+            attrs=obj["properties"];extra=[]
+            def attach(cls,suffix,name,tag,value):
+                extra.append({"class":cls,"id":prefix+suffix,"parent":obj["id"],"properties":[["string","Name",name],[tag,"Value",value]]})
+            if obj["class"]=="StarterPack":
+                attach("BoolValue","Online","__EpikbloxOnlineTools","bool",True)
+            elif obj["class"]=="Tool":
+                attach("StringValue","Tool"+obj["id"],"__EpikbloxToolId","string",obj["id"])
+            elif obj["id"] in indices:
+                number=indices[obj["id"]]
+                attrs=[p for p in attrs if p[1]!="Anchored"]+[["bool","Anchored",True]]
+                attach("IntValue","Part"+str(number),"__EpikbloxNetId","int",number)
+            return attrs,extra
+        with out.open("wb") as stream:write_xml(graph,stream,decorate)
         return False
     root=ET.Element("epikblox",version="4");work,_=add(root,"Workspace","Workspace")
     if data.get("terrain") or data.get("terrainSpec"):
         terrain_file(work);ET.ElementTree(root).write(out,encoding="utf-8");return True
     parts=data.get("parts",[])
-    if not isinstance(parts,list) or len(parts)>50000:raise ValueError("Invalid part list.")
+    if not isinstance(parts,list):raise ValueError("Invalid part list.")
+    if len(parts)>MAX_PARTS:raise ValueError(PART_LIMIT_ERROR)
     pack,_=add(root,"StarterPack","StarterPack")
     add(pack,"BoolValue","__EpikbloxOnlineTools")
     _,p=add(pack,"StringValue","__EpikbloxStarterTools")
@@ -163,7 +172,7 @@ def map_place(data,slots,out):
 def load_map(api,game,exe):
     if game.startswith("community:"):
         _,id,*rev=game.split(":");url="/api/community-games/"+id
-        meta=api.request("GET",url+("?revision="+rev[0] if rev else ""));r=meta.get("revision")
+        meta=api.request("GET",url+("?summary=1&revision="+rev[0] if rev else "?summary=1"));r=meta.get("revision")
         if type(r) is not int or r<1 or rev and str(r)!=rev[0]:raise ValueError("This game revision could not be opened.")
         key=f"community:{id}:{r}";data=api.request("GET",url+f"/map?revision={r}")
         if meta.get("gameId")!=key or data.get("gameId")!=key:raise ValueError("The game version does not match.")
@@ -184,34 +193,58 @@ def nums(values):return " ".join(format(float(n),".8g") for n in values)
 class Room:
     def __init__(self,game,parts):
         self.game=game;self.parts=parts;self.current={};self.players={};self.local=None;self.ready=False;self.revision=None;self.epoch=None;self.welcome=False
+        self.storage={};self.storage_bytes=0;self.storage_revision=0;self.storage_pending=None
+        self.simulated=False;self.sim_inputs=deque();self.sim_feet=None;self.pose=None
+        self.ack=-1;self.samples=deque(maxlen=180);self.sample_clock=None;self.jump_time=None
         self.history={};self.feet=None;self.drift_since=None;self.last_board=None;self.shots=set();self.projectile_states={};self.last_combat=-1;self.early_chat=[]
-        self.x=self.z=0.;self.j=False;self.seq=self.equip=0;self.last=time.monotonic();self.actions=[];self.lines=[]
+        self.native_authority=False;self.x=self.z=0.;self.j=False;self.seq=self.equip=0;self.last=time.monotonic();self.actions=[];self.lines=[]
     def row(self,p):
-        ident=str(p["id"]);prev=self.players.get(ident,{});self.players[ident]=dict(prev,**p);p=self.players[ident]
+        ident=str(p["id"]);prev=self.players.get(ident,{})
+        if p.get("revision",0)<prev.get("revision",0):return
+        if ident==self.local and p.get("revision",0)==self.revision and type(p.get("ack")) is int and p["ack"]<self.ack:return
+        self.players[ident]=dict(prev,**p);p=self.players[ident]
         coord=bounded_vector(p["p"],3);rot=bounded_vector(p.get("q",[0,0,0,1]),4,2)
         if ident==self.local:
             revision=p.get("revision",0);force=int(revision!=self.revision);self.revision=revision
             if not force and p.get("state")=="Jump" and prev.get("state")!="Jump":
                 self.lines.append("JUMP "+nums([bounded_vector(p.get("v",[0,0,0]),3)[1]]))
-            if force:self.history.clear();self.drift_since=None
-            ack=p.get("ack");predicted=self.history.get(ack)
-            if not force and predicted and p.get("grounded") and not p.get("dead"):
-                truth=bounded_vector(p.get("ackPosition") or coord,3)
-                delta=[a-b for a,b in zip(truth,predicted)]
-                previous=self.history.get(ack-4) if type(ack)is int else None
-                settled=previous is not None and abs(previous[1]-predicted[1])<.2
-                if math.hypot(delta[0],delta[2])>5 or settled and abs(delta[1])>.9:
-                    now=time.monotonic()
-                    if self.drift_since is None:self.drift_since=now
-                    elif now-self.drift_since>.4:
-                        step=[max(-.8,min(.8,delta[0])),0,max(-.8,min(.8,delta[2]))]
-                        self.lines.append("ADJUST "+nums(step))
-                        for key,v in self.history.items():self.history[key]=[a+b for a,b in zip(v,step)]
-                        self.drift_since=now-.32
-                else:self.drift_since=None
-            else:self.drift_since=None
+            if force:
+                self.history.clear();self.samples.clear();self.feet=None;self.drift_since=None;self.sample_clock=None
+                self.j=False;self.jump_time=None;self.last=time.monotonic();self.ack=-1
+                self.sim_inputs.clear();self.sim_feet=coord[:]
+            ack=p.get("ack")
+            if type(ack) is int and ack>self.ack:
+                self.ack=ack
+                prediction=self.history.get(ack)
+                if not force and prediction is not None and p.get("ackPosition") is not None and p.get("grounded") and not p.get("dead"):
+                    truth=bounded_vector(p["ackPosition"],3)
+                    delta=[a-b for a,b in zip(truth,prediction)]
+                    previous=self.history.get(ack-4)
+                    still_y=previous is not None and abs(previous[1]-prediction[1])<.2
+                    if not self.native_authority or not still_y:delta[1]=0
+                    if math.hypot(delta[0],delta[2])>3 or abs(delta[1])>1:
+                        now=time.monotonic()
+                        if self.drift_since is None:self.drift_since=now
+                        if now-self.drift_since>=.3:self.lines.append("ADJUST "+nums(delta))
+                    else:
+                        if self.drift_since is not None:self.lines.append("ADJUST 0 0 0")
+                        self.drift_since=None
+                elif self.drift_since is not None:
+                    self.lines.append("ADJUST 0 0 0");self.drift_since=None
             self.lines.append(f"SELF {nums(coord)} {float(p.get('health',100)):.4f} {int(bool(p.get('dead')))} {force} {float(p.get('v',[0,0,0])[1]):.5f} {int(bool(p.get('grounded')))}")
-        else:self.lines.append(f"OTHER {hx(ident)} {hx(p.get('name','Player'))} {nums(coord)} {nums(rot)} {int(bool(p.get('dead')))} {int(prev.get('revision')!=p.get('revision'))}")
+        else:
+            pose=p.get("jointAngles")
+            suffix=" "+nums(bounded_vector(pose,4,1e5)) if isinstance(pose,list) and len(pose)==4 else " 0 0 0 0"
+            suffix+=" "+nums([0 if p.get("dead") else p.get("health",100),p.get("maxHealth",100)])
+            self.lines.append(f"OTHER {hx(ident)} {hx(p.get('name','Player'))} {nums(coord)} {nums(rot)} {int(bool(p.get('dead')))} {int(prev.get('revision')!=p.get('revision'))}"+suffix)
+            key=p.get("heldTool")
+            key=key if isinstance(key,str) and re.fullmatch(r"[A-Za-z0-9_{}:-]{1,96}",key) else "-"
+            slot=p.get("equipped",0)
+            slot=slot if type(slot) is int and 0<=slot<=12 else 0
+            self.lines.append(f"HELD {hx(ident)} {0 if p.get('dead') else slot} {key if not p.get('dead') else '-'}")
+            corpse=p.get("deathPose") if p.get("dead") else None
+            if isinstance(corpse,list) and len(corpse)==42:
+                self.lines.append(f"CORPSE {hx(ident)} "+nums(bounded_vector(corpse,42)))
     def leaderboard(self):
         board=[(p.get("name","Player"),int(p.get("kos",0)),int(p.get("wipeouts",0)),self.color(p)) for p in self.players.values()]
         if board==self.last_board:return
@@ -252,22 +285,53 @@ class Room:
             for p in w["projectiles"]:self.projectile(p)
         for change in w.get("parts",[]):
             i=change.get("id")
-            if type(i)is not int or not 0<=i<50000:continue
+            if type(i)is not int or not 0<=i<MAX_PARTS+2048:continue
             base=self.current.get(i, self.parts[i] if i<len(self.parts) else {})
             part=dict(base,**change.get("definition",{}));part.update({k:v for k,v in change.items() if k!="definition"})
             self.current[i]=part
             self.lines.append(f"PART {i} {int(bool(part.get('gone')))} {nums(bounded_vector(part.get('p',[0,0,0]),3))} {nums(bounded_vector(part.get('q',[0,0,0,1]),4,2))} {nums(bounded_vector(part.get('s',[1,1,1]),3))} {brick(part.get('color','#a1a5a2'))} {float(part.get('alpha',1))} {int(bool(part.get('solid',True)))} {int(part.get('shape',1))} {hx(part.get('name','Part')[:120])}")
+    def shared_storage(self,event):
+        revision=event.get("revision")
+        if type(revision) is not int or revision<=self.storage_revision:return
+        if self.storage_pending is not None and self.storage_pending!=revision:raise ValueError("Incomplete shared storage batch.")
+        self.storage_pending=revision
+        items=event.get("entries")
+        if not isinstance(items,list) or len(items)>128:raise ValueError("Invalid shared storage packet.")
+        for item in items:
+            key=item["id"];parent=item["parent"]
+            if not re.fullmatch(r"(?:b:[A-Za-z0-9_{}:-]{1,96}|n:[1-9]\d{0,10})",key):raise ValueError("Invalid shared object ID.")
+            if parent is None:line=f"STORE {key} - - -"
+            else:
+                cls=item["objectType"];xml=item["xml"]
+                if not re.fullmatch(r"(?:root|b:[A-Za-z0-9_{}:-]{1,96}|n:[1-9]\d{0,10})",parent) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}",cls) or not isinstance(xml,str) or len(xml)>262144:
+                    raise ValueError("Invalid shared storage properties.")
+                line=f"STORE {key} {parent} {cls} {xml.encode('utf-8').hex()}"
+            previous=self.storage.pop(key,"")
+            self.storage_bytes-=len(previous)
+            if parent is not None or not key.startswith("n:"):
+                self.storage[key]=line;self.storage_bytes+=len(line)
+            if self.storage_bytes>17*1024*1024:raise ValueError("Shared storage snapshot is too large.")
+            if self.ready:self.lines.append(line)
+        if event.get("end") is True:
+            self.storage_revision=revision;self.storage_pending=None
+            if self.ready:self.lines.append("STOREEND")
+
     def consume(self,event):
         kind=event.get("type")
         if kind=="welcome":
             if event.get("version")!=VERSION or event.get("gameId")!=self.game:raise ValueError("Incompatible game session.")
-            self.local=event["id"];self.welcome=True;self.world(event.get("world"));players=event["players"]
+            self.native_authority=event.get("physicsEngine")=="openrbx-2007";self.local=event["id"];self.welcome=True;self.world(event.get("world"));players=event["players"]
+        elif kind=="storage":self.shared_storage(event);return
         elif kind=="world":
             self.world(event);players=event.get("players")
         elif kind=="join":players=[event["player"]]
         elif kind=="leave":
             i=event.get("id");self.players.pop(i,None);self.lines.append("DROP "+hx(i));self.leaderboard();return
         elif kind=="combat":self.combat(event);return
+        elif kind=="sound":
+            if self.ready and event.get("id")!=self.local and event.get("name") in ("jump","fall") and event.get("id") in self.players:
+                self.lines.append("SFX "+event["name"]+" "+hx(event["id"]))
+            return
         elif kind in ("chat","safechat"):
             text=event.get("text",event.get("message",event.get("phrase","")))
             self.lines.append("CHAT "+hx(event.get("name","Player"))+" "+hx(text[:240])+" "+str(self.color(event if "nameColor" in event else self.players.get(event.get("id"),{}))));return
@@ -283,19 +347,46 @@ class Room:
             for p in players:self.row(p)
             self.leaderboard()
     def initial_state(self):
-        self.lines.clear();self.last_board=None;self.revision=None
+        self.lines.clear();self.lines.append("ENGINE "+("openrbx-2007" if self.native_authority else "rapier"));self.last_board=None;self.revision=None
         self.world({"parts":[dict(p,id=i) for i,p in self.current.items()],
                     "projectiles":list(self.projectile_states.values())})
         for p in self.players.values():self.row(p)
         self.leaderboard();self.lines.extend(self.early_chat);self.early_chat.clear()
+        self.lines.extend(self.storage.values())
+        if self.storage and self.storage_pending is None:self.lines.append("STOREEND")
     def command(self,text):
         v=text.split()
         if not v:return
         if v[0]=="READY":
-            if not self.ready:self.initial_state();self.ready=True;announce("ready")
-        elif v[0]=="INPUT" and len(v) in (4,7):
+            if not self.ready:
+                self.simulated=v[1:]==["SIM"]
+                self.initial_state();self.ready=True;announce("ready")
+        elif v[0]=="POSE" and len(v)==5:
+            self.pose=bounded_vector(list(map(float,v[1:])),4,3.142)
+        elif v[0]=="SIM" and len(v)==8:
+            count=int(v[1])
+            if not 1<=count<=12:raise ValueError("Invalid simulated input interval.")
+            direction=bounded_vector([float(v[2]),float(v[3])],2,1.01)
+            current=bounded_vector(list(map(float,v[5:8])),3)
+            origin=self.sim_feet if self.sim_feet is not None else current
+            self.simulated=True;self.sim_feet=current
+            if len(self.sim_inputs)+count>240:raise ValueError("The native input queue stopped draining.")
+            for i in range(1,count+1):
+                position=[a+(b-a)*i/count for a,b in zip(origin,current)]
+                self.sim_inputs.append((direction[0],direction[1],v[4]=="1" and i==1,position))
+        elif v[0]=="INPUT" and len(v) in (4,7,8):
             self.x=max(-1,min(1,float(v[1])));self.z=max(-1,min(1,float(v[2])));self.j|=v[3]=="1"
-            if len(v)==7:self.feet=bounded_vector(list(map(float,v[4:7])),3)
+            sample=time.monotonic()
+            if len(v)==8:
+                ticks=int(v[7]) & 0xffffffff
+                if self.sample_clock:
+                    last_tick,last_time=self.sample_clock
+                    elapsed=((ticks-last_tick)&0xffffffff)*.001
+                    if elapsed<1:sample=min(sample,last_time+elapsed)
+                self.sample_clock=(ticks,sample)
+            if v[3]=="1" and self.jump_time is None:self.jump_time=sample
+            if len(v)>=7:self.feet=bounded_vector(list(map(float,v[4:7])),3)
+            self.samples.append((sample,self.feet,self.x,self.z))
         elif v[0]=="RESET":self.actions.append({"type":"tool","op":"reset"})
         elif v[0]=="EQUIP" and len(v)==2:self.equip+=1;self.actions.append({"type":"tool","op":"equip","slot":int(v[1]),"equipSeq":self.equip})
         elif v[0]=="AUTHORED" and len(v)==3 and v[1] in ("equip","down","up") and re.fullmatch(r"[A-Za-z0-9_{}:-]{1,96}",v[2]):
@@ -307,14 +398,39 @@ class Room:
             self.actions.append({"type":"chat","text":message} if v[0]=="CHAT" else {"type":"safechat","phrase":message})
     def outgoing(self):
         now=time.monotonic();steps=min(24,int((now-self.last)*60));out=self.actions;self.actions=[]
-        if self.revision is not None and steps:
-            self.last=now if steps==24 else self.last+steps/60
+        if self.simulated:
+            if self.revision is not None and self.ready and self.sim_inputs:
+                frames=[]
+                while self.sim_inputs and len(frames)<24:
+                    x,z,j,position=self.sim_inputs.popleft();self.seq+=1
+                    frames.append({"n":self.seq,"x":x,"z":z,"j":j});self.history[self.seq]=position
+                while len(self.history)>240:self.history.pop(next(iter(self.history)))
+                packet={"type":"input","revision":self.revision,"frames":frames}
+                if self.pose is not None:
+                    packet["pose"]=self.pose;self.pose=None
+                out.append(packet)
+            return out
+        if self.revision is not None and self.ready and steps:
+            end=now if steps==24 else self.last+steps/60
+            self.last=end
             frames=[]
             for i in range(steps):
-                self.seq+=1;frames.append({"n":self.seq,"x":self.x,"z":self.z,"j":self.j});self.j=False
-            if self.feet is not None:
-                for frame in frames:self.history[frame["n"]]=self.feet[:]
-                while len(self.history)>240:self.history.pop(next(iter(self.history)))
+                timestamp=end-(steps-1-i)/60
+                while len(self.samples)>1 and self.samples[1][0]<=timestamp:self.samples.popleft()
+                x=z=0.
+                if self.samples and self.samples[0][0]<=timestamp:
+                    at,pos,x,z=self.samples[0]
+                    if timestamp-at>.15:x=z=0.
+                    if pos is not None and timestamp-at<=.1:
+                        if len(self.samples)>1 and self.samples[1][1] is not None:
+                            later,to,_,_=self.samples[1]
+                            part=min(1.,max(0.,(timestamp-at)/max(.000001,later-at)))
+                            pos=[a+part*(b-a) for a,b in zip(pos,to)]
+                        self.history[self.seq+1]=pos[:]
+                jumped=self.jump_time is not None and self.jump_time<=timestamp
+                if jumped:self.j=False;self.jump_time=None
+                self.seq+=1;frames.append({"n":self.seq,"x":x,"z":z,"j":jumped})
+            while len(self.history)>240:self.history.pop(next(iter(self.history)))
             out.append({"type":"input","revision":self.revision,"frames":frames})
         return out
 
@@ -352,7 +468,7 @@ def play(request,app,root,origin=ACCOUNT):
         if not local_test and (endpoint.scheme!="wss" or endpoint.hostname!="epikblox-website.onrender.com" or endpoint.port not in (443,None)):raise ValueError("Untrusted game server.")
         if endpoint.path not in ("","/") or endpoint.query or endpoint.fragment or endpoint.username or endpoint.password:raise ValueError("Invalid game server.")
         service=Api(("http://" if local_test else "https://")+endpoint.netloc)
-        transport=RoomConnection(ticket["server"],origin,{"type":"join","version":VERSION,"token":ticket["token"]},service)
+        transport=RoomConnection(ticket["server"],origin,{"type":"join","version":VERSION,"token":ticket["token"],"storageVersion":1},service)
         opened=False
         room=Room(game,data.get("parts",[]));proc=None;peer=None
         outfits={};waiting={};pool=concurrent.futures.ThreadPoolExecutor(max_workers=2)
@@ -413,7 +529,7 @@ def play(request,app,root,origin=ACCOUNT):
                             room.command(line.decode("ascii","strict"))
                         if room.lines:out+=("\n".join(room.lines)+"\n").encode("ascii");room.lines.clear()
                         while out and select.select([],[peer],[],0)[1]:out=out[peer.send(out):]
-                        if len(out)>4*1024*1024:raise ValueError("The game stopped responding.")
+                        if len(out)>20*1024*1024:raise ValueError("The game stopped responding.")
                     elif len(room.lines)>60000:raise ValueError("The game did not finish opening.")
                     if time.monotonic()-last_receipt>65:raise ValueError("The server stopped sending game data.")
                     now=time.monotonic()

@@ -122,7 +122,7 @@ bool ClassicMenu::input(CWnd* wnd,RBX::DataModel* dm,UINT msg,WPARAM wp,LPARAM l
     CPoint point(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));
     if(msg==WM_MOUSEWHEEL)wnd->ScreenToClient(&point);
     if(!opened && ClassicNetwork::active()){
-        if(msg==WM_MOUSEWHEEL && chatBox.PtInRect(point)){chatOffset=std::max(0,std::min(chatMax(),chatOffset+3*GET_WHEEL_DELTA_WPARAM(wp)/WHEEL_DELTA));return true;}
+        if(msg==WM_MOUSEWHEEL && chatMax()>0 && chatBox.PtInRect(point)){chatOffset=std::max(0,std::min(chatMax(),chatOffset+3*GET_WHEEL_DELTA_WPARAM(wp)/WHEEL_DELTA));return true;}
         if(msg==WM_LBUTTONDOWN && chatMax() && chatTrack.PtInRect(point)){chatDrag=chatThumb.PtInRect(point)?point.y-chatThumb.top:chatThumb.Height()/2;wnd->SetCapture();}
         if(chatDrag>=0 && (msg==WM_MOUSEMOVE||msg==WM_LBUTTONDOWN)){int span=chatTrack.Height()-chatThumb.Height();
             if(span>0)chatOffset=std::max(0,std::min(chatMax(),chatMax()-MulDiv(point.y-chatDrag-chatTrack.top,chatMax(),span)));return true;}

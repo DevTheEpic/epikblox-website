@@ -12,5 +12,6 @@ bool welcome();
 void startConnection();
 bool canPlay();
 void open();
+void toolboxModel(CEpikbloxDoc* doc,bool sharing);
 void save(CEpikbloxDoc* doc,CString& state,bool publish);
 }

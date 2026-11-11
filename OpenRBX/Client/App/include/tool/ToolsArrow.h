@@ -1,6 +1,7 @@
 #ifndef TOOL_TOOLSARROW_H
 #define TOOL_TOOLSARROW_H
 
+#include <G3D/GCamera.h>
 #include "decomp.h"
 #include "util/Name.h"
 #include "v8datamodel/MouseCommand.h"
@@ -103,20 +104,24 @@ class ClassicHandlesTool : public ArrowToolBase
 		G3D::Vector3 size;
 	};
 	std::vector<Original> originals;
-	G3D::Vector2 startMouse, pixelsPerStud;
+	G3D::Vector2 dragWindow;
+	G3D::GCamera dragCamera;
+	G3D::Vector3 dragFace;
+	float dragStart;
 	G3D::Vector3 direction, pivot;
 	float extent, increment, lastDistance;
-	int handle;
+	int handle, hoverHandle;
 	bool resizeMode;
 protected:
+	virtual void onMouseIdle(const UIEvent& event);
 	virtual MouseCommand* onMouseDown(const UIEvent& event);
 	virtual void onMouseMove(const UIEvent& event);
 	virtual MouseCommand* onMouseUp(const UIEvent& event);
 	virtual void cancel();
 public:
-	ClassicHandlesTool(Workspace* workspace) : ArrowToolBase(workspace), handle(-1), resizeMode(false) {}
+	ClassicHandlesTool(Workspace* workspace) : ArrowToolBase(workspace), handle(-1), hoverHandle(-1), resizeMode(false) {}
 	void useResizeHandles() { resizeMode = true; }
-	virtual void render2d(Adorn* adorn);
+	virtual void render3dAdorn(Adorn* adorn);
 };
 
 extern char sAxisMoveTool[];

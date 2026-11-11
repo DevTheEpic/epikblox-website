@@ -9,6 +9,7 @@
 #include "tool/NullTool.h"
 #include "tool/ToolsArrow.h"
 #include "util/Name.h"
+#include "util/Sound.h"
 #include "util/NavKeys.h"
 #include "util/RunStateOwner.h"
 #include "util/UserInputBase.h"
@@ -35,6 +36,15 @@
 namespace RBX {
 
 char sWorkspace[] = "Workspace";
+
+bool Workspace::zoomCamera(int direction)
+{
+	Camera* camera = getCamera();
+	if (!camera || !camera->canZoom(direction) || !camera->zoom(static_cast<float>(direction))) return false;
+	ServiceProvider::create<Soundscape::SoundService>(this)->playSound(STEP_SOUND);
+	raiseDrawChanged();
+	return true;
+}
 
 bool Workspace::showWorldCoord;
 bool Workspace::showHashGrid;
@@ -710,6 +720,7 @@ void Workspace::render3dAdorn(Adorn* adorn)
 {
 	viewPort = adorn->getViewport();
 	ClassicEdit::drawSelection(this,adorn);
+	if(currentCommand.get()) currentCommand->render3dAdorn(adorn);
 
 	ServiceClient<Selection> sel(this);
 	if (sel) {

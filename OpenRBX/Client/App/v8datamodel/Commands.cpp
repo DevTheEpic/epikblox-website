@@ -479,40 +479,58 @@ void AllCanSelectCommand::doIt(IDataState* dataState)
 // STUB: ROBLOX 0x0059a9f0
 void GroupSelectionVerb::doIt(IDataState* dataState)
 {
-	ClassicEdit::Items objects=ClassicEdit::selectedRoots(workspace.get());
-	if (objects.empty()) return;
-	boost::shared_ptr<ModelInstance> model=Creatable<Instance>::create<ModelInstance>();
+	ClassicEdit::Items objects=ClassicEdit::selectedRoots(workspace.get()), parents;
+	if(objects.empty())return;
+	for(ClassicEdit::Items::const_iterator it=selection->begin();it!=selection->end();++it)
+		if(dynamic_cast<Service*>(it->get()))throw std::runtime_error("Select objects inside a service to group them.");
 	Instance* parent=objects.front()->getParent();
-	for (size_t i=1;i<objects.size();++i) if (objects[i]->getParent()!=parent) parent=workspace.get();
-	for (size_t i=0;i<objects.size();++i) if (!objects[i]->canSetParent(model.get())) return;
-	std::auto_ptr<UndoState> before(new UndoState);
-	std::auto_ptr<RedoState> after(new RedoState);
-	before->addParentProperty(*model);model->setParent(parent);after->addParentProperty(*model);
-	for (size_t i=0;i<objects.size();++i) {
-		before->addParentProperty(*objects[i]); objects[i]->setParent(model.get()); after->addParentProperty(*objects[i]);
+	for(size_t i=0;i<objects.size();++i){
+		parents.push_back(shared_from(objects[i]->getParent()));
+		while(parent && parent!=objects[i]->getParent() && !objects[i]->isDescendentOf(parent))parent=parent->getParent();
 	}
-	selection->setSelection(model.get());
-	dataState->pushState("Group",before.release(),after.release());
+	if(!parent || !parent->getParent())throw std::runtime_error("Choose objects in the same service to group them.");
+	boost::shared_ptr<ModelInstance> model=Creatable<Instance>::create<ModelInstance>();
+	if(!model->canSetParent(parent))throw std::runtime_error("The selected container cannot hold a Model.");
+	for(size_t i=0;i<objects.size();++i)
+		if(!objects[i]->canSetParent(model.get()))throw std::runtime_error(objects[i]->getName()+" cannot be grouped in a Model.");
+	std::auto_ptr<UndoState> before(new UndoState);std::auto_ptr<RedoState> after(new RedoState);
+	before->addParentProperty(*model);
+	for(size_t i=0;i<objects.size();++i)before->addParentProperty(*objects[i]);
+	try{
+		model->setParent(parent);after->addParentProperty(*model);
+		for(size_t i=0;i<objects.size();++i){objects[i]->setParent(model.get());after->addParentProperty(*objects[i]);}
+	}catch(...){
+		for(size_t i=0;i<objects.size();++i)if(objects[i]->getParent()==model.get())objects[i]->setParent(parents[i].get());
+		model->setParent(NULL);throw;
+	}
+	selection->setSelection(model.get());dataState->pushState("Group",before.release(),after.release());dataState->setDirty(true);
 }
 
 // STUB: ROBLOX 0x0059aaf0
 void UngroupSelectionVerb::doIt(IDataState* dataState)
 {
-	ClassicEdit::Items roots=ClassicEdit::selectedRoots(workspace.get()), children;
-	std::auto_ptr<UndoState> before(new UndoState);
-	std::auto_ptr<RedoState> after(new RedoState);
-	for (size_t i=0;i<roots.size();++i) {
+	ClassicEdit::Items roots=ClassicEdit::selectedRoots(workspace.get()),groups,parents,children,owners;
+	for(size_t i=0;i<roots.size();++i){
 		ModelInstance* group=dynamic_cast<ModelInstance*>(roots[i].get());
-		if (!group || !group->getParent()) continue;
-		while (group->numChildren()) {
-			boost::shared_ptr<Instance> child=shared_from(group->getChild(0));
-			before->addParentProperty(*child); child->setParent(group->getParent()); after->addParentProperty(*child);
-			children.push_back(child);
+		if(!group || !group->getParent())continue;
+		groups.push_back(roots[i]);parents.push_back(shared_from(group->getParent()));
+		for(unsigned j=0;j<group->numChildren();++j){
+			Instance* child=group->getChild(j);
+			if(!child->canSetParent(group->getParent()))throw std::runtime_error(child->getName()+" cannot be moved into "+group->getParent()->getName()+".");
+			children.push_back(shared_from(child));owners.push_back(roots[i]);
 		}
-		before->addParentProperty(*group); group->setParent(NULL); after->addParentProperty(*group);
 	}
-	selection->setSelection(children.begin(),children.end());
-	if (before->getData()->firstChild()) dataState->pushState("Ungroup",before.release(),after.release());
+	if(groups.empty())return;
+	std::auto_ptr<UndoState> before(new UndoState);std::auto_ptr<RedoState> after(new RedoState);
+	try{
+		for(size_t i=0;i<children.size();++i){before->addParentProperty(*children[i]);children[i]->setParent(owners[i]->getParent());after->addParentProperty(*children[i]);}
+		for(size_t i=0;i<groups.size();++i){before->addParentProperty(*groups[i]);groups[i]->setParent(NULL);after->addParentProperty(*groups[i]);}
+	}catch(...){
+		for(size_t i=0;i<groups.size();++i)if(!groups[i]->getParent())groups[i]->setParent(parents[i].get());
+		for(size_t i=0;i<children.size();++i)if(children[i]->getParent()!=owners[i].get())children[i]->setParent(owners[i].get());
+		throw;
+	}
+	selection->setSelection(children.begin(),children.end());dataState->pushState("Ungroup",before.release(),after.release());dataState->setDirty(true);
 }
 
 // STUB: ROBLOX 0x0059ad50
@@ -676,17 +694,13 @@ void CameraTiltDownCommand::doIt(IDataState* dataState)
 // FUNCTION: ROBLOX 0x0059b6f0
 void CameraZoomInCommand::doIt(IDataState* dataState)
 {
-	if (getCamera()->zoom(1.0f)) {
-		CameraVerb::doIt(dataState);
-	}
+	workspace->zoomCamera(1);
 }
 
 // FUNCTION: ROBLOX 0x0059b750
 void CameraZoomOutCommand::doIt(IDataState* dataState)
 {
-	if (getCamera()->zoom(-1.0f)) {
-		CameraVerb::doIt(dataState);
-	}
+	workspace->zoomCamera(-1);
 }
 
 // FUNCTION: ROBLOX 0x0059b7b0
@@ -849,12 +863,7 @@ bool EditSelectionVerb::isEnabled() const
 // FUNCTION: ROBLOX 0x0059bfa0
 bool GroupSelectionVerb::isEnabled() const
 {
-	if (selection->size() == 0) {
-		return false;
-	}
-
-	ServiceClient<Selection> currentSelection(dataModel);
-	return currentSelection->size() > 1;
+	return selection->size()!=0 && !ClassicEdit::selectedRoots(workspace.get()).empty();
 }
 
 // STUB: ROBLOX 0x0059c090

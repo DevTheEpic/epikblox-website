@@ -27,6 +27,8 @@ public:
 
 	virtual bool isEnabled() const;
 	virtual void doIt(RBX::IDataState* dataState);
+	bool canPasteIn(RBX::Instance* parent) const;
+	void pasteIn(RBX::Instance* parent);
 
 private:
 	RBX::DataModel* m_unk0x0c; // 0x0c
@@ -126,7 +128,12 @@ protected:
 public:
 	virtual ~CEpikbloxDoc();
 
-	IWorkspace* getWorkspaceInterface() const { return m_unk0x78; }
+    IWorkspace* getWorkspaceInterface() const { return m_unk0x78; }
+    CComObject<CWorkspace>* displayWorkspace() const { return playWorld ? playWorld.p : m_unk0x78; }
+    bool testing() const { return playWorld!=NULL; }
+    void startTest();
+    void stopTest();
+    virtual BOOL OnCmdMsg(UINT id,int code,void* extra,AFX_CMDHANDLERINFO* handler);
 	RBX::VerbContainer* FUN_004558a0();
 	void FUN_00456c00(int id, RBX::Verb* verb);
 	void FUN_00456c50(int id, RBX::Verb* verb);
@@ -147,8 +154,13 @@ protected:
 	afx_msg void OnCloudPublish();
 	afx_msg void OnSaveSelection();
 	afx_msg void OnSolo();
+	afx_msg void OnPauseTest();
+	afx_msg void OnUpdatePauseTest(CCmdUI* ui);
+	afx_msg void OnUpdateStopTest(CCmdUI* ui);
 	afx_msg void OnUpdatePlay(CCmdUI* ui);
 	afx_msg void OnInsertTool();
+	afx_msg void OnInsertPart();
+    afx_msg void OnImportLDraw();
 	afx_msg void FUN_00453eb0(CCmdUI* pCmdUI);
 	afx_msg void FUN_00455ff0(CCmdUI* pCmdUI);
 	afx_msg void FUN_004590a0(CCmdUI* pCmdUI);
@@ -159,6 +171,8 @@ protected:
 private:
 	friend class CEpikbloxView;
 	CString cloudState;
+	CComPtr<CComObject<CWorkspace> > playWorld;
+	void refreshTestView();
 
 	std::auto_ptr<XmlElement> m_unk0x60;               // 0x60
 	std::vector<RBX::Verb*> m_unk0x64;                 // 0x64

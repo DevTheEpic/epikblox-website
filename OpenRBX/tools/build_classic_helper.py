@@ -14,6 +14,7 @@ options=["--noconfirm","--onefile","--name","EpikbloxAvatar","--exclude-module",
          "--workpath",str(args.work/"work"),"--distpath",str(args.output),"--specpath",str(args.work)]
 source=Path(__file__).resolve().parents[1]
 options += ["--icon",str(source/"Client/win/res/icon_128.ico"),"--add-data",str(source/"assets/branding/App_LOGO.png")+";."]
+options += ["--add-data",str(source.parent/"src/classic-bundled-media.json")+";."]
 # Some managed Python builds ship additional OS trust policy beside ssl.py.
 # The frozen application uses the same policy and validates HTTPS normally.
 trust=Path(ssl.__file__).with_name("codex-rejected-cas.pem")

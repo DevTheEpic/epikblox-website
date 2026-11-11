@@ -29,12 +29,9 @@ void AssemblyStage::wakeAssembly(Assembly* a)
 // FUNCTION: ROBLOX 0x00664660
 void AssemblyStage::stepUi(int uiStepId)
 {
-	for (std::set<Assembly*>::iterator it = assemblies.begin(); it != assemblies.end(); ++it) {
-		(*it)->stepUi(uiStepId);
-	}
-
 	for (std::set<Joint*>::iterator it = joints.begin(); it != joints.end(); ++it) {
-		(*it)->stepUi(uiStepId);
+		Joint* joint=*it;
+		if(joint->getJointType()!=Joint::MOTOR_JOINT || joint->getActive())joint->stepUi(uiStepId);
 	}
 }
 

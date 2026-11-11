@@ -15,6 +15,7 @@
 #include "util/ContentProvider.h"
 #include "v8datamodel/Decal.h"
 #include "v8datamodel/PartInstance.h"
+#include "v8datamodel/LegacyGeometry.h"
 #include "v8datamodel/Workspace.h"
 #include "v8datamodel/custommesh.h"
 
@@ -57,7 +58,7 @@ float primaryComponent(const G3D::Vector3& v)
 // STUB: ROBLOX 0x00515020
 bool Part::usesMegaTexture() const
 {
-	if (specialShape == NULL && partInstance->getPartType() == RBX::Part::BLOCK_PART) {
+	if (specialShape == NULL && !dynamic_cast<WedgePart*>(partInstance.get()) && partInstance->getPartType() == RBX::Part::BLOCK_PART) {
 		G3D::Vector3 size = partInstance->getPartSizeXml();
 
 		return primaryComponent(size) < 30.0;
@@ -70,6 +71,9 @@ bool Part::usesMegaTexture() const
 const G3D::CoordinateFrame& PartChunk::cframe()
 {
 	coordinateFrame = partInstance->getCoordinateFrame();
+	if (const CylinderMesh* cylinder = dynamic_cast<const CylinderMesh*>(specialShape)) {
+		coordinateFrame = cylinder->renderFrame(coordinateFrame);
+	}
 
 	return coordinateFrame;
 }
@@ -368,24 +372,21 @@ static RenderSurfaceType renderSurfaceType(SurfaceType surfaceType)
 // FUNCTION: ROBLOX 0x00518b40
 void Part::updateMesh()
 {
+	const CylinderMesh* cylinder = dynamic_cast<const CylinderMesh*>(specialShape);
 	RenderSurfaceTypes surfaceTypes;
-	surfaceTypes.setSurfaceType(NORM_X, renderSurfaceType(partInstance->getSurfaces()[NORM_X].getSurfaceType()));
-	surfaceTypes.setSurfaceType(NORM_Y, renderSurfaceType(partInstance->getSurfaces()[NORM_Y].getSurfaceType()));
-	surfaceTypes.setSurfaceType(NORM_Z, renderSurfaceType(partInstance->getSurfaces()[NORM_Z].getSurfaceType()));
-	surfaceTypes.setSurfaceType(
-		NORM_X_NEG, renderSurfaceType(partInstance->getSurfaces()[NORM_X_NEG].getSurfaceType())
-	);
-	surfaceTypes.setSurfaceType(
-		NORM_Y_NEG, renderSurfaceType(partInstance->getSurfaces()[NORM_Y_NEG].getSurfaceType())
-	);
-	surfaceTypes.setSurfaceType(
-		NORM_Z_NEG, renderSurfaceType(partInstance->getSurfaces()[NORM_Z_NEG].getSurfaceType())
-	);
+	for (int i = 0; i < 6; ++i) {
+		NormalId face = static_cast<NormalId>(i);
+		surfaceTypes.setSurfaceType(cylinder ? CylinderMesh::meshFace(face) : face,
+			renderSurfaceType(partInstance->getSurfaces()[face].getSurfaceType()));
+	}
 
 	G3D::Vector3 size = partInstance->getPartSizeXml();
 
 	if (usesMegaTexture()) {
 		mesh = BrickMesh::create(size, surfaceTypes, partInstance->getColor());
+	}
+	else if (!specialShape && dynamic_cast<WedgePart*>(partInstance.get())) {
+		mesh = MeshFactory<WedgeMesh, 1>::create(size, surfaceTypes);
 	}
 	else if (!specialShape) {
 		switch (partInstance->getPartType()) {
@@ -401,7 +402,7 @@ void Part::updateMesh()
 		}
 	}
 	else {
-		size *= specialShape->getScale();
+		size = cylinder ? cylinder->renderSize(size) : size * specialShape->getScale();
 
 		switch (specialShape->getMeshType()) {
 		case SpecialShape::WEDGE_MESH:
@@ -436,12 +437,18 @@ void Decal::updateMesh()
 {
 	if (partInstance) {
 		G3D::Vector3 size = partInstance->getPartSizeXml();
-
+		const CylinderMesh* cylinder = dynamic_cast<const CylinderMesh*>(specialShape);
 		if (specialShape) {
-			size *= specialShape->getScale();
+			size = cylinder ? cylinder->renderSize(size) : size * specialShape->getScale();
 		}
 
-		if (!specialShape) {
+		if (cylinder) {
+			mesh = MeshFactory<CylinderAlongXMesh, 1>::createDecal(size, CylinderMesh::meshFace(decal->getFace()));
+		}
+		else if (!specialShape && dynamic_cast<WedgePart*>(partInstance.get())) {
+			mesh = MeshFactory<WedgeMesh, 1>::createDecal(size, decal->getFace());
+		}
+		else if (!specialShape) {
 			switch (partInstance->getPartType()) {
 			case RBX::Part::BALL_PART:
 				mesh = MeshFactory<SphereMesh, 1>::createDecal(size, decal->getFace());
@@ -490,12 +497,18 @@ void Texture::updateMesh()
 {
 	if (partInstance) {
 		G3D::Vector3 size = partInstance->getPartSizeXml();
-
+		const CylinderMesh* cylinder = dynamic_cast<const CylinderMesh*>(specialShape);
 		if (specialShape) {
-			size *= specialShape->getScale();
+			size = cylinder ? cylinder->renderSize(size) : size * specialShape->getScale();
 		}
 
-		if (!specialShape) {
+		if (cylinder) {
+			mesh = MeshFactory<CylinderAlongXMesh, 1>::createTexture(size, CylinderMesh::meshFace(texture->getFace()), texture->getStudsPerTile());
+		}
+		else if (!specialShape && dynamic_cast<WedgePart*>(partInstance.get())) {
+			mesh = MeshFactory<WedgeMesh, 1>::createTexture(size, texture->getFace(), texture->getStudsPerTile());
+		}
+		else if (!specialShape) {
 			switch (partInstance->getPartType()) {
 			case RBX::Part::BALL_PART:
 				mesh = MeshFactory<SphereMesh, 1>::createTexture(size, texture->getFace(), texture->getStudsPerTile());

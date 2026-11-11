@@ -3,6 +3,7 @@
 #include "compat.h"
 #include "decomp.h"
 #include "util/FileSystem.h"
+#include "util/ClassicAssetDownload.h"
 #include "util/Http.h"
 #include "util/StandardOut.h"
 #include "v8xml/SerializerV2.h"
@@ -314,6 +315,7 @@ ContentId ContentProvider::registerContent(std::istream& content, const Name& mi
 // FUNCTION: ROBLOX 0x0057fd10
 std::string ContentProvider::findHashFile(ContentId contentId)
 {
+	if (contentId.toString().size()!=32 || contentId.toString().find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos) return "";
 	CPath cachePath = getLocalCachePath(true);
 	CPath filePath = cachePath;
 	filePath.Append(contentId.c_str());
@@ -435,21 +437,24 @@ worker_thread::work_result ContentProvider::processRequests()
 	}
 
 	try {
-		boost::shared_ptr<std::string> response(new std::string());
-		try {
-			Http(id.toString()).get(*response);
-		}
-		catch (...) {
-			boost::mutex::scoped_lock lock(requestSync);
-			failedUrls.push_front(id.c_str());
-			throw;
-		}
-
-		boost::mutex::scoped_lock lock(contentCacheMutex);
-		contentCache[id].data = response;
+        CachedContent result;
+        if (id.isRegisteredAsset()) {
+            const std::string digits = id.toString().substr(sizeof("epikbloxassetid://")-1);
+            result.filename.reset(new std::string(RegisteredAssets::download(digits)));
+        } else {
+            boost::shared_ptr<std::string> bytes(new std::string());
+            Http(id.toString()).get(*bytes);
+            result.data = bytes;
+        }
+        boost::mutex::scoped_lock lock(contentCacheMutex);
+        contentCache[id] = result;
 	}
 	catch (std::exception& e) {
-		StandardOut::singleton()->print(MESSAGE_ERROR, "Content failed for %s because %s", id.c_str(), e.what());
+        {
+            boost::mutex::scoped_lock lock(requestSync);
+            failedUrls.push_front(id.c_str());
+        }
+        StandardOut::singleton()->print(MESSAGE_ERROR, "Content failed for %s because %s", id.c_str(), e.what());
 	}
 
 	{
@@ -473,6 +478,62 @@ static std::string classicAssetNumber(const std::string& uri)
 		}
 	}
 	return "";
+}
+
+bool ContentId::isRegisteredAsset() const
+{
+    static const std::string prefix("epikbloxassetid://");
+    if (id.compare(0,prefix.size(),prefix) != 0) return false;
+    std::string number = id.substr(prefix.size());
+    return !number.empty() && number.size() <= 16 && number[0] != '0' &&
+        number.find_first_not_of("0123456789") == std::string::npos &&
+        (number.size() < 16 || number <= "9007199254740991");
+}
+
+static bool profileMedia(const std::string& path)
+{
+    const std::string prefix("epik-outfits/");
+    size_t userEnd=path.find('/',prefix.size());
+    if (userEnd==std::string::npos || userEnd<=prefix.size() || userEnd-prefix.size()>32) return false;
+    std::string user=path.substr(prefix.size(),userEnd-prefix.size());
+    if (user.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos) return false;
+    size_t revEnd=path.find('/',userEnd+1);
+    if (revEnd==std::string::npos || revEnd-userEnd!=25) return false;
+    if (path.substr(userEnd+1,24).find_first_not_of("0123456789abcdef")!=std::string::npos) return false;
+    std::string file=path.substr(revEnd+1);
+    size_t ext=file.find('.');
+    if (ext==std::string::npos || ext==0) return false;
+    const std::string stem=file.substr(0,ext), suffix=file.substr(ext);
+    if (stem.find("wear")!=0) {
+        static const std::string body(" head torso leftarm rightarm leftleg rightleg ");
+        return body.find(" "+stem+" ")!=std::string::npos && stem.find(' ')==std::string::npos &&
+            (suffix==".png" || suffix==".png.gloss.png");
+    }
+    size_t split=stem.find('_',4);
+    if (split==std::string::npos || split==4 || split+1>=stem.size()) return false;
+    return stem.substr(4,split-4).find_first_not_of("0123456789")==std::string::npos &&
+        stem.substr(split+1).find_first_not_of("0123456789")==std::string::npos && (suffix==".png" || suffix==".mesh");
+}
+
+bool ContentId::isPlaceAsset() const
+{
+    if (isNull() || isRegisteredAsset()) return true;
+    if (isAsset()) {
+        std::string name = id.substr(11);
+        std::replace(name.begin(),name.end(),'\\','/');
+        for (size_t pos; (pos=name.find("//"))!=std::string::npos;) name.erase(pos,1);
+        for (size_t i=0;i<name.size();++i)
+            if (name[i]>='A' && name[i]<='Z') name[i] = (char)(name[i]-'A'+'a');
+        if (name.find("epik-outfits/")==0)
+            return profileMedia(name);
+        static const char* const bundledFiles[] = {
+#include "ClassicBundledMedia.inc"
+        };
+        return std::binary_search(bundledFiles,bundledFiles+sizeof(bundledFiles)/sizeof(*bundledFiles),name);
+    }
+    std::string number = classicAssetNumber(id);
+    static const std::string bundled(" 1014475 1014476 1014609 1014610 1014611 1014616 1014617 1014618 1014631 1014650 1014651 1014652 1014653 1014654 1014655 1030776 1030777 ");
+    return !number.empty() && bundled.find(" "+number+" ") != std::string::npos;
 }
 
 // FUNCTION: WEBSERVICE 0x10053050
@@ -537,19 +598,19 @@ ContentProvider::CachedContent* ContentProvider::loadContent(ContentId id, HttpR
 		}
 	}
 
-	if (id.isHttp()) {
+	if (id.isRegisteredAsset() || id.isHttp()) {
 		switch (httpRequestType) {
 		case AsyncHttpRequest: {
-			boost::mutex::scoped_lock lock(requestSync);
-			if (!isUrlBad(id.c_str())) {
-				if (std::find(requestQueue.begin(), requestQueue.end(), id) == requestQueue.end()) {
-					requestQueue.push_back(id);
-				}
-			}
-			requestProcessor->wake();
+            if (isUrlBad(id.c_str())) return NULL;
+            boost::mutex::scoped_lock lock(requestSync);
+            if (std::find(requestQueue.begin(), requestQueue.end(), id) != requestQueue.end()) return NULL;
+            if (requestQueue.size() >= 256) return NULL;
+            requestQueue.push_back(id);
+            requestProcessor->wake();
 		} break;
 
 		case SyncHttpRequest: {
+            if (id.isRegisteredAsset()) return loadContent(id, AsyncHttpRequest);
 			boost::shared_ptr<std::string> response(new std::string());
 			try {
 				Http(id.toString()).get(*response);
@@ -626,10 +687,38 @@ bool ContentProvider::hasContent(ContentId id)
 // FUNCTION: ROBLOX 0x005814d0
 bool ContentProvider::requestContentFile(ContentId id, std::string& filename)
 {
+    return requestContentFile(id,filename,".png");
+}
+
+void ContentProvider::mediaError(const std::string& key, const char* message)
+{
+    if (isUrlBad(key.c_str())) return;
+    {
+        boost::mutex::scoped_lock lock(requestSync);
+        failedUrls.push_front(key.c_str());
+    }
+    StandardOut::singleton()->print(MESSAGE_ERROR, "%s", message);
+}
+
+bool ContentProvider::availableMedia(ContentId id, const char* ext, CachedContent* content)
+{
+    if (!content) return false;
+    if (!ext || !id.isRegisteredAsset()) return true;
+    const std::string& path = *content->filename;
+    if (path.size() >= strlen(ext) && path.compare(path.size()-strlen(ext),strlen(ext),ext)==0) return true;
+    std::string message = "Expected registered " + std::string(ext) + " media for " + id.toString();
+    mediaError(message,message.c_str());
+    return false;
+}
+
+bool ContentProvider::requestContentFile(ContentId id, std::string& filename, const char* mediaExtension)
+{
+    if (mediaExtension && !id.isPlaceAsset()) {
+        mediaError("source:"+id.toString(),"Upload this media at /assets/upload and use its Epikblox asset ID.");
+        return false;
+    }
 	CachedContent* content = loadContent(id, AsyncHttpRequest);
-	if (!content) {
-		return false;
-	}
+	if (!availableMedia(id,mediaExtension,content)) return false;
 
 	if (!registerFile(content)) {
 		return false;
@@ -643,8 +732,17 @@ bool ContentProvider::requestContentFile(ContentId id, std::string& filename)
 // FUNCTION: ROBLOX 0x00581590
 boost::shared_ptr<const std::string> ContentProvider::requestContentString(ContentId id)
 {
+    return requestContentString(id,NULL);
+}
+
+boost::shared_ptr<const std::string> ContentProvider::requestContentString(ContentId id, const char* mediaExtension)
+{
+    if (mediaExtension && !id.isPlaceAsset()) {
+        mediaError("source:"+id.toString(),"Upload this media at /assets/upload and use its Epikblox asset ID.");
+        return boost::shared_ptr<const std::string>();
+    }
 	CachedContent* content = loadContent(id, AsyncHttpRequest);
-	if (!content) {
+	if (!availableMedia(id,mediaExtension,content)) {
 		return boost::shared_ptr<const std::string>();
 	}
 

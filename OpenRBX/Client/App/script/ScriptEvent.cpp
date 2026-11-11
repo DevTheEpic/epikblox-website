@@ -3,6 +3,7 @@
 #include "script/ScriptContext.h"
 
 #include <lua.h>
+#include <G3D/System.h>
 
 namespace RBX {
 namespace Lua {
@@ -38,9 +39,9 @@ void YieldingThreads::resume(Heartbeat event)
 		return;
 	}
 
-	ThreadRefs copy(waitingThreads);
-
-	waitingThreads.clear();
+	ThreadRefs copy;copy.swap(waitingThreads);
+	ThreadRefs deferred;
+	const double start=G3D::System::getTick();
 
 	for (ThreadRefs::iterator iter = copy.begin(); iter != copy.end(); ++iter) {
 		if (!iter->thread->thread()) {
@@ -48,21 +49,23 @@ void YieldingThreads::resume(Heartbeat event)
 		}
 
 		iter->elapsedTime += event.step;
-		if (iter->elapsedTime < iter->requestedDelay) {
-			waitingThreads.push_back(*iter);
+		if (iter->elapsedTime < iter->requestedDelay || G3D::System::getTick()-start>=.006) {
+			deferred.push_back(*iter);
 		}
 		else {
 			lua_State* thread = iter->thread->thread();
 
 			const int oldTop = lua_gettop(thread);
 
-			lua_pushnumber(thread, iter->elapsedTime);
+			const bool interrupted=ep_preempted(thread)!=0;
+			if(!interrupted)lua_pushnumber(thread,iter->elapsedTime);
+			context->resume(thread,interrupted?0:1);
 
-			context->resume(thread, 1);
-
-			lua_settop(thread, oldTop);
+			if(!interrupted && !ep_preempted(thread))lua_settop(thread,oldTop);
 		}
 	}
+	deferred.insert(deferred.end(),waitingThreads.begin(),waitingThreads.end());
+	waitingThreads.swap(deferred);
 }
 
 // FUNCTION: WEBSERVICE 0x100b61d0

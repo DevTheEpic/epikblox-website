@@ -23,6 +23,7 @@
 #include "v8datamodel/Gyro.h"
 #include "v8datamodel/Hopper.h"
 #include "v8datamodel/JointInstance.h"
+#include "v8datamodel/LegacyGeometry.h"
 #include "v8datamodel/LocalBackpack.h"
 #include "v8datamodel/Message.h"
 #include "v8datamodel/Seat.h"
@@ -40,6 +41,26 @@ extern const char sFolder[] = "Folder";
 extern const char sServerScripts[] = "ServerScriptService";
 extern const char sServerStorage[] = "ServerStorage";
 extern const char sReplicatedStorage[] = "ReplicatedStorage";
+char sWedgePart[] = "WedgePart";
+char sCylinderMesh[] = "CylinderMesh";
+extern const char sManualWeld[] = "ManualWeld";
+
+class ManualWeld : public DescribedCreatable<ManualWeld, Weld, sManualWeld>
+{
+public:
+	int surface0, surface1;
+	ManualWeld() : surface0(0), surface1(0) { setName(sManualWeld); }
+};
+
+static Reflection::BoundProp<int, 1> wedgeMaterial("Material", "Appearance", &WedgePart::material);
+static Reflection::BoundProp<int, 1> surface0("Surface0", "Joint", &ManualWeld::surface0);
+static Reflection::BoundProp<int, 1> surface1("Surface1", "Joint", &ManualWeld::surface1);
+static Reflection::BoundProp<G3D::Vector3, 1> cylinderOffset("Offset", "Data", &CylinderMesh::offset);
+static Reflection::BoundProp<float, 1> cylinderBevel("Bevel", "Data", &CylinderMesh::bevel);
+static Reflection::BoundProp<float, 1> cylinderRoundness("Bevel Roundness", "Data", &CylinderMesh::bevelRoundness);
+static Reflection::BoundProp<float, 1> cylinderBulge("Bulge", "Data", &CylinderMesh::bulge);
+static Reflection::BoundProp<int, 1> cylinderLodX("LODX", "Data", &CylinderMesh::lodX);
+static Reflection::BoundProp<int, 1> cylinderLodY("LODY", "Data", &CylinderMesh::lodY);
 
 class Folder : public DescribedCreatable<Folder, Instance, sFolder> {
 public:
@@ -111,6 +132,9 @@ FactoryRegistrator::FactoryRegistrator()
 	SpawnLocation::classDescriptor();
 	Decal::classDescriptor();
 	SpecialShape::classDescriptor();
+	WedgePart::classDescriptor();
+	CylinderMesh::classDescriptor();
+	ManualWeld::classDescriptor();
 
 	Glue::classDescriptor();
 	Motor::classDescriptor();
@@ -130,6 +154,9 @@ FactoryRegistrator::FactoryRegistrator()
 }
 
 template class FactoryProduct<Folder, Instance, sFolder>;
+template class FactoryProduct<WedgePart, PartInstance, sWedgePart>;
+template class FactoryProduct<CylinderMesh, SpecialShape, sCylinderMesh>;
+template class FactoryProduct<ManualWeld, Weld, sManualWeld>;
 template class FactoryProduct<ServerScriptService, Instance, sServerScripts>;
 template class FactoryProduct<PlaceStorage<sServerStorage>, Instance, sServerStorage>;
 template class FactoryProduct<PlaceStorage<sReplicatedStorage>, Instance, sReplicatedStorage>;

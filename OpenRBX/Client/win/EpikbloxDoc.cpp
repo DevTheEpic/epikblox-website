@@ -1,9 +1,13 @@
+#include "ClassicGame.h"
+#include "StudioEdit.h"
 #include "EpikbloxDoc.h"
 #include "ClassicPlaces.h"
 #include "Epikblox.h"
 #include "v8datamodel/PartInstance.h"
 
 #include "InstanceExplorer.h"
+#include "ActiveDocView.h"
+#include "EpikbloxView.h"
 #include "v8datamodel/Backpack.h"
 #include "LogManager.h"
 #include "MainFrm.h"
@@ -140,15 +144,29 @@ void CutVerb::doIt(RBX::IDataState* dataState)
 	RBX::DeleteBase::doIt(dataState);
 }
 
+bool PasteVerb::canPasteIn(RBX::Instance* parent) const
+{
+	return m_unk0x0c && parent && parent->getRootAncestor()==m_unk0x0c &&
+		IsClipboardFormatAvailable(editorClipboardFormat());
+}
+
 bool PasteVerb::isEnabled() const
 {
-	if (!m_unk0x0c || !IsClipboardFormatAvailable(editorClipboardFormat())) return false;
-	return !m_unk0x10 || m_unk0x0c->create<RBX::Selection>()->size() == 1;
+	if (!m_unk0x0c) return false;
+	if (!m_unk0x10) return canPasteIn(m_unk0x0c->getWorkspace());
+	RBX::Selection* selected=m_unk0x0c->create<RBX::Selection>();
+	return selected->size()==1 && canPasteIn(selected->front().get());
 }
 
 void PasteVerb::doIt(RBX::IDataState*)
 {
 	if (!isEnabled()) return;
+	pasteIn(m_unk0x10 ? m_unk0x0c->create<RBX::Selection>()->front().get() : m_unk0x0c->getWorkspace());
+}
+
+void PasteVerb::pasteIn(RBX::Instance* parent)
+{
+	if (!canPasteIn(parent)) return;
 	std::istringstream input(readSelection());
 	TextXmlParser parser(input.rdbuf());
 	std::auto_ptr<XmlElement> root = parser.parse();
@@ -156,9 +174,8 @@ void PasteVerb::doIt(RBX::IDataState*)
 	SerializerV2().loadInstances(root.get(), objects);
 	if (objects.empty()) throw std::runtime_error("No objects found in the clipboard");
 	RBX::Selection* selection = m_unk0x0c->create<RBX::Selection>();
-	RBX::Instance* parent = m_unk0x10 ? selection->front().get() : m_unk0x0c->getWorkspace();
 	for (size_t i = 0; i < objects.size(); ++i)
-		if (!objects[i]->canSetParent(parent)) throw std::runtime_error("The selection cannot be pasted here");
+		if (!objects[i]->canSetParent(parent)) throw std::runtime_error("Cannot paste "+objects[i]->getClassName().toString()+" inside "+parent->getClassName().toString()+". Choose a compatible parent in Explorer.");
 	if (parent==m_unk0x0c->getWorkspace() || m_unk0x0c->getWorkspace()->contains(parent)) placePaste(objects,m_unk0x0c->getWorkspace());
 	std::auto_ptr<RBX::UndoState> before(new RBX::UndoState);
 	std::auto_ptr<RBX::RedoState> after(new RBX::RedoState);
@@ -171,7 +188,7 @@ void PasteVerb::doIt(RBX::IDataState*)
 	}
 	for (size_t i=0; i<objects.size(); ++i) after->addParentProperty(*objects[i]);
 	m_unk0x0c->pushState("Paste", before.release(), after.release());
-	selection->setSelection(objects.begin(), objects.end());
+	if (!m_unk0x10) selection->setSelection(objects.begin(), objects.end());
 	m_unk0x0c->setDirty(true);
 }
 
@@ -215,6 +232,7 @@ CEpikbloxDoc::~CEpikbloxDoc()
 
 void CEpikbloxDoc::DeleteContents()
 {
+    if(playWorld){theApp.closeScriptTabs(playWorld->FUN_0046edc0().get());playWorld.Release();}
 	if (m_unk0x78) theApp.closeScriptTabs(FUN_00403290().get());
 	m_unk0x58.clear();
 	for (size_t i = 0; i < m_unk0x64.size(); ++i) delete m_unk0x64[i];
@@ -301,6 +319,7 @@ void CEpikbloxDoc::FUN_00456d30()
 
 	boost::shared_ptr<RBX::DataModel> dataModel = m_unk0x78->FUN_0046edc0();
 	RBX::DataModel::Lock lock(dataModel);
+	dataModel->ensurePlaceServices(true);
 
 	dataModel->setName((LPCTSTR) GetTitle());
 
@@ -308,8 +327,7 @@ void CEpikbloxDoc::FUN_00456d30()
 
 	FUN_00456c00(ID_EDIT_UNDO, &m_unk0x74->m_unk0x120);
 	FUN_00456c00(ID_EDIT_REDO, &m_unk0x74->m_unk0x130);
-	FUN_00456c00(32967, &m_unk0x74->m_unk0x3c8);
-	FUN_00456c00(32968, &m_unk0x74->m_unk0x3e4);
+
 
 	m_unk0x64.push_back(new ReportAbuseVerb(dataModel.get(), this));
 	m_unk0x64.push_back(new ExitCommand(dataModel.get(), this));
@@ -406,7 +424,7 @@ BOOL CEpikbloxDoc::OnOpenDocument(LPCTSTR lpszPathName)
 	catch (const ClassicPlaces::TerrainPlace&) { return FALSE; }
 	catch (std::exception& e) {
 		FUN_0042b3c0(e);
-		ReportSaveLoadException(lpszPathName, NULL, FALSE, AFX_IDP_FAILED_TO_OPEN_DOC);
+		AfxMessageBox(e.what(),MB_ICONEXCLAMATION);
 		return FALSE;
 	}
 
@@ -510,6 +528,23 @@ void CEpikbloxDoc::FUN_004590a0(CCmdUI* pCmdUI)
 }
 
 // STUB: ROBLOX 0x00459950
+static bool isClassicPlayBootstrap(const CString& source)
+{
+    const char* tokens[]={"game",".","Players",":","createLocalPlayer","(","0",")",";","game",".","Players",".","LocalPlayer",":","LoadCharacter","(",")",";","game",":","service","(","RunService",")",":","run","(",")",";"};
+    const char* p=source;
+    for(size_t i=0;i<sizeof(tokens)/sizeof(tokens[0]);++i){
+        while(*p && isspace((unsigned char)*p))++p;
+        const char* t=tokens[i];
+        if(!strcmp(t,";")){if(*p==';')++p;continue;}
+        if(!strcmp(t,"RunService")){
+            char quote=*p;if(quote!='\'' && quote!='"')return false;
+            ++p;if(strncmp(p,t,10) || p[10]!=quote)return false;p+=11;continue;
+        }
+        size_t n=strlen(t);if(strncmp(p,t,n))return false;p+=n;
+    }
+    while(*p && isspace((unsigned char)*p))++p;
+    return !*p;
+}
 BOOL CEpikbloxDoc::FUN_00459950(std::string fileName)
 {
 	if (RBX::ContentProvider::isHttpUrl(fileName.c_str())) {
@@ -528,10 +563,12 @@ BOOL CEpikbloxDoc::FUN_00459950(std::string fileName)
 		} while (count != 0);
 	}
 
-	RBX::DataModel::Lock lock(FUN_00403290());
 	std::vector<RBX::Reflection::Value> arguments;
 	try {
-		FUN_00403290()->create<RBX::ScriptContext>()->executeInNewThread(
+        if(isClassicPlayBootstrap(script)){startTest();return TRUE;}
+        boost::shared_ptr<RBX::DataModel> target=displayWorkspace()->FUN_0046edc0();
+        RBX::DataModel::Lock lock(target);
+		target->create<RBX::ScriptContext>()->executeInNewThread(
 			RBX::Security::LocalGUI, script, fileName.c_str(), arguments
 		);
 	}
@@ -572,19 +609,95 @@ void CEpikbloxDoc::OnSaveSelection()
 	if (dialog.DoModal()==IDOK && FAILED(m_unk0x78->SaveSelectionToFile(CComBSTR(dialog.GetPathName()))))
 		AfxMessageBox("The selected model could not be saved.");
 }
+void CEpikbloxDoc::refreshTestView()
+{
+    POSITION pos=GetFirstViewPosition();
+    while(pos){
+        CEpikbloxView* view=DYNAMIC_DOWNCAST(CEpikbloxView,GetNextView(pos));
+        if(view){view->OnInitialUpdate();ActiveDocView::FUN_004054f0(true,this);}
+    }
+}
+void CEpikbloxDoc::startTest()
+{
+    if(playWorld){
+        playWorld->FUN_0046edc0()->create<RBX::RunService>()->run();
+        return;
+    }
+    CComObject<CWorkspace>* raw=NULL;
+    if(FAILED(CComObject<CWorkspace>::CreateInstance(&raw)))throw std::runtime_error("Could not create the test world.");
+    CComPtr<CComObject<CWorkspace> > candidate(raw);
+    {
+        std::stringstream snapshot;
+        m_unk0x78->writePlace(snapshot);
+        candidate->FUN_0046edc0()->ensurePlaceServices(true);
+        candidate->FUN_0046ef00(snapshot);
+    }
+    playWorld.Attach(candidate.Detach());
+    try {
+        refreshTestView();
+        ClassicGame::startSimulation(playWorld->FUN_0046edc0());
+    } catch (...) {
+        CComPtr<CComObject<CWorkspace> > failedWorld;
+        failedWorld.Attach(playWorld.Detach());
+        refreshTestView();
+        throw;
+    }
+}
+void CEpikbloxDoc::stopTest()
+{
+    if(!playWorld){
+        FUN_00403290()->create<RBX::RunService>()->FUN_00569480(RBX::RS_NORMAL);
+        return;
+    }
+    CComPtr<CComObject<CWorkspace> > previous(playWorld.p);
+    {RBX::DataModel::Lock lock(previous->FUN_0046edc0());previous->FUN_0046edc0()->create<RBX::RunService>()->FUN_00569480(RBX::RS_NORMAL);}
+    theApp.closeScriptTabs(previous->FUN_0046edc0().get());
+    playWorld.Release();refreshTestView();
+}
+void CEpikbloxDoc::OnPauseTest()
+{
+    if(playWorld)playWorld->FUN_0046edc0()->create<RBX::RunService>()->FUN_00569480(RBX::RS_PAUSED);
+}
+void CEpikbloxDoc::OnUpdatePauseTest(CCmdUI* ui)
+{
+    ui->Enable(playWorld && playWorld->FUN_0046edc0()->create<RBX::RunService>()->getRunState()==RBX::RS_RUNNING);
+}
+void CEpikbloxDoc::OnUpdateStopTest(CCmdUI* ui)
+{
+    ui->Enable(playWorld || FUN_00403290()->create<RBX::RunService>()->getRunState()!=RBX::RS_NORMAL);
+}
 void CEpikbloxDoc::OnUpdatePlay(CCmdUI* ui)
 {
-	ui->Enable(ClassicPlaces::canPlay() && FUN_00403290()->create<RBX::RunService>()->getRunState()!=RBX::RS_RUNNING);
+    ui->Enable(ClassicPlaces::canPlay() && (!playWorld || playWorld->FUN_0046edc0()->create<RBX::RunService>()->getRunState()==RBX::RS_PAUSED));
 }
 void CEpikbloxDoc::OnSolo()
 {
-	if (!ClassicPlaces::canPlay()) return;
-	boost::shared_ptr<RBX::DataModel> model=FUN_00403290(); RBX::DataModel::Lock lock(model);
-	try {
-		model->create<RBX::ScriptContext>()->executeInNewThread(RBX::Security::LocalGUI,
-			"local p=game.Players.LocalPlayer or game.Players:createLocalPlayer(0); if not p.Character then p:LoadCharacter() end; game:service('RunService'):run()","Solo");
-	} catch (const std::exception& e) { AfxMessageBox(e.what()); }
+    if(!ClassicPlaces::canPlay())return;
+    try{startTest();}catch(const std::exception& e){AfxMessageBox(e.what());}
 }
+BOOL CEpikbloxDoc::OnCmdMsg(UINT id,int code,void* extra,AFX_CMDHANDLERINFO* handler)
+{
+    if(playWorld && (code==CN_COMMAND || code==CN_UPDATE_COMMAND_UI) &&
+       (m_unk0x58.count(id) || id==4825 || id==33016 || id==32780 || id==32800 || id==32801 || id==4812 || id==32950)){
+        if(code==CN_UPDATE_COMMAND_UI)static_cast<CCmdUI*>(extra)->Enable(FALSE);
+        return TRUE;
+    }
+    return VerbBinder<CEpikbloxDoc,CDocument>::OnCmdMsg(id,code,extra,handler);
+}
+
+void CEpikbloxDoc::OnImportLDraw()
+{
+    CFileDialog file(TRUE,"ldr",NULL,OFN_FILEMUSTEXIST|OFN_HIDEREADONLY,"LDraw brick models (*.ldr;*.mpd;*.dat)|*.ldr;*.mpd;*.dat||");
+    if(file.DoModal()!=IDOK)return;
+    try{boost::shared_ptr<RBX::DataModel> dm=FUN_00403290();RBX::DataModel::Lock lock(dm);CWaitCursor wait;StudioEdit::importLDraw(dm.get(),file.GetPathName());}
+    catch(const std::exception& e){AfxMessageBox(e.what(),MB_ICONEXCLAMATION);}
+}
+void CEpikbloxDoc::OnInsertPart()
+{
+    boost::shared_ptr<RBX::DataModel> model=FUN_00403290();RBX::DataModel::Lock lock(model);
+    try{StudioEdit::insertPart(model.get(),model->getWorkspace());}catch(const std::exception& e){AfxMessageBox(e.what());}
+}
+
 void CEpikbloxDoc::OnInsertTool()
 {
 	boost::shared_ptr<RBX::DataModel> model=FUN_00403290(); RBX::DataModel::Lock lock(model);
@@ -602,11 +715,17 @@ BEGIN_MESSAGE_MAP(CEpikbloxDoc, CDocument)
 	ON_COMMAND(32950,OnCloudPublish)
 	ON_COMMAND_RANGE(32800,32801,OnModelFile)
 	ON_COMMAND(32805,OnSaveSelection)
+    ON_COMMAND(32967,OnPauseTest)
+    ON_UPDATE_COMMAND_UI(32967,OnUpdatePauseTest)
+    ON_COMMAND(32968,stopTest)
+    ON_UPDATE_COMMAND_UI(32968,OnUpdateStopTest)
 	ON_COMMAND(32966,OnSolo)
 	ON_UPDATE_COMMAND_UI(32966,OnUpdatePlay)
 	ON_COMMAND(33028,OnSolo)
 	ON_UPDATE_COMMAND_UI(33028,OnUpdatePlay)
 	ON_COMMAND(32780,OnInsertTool)
+	ON_COMMAND(4825,OnInsertPart)
+    ON_COMMAND(33016,OnImportLDraw)
 	ON_NOTIFY(CBN_XTP_EXECUTE, 0x80c3, FUN_004588a0)
 	ON_UPDATE_COMMAND_UI(0x80c3, FUN_00453eb0)
 	ON_UPDATE_COMMAND_UI(0xbb, FUN_00455ff0)

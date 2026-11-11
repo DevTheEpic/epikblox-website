@@ -16,14 +16,14 @@ void ActiveDocView::FUN_004054f0(bool activate, CEpikbloxDoc* doc)
 
 	if (activate) {
 		g_unk0x00952d8c = doc;
-		g_unk0x00952d9c = doc->FUN_00403290();
+		g_unk0x00952d9c = doc->displayWorkspace()->FUN_0046edc0();
 	}
 	else {
 		if (doc == g_unk0x00952d8c) {
 			g_unk0x00952d8c = NULL;
 		}
 
-		if (doc->FUN_00403290() == g_unk0x00952d9c) {
+		if (doc->displayWorkspace() && doc->displayWorkspace()->FUN_0046edc0() == g_unk0x00952d9c) {
 			g_unk0x00952d9c.reset();
 		}
 	}

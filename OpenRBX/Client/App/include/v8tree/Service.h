@@ -327,6 +327,8 @@ private:
 
 public:
 	static Instance* create(Instance* context, const Name& name);
+	boost::shared_ptr<Instance> findExistingService(std::string name);
+	void ensurePlaceServices(bool server);
 
 	// FUNCTION: WEBSERVICE 0x1007c960
 	// FUNCTION: ROBLOX 0x004a4d40
@@ -473,6 +475,7 @@ private:
 
 	boost::shared_ptr<Instance> findServiceByClassName(const Name& className) const;
 	boost::shared_ptr<Instance> findServiceByClassNameString(std::string sName);
+
 
 	static Reflection::BoundFuncDesc<ServiceProvider, boost::shared_ptr<Instance>(std::string), 1> func_service;
 	static Reflection::BoundFuncDesc<ServiceProvider, boost::shared_ptr<Instance>(std::string), 1> func_GetService;

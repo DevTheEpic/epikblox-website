@@ -106,6 +106,9 @@ extern "C"
 	__declspec(dllimport) void* ep_getcontext(lua_State* L);
 	__declspec(dllimport) unsigned ep_threads(lua_State* L);
 	__declspec(dllimport) int ep_captured(lua_State* L);
+	__declspec(dllimport) int ep_preempted(lua_State* L);
+	__declspec(dllimport) const char* ep_scriptname(lua_State* L);
+	__declspec(dllimport) void ep_beginframe(lua_State* L);
 	__declspec(dllimport) void ep_capture(lua_State* L);
 	__declspec(dllimport) void ep_scriptbudget(lua_State* L);
 	__declspec(dllimport) void ep_safecompat(lua_State* L);

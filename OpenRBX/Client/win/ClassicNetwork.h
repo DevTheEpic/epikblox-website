@@ -8,7 +8,8 @@ struct ChatLine {
 };
 bool connect(int port=0,const char* key=NULL);
 bool active();
-void started();
+void started(RBX::DataModel* model);
+void loadPlace(std::istream& input,RBX::DataModel* model);
 void update(RBX::DataModel* model);
 void close();
 const std::vector<ChatLine>& messages();

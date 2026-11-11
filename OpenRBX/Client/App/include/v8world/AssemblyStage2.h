@@ -37,6 +37,8 @@ public:
 	void wakeAssembly(Assembly* assembly);
 
 	void stepUi(int uiStepId);
+	void addMotor(Joint* motor) { joints.insert(motor); }
+	void removeMotor(Joint* motor) { joints.erase(motor); }
 
 private:
 	void onJointAdded(Joint* joint);

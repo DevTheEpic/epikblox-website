@@ -464,6 +464,19 @@ if (MSVC_FOR_DECOMP)
   list(APPEND OPENRBX_APP_SOURCES Client/boost_1_34_1/libs/iostreams/src/zlib.cpp)
 endif()
 
+set(classic_media_manifest "${PROJECT_SOURCE_DIR}/../src/classic-bundled-media.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${classic_media_manifest}")
+file(READ "${classic_media_manifest}" classic_media_json)
+string(JSON classic_media_count LENGTH "${classic_media_json}")
+math(EXPR classic_media_last "${classic_media_count} - 1")
+set(classic_media_entries "")
+foreach(index RANGE ${classic_media_last})
+  string(JSON media_path GET "${classic_media_json}" ${index})
+  string(APPEND classic_media_entries "\"${media_path}\",\n")
+endforeach()
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/media/ClassicBundledMedia.inc" CONTENT "${classic_media_entries}" @ONLY)
+set_property(SOURCE Client/App/util/ContentProvider.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/media")
+
 add_engine_library(app
   DEFINITIONS _CRT_SECURE_NO_WARNINGS _RELEASE BOOST_IOSTREAMS_NO_LIB
   OPTIONS /O2 /Ob2 /Oi /Oy /GF /Gy /GS- /fp:fast
@@ -673,6 +686,9 @@ if (MSVC_FOR_DECOMP)
     Client/win/ClassicGame.cpp
     Client/win/ClassicMenu.cpp
     Client/win/ClassicNetwork.cpp
+    Client/win/ClassicStorage.cpp
+    Client/win/StudioEdit.cpp
+    Client/win/StudioLDraw.cpp
     Client/win/ClassicPlaces.cpp
     Client/win/ClassicOutfit.cpp
     Client/win/App.cpp

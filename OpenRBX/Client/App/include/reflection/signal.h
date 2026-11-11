@@ -40,6 +40,7 @@ protected:
 	SignalInstance(SignalSource* source, const SignalDescriptor& descriptor) : source(source), descriptor(descriptor) {}
 
 private:
+	friend class SignalSource;
 	SignalSource* source; // 0x04
 
 public:

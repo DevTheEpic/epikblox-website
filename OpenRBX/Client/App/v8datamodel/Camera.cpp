@@ -61,12 +61,9 @@ ICameraOwner* Camera::getCameraOwner()
 bool Camera::canZoom(int p_unk0x04) const
 {
 	float distance = goalToFocusDistance();
-
-	if (p_unk0x04 > 0) {
-		return distanceMin() < distance;
-	}
-
-	return distanceMax() > distance;
+	ICharacterSubject* subject=dynamic_cast<ICharacterSubject*>(getCameraSubject());
+	if(cameraType==CUSTOM_CAMERA && subject)distance=subject->requestedDistance(distance);
+	return p_unk0x04>0 ? distance>distanceMin() : distance<(subject?distanceMaxCharacter():distanceMax());
 }
 
 // FUNCTION: WEBSERVICE 0x100c2670
@@ -190,8 +187,8 @@ bool Camera::nonCharacterZoom(float in)
 		return false;
 	}
 
-	float scale = newDistance / currentDistance;
-	cameraGoal.translation -= lookVector * (scale - 1.0f);
+	if(currentDistance<.001f)cameraGoal.translation=cameraFocus.translation-cameraGoal.lookVector()*std::max(newDistance,distanceMin());
+	else cameraGoal.translation-=lookVector*(newDistance/currentDistance-1.f);
 	tellCameraMoved();
 	return true;
 }
@@ -617,7 +614,7 @@ void Camera::doFly(const NavKeys& nav, int steps)
 		acceleration = 4.0f;
 	}
 
-	G3D::CoordinateFrame current = getCameraCoordinateFrame();
+	G3D::CoordinateFrame current = cameraGoal;
 
 	G3D::Vector3 look = current.lookVector();
 	G3D::Vector3 right = current.rightVector();
@@ -643,7 +640,9 @@ void Camera::doFly(const NavKeys& nav, int steps)
 
 	setCameraType(FIXED_CAMERA);
 	setCameraCoordinateFrameNoLerp(current);
-	setCameraFocus(G3D::CoordinateFrame(current.translation + look * 20.0f));
+	G3D::CoordinateFrame focus = cameraFocus;
+	focus.translation += delta;
+	setCameraFocus(focus);
 }
 
 } // namespace RBX

@@ -1,4 +1,5 @@
 #include "LogManager.h"
+#include "ClassicCrash.h"
 
 #include "VersionInfo.h"
 #include "util/FileSystem.h"
@@ -129,14 +130,7 @@ EpikbloxCrashReporter::EpikbloxCrashReporter(const char* outputPath, const char*
 // FUNCTION: ROBLOX 0x0042a4f0
 LONG EpikbloxCrashReporter::ProcessException(_EXCEPTION_POINTERS* info)
 {
-	LONG result = CrashReporter::ProcessException(info);
-	static bool showedMessage = silent;
-	if (!showedMessage) {
-		showedMessage = true;
-		MessageBox(NULL, "An unexpected error occurred and Epikblox needs to quit.  We're sorry!", "Epikblox Crash", MB_OK);
-	}
-
-	return result;
+	return ClassicCrash::record(info);
 }
 
 // FUNCTION: WEBSERVICE 0x10002340
@@ -148,6 +142,7 @@ void MainLogManager::WriteCrashDump()
 	appName.erase(12);
 	appName.erase(4, 3);
 	crashReporter.reset(new EpikbloxCrashReporter(GetLogPath(), appName.c_str(), MiniDumpWithDataSegs));
+	ClassicCrash::prepare();
 	crashReporter->Start();
 }
 

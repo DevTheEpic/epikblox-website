@@ -31,6 +31,7 @@ API int ep_gettop(lua_State* L)
 {
 	return lua_gettop(L);
 }
+API int ep_preempted(lua_State* L);
 API void ep_settop(lua_State* L, int i)
 {
 	lua_settop(L, i);
@@ -262,6 +263,9 @@ struct Budget
 	unsigned allocations = 0, connections = 0;
 	int association = -1;
 	bool stopped = false;
+	std::string label;
+	unsigned frame=0;
+	std::chrono::nanoseconds spent{};
 };
 struct VM
 {
@@ -272,14 +276,18 @@ struct VM
 	int (*guard)(lua_CFunction, lua_State*) = nullptr;
 	bool client = false;
 	Clock::time_point deadline = Clock::time_point::max();
-	Clock::time_point window = Clock::now();
+	Clock::time_point hardDeadline=Clock::time_point::max();
+	unsigned frame=0,depth=0,pollsLeft=0;
+	bool framed=false;
 	std::chrono::nanoseconds spent{};
 };
 struct Thread
 {
 	unsigned owner = 0;
 	int identity = 0;
-	bool captured = false;
+	bool captured = false, paused=false;
+	unsigned slices=0;
+	int resumeArgs=0;
 };
 struct alignas(std::max_align_t) Header
 {
@@ -331,7 +339,7 @@ void lifecycle(lua_State* parent, lua_State* child)
 		if (!t) {
 			luaL_error(parent, "Coroutine allocation failed");
 		}
-		t->captured = false;
+		t->captured=false;t->paused=false;t->slices=0;t->resumeArgs=0;
 		lua_setthreaddata(child, t);
 		++vm->threads;
 	}
@@ -348,10 +356,13 @@ void interrupt(lua_State* L, int gc)
 	}
 	VM* vm = state(L);
 	Budget& b = vm->budgets[thread(L)->owner];
-	if (b.stopped || Clock::now() > vm->deadline) {
-		b.stopped = true;
-		lua_break(L);
-	}
+	if(!b.stopped && vm->pollsLeft){--vm->pollsLeft;return;}
+	vm->pollsLeft=63;
+	const auto now=Clock::now();
+	if(!b.stopped && now<=vm->deadline)return;
+	if(!vm->framed || !thread(L)->owner)b.stopped=true;
+	if(lua_isyieldable(L)){lua_break(L);return;}
+	if(b.stopped || now>vm->hardDeadline){b.stopped=true;luaL_error(L,"execution limit in a non-yieldable callback");}
 }
 int denied(lua_State* L)
 {
@@ -529,6 +540,8 @@ API int ep_L_loadbuffer(lua_State* L, const char* bytes, size_t n, const char* l
 		options.debugLevel = 1;
 		std::string bytecode = Luau::compile(std::string(bytes, n), options);
 		auto* vm = state(L);
+		Budget& budget=vm->budgets[thread(L)->owner];
+		if(budget.label.empty() && label)budget.label=std::string(label[0]=='='?label+1:label).substr(0,220);
 		unsigned old = vm->owner;
 		vm->owner = thread(L)->owner;
 		int result = luau_load(L, label, bytecode.data(), bytecode.size(), 0);
@@ -540,38 +553,66 @@ API int ep_L_loadbuffer(lua_State* L, const char* bytes, size_t n, const char* l
 		return 3;
 	}
 }
+API const char* ep_scriptname(lua_State* L){return state(L)->budgets[thread(L)->owner].label.c_str();}
+API int ep_preempted(lua_State* L)
+{
+    Thread* t=thread(L);
+    return t && t->paused;
+}
+API void ep_beginframe(lua_State* L)
+{
+    VM* vm=state(L);
+    vm->framed=true;
+    vm->spent={};
+    ++vm->frame;
+}
+static int scriptError(lua_State* L,const Budget& b,const char* reason)
+{
+    lua_settop(L,0);
+    lua_pushfstring(L,"%s: %s",b.label.empty()?"Script":b.label.c_str(),reason);
+    return 2;
+}
 API int ep_resume(lua_State* L, int args)
 {
-	auto* vm = state(L);
-	auto* t = thread(L);
-	auto& b = vm->budgets[t->owner];
-	auto started = Clock::now();
-	if (started - vm->window >= std::chrono::milliseconds(250)) {
-		vm->window = started;
-		vm->spent = {};
-	}
-	if (b.stopped || vm->spent > std::chrono::milliseconds(90)) {
-		b.stopped = true;
-		lua_settop(L, 0);
-		lua_pushliteral(L, "Script execution budget exceeded");
-		return 2;
-	}
-	unsigned old = vm->owner;
-	auto previous = vm->deadline;
-	vm->owner = t->owner;
-	t->captured = false;
-	vm->deadline = std::min(previous, started + std::chrono::milliseconds(15));
-	int status = lua_resume(L, nullptr, args);
-	vm->deadline = previous;
-	vm->owner = old;
-	vm->spent += Clock::now() - started;
-	if (status == LUA_BREAK || b.stopped) {
-		b.stopped = true;
-		lua_settop(L, 0);
-		lua_pushliteral(L, "Script exceeded its 15 ms execution limit");
-		return 2;
-	}
-	return status;
+    VM* vm=state(L);
+    Thread* t=thread(L);
+    Budget& b=vm->budgets[t->owner];
+    if(b.stopped){t->paused=false;return scriptError(L,b,"execution stopped after exceeding the script limit");}
+    if(b.frame!=vm->frame){b.frame=vm->frame;b.spent={};}
+    const bool managed=vm->framed && t->owner!=0;
+    if(managed && (vm->spent>=std::chrono::milliseconds(6) || b.spent>=std::chrono::milliseconds(3))){
+        if(!t->paused){t->resumeArgs=args;t->paused=true;}
+        return 42;
+    }
+    if(t->paused){args=t->resumeArgs;t->paused=false;}
+    const unsigned old=vm->owner;
+    const auto previous=vm->deadline;
+    const auto previousHard=vm->hardDeadline;
+    auto started=Clock::now();
+    vm->owner=t->owner;
+    t->captured=false;
+    vm->deadline=std::min(previous,started+std::chrono::milliseconds(managed?2:15));
+    vm->hardDeadline=std::min(previousHard,started+std::chrono::milliseconds(managed?32:15));
+    vm->pollsLeft=0;
+    const bool outer=vm->depth++==0;
+    const int status=lua_resume(L,nullptr,args);
+    --vm->depth;
+    const auto elapsed=Clock::now()-started;
+    if(outer)vm->spent+=elapsed;
+    b.spent+=elapsed;
+    vm->deadline=previous;
+    vm->hardDeadline=previousHard;
+    vm->owner=old;
+    if(status==LUA_BREAK && managed && !b.stopped){
+        if(++t->slices<=64){t->paused=true;t->resumeArgs=0;return 42;}
+        b.stopped=true;
+    }
+    if(status==LUA_BREAK || b.stopped){
+        b.stopped=true;t->paused=false;
+        return scriptError(L,b,managed?"execution budget exceeded without yielding (64 slices or a blocked VM callback)":"script exceeded its 15 ms execution limit");
+    }
+    t->slices=0;
+    return status;
 }
 API void ep_safecompat(lua_State* L)
 {

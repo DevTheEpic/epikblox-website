@@ -112,6 +112,7 @@ public:
 	// clang-format on
 
 	virtual const G3D::GCamera& getGCamera() const; // ICameraOwner vtable+0x08
+	bool zoomCamera(int direction);
 	virtual Camera* getCamera() const;              // ICameraOwner vtable+0x04
 	void setCamera(Camera* value);
 

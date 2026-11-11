@@ -43,6 +43,7 @@ import {handleStatsEvents} from './game-stats.js';
 import {handleAdminAuditEvents} from './admin-audit.js';
 import {handleBuild,buildPath} from './build.js';
 import {handleAssets} from './asset-registry.js';
+import {handleToolboxModels} from './toolbox-models.js';
 import {handleAssetPage,assetPagePath} from './asset-pages.js';
 import {handleCatalog} from './catalog.js';
 import {handleCreate,handleCreations,handleSongs} from './create.js';
@@ -692,6 +693,7 @@ async function dispatch(request, env, context) {
         if(restriction)return redirect('/account?restricted='+restriction.code+(restriction.code==='DISCORD_REQUIRED'?'#discord-settings':''));
       }
       if(/^\/api\/game-transport\/?$/.test(path))return await handleGameTransport(request,env);
+      if(path==='/api/toolbox/models'||path.startsWith('/api/toolbox/models/'))return await handleToolboxModels(request,env,getSignedInUser,useDatabase);
       if(path==='/api/assets'||path.startsWith('/api/assets/'))return await handleAssets(request,env,getSignedInUser,useDatabase);
       if(assetPagePath(path))return await handleAssetPage(request,env,getSignedInUser,useDatabase);
       if(buildPath(path))return await handleBuild(request,env,getSignedInUser,useDatabase);

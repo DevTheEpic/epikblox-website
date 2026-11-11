@@ -94,8 +94,9 @@ public:
 	lua_State* state();
 
 	void closeState();
-	void setNetworkClient() { networkClient = true; }
-	bool isNetworkClient() const { return networkClient; }
+	void setNetworkClient() { networkRole = ClientRole; }
+	void setNetworkServer() { networkRole = ServerRole; }
+	bool isNetworkClient() const { return networkRole == ClientRole; }
 	void addScript(Script* script);
 	void removeScript(Script* script);
 
@@ -140,7 +141,8 @@ private:
 	boost::shared_ptr<RunService> runService;               // 0x148
 	boost::scoped_ptr<Lua::YieldingThreads> yieldEvent;     // 0x150
 	bool scriptsDisabled;                                   // 0x154
-	bool networkClient;
+	enum NetworkRole { StudioRole, ClientRole, ServerRole };
+	unsigned char networkRole;
 	boost::shared_ptr<Stats::Item> statsItem;               // 0x158
 
 	// SIZE 0x4

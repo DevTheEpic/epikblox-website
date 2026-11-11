@@ -92,10 +92,7 @@ RBX::BrickColor XItem<
 	CPropertyGridItemBrickColor,
 	RBX::Reflection::TypedPropertyDescriptor<RBX::BrickColor> >::VTable0xe4()
 {
-	COLORREF color = GetColor();
-	return RBX::BrickColor::closest(
-		G3D::Color3(GetRValue(color) / 255.0, GetGValue(color) / 255.0, GetBValue(color) / 255.0)
-	);
+	return RBX::BrickColor::parse(GetValue());
 }
 
 // FUNCTION: ROBLOX 0x0043c030
@@ -103,8 +100,7 @@ template <>
 void XItem<RBX::BrickColor, CPropertyGridItemBrickColor, RBX::Reflection::TypedPropertyDescriptor<RBX::BrickColor> >::
 	VTable0xe8(const RBX::BrickColor& value)
 {
-	G3D::Color4uint8 color = value.color4uint8();
-	SetColor(RGB(color.r, color.g, color.b));
+	SetValue(value.name().c_str());
 }
 
 // STUB: ROBLOX 0x0043bdc0
@@ -128,6 +124,9 @@ CPropertyGridItemBrickColor::CPropertyGridItemBrickColor(CString strCaption, COL
 	: CXTPPropertyGridItemColor(strCaption, clr)
 {
 	m_nFlags = xtpGridItemHasComboButton;
+	const RBX::BrickColor::Colors& palette = RBX::BrickColor::allColors();
+	for (RBX::BrickColor::Colors::const_iterator it = palette.begin(); it != palette.end(); ++it)
+		m_pConstraints->AddConstraint(it->name().c_str(), it->asInt());
 	SetColor(clr);
 	m_strDefaultValue = m_strValue;
 }
@@ -232,7 +231,8 @@ static boost::recursive_mutex& FUN_0043c580()
 void CPropertyGridItemBrickColor::SetValue(CString strValue)
 {
 	if (strValue != "") {
-		SetColor(FUN_0043bf30(strValue));
+		m_clrValue = FUN_0043bf30(strValue);
+		CXTPPropertyGridItem::SetValue(strValue);
 	}
 	else {
 		m_clrValue = (COLORREF) -1;
@@ -243,7 +243,7 @@ void CPropertyGridItemBrickColor::SetValue(CString strValue)
 // STUB: ROBLOX 0x0043c7f0
 void CPropertyGridItemBrickColor::OnInplaceButtonDown(CXTPPropertyGridInplaceButton* pButton)
 {
-	STUB(0x43c7f0);
+	CXTPPropertyGridItem::OnInplaceButtonDown(pButton);
 }
 
 // FUNCTION: ROBLOX 0x0043c990

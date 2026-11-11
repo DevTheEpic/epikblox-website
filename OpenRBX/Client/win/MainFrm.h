@@ -171,6 +171,7 @@ protected:
 	afx_msg void FUN_00453eb0(CCmdUI* pCmdUI);
 	afx_msg void OnPaint();
 
+	afx_msg LRESULT OnClassicDpiChanged(WPARAM,LPARAM);
 	DECLARE_MESSAGE_MAP()
 
 	friend class DxUserInput;

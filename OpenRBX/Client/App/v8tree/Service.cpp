@@ -72,6 +72,23 @@ boost::shared_ptr<Instance> ServiceProvider::findServiceByClassNameString(std::s
 	return shared_from(create(this, name));
 }
 
+boost::shared_ptr<Instance> ServiceProvider::findExistingService(std::string name)
+{
+	return findServiceByClassName(Name::lookup(name));
+}
+
+static Reflection::BoundFuncDesc<ServiceProvider, boost::shared_ptr<Instance>(std::string), 1>
+	findExisting(&ServiceProvider::findExistingService, "FindService", "name", Reflection::FunctionDescriptor::AnyCaller);
+
+void ServiceProvider::ensurePlaceServices(bool server)
+{
+	findServiceByClassNameString("ReplicatedStorage");
+	if (server) {
+		findServiceByClassNameString("ServerStorage");
+		findServiceByClassNameString("ServerScriptService");
+	}
+}
+
 // FUNCTION: WEBSERVICE 0x10059270
 // FUNCTION: ROBLOX 0x0058c370
 boost::shared_ptr<Instance> ServiceProvider::findServiceByClassName(const Name& className) const

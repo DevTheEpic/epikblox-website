@@ -23,7 +23,11 @@ void Seat::unseatCharacter()
 {
 	sleepTime = G3D::System::getLocalTime();
 
+	humanoidSeated.disconnect();
 	if (weld) {
+		PartInstance* torso=weld->getPart1();
+		Humanoid* actor=(torso && torso->getParent()) ? torso->getParent()->findFirstChildOfType<Humanoid>() : NULL;
+		if(actor)actor->setSit(false);
 		weld->setParent(NULL);
 		weld.reset();
 	}
@@ -31,16 +35,19 @@ void Seat::unseatCharacter()
 
 // FUNCTION: WEBSERVICE 0x100fc550
 // FUNCTION: ROBLOX 0x00638a00
-void Seat::onEvent_humanoidJumped(bool active)
+void Seat::onEvent_humanoidSeated(bool active)
 {
-	unseatCharacter();
-	humanoidJumped.disconnect();
+	if (!active) {
+		unseatCharacter();
+	}
 }
 
 // FUNCTION: WEBSERVICE 0x100fc5a0
 // FUNCTION: ROBLOX 0x00638a50
-void Seat::seatCharacter(Humanoid* h)
+bool Seat::seatCharacter(Humanoid* h)
 {
+	PartInstance* torso=h->getTorso();
+	if(!torso || !torso->getPrimitive() || !torso->getPrimitive()->getAssembly() || h->getHealth()<=0.f)return false;
 	CoordinateFrame seatCoord;
 	seatCoord.lookAt(Vector3(0.0f, -1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f));
 	seatCoord.translation = Vector3(0.0f, 3.0f, 0.0f);
@@ -52,13 +59,9 @@ void Seat::seatCharacter(Humanoid* h)
 	CoordinateFrame seatCoordWorld = getCoordinateFrame() * seatCoord;
 	CoordinateFrame desiredTorsoCoordWorld = seatCoordWorld * torsoCoord.inverse();
 
-	PartInstance* torso = h->getTorso();
-
-	torso->getCoordinateFrame();
-
 	Primitive* root = torso->getPrimitive()->getAssembly()->getAssemblyPrimitive();
 
-	CoordinateFrame rootInTorso = root->getCoordinateFrame().toObjectSpace(torso->getCoordinateFrame());
+	CoordinateFrame rootInTorso = torso->getCoordinateFrame().toObjectSpace(root->getCoordinateFrame());
 	CoordinateFrame desiredRootCoordWorld = desiredTorsoCoordWorld * rootInTorso;
 	root->setCoordinateFrame(desiredRootCoordWorld);
 
@@ -71,6 +74,7 @@ void Seat::seatCharacter(Humanoid* h)
 	weld->setC0(seatCoord);
 	weld->setC1(torsoCoord);
 	weld->setParent(this);
+	return true;
 }
 
 // FUNCTION: WEBSERVICE 0x100fcd50
@@ -86,11 +90,10 @@ void Seat::onEvent_seatTouched(boost::shared_ptr<Instance> other)
 	if (parent != NULL) {
 		Humanoid* humanoid = parent->findFirstChildOfType<Humanoid>();
 
-		if (humanoid != NULL && humanoid->getTorso() != NULL && humanoid->canSit()) {
+		if (humanoid != NULL && humanoid->canSit() && seatCharacter(humanoid)) {
 			humanoid->setSit(true);
-			seatCharacter(humanoid);
-			humanoidJumped =
-				Humanoid::event_Jumping.connect(humanoid, boost::bind(&Seat::onEvent_humanoidJumped, this, _1), 10);
+			humanoidSeated =
+				Humanoid::event_Seated.connect(humanoid, boost::bind(&Seat::onEvent_humanoidSeated, this, _1), 10);
 		}
 	}
 }
@@ -106,6 +109,7 @@ void Seat::onServiceProvider(const ServiceProvider* oldProvider, const ServicePr
 	}
 
 	if (newProvider == NULL) {
+		if(weld)unseatCharacter();
 		seatTouched.disconnect();
 	}
 }

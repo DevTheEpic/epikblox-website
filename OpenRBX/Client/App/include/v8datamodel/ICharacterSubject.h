@@ -50,6 +50,7 @@ public:
 	float panAdjust();
 	void setCursorCenterLocked(bool value);
 	bool getCursorCenterLocked() const { return cursorLocked; }
+	float requestedDistance(float visible) const { return wasOccluded ? unoccludedDistance : visible; }
 };
 
 DECOMP_SIZE_ASSERT(ICharacterSubject, 0x58)

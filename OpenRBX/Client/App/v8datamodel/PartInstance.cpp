@@ -550,6 +550,9 @@ bool PartInstance::aligned() const
 // FUNCTION: ROBLOX 0x005ae500
 Vector3 PartInstance::uiToXmlSize(const Vector3& uiSize) const
 {
+	if (formFactor == CUSTOM) {
+		return uiSize.max(Vector3(0.05f, 0.05f, 0.05f));
+	}
 	Vector3 gridUiSize = Math::iRoundVector3(uiSize.max(Vector3(1, 1, 1)));
 
 	Vector3 xmlSize = gridUiSize;
@@ -819,6 +822,7 @@ EnumDesc<PartInstance::FormFactor>::EnumDesc() : EnumDescriptor("FormFactor", ty
 	addPair(PartInstance::SYMETRIC, "Symmetric");
 	addPair(PartInstance::BRICK, "Brick");
 	addPair(PartInstance::PLATE, "Plate");
+	addPair(PartInstance::CUSTOM, "Custom");
 
 	addLegacyName("Block", PartInstance::BRICK);
 }
@@ -1108,7 +1112,7 @@ void PartInstance::setFormFactorUi(FormFactor value)
 
 		Vector3 uiSize = getPartSizeUi();
 
-		uiSize.y = std::max(1.0f, (float) G3D::iRound(uiSize.y));
+		if (value != CUSTOM) uiSize.y = std::max(1.0f, (float) G3D::iRound(uiSize.y));
 
 		setPartSizeUnjoined(uiSize);
 		join();

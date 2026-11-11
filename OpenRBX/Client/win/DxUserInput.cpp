@@ -136,7 +136,7 @@ static SDLKey keyFromScanCode(DWORD scanCode)
 
 DxUserInput::DxUserInput(CWnd* wnd, RBX::DataModel* dm)
 	: window(wnd), model(RBX::shared_from(dm)), wrap(WRAP_AUTO), previous(0,0),
-	  draggingLeft(false), draggingRight(false), rawMouse(false), pointerLocked(false), haveAbsolute(false), lastRawMotion(0)
+	  wheelRemainder(0), draggingLeft(false), draggingRight(false), rawMouse(false), pointerLocked(false), haveAbsolute(false), lastRawMotion(0)
 {
 	memset(keys, 0, sizeof(keys));
 }
@@ -158,6 +158,7 @@ void DxUserInput::setKeyState(SDLKey key, bool down)
 void DxUserInput::FUN_0046be50(bool focused)
 {
 	if (!focused) {
+		wheelRemainder=0;
 		{
 			ATL::CCritSecLock guard(keyLock);
 			memset(keys, 0, sizeof(keys));
@@ -330,7 +331,12 @@ void DxUserInput::FUN_0046cbc0(UINT message, int wParam, LPARAM lParam)
 	}
 	case WM_MOUSEWHEEL:
 		window->ScreenToClient(&p);
-		mouseEvent(GET_WHEEL_DELTA_WPARAM(wParam)>0 ? RBX::UIEvent::MOUSE_WHEEL_FORWARD : RBX::UIEvent::MOUSE_WHEEL_BACKWARD, p);
+		wheelRemainder += GET_WHEEL_DELTA_WPARAM(wParam);
+		while (abs(wheelRemainder) >= WHEEL_DELTA) {
+			const bool forward = wheelRemainder > 0;
+			wheelRemainder += forward ? -WHEEL_DELTA : WHEEL_DELTA;
+			mouseEvent(forward ? RBX::UIEvent::MOUSE_WHEEL_FORWARD : RBX::UIEvent::MOUSE_WHEEL_BACKWARD, p);
+		}
 		break;
 	case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
 		draggingLeft = true; previous = p; window->SetCapture(); mouseEvent(RBX::UIEvent::MOUSE_LEFT_BUTTON_DOWN,p); applyCursor(); break;

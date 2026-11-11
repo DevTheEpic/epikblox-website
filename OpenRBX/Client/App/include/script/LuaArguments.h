@@ -206,7 +206,15 @@ public:
 			boost::shared_ptr<const std::vector<boost::shared_ptr<Instance> > > instances =
 				value.cast<boost::shared_ptr<const std::vector<boost::shared_ptr<Instance> > > >();
 			if (instances) {
-				return pushTable(instances->begin(), instances->end(), L);
+				lua_createtable(L,instances->size(),0);
+				int index=0;
+				for(size_t i=0;i<instances->size();++i){
+					const boost::shared_ptr<Instance>& item=(*instances)[i];
+					if(!clientCanSee(L,item.get()))continue;
+					SharedPtrBridge<Reflection::DescribedBase>::push(L,item);
+					lua_rawseti(L,-2,++index);
+				}
+				return 1;
 			}
 
 			lua_newtable(L);

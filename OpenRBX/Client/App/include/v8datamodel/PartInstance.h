@@ -51,7 +51,8 @@ public:
 	{
 		SYMETRIC = 0,
 		BRICK = 1,
-		PLATE = 2
+		PLATE = 2,
+		CUSTOM = 3
 	};
 
 	static float plateHeight();

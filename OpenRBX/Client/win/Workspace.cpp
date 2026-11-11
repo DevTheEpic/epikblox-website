@@ -6,6 +6,7 @@
 #include "util/ContentProvider.h"
 #include "v8datamodel/Commands.h"
 #include "v8datamodel/Selection.h"
+#include "v8datamodel/TimerService.h"
 #include "v8xml/SerializerV2.h"
 #include "v8xml/XmlSerializer.h"
 
@@ -28,7 +29,14 @@ CWorkspace::~CWorkspace()
 void CWorkspace::FUN_0046ef00(std::istream& stream)
 {
 	RBX::DataModel::Lock lock(m_unk0x24);
-	SerializerV2().load(stream, m_unk0x24.get());
+	SerializerV2().load(stream, m_unk0x24.get(), &archiveIds);
+	for (RBX::PlaceReferents::iterator it=archiveIds.begin(); it!=archiveIds.end();) {
+		const std::string& id=it->first;
+		if (id.empty() || id.size()>96 || id=="null" || id=="nil" ||
+			id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_{}:-")!=std::string::npos)
+			archiveIds.erase(it++);
+		else ++it;
+	}
 	FUN_0046edf0()->joinAllHack();
 }
 
@@ -44,12 +52,85 @@ CWorkspace::CWorkspace()
 }
 
 // FUNCTION: ROBLOX 0x0046f040
+static void checkTimerReference(const XmlElement* element,const RBX::Instance* timer,const RBX::Instance* owner)
+{
+    if(element->getTag()==name_Ref){
+        RBX::InstanceHandle reference;
+        if(element->getValue(reference) && reference.getTarget().get()==timer){
+            const RBX::Name* descriptor=NULL;
+            std::string property;
+            if(element->findAttributeValue(name_name,descriptor) && descriptor)property=descriptor->toString();
+            else element->findAttributeValue(name_name,property);
+            std::string path=owner->getName();
+            for(const RBX::Instance* p=owner->getParent();p && p->getParent();p=p->getParent())path=p->getName()+"."+path;
+            throw std::runtime_error(path+"."+property+" points at the internal Timer service. Clear or replace that reference before saving.");
+        }
+    }
+    if(element->getTag()==tag_Item){
+        const XmlAttribute* referent=element->findAttribute(name_referent);RBX::InstanceHandle handle;
+        if(referent && referent->getValue(handle) && handle.getTarget())owner=handle.getTarget().get();
+    }
+    for(const XmlElement* child=element->firstChild();child;child=child->nextSibling())checkTimerReference(child,timer,owner);
+}
+
+typedef std::map<RBX::Instance*,std::string> SavedIds;
+
+static void assignSavedId(XmlNameValuePair* value,RBX::PlaceReferents& archive,SavedIds& active)
+{
+	RBX::InstanceHandle handle;
+	if (!value || value->getValueType()!=XmlNameValuePair::HANDLE || !value->getValue(handle) || handle.empty()) return;
+	boost::shared_ptr<RBX::Instance> target=handle.getTarget();
+	std::string& id=active[target.get()];
+	if (id.empty()) {
+		RBX::Guid::Data guid;
+		target->getGuid().extract(guid);
+		id="E"+guid.readableString(32);
+		while (archive.count(id)) RBX::Guid::generateGUID(id);
+		archive.insert(std::make_pair(id,boost::weak_ptr<RBX::Instance>(target)));
+	}
+	value->setValue(id);
+}
+
+static void assignPlaceIds(XmlElement* node,RBX::PlaceReferents& archive,SavedIds& active)
+{
+	if (node->getTag()==tag_Item) assignSavedId(node->findAttribute(name_referent),archive,active);
+	else if (node->getTag()==name_Ref || node->getTag()==tag_External) assignSavedId(node,archive,active);
+	for (XmlElement* child=node->firstChild(); child; child=child->nextSibling()) {
+		if (child->getTag()==tag_Item || child->getTag()==tag_Properties || child->getTag()==name_Ref || child->getTag()==tag_External)
+			assignPlaceIds(child,archive,active);
+	}
+}
+
 std::auto_ptr<XmlElement> CWorkspace::FUN_0046f040()
 {
 	std::auto_ptr<XmlElement> root(SerializerV2::newRootElement());
 	RBX::DataModel::Lock lock(m_unk0x24);
-	FUN_0046edc0()->writeChildren(root.get());
+    for(unsigned i=0;i<m_unk0x24->numChildren();++i){
+        RBX::Instance* child=m_unk0x24->getChild(i);
+        if(dynamic_cast<RBX::TimerService*>(child)){
+            if(child->numChildren())throw std::runtime_error("Move "+child->getChild(0)->getName()+" out of the runtime Timer service before saving.");
+            continue;
+        }
+        XmlElement* item=child->write();
+        if(item)root->addChild(item);
+    }
+    if(RBX::TimerService* timer=m_unk0x24->find<RBX::TimerService>())checkTimerReference(root.get(),timer,m_unk0x24.get());
+	SavedIds active;
+	for (RBX::PlaceReferents::iterator it=archiveIds.begin(); it!=archiveIds.end();) {
+		boost::shared_ptr<RBX::Instance> object=it->second.lock();
+		if (object) { active.insert(std::make_pair(object.get(),it->first)); ++it; }
+		else archiveIds.erase(it++);
+	}
+	assignPlaceIds(root.get(),archiveIds,active);
 	return root;
+}
+
+void CWorkspace::writePlace(std::ostream& stream)
+{
+    std::auto_ptr<XmlElement> root=FUN_0046f040();
+    TextXmlWriterWithEmbeddedContent writer(stream);
+    writer.serialize(root.get());
+    if(!stream)throw std::runtime_error("Could not copy the place for playtesting.");
 }
 
 // FUNCTION: ROBLOX 0x0046f230

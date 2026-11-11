@@ -128,4 +128,20 @@ public:
 
 DECOMP_SIZE_ASSERT(CBrowserDoc, 0x58)
 
+class CStudioStartView : public CView
+{
+    DECLARE_DYNCREATE(CStudioStartView)
+    HANDLE browser;
+    bool failed;
+    void openSite();
+protected:
+    CStudioStartView():browser(NULL),failed(false){}
+    virtual void OnInitialUpdate();
+    virtual void OnDraw(CDC* dc);
+    afx_msg void OnTimer(UINT_PTR id);
+    afx_msg void OnDestroy();
+    afx_msg void OnLButtonUp(UINT flags,CPoint point);
+    DECLARE_MESSAGE_MAP()
+};
+
 #endif // BROWSERVIEW_H

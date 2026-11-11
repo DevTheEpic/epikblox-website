@@ -1,8 +1,8 @@
 #include "FileMesh.h"
 
 #include "util/ContentProvider.h"
+#include "util/ClassicMeshFile.h"
 
-#include <stdio.h>
 #include <vector>
 
 namespace RBX {
@@ -14,7 +14,7 @@ bool FileMesh::loadFromMeshFile(const G3D::Vector3& scale, const MeshId meshFile
 {
 	try {
 		std::string filename;
-		if (!ContentProvider::singleton().requestContentFile(meshFile, filename)) {
+		if (!ContentProvider::singleton().requestContentFile(meshFile, filename, ".mesh")) {
 			return false;
 		}
 
@@ -23,25 +23,14 @@ bool FileMesh::loadFromMeshFile(const G3D::Vector3& scale, const MeshId meshFile
 
 		std::vector<unsigned int> verts;
 
-		FILE* f = fopen(filename.c_str(), "r");
-
-		if (!f) return false;
-		struct CloseFile { FILE* file; ~CloseFile() { fclose(file); } } closeFile = { f };
-		char version[20];
-		if (!fgets(version, sizeof(version), f) || std::string(version) != "version 1.00\n") return false;
-		int num_faces;
-		if (fscanf(f, "%d", &num_faces) != 1 || num_faces < 1) return false;
-
-		for (int i = 0; i < num_faces; i++) {
-			for (int v = 0; v < 3; v++) {
-				float vx, vy, vz;
-				float nx, ny, nz;
-				float tu, tv, tw;
-				if (fscanf(f, " [%f,%f,%f][%f,%f,%f][%f,%f,%f]", &vx, &vy, &vz, &nx, &ny, &nz, &tu, &tv, &tw) != 9) return false;
-
-				G3D::Vector3 vertex(vx * 0.5, vy * 0.5, vz * 0.5);
-
-				verts.push_back(allocVertex(scale * vertex, G3D::Vector3(nx, ny, nz), G3D::Vector2(tu, 1 - tv), true));
+		ClassicMeshFile file(filename);
+		if (!file.faceCount()) return false;
+		for (int i = 0; i < file.faceCount(); ++i) {
+			for (int v = 0; v < 3; ++v) {
+				G3D::Vector3 position, normal;
+				G3D::Vector2 uv;
+				if (!file.readVertex(position, normal, uv)) return false;
+				verts.push_back(allocVertex(scale * position, normal, uv, true));
 			}
 
 			level->indexArray.append(allocVertex(verts[0], 1), allocVertex(verts[1], 1), allocVertex(verts[2], 1));

@@ -52,7 +52,10 @@ public:
 
 	const std::string& toString() const { return id; }
 
-	bool isNull() const { return id.size() == 0; }
+    bool isRegisteredAsset() const;
+    bool isPlaceAsset() const;
+
+    bool isNull() const { return id.size() == 0; }
 
 	// FUNCTION: WEBSERVICE 0x1004f150
 	// FUNCTION: ROBLOX 0x0057d350
@@ -153,8 +156,10 @@ public:
 	bool hasContent(ContentId id);
 
 	boost::shared_ptr<const std::string> requestContentString(ContentId id);
+	boost::shared_ptr<const std::string> requestContentString(ContentId id, const char* mediaExtension);
 
 	bool requestContentFile(ContentId id, std::string& filename);
+	bool requestContentFile(ContentId id, std::string& filename, const char* mediaExtension);
 
 	boost::shared_ptr<const std::string> getContentString(ContentId id);
 
@@ -187,6 +192,8 @@ private:
 	std::string findAsset(ContentId id);
 	std::string findHashFile(ContentId id);
 	bool registerFile(CachedContent* content);
+    bool availableMedia(ContentId id, const char* extension, CachedContent* content);
+    void mediaError(const std::string& key, const char* message);
 };
 
 DECOMP_SIZE_ASSERT(ContentProvider, 0x54)

@@ -1,7 +1,9 @@
 @echo off
 setlocal
 set "luauVS="
-for /f "usebackq delims=" %%v in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -products * -version "[17.0,18.0)" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "luauVS=%%v"
+set "luauVSWhere=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if exist "%luauVSWhere%" for /f "delims=" %%v in ('call "%luauVSWhere%" -latest -products * -version "[17.0,18.0)" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "luauVS=%%v"
+if not defined luauVS if exist "%ProgramW6432%\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars32.bat" set "luauVS=%ProgramW6432%\Microsoft Visual Studio\2022\Community"
 if not defined luauVS if exist "%ProgramFiles%\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars32.bat" set "luauVS=%ProgramFiles%\Microsoft Visual Studio\2022\Community"
 if not defined luauVS (
   echo Install the Visual Studio 2022 x86 C++ tools to compile the pinned Luau VM.

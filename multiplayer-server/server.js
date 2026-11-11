@@ -32,6 +32,7 @@ import {handleSafeChat} from './safechat.js';
 import {handleChat} from './chat.js';
 import {emoteStatus,updateEmote} from './emotes.js';
 import {createFrameSync,PROFILE_VERSION} from './frame-sync.js';
+import {SharedStorageStream} from './shared-storage.js';
 import {Combat} from './combat.js';
 import {TOOL_GRIPS} from './weapon-grips.js';
 import {createGameStats} from './game-stats.js';
@@ -95,7 +96,9 @@ function createRoom(id,map,scripts=[],nativeScene=null){
     room.physics.onBlast=effect=>room.combat.event('explosion',effect);
     room.physics.onHealth=(a,health,owner)=>{
       const player=room.players.get(a.id);
-      if(!player || player.dead || player.accountPaused)return;
+      if(!player || (player.nativeHealth!==undefined && player.health!==player.nativeHealth))return;
+      player.nativeHealth=health;
+      if(player.dead || player.accountPaused)return;
       if(health<=0)room.combat.kill(player,owner);
       else player.health=health;
     };
@@ -168,6 +171,8 @@ const removeBuildPlayer=player=>{
 const buildRooms=createBuildRoomSync({origin:dataOrigin,secret,rooms,createRoom,replaceRoom:(room,state)=>replaceBuildPhysics(room,R,Physics,state),removePlayer:removeBuildPlayer});
 
 function publicPlayer(player) {
+  const actor=player.actor;
+  const jointAngles=player.poseRevision===actor.revision && Date.now()<player.poseUntil ? player.visiblePose : actor.jointAngles;
   return {
     id:player.id,
     name:player.name,
@@ -178,6 +183,9 @@ function publicPlayer(player) {
     face:player.face,
     accountPaused:!!player.accountPaused,
     equipSeq:player.equipSeq||0,
+    ...(jointAngles?{jointAngles}:{}),
+    heldTool:player.dead?null:actor.heldTool||null,
+    ...(player.dead && actor.deathPose?{deathPose:actor.deathPose}:{}),
     ...(player.room.build?{editorTool:player.editorTool||'walk'}:{}),
     ...player.room.combat.status(player),
     ...emoteStatus(player),
@@ -407,6 +415,8 @@ wss.on('connection',(socket,requirePortable)=>{
           }
 
           player.equipSeq=0;player.inputGraceMs=socket.transport==='http'?10000:2500;
+          player.poseUntil=0;
+          player.storageStream=physics.storage && data.storageVersion===1?new SharedStorageStream(physics.storage):null;
           player.protocolVersion=data.version;player.moderationChecked=Date.now();player.accountPaused=false;player.actor.proxy=false;
           if(!room.preview)frameSync.register(player);
           if(cooldownScales.has(player.id))player.cooldownScale=cooldownScales.get(player.id);
@@ -515,6 +525,11 @@ wss.on('connection',(socket,requirePortable)=>{
         player.actor.ack=player.lastReceived;
         player.actor.ackPosition=null;
         player.actor.revision++;
+      }else if(!player.dead && !player.accountPaused && data.pose!==undefined) {
+        if(!Array.isArray(data.pose)||data.pose.length!==4||!data.pose.every(v=>Number.isFinite(v)&&Math.abs(v)<=3.142))throw Error('Invalid pose');
+        player.visiblePose=data.pose.map(n=>Number(n.toFixed(3)));
+        player.poseRevision=data.revision;
+        player.poseUntil=Date.now()+500;
       }
     } catch {
       socket.close(1008,'Invalid message or login ticket');
@@ -577,13 +592,14 @@ const tick=setInterval(()=>{
     const {physics}=room;
     for(const player of room.players.values()){
       physics.input(player.actor,takeInput(player,Date.now()));
-      if(physics.stepNative && player.nativeHealth!==undefined && player.health!==player.nativeHealth)
+      if(physics.stepNative && player.nativeHealth!==undefined && player.health!==player.nativeHealth){
         physics.send('HEALTH '+player.actor.nativeId+' '+player.health);
+        player.nativeHealth=player.health;
+      }
     }
     if(physics.stepNative){
       room.stepping=true;
       Promise.resolve().then(()=>physics.stepNative()).then(()=>{
-        for(const p of room.players.values())p.nativeHealth=p.health;
         finishRoomStep(room,++room.nativeTick);
       }).catch(()=>{
         physics.fail(Error('Native game server disconnected.'));
@@ -603,7 +619,17 @@ const tick=setInterval(()=>{
 
 function finishRoomStep(room,frame){
     const {physics,combat,broadcast}=room;
+    const shared=physics.storage?.changes();
     for(const player of room.players.values()){
+      if(player.storageStream && shared && player.socket.readyState===WebSocket.OPEN){
+        if(!player.storageStream.enqueue(shared)){
+          player.socket.close(1013,'Shared storage updates could not be delivered in time.');
+          continue;
+        }
+        if(player.socket.bufferedAmount<65536){
+          const packet=player.storageStream.next();if(packet)send(player.socket,packet);
+        }
+      }
       acknowledgeInput(player);
       if(!physics.stepNative)catchUpInputs(player,physics,Date.now());
     }

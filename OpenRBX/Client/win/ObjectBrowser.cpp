@@ -4,6 +4,11 @@
 #include "DeclarationView.h"
 #include "MemberTreeView.h"
 #include "StandardOutputView.h"
+#include "util/StandardOut.h"
+#include "reflection/reflection.h"
+#include "v8tree/Instance.h"
+#include <set>
+#include <deque>
 
 IMPLEMENT_DYNCREATE(CClassTreeView, CXTTreeView)
 
@@ -90,6 +95,31 @@ static BOOL FUN_00437d30(CImageList& imageList, UINT nIDResource)
 	return TRUE;
 }
 
+namespace {
+using namespace RBX::Reflection;
+HTREEITEM addClass(CTreeCtrl& tree,const ClassDescriptor& cls,HTREEITEM parent){
+    HTREEITEM row=tree.InsertItem(cls.name.c_str(),parent,TVI_SORT);tree.SetItemData(row,(DWORD_PTR)&cls);
+    for(std::vector<ClassDescriptor*>::const_iterator i=cls.derivedClasses_begin();i!=cls.derivedClasses_end();++i)addClass(tree,**i,row);
+    return row;
+}
+bool visibleApi(const PropertyDescriptor& p){return p.isPublic();}
+bool visibleApi(const FunctionDescriptor& f){return f.security==FunctionDescriptor::AnyCaller;}
+bool visibleApi(const SignalDescriptor&){return true;}
+template<class T> void addMembers(CTreeCtrl& tree,const ClassDescriptor* cls,const char* title){
+    HTREEITEM group=NULL;std::set<std::string> listed;
+    for(const ClassDescriptor* c=cls;c;c=c->getBase()){
+        const MemberDescriptorContainer<T>& members=*c;
+        for(typename MemberDescriptorContainer<T>::Collection::const_iterator i=members.descriptors_begin();i!=members.descriptors_end();++i){
+            if(!visibleApi(**i) || !listed.insert((*i)->name.toString()).second)continue;
+            if(!group)group=tree.InsertItem(title);
+            HTREEITEM row=tree.InsertItem((*i)->name.c_str(),group,TVI_SORT);
+            tree.SetItemData(row,(DWORD_PTR)static_cast<const MemberDescriptor*>(*i));
+        }
+    }
+    if(group)tree.Expand(group,TVE_EXPAND);
+}
+}
+
 // FUNCTION: ROBLOX 0x00437e10
 int CObjectBrowser::OnCreate(LPCREATESTRUCT lpCreateStruct)
 {
@@ -122,6 +152,8 @@ int CObjectBrowser::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	classes->m_unk0xa8 = members;
 	classes->m_unk0xac = declaration;
 	members->m_unk0xb0 = declaration;
+    CTreeCtrl& tree=classes->GetTreeCtrl();tree.ModifyStyle(0,TVS_HASBUTTONS|TVS_HASLINES|TVS_LINESATROOT|TVS_SHOWSELALWAYS);
+    HTREEITEM root=addClass(tree,RBX::Instance::classDescriptor(),TVI_ROOT);tree.Expand(root,TVE_EXPAND);tree.SelectItem(root);
 	return 0;
 }
 
@@ -151,9 +183,9 @@ int CClassTreeView::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	return 0;
 }
 
-IMPLEMENT_DYNCREATE(CDeclarationView, CHtmlView)
+IMPLEMENT_DYNCREATE(CDeclarationView, CEditView)
 
-BEGIN_MESSAGE_MAP(CDeclarationView, CHtmlView)
+BEGIN_MESSAGE_MAP(CDeclarationView, CEditView)
 END_MESSAGE_MAP()
 
 // FUNCTION: ROBLOX 0x00438b20
@@ -164,8 +196,7 @@ CDeclarationView::CDeclarationView()
 // FUNCTION: ROBLOX 0x00438b70
 void CDeclarationView::OnInitialUpdate()
 {
-	CHtmlView::OnInitialUpdate();
-	LoadFromResource(210);
+	CEditView::OnInitialUpdate();GetEditCtrl().SetReadOnly(TRUE);
 }
 
 // FUNCTION: ROBLOX 0x00438b90
@@ -176,57 +207,102 @@ CDeclarationView::~CDeclarationView()
 // STUB: ROBLOX 0x0043a240
 void CMemberTreeView::FUN_0043a240(NMHDR* pNMHDR, LRESULT* pResult)
 {
-	STUB(0x43a240);
+    *pResult=0;if(!m_unk0xb0)return;
+    const RBX::Reflection::MemberDescriptor* member=reinterpret_cast<const RBX::Reflection::MemberDescriptor*>(reinterpret_cast<NMTREEVIEW*>(pNMHDR)->itemNew.lParam);
+    if(!member)return;
+    CString text;const RBX::Reflection::PropertyDescriptor* prop=dynamic_cast<const RBX::Reflection::PropertyDescriptor*>(member);
+    text.Format("%s.%s",member->owner.name.c_str(),member->name.c_str());
+    if(prop){text+="\r\n";text+=prop->type.name.c_str();text+=prop->isReadOnly()?" (read only)":" (read/write)";}
+    else text+=dynamic_cast<const RBX::Reflection::FunctionDescriptor*>(member)?"\r\nMethod":"\r\nEvent";
+    m_unk0xb0->SetWindowText(text);
 }
 
 // STUB: ROBLOX 0x0043a280
 void CClassTreeView::FUN_0043a280(NMHDR* pNMHDR, LRESULT* pResult)
 {
-	STUB(0x43a280);
+    *pResult=0;if(!m_unk0xa8)return;
+    const RBX::Reflection::ClassDescriptor* cls=reinterpret_cast<const RBX::Reflection::ClassDescriptor*>(reinterpret_cast<NMTREEVIEW*>(pNMHDR)->itemNew.lParam);
+    if(!cls)return;
+    CTreeCtrl& tree=m_unk0xa8->GetTreeCtrl();tree.SetRedraw(FALSE);tree.DeleteAllItems();
+    addMembers<RBX::Reflection::PropertyDescriptor>(tree,cls,"Properties");
+    addMembers<RBX::Reflection::FunctionDescriptor>(tree,cls,"Methods");
+    addMembers<RBX::Reflection::SignalDescriptor>(tree,cls,"Events");
+    tree.SetRedraw(TRUE);tree.Invalidate();
+    if(m_unk0xac)m_unk0xac->SetWindowText(cls->name.c_str());
 }
 
 void CObjectBrowser::OnDraw(CDC* pDC)
 {
 }
 
-IMPLEMENT_DYNAMIC(COutputView, CSecureHtmlView)
-IMPLEMENT_DYNCREATE(CStandardOutputView, COutputView)
+namespace {
+class OutputBuffer : public RBX::Listener<RBX::StandardOut,RBX::StandardOutMessage> {
+public:
+    std::deque<std::string> lines;
+    boost::mutex mutex;
+    HWND view;
+    bool posted;
+    OutputBuffer():view(NULL),posted(false){}
+    virtual void onEvent(const RBX::StandardOut*,RBX::StandardOutMessage entry){
+        const char* prefix=entry.type==RBX::MESSAGE_ERROR?"Error   ":entry.type==RBX::MESSAGE_WARNING?"Warning   ":"";
+        boost::mutex::scoped_lock guard(mutex);
+        lines.push_back(std::string(prefix)+entry.message.substr(0,4096));
+        if(lines.size()>300)lines.pop_front();
+        if(view && !posted)posted=::PostMessage(view,WM_USER+101,0,0)!=0;
+    }
+};
+OutputBuffer output;
+}
 
-BEGIN_MESSAGE_MAP(CStandardOutputView, COutputView)
-ON_MESSAGE(WM_USER + 101, FUN_0043b8a0)
+IMPLEMENT_DYNCREATE(CStandardOutputView,CEditView)
+BEGIN_MESSAGE_MAP(CStandardOutputView,CEditView)
+    ON_MESSAGE(WM_USER+101,refreshOutput)
 END_MESSAGE_MAP()
 
-// FUNCTION: ROBLOX 0x0043ae20
+void CStandardOutputView::capture(bool enable)
+{
+    boost::shared_ptr<RBX::StandardOut> source=RBX::StandardOut::singleton();
+    boost::mutex::scoped_lock guard(source->sync);
+    if(enable)source->addListener(&output);
+    else source->removeListener(&output);
+}
+
+void CStandardOutputView::OnInitialUpdate()
+{
+    CEditView::OnInitialUpdate();
+    GetEditCtrl().SetReadOnly(TRUE);
+    GetEditCtrl().SetLimitText(2*1024*1024);
+    {boost::mutex::scoped_lock guard(output.mutex);output.view=m_hWnd;}
+    refreshOutput(0,0);
+}
+
 CStandardOutputView::~CStandardOutputView()
 {
-	boost::mutex::scoped_lock lock(RBX::StandardOut::singleton()->sync);
-	RBX::stopListening<RBX::StandardOut, RBX::StandardOutMessage>(RBX::StandardOut::singleton(), this);
+    boost::mutex::scoped_lock guard(output.mutex);
+    output.view=NULL;
+    output.posted=false;
 }
 
-// FUNCTION: ROBLOX 0x0043b210
-void CStandardOutputView::onEvent(const RBX::StandardOut* source, RBX::StandardOutMessage message)
+LRESULT CStandardOutputView::refreshOutput(WPARAM,LPARAM)
 {
-	boost::mutex::scoped_lock lock(m_unk0x128);
-	if (m_unk0x114.empty()) {
-		PostMessage(WM_USER + 101, 0, 0);
-	}
-	m_unk0x114.push_back(message);
-	if (m_unk0x114.size() > 300) {
-		m_unk0x114.pop_front();
-	}
-}
-
-// FUNCTION: ROBLOX 0x0043b720
-CStandardOutputView::CStandardOutputView()
-{
-	m_unk0xf0 = 1;
-	boost::mutex::scoped_lock lock(RBX::StandardOut::singleton()->sync);
-	RBX::startListening<RBX::StandardOut, RBX::StandardOutMessage>(RBX::StandardOut::singleton(), this);
-}
-
-// STUB: ROBLOX 0x0043b8a0
-LRESULT CStandardOutputView::FUN_0043b8a0(WPARAM wParam, LPARAM lParam)
-{
-	STUB(0x43b8a0);
-	return 0;
+    std::string text;
+    {
+        boost::mutex::scoped_lock guard(output.mutex);
+        output.posted=false;
+        for(std::deque<std::string>::const_iterator it=output.lines.begin();it!=output.lines.end();++it){
+            for(size_t i=0;i<it->size();++i){
+                if((*it)[i]=='\n' && (!i || (*it)[i-1]!='\r'))text+='\r';
+                text+=(*it)[i];
+            }
+            text+="\r\n";
+        }
+    }
+    CEdit& control=GetEditCtrl();
+    int begin,end;control.GetSel(begin,end);
+    int first=control.GetFirstVisibleLine();
+    const bool follow=end==control.GetWindowTextLength() || begin==end && !control.GetWindowTextLength();
+    control.SetWindowText(text.c_str());
+    if(follow)control.SetSel(-1,-1);
+    else{control.SetSel(begin,end,TRUE);control.LineScroll(first-control.GetFirstVisibleLine());}
+    return 0;
 }

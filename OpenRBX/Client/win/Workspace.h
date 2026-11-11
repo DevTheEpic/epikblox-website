@@ -9,6 +9,7 @@
 #include "v8datamodel/DataModel.h"
 #include "v8datamodel/Selection.h"
 #include "v8datamodel/Workspace.h"
+#include "v8xml/NetworkPlace.h"
 
 #include <atlbase.h>
 #include <atlcom.h>
@@ -63,6 +64,7 @@ public:
 	RBX::Workspace* FUN_0046edf0() const { return m_unk0x24 ? m_unk0x24->getWorkspace() : NULL; }
 
 	void FUN_0046ef00(std::istream& stream);
+	void writePlace(std::ostream& stream);
 	void insertModelFile(const char* path,bool into) { FUN_004702b0(RBX::ContentId::fromFile(path),into); }
 
 protected:
@@ -78,8 +80,9 @@ private:
 
 	boost::shared_ptr<RBX::DataModel> m_unk0x24;  // 0x24
 	boost::shared_ptr<RBX::RunService> m_unk0x2c; // 0x2c
+	RBX::PlaceReferents archiveIds;
 };
 
-DECOMP_SIZE_ASSERT(CWorkspace, 0x34)
+DECOMP_SIZE_ASSERT(CWorkspace, 0x40)
 
 #endif // WORKSPACE_H

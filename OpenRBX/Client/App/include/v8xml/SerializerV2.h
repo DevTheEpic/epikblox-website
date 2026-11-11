@@ -6,6 +6,7 @@
 #include "util/object.h"
 #include "v8tree/Instance.h"
 #include "v8xml/Serializer.h"
+#include "v8xml/NetworkPlace.h"
 #include "v8xml/XmlElement.h"
 
 #include <iosfwd>
@@ -137,7 +138,10 @@ public:
 
 	static void load(XmlElement* root, RBX::DataModel* dataModel);
 	void load(std::istream& stream, RBX::DataModel* dataModel);
+	void load(std::istream& stream, RBX::DataModel* dataModel, RBX::PlaceReferents* ids);
 	void loadXML(std::istream& stream, RBX::DataModel* dataModel);
+private:
+	void loadXML(std::istream& stream, RBX::DataModel* dataModel, RBX::PlaceReferents* ids);
 };
 
 DECOMP_SIZE_ASSERT(SerializerV2, 0x04)

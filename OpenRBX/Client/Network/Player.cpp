@@ -198,12 +198,11 @@ void Player::rebuildBackpack()
 		throw std::runtime_error("rebuildBackpack can only be called by the backend server");
 	}
 
-	while (Backpack* oldBackpack = findFirstChildOfType<Backpack>()) {
-		oldBackpack->setParent(NULL);
+	boost::shared_ptr<Instance> backpack = shared_from(getPlayerBackpack());
+	if (!backpack) {
+		backpack = Creatable<Instance>::create<Backpack>();
+		backpack->setParent(this);
 	}
-
-	boost::shared_ptr<Instance> backpack = Creatable<Instance>::create<Backpack>();
-	backpack->setParent(this);
 
 	if (StarterPackService* starterPack = ServiceProvider::find<StarterPackService>(this)) {
 		for (unsigned int i = 0; i < starterPack->numChildren(); ++i) {
@@ -242,6 +241,7 @@ void Player::setCharacter(ModelInstance* value)
 			characterDiedConnection.disconnect();
 			Notifier<Player, CharacterRemoving>::raise(CharacterRemoving(character.get()));
 			if (Players::backendProcessing(this, false)) {
+				while (Backpack* oldBackpack = getPlayerBackpack()) oldBackpack->setParent(NULL);
 				character->setParent(NULL);
 			}
 			character.reset();
@@ -439,7 +439,7 @@ void Player::loadCharacter()
 		try { ContentProvider::singleton().load(ContentId::fromFile(outfit), instances); }
 		catch (const std::exception& e) { StandardOut::singleton()->print(MESSAGE_WARNING,"%s",e.what()); instances.clear(); }
 	}
-	if (instances.empty()) ContentProvider::singleton().load(ContentId::fromAssets("fonts\\character.rbxm"), instances);
+	if (instances.empty()) instances.push_back(Humanoid::loadDefaultCharacter());
 
 	if (instances.size() != 1) {
 		throw std::runtime_error("character.rbxm should contain a Character model");

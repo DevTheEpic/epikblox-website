@@ -9,6 +9,7 @@
 #include "v8kernel/Body.h"
 #include "v8kernel/SimBody.h"
 #include "v8world/Geometry.h"
+#include "v8world/SpatialHash.h"
 #include "v8world/Primitive.h"
 #include "v8world/World.h"
 
@@ -214,6 +215,36 @@ void Running::render3dAdorn(Adorn* adorn)
 
 // STUB: WEBSERVICE 0x10106f80
 // STUB: ROBLOX 0x00641600
+static float stepAhead(Humanoid* humanoid,const Vector3& move,float floorY,const HitTestFilter* filter)
+{
+	Primitive* torso=humanoid->getTorsoPrimitive();
+	if(!torso || move.squaredMagnitude()<.001f)return 0.f;
+	const CoordinateFrame& frame=torso->getCoordinateFrame();
+	Vector3 direction(move.x,0,move.z);
+	if(direction.squaredMagnitude()<.001f)return 0.f;
+	direction=direction.direction();
+	const Vector3 half=torso->getGridSize()*.5f;
+	float edge=fabsf(direction.dot(frame.rotation.getColumn(0)))*half.x + fabsf(direction.dot(frame.rotation.getColumn(2)))*half.z;
+	ContactManager& contacts=humanoid->getWorld()->getContactManager();
+	const float maxRise=1.65f;
+	float rise=0;
+	for(int probe=0;probe<2;++probe){
+		Vector3 front=frame.translation+direction*(edge+.12f+.35f*probe);
+		front.y=floorY+maxRise+.05f;
+		Vector3 hit;float distance;
+		if(!contacts.getHitLegacy(Ray::fromOriginAndDirection(front,-Vector3::unitY()),NULL,filter,hit,distance,maxRise+.1f))return 0;
+		float height=hit.y-floorY;
+		if(height<=.035f || height>maxRise || (probe && fabsf(rise-height)>.12f))return 0;
+		rise=height;
+		if(probe){
+			front.y=hit.y+.045f;
+			const float headroom=std::max(2.f,frame.translation.y-floorY+half.y+1.f);
+			if(contacts.getHitLegacy(Ray::fromOriginAndDirection(front,Vector3::unitY()),NULL,filter,hit,distance,headroom))return 0;
+		}
+	}
+	return rise;
+}
+
 void Running::updateGoals(Controller& controller)
 {
 	float oldMag = desiredVelocity.magnitude();
@@ -225,7 +256,9 @@ void Running::updateGoals(Controller& controller)
 		float headingError = Math::radWrap(Math::getHeading(desiredVelocity) - humanoid->getTorsoHeading());
 		desiredYRotationalVelocity = headingError * autoTurnSpeed;
 
-		if (isFacingLadder(true)) {
+		float rise=floorPart?stepAhead(humanoid,desiredVelocity,floorTouchInWorld.y,this):0.f;
+		if(rise>0.f)desiredAltitude+=rise;
+		else if (isFacingLadder(true)) {
 			climbing = true;
 			float speed = desiredVelocity.magnitude();
 			desiredVelocity.x *= 0.7f;
@@ -256,6 +289,10 @@ Humanoid::State* Running::onStep(const float stepDt, Controller& controller)
 		return answer;
 	}
 
+	if (humanoid->getSit()) {
+		return new Seated(humanoid);
+	}
+
 	G3D::Vector3 yAxis = getYAxis();
 	if (yAxis.y < fallCutoff()) {
 		return new FallingDown(humanoid, 3.0f);
@@ -267,11 +304,6 @@ Humanoid::State* Running::onStep(const float stepDt, Controller& controller)
 	}
 
 	humanoid->setJump(false);
-
-	if (humanoid->getSit()) {
-		humanoid->setSit(false);
-		return new Seated(humanoid);
-	}
 
 	if (floorPart) {
 		humanoid->getWorld()->ticklePrimitive(floorPart->getPrimitive(), false);

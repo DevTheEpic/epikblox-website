@@ -119,6 +119,16 @@ int Bridge<boost::signals::connection, 1>::on_index(
 
 // FUNCTION: WEBSERVICE 0x100b0440
 // FUNCTION: ROBLOX 0x00600d60
+static bool visibleArgs(lua_State* L,const std::vector<boost::any>& args)
+{
+	if(!ep_isclient(L))return true;
+	for(size_t i=0;i<args.size();++i){
+		const boost::shared_ptr<RBX::Instance>* item=boost::any_cast<boost::shared_ptr<RBX::Instance> >(&args[i]);
+		if(item && !RBX::Lua::clientCanSee(L,item->get()))return false;
+	}
+	return true;
+}
+
 static unsigned int pushArgs(lua_State* L, const std::vector<boost::any>& arguments)
 {
 	for (std::vector<boost::any>::const_iterator iter = arguments.begin(), end = arguments.end(); iter != end; ++iter) {
@@ -165,16 +175,16 @@ static unsigned int pushArgs(lua_State* L, const std::vector<boost::any>& argume
 
 void WaitScriptSlot::operator()(const std::vector<boost::any>& arguments)
 {
-	cnction->disconnect();
-
 	lua_State* thread = waitThread.thread();
+	if(thread && !visibleArgs(thread,arguments))return;
+	cnction->disconnect();
 
 	if (thread != NULL) {
 		int top = lua_gettop(thread);
 
 		RBX::ScriptContext::getContext(thread).resume(thread, pushArgs(thread, arguments));
 
-		lua_settop(thread, top);
+		if(!ep_preempted(thread))lua_settop(thread,top);
 	}
 }
 
@@ -197,6 +207,7 @@ void FunctionScriptSlot::operator()(const std::vector<boost::any>& arguments)
 		return;
 	}
 
+	if(!visibleArgs(thread,arguments))return;
 	lua_State* slotThread = reentrant ? NULL : cachedSlotThread.thread();
 	bool createdThread;
 
@@ -248,7 +259,7 @@ void FunctionScriptSlot::operator()(const std::vector<boost::any>& arguments)
 		lua_settop(thread, -2);
 	}
 
-	lua_settop(slotThread, 0);
+	if(!ep_preempted(slotThread))lua_settop(slotThread,0);
 }
 
 // FUNCTION: WEBSERVICE 0x100b0cb0
@@ -269,6 +280,26 @@ namespace Lua {
 
 // FUNCTION: WEBSERVICE 0x100b0f00
 // FUNCTION: ROBLOX 0x00601820
+bool clientCanSee(lua_State* L,Reflection::SignalInstance* signal)
+{
+	return signal && signal->getSource() && clientCanSee(L,dynamic_cast<Reflection::DescribedBase*>(signal->getSource()));
+}
+template<class Slot> struct PublicSignalSlot {
+	boost::weak_ptr<Instance> owner;
+	Slot slot;
+	PublicSignalSlot(Instance* source,const Slot& listener):owner(shared_from(source)),slot(listener){}
+	void operator()(const std::vector<boost::any>& arguments){
+		boost::shared_ptr<Instance> live=owner.lock();
+		if(live && !isServerOnly(live.get()))slot(arguments);
+	}
+};
+template<class Slot> static void connectSlot(lua_State* L,Reflection::SignalInstance* signal,Slot& slot){
+	if(!clientCanSee(L,signal))throw std::runtime_error("This signal is unavailable to this script");
+	Instance* obj=dynamic_cast<Instance*>(signal->getSource());
+	if(ep_isclient(L) && obj)*slot.cnction=signal->connectGeneric(PublicSignalSlot<Slot>(obj,slot),boost::signals::at_front);
+	else *slot.cnction=signal->connectGeneric(slot,boost::signals::at_front);
+}
+
 int SignalBridge::wait(lua_State* L)
 {
 	{
@@ -276,7 +307,7 @@ int SignalBridge::wait(lua_State* L)
 
 		WaitScriptSlot slot(L);
 
-		*slot.cnction = si->connectGeneric(slot, boost::signals::at_front);
+		connectSlot(L,si.get(),slot);
 
 		ep_capture(L);
 	}
@@ -293,7 +324,7 @@ int SignalBridge::connect(lua_State* L)
 
 	FunctionScriptSlot slot(L, 2);
 
-	*slot.cnction = si->connectGeneric(slot, boost::signals::at_front);
+	connectSlot(L,si.get(),slot);
 
 	SignalConnectionBridge::pushNewObject(L, *slot.cnction);
 

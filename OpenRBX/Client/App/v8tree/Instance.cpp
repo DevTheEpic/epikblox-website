@@ -2,6 +2,7 @@
 
 #include "decomp.h"
 #include "v8xml/SerializerV2.h"
+#include "util/StandardOut.h"
 
 #include <algorithm>
 #include <boost/bind.hpp>
@@ -294,7 +295,11 @@ void Instance::readProperty(const XmlElement* propertyElement, IReferenceBinder&
 	if (propertyElement->findAttributeValue(name_name, name)) {
 		Reflection::MemberDescriptorContainer<Reflection::PropertyDescriptor>::Iterator iter = findProperty(*name);
 		if (iter != properties_end()) {
-			(*iter).read(propertyElement, binder);
+            try {
+                (*iter).read(propertyElement, binder);
+            } catch(const std::exception& e) {
+                throw std::runtime_error(getClassName().toString()+"."+name->toString()+" ("+getName()+"): "+e.what());
+            }
 		}
 	}
 }
@@ -554,6 +559,9 @@ void Instance::readChild(const XmlElement* childElement, IReferenceBinder& binde
 		}
 		else {
 			const XmlAttribute* referent = childElement->findAttribute(name_referent);
+            std::string id;
+            if(referent)referent->getValue(id);
+            StandardOut::singleton()->print(MESSAGE_WARNING,"Unsupported class %s (referent %s) in %s. This object and its children will be missing from a saved copy.",className->c_str(),id.c_str(),getName().c_str());
 			if (referent) {
 				binder.announceID(referent, NULL);
 			}

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 from zipfile import ZIP_DEFLATED,ZipFile
 from package_classic import package
+from classic_protocol import UPDATE_ID
 
 def copy(source,target):
     target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target)
@@ -25,8 +26,8 @@ def pack_ui(original,target,repo,source_repo):
                 data=src.read_bytes()
             if len(data)!=entry["size"] or entry.get("sha256",sha256(data).hexdigest())!=sha256(data).hexdigest():
                 raise ValueError("The previous interface changed at "+name)
-            # The website and the offline download card use the same current route.
-            if name in ("/download/index.html","/new/download/index.html","/download/bundle-download.js"):
+            if name in ("/download/index.html","/new/download/index.html","/download/bundle-download.js",
+                        "/new/navbar.html","/surface-atlas.js","/surface-shader.js","/img/Surfaces-E101.png","/thumbnail-textures/surfaces.png"):
                 updated=repo/"epikblox-blank/public"/name.lstrip("/")
                 if updated.is_file():data=updated.read_bytes()
             entry.update(offset=packed.tell(),size=len(data),sha256=sha256(data).hexdigest())
@@ -90,8 +91,8 @@ def build(args):
     for name in ("LICENSE.txt","LICENSE","CREDITS.html"):
         if (sdk/name).is_file():copy(sdk/name,out/"Licenses/CEF"/name)
     pack_ui(previous/"ui",runtime/"ui",repo,args.source_repo)
-    script=(args.source_repo/"native-rust/src/site-transport.js").read_text(encoding="utf-8")+"\n"+(args.source_repo/"native-rust/src/site-bridge.js").read_text(encoding="utf-8")
-    script=script.replace("@@ORIGIN@@",json.dumps("https://epikblox-website.onrender.com")).replace("@@PUBLIC_ORIGIN@@",json.dumps("https://epikblox-website.justusguy421.workers.dev")).replace("@@VERSION@@",json.dumps("0.5.1"))
+    script=(repo/"native-rust/src/site-transport.js").read_text(encoding="utf-8")+"\n"+(repo/"native-rust/src/site-bridge.js").read_text(encoding="utf-8")
+    script=script.replace("@@ORIGIN@@",json.dumps("https://epikblox-website.onrender.com")).replace("@@PUBLIC_ORIGIN@@",json.dumps("https://epikblox-website.justusguy421.workers.dev")).replace("@@VERSION@@",json.dumps(UPDATE_ID))
     (runtime/"player-bridge.js").write_text(script,encoding="utf-8")
     files=sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
     (out/"epikblox-release.json").write_text(json.dumps({"product":"Epikblox64","build":args.build,"files":files},separators=(",",":")),encoding="utf-8")

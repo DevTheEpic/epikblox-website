@@ -156,7 +156,7 @@ CylinderAlongXMesh::CylinderAlongXMesh(const G3D::Vector3& size, RenderSurfaceTy
 	levels.append(new Render::Mesh::Level(G3D::RenderDevice::QUADS));
 	{
 		Render::Mesh::LevelRef& level = levels.last();
-		CylinderBuilder builder(level, size, surfaceTypes, 12);
+		CylinderBuilder builder(level, size, surfaceTypes, 16);
 		builder.build(LevelBuilder::Surface);
 	}
 }
@@ -169,7 +169,7 @@ CylinderAlongXMesh::CylinderAlongXMesh(const G3D::Vector3& size, NormalId decalF
 
 	levels.append(level);
 
-	CylinderBuilder builder(level, size, RenderSurfaceTypes(), 12);
+	CylinderBuilder builder(level, size, RenderSurfaceTypes(), 16);
 
 	builder.buildFace(decalFace, LevelBuilder::Decal);
 }
@@ -182,7 +182,7 @@ CylinderAlongXMesh::CylinderAlongXMesh(const G3D::Vector3& size, NormalId textur
 
 	levels.append(level);
 
-	CylinderBuilder builder(level, size, RenderSurfaceTypes(), 12);
+	CylinderBuilder builder(level, size, RenderSurfaceTypes(), 16);
 
 	builder.textureScale = mapToUvw_Legacy(size, textureFace).xy() * 2.0 / studsPerTile;
 

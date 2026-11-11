@@ -8,6 +8,7 @@ import unittest
 from xml.etree import ElementTree as ET
 from classic_cloud import save_place
 from classic_place import import_world, export_world
+from creator_scene import from_xml, to_xml
 from classic_skin import mesh_uv
 
 class PlaceTests(unittest.TestCase):
@@ -17,9 +18,44 @@ class PlaceTests(unittest.TestCase):
             "parts":[{"id":"brick-a","name":"Part","parent":"kit","shape":1,"p":[12,3,7],"s":[2,4,6],
                       "q":[0,.7071067812,0,.7071067812],"color":"#f09d27","surface":"studs","locked":False,
                       "roughness":.62,"solid":False,"anchored":False,"alpha":.6}]}
+    def test_registered_game_media_round_trip(self):
+        objects=[{"id":"W","class":"Workspace","parent":None,"properties":[]},{"id":"P","class":"Part","parent":"W","properties":[]}]
+        for cls,field,number in (("Decal","Texture",11),("Sound","SoundId",12),("SpecialMesh","MeshId",13)):
+            objects.append({"id":cls,"class":cls,"parent":"P","properties":[["Content",field,{"url":"epikbloxassetid://"+str(number)}]]})
+        scene={"version":1,"objects":objects,"images":{}}
+        self.assertEqual(from_xml(to_xml(scene)),scene)
+        for value in ("file:///private.mesh","https://example.invalid/mesh","rbxasset://meshes/loose.mesh","epikbloxassetid://9007199254740992"):
+            objects[-1]["properties"][0][2]={"url":value}
+            with self.assertRaisesRegex(ValueError,"SpecialMesh.MeshId"):
+                from_xml(to_xml(scene))
+
     def test_preserve(self):
         copy_world=export_world(import_world(self.world),self.world)
         self.assertEqual(copy_world,self.world)
+    def test_old_marker_and_its_copy_keep_independent_website_ids(self):
+        root=ET.fromstring(import_world(self.world))
+        self.assertIsNone(root.find(".//string[.='__EpikbloxPlaceObjectId']"))
+        part=root.find(".//Item[@class='Part']")
+        part.set("referent","Original")
+        marker=ET.SubElement(part,"Item",{"class":"StringValue","referent":"OldTag"})
+        properties=ET.SubElement(marker,"Properties")
+        ET.SubElement(properties,"string",name="Name").text="__EpikbloxPlaceObjectId"
+        ET.SubElement(properties,"string",name="Value").text="brick-a"
+        ET.SubElement(root,"External").text="null"
+        state=export_world(ET.tostring(root),self.world)
+        copy_part=copy.deepcopy(part)
+        copy_part.set("referent","Copied")
+        copy_part.find("Item").set("referent","CopiedTag")
+        copy_part.find("Properties/string[@name='Name']").text="Copy"
+        root.find(".//Item[@class='Folder']").insert(1,copy_part)
+        updated=export_world(ET.tostring(root),state)
+        original=next(p for p in updated["parts"] if p["name"]=="Part")
+        duplicate=next(p for p in updated["parts"] if p["name"]=="Copy")
+        self.assertEqual(original["id"],"brick-a")
+        self.assertEqual(original["roughness"],.62)
+        self.assertNotEqual(original["id"],duplicate["id"])
+        self.assertEqual(export_world(ET.tostring(root),updated),updated)
+
     def test_edit_position_while_preserving_modern_properties(self):
         tree=ET.fromstring(import_world(self.world))
         tree.find(".//Item[@class='Part']/Properties/CoordinateFrame/X").text="19"
@@ -74,6 +110,15 @@ class PlaceTests(unittest.TestCase):
         top=1-mesh_uv(0,(.5,1,.9))[1];bottom=1-mesh_uv(0,(.5,0,.9))[1]
         self.assertLess(top,bottom)
 class ConnectionTests(unittest.TestCase):
+    def test_helper_uses_the_game_server_protocol(self):
+        import re
+        from classic_connection import UPDATE_ID
+        root = Path(__file__).resolve().parents[2]
+        server = (root / "multiplayer-server" / "studio-update.js").read_text(encoding="utf-8")
+        advertised = re.search(r"""export const UPDATE_ID\s*=\s*['"]([^'"]+)['"]""", server)
+        self.assertIsNotNone(advertised)
+        self.assertEqual(UPDATE_ID, advertised[1])
+
     def test_all_three_ids_and_both_live_challenges_are_required(self):
         from classic_connection import connected, ORIGIN, UPDATE_ID
         from urllib.parse import parse_qs

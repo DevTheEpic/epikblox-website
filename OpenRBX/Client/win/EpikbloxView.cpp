@@ -243,12 +243,12 @@ void CEpikbloxView::OnInitialUpdate()
 	CView::OnInitialUpdate();
 
 	CEpikbloxDoc* document = static_cast<CEpikbloxDoc*>(GetDocument());
-	m_unk0x88.FUN_00463c30(document->m_unk0x78);
-	m_unk0x140 = document->m_unk0x78->FUN_0046edc0();
+	m_unk0x88.FUN_00463c30(document->displayWorkspace());
+	m_unk0x140 = document->displayWorkspace()->FUN_0046edc0();
 
 	RBX::DataModel::Lock lock(m_unk0x140);
 	if (m_unk0x1a8) {
-		m_unk0x1a8->m_unk0xf8 = static_cast<CEpikbloxDoc*>(GetDocument())->m_unk0x78;
+		m_unk0x1a8->m_unk0xf8 = document->displayWorkspace();
 	}
 	RBX::startListening(m_unk0x140, static_cast<RBX::Listener<RBX::ServiceProvider, RBX::ServiceAdded>*>(this));
 	RBX::startListening(m_unk0x140, static_cast<RBX::Listener<RBX::ServiceProvider, RBX::ServiceRemoving>*>(this));

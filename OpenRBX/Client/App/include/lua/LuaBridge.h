@@ -13,7 +13,12 @@
 struct lua_State;
 
 namespace RBX {
+class Instance;
+namespace Reflection { class DescribedBase; class SignalInstance; }
 namespace Lua {
+bool clientCanSee(lua_State* L,const Reflection::DescribedBase* object);
+bool isServerOnly(const Instance* object);
+bool clientCanSee(lua_State* L,Reflection::SignalInstance* signal);
 
 template<class T> void destroyLuauValue(lua_State*,void* data){static_cast<T*>(data)->~T();}
 
@@ -358,7 +363,7 @@ bool SharedPtrBridge<T>::getPtr(lua_State* L, unsigned int index, U& value)
 template <class T>
 void SharedPtrBridge<T>::push(lua_State* L, boost::shared_ptr<T> instance)
 {
-	if (instance.get() == NULL) {
+	if (!instance || !clientCanSee(L,instance.get())) {
 		lua_pushnil(L);
 	}
 	else {

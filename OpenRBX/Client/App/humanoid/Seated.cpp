@@ -1,5 +1,6 @@
 #include "humanoid/Seated.h"
 
+#include "humanoid/GettingUp.h"
 #include "humanoid/Jumping.h"
 #include "util/Name.h"
 
@@ -13,7 +14,12 @@ Humanoid::State* Seated::onStep(const float stepDt, Controller& controller)
 {
 	if (humanoid->getJump()) {
 		humanoid->setJump(false);
+		humanoid->setSit(false);
 		return new Jumping(humanoid);
+	}
+
+	if (!humanoid->getSit()) {
+		return new GettingUp(humanoid);
 	}
 
 	return this;

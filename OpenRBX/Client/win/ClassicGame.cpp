@@ -1,5 +1,7 @@
 #include "StdAfx.h"
 #include "ClassicGame.h"
+#include "ClassicWindow.h"
+#include "ClassicProtocol.h"
 #include "ClassicNetwork.h"
 #include "ClassicPlayerWindow.h"
 #include <sstream>
@@ -21,6 +23,14 @@
 #include <shlwapi.h>
 
 namespace ClassicGame {
+void startSimulation(const boost::shared_ptr<RBX::DataModel>& model) {
+    RBX::Security::Impersonator identity(RBX::Security::LocalGUI);
+    RBX::DataModel::Lock lock(model);
+    RBX::Network::Players* players=model->create<RBX::Network::Players>();
+    model->create<RBX::RunService>()->run();
+    if(!players->getLocalPlayer())players->createLocalPlayer(0);
+    if(!players->getLocalPlayer()->getCharacter())players->getLocalPlayer()->loadCharacter();
+}
 static DWORD respawnAt;
 static RBX::Network::Player* local(RBX::DataModel* dm){RBX::Network::Players* players=dm->find<RBX::Network::Players>();return players?players->getLocalPlayer():NULL;}
 bool playerMode()
@@ -44,7 +54,15 @@ class GameFrame:public CFrameWnd {
     bool joining,hasLobby,full;
     WINDOWPLACEMENT placement;
     CString stage;
-    std::wstring pending;
+    std::wstring pending,launchURL,lastLaunch;
+    DWORD lastLaunchTick;
+    bool minimized;
+    enum { RefreshSurface=WM_APP+183 };
+    void deliverLaunch(){
+        if(!lobby || launchURL.empty())return;
+        std::wstring url;url.swap(launchURL);COPYDATASTRUCT cd={ClassicProtocol::message,(DWORD)((url.size()+1)*sizeof(wchar_t)),(void*)url.c_str()};
+        DWORD_PTR reply=0;if(!::SendMessageTimeoutW(lobby,WM_COPYDATA,(WPARAM)m_hWnd,(LPARAM)&cd,SMTO_ABORTIFHUNG,700,&reply)||!reply)launchURL.swap(url);
+    }
     int operation;
     void resize(){
         CRect r;GetClientRect(r);if(lobby&&IsWindow(lobby))::SetWindowPos(lobby,NULL,0,0,r.Width(),r.Height(),SWP_NOZORDER|SWP_NOACTIVATE);
@@ -61,7 +79,7 @@ class GameFrame:public CFrameWnd {
     void returnToLobby(){
         unload();joining=false;stage="";
         if(lobby && ::IsWindow(lobby)){::ShowWindow(lobby,SW_SHOW);::PostMessage(lobby,PlayerWindow::Back,0,0);::SetFocus(lobby);}
-        else if(!hasLobby)PostMessage(WM_CLOSE);
+        else if(hasLobby)PostMessage(PlayerWindow::ReopenLobby);else PostMessage(WM_CLOSE);
     }
     void fullscreen(){
         if(!full){GetWindowPlacement(&placement);MONITORINFO info={sizeof(info)};
@@ -72,21 +90,26 @@ class GameFrame:public CFrameWnd {
         full=!full;
     }
     void load(const CString& file){
+        ClassicPlaces::mountMedia();
         std::ifstream stream(file,std::ios::binary);if(!stream)throw std::runtime_error("The place file could not be opened.");
         CComObject<CWorkspace>* instance=NULL;
         if(FAILED(CComObject<CWorkspace>::CreateInstance(&instance)))throw std::runtime_error("The game engine could not start.");
         instance->AddRef();world.Attach(instance);
-        if (ClassicNetwork::active()) world->FUN_0046edc0()->create<RBX::ScriptContext>()->setNetworkClient();
-        world->FUN_0046ef00(stream);
+        {
+            boost::shared_ptr<RBX::DataModel> model=world->FUN_0046edc0();
+            RBX::DataModel::Lock guard(model);
+            if (ClassicNetwork::active()) model->create<RBX::ScriptContext>()->setNetworkClient();
+            model->ensurePlaceServices(!ClassicNetwork::active());
+        }
+        if(ClassicNetwork::active())ClassicNetwork::loadPlace(stream,world->FUN_0046edc0().get());
+        else world->FUN_0046ef00(stream);
         CRect bounds;GetClientRect(bounds);viewport=new CEpikbloxWnd(false);
         if(!viewport->Create(NULL,"EPIKBLOX",WS_VISIBLE|WS_CHILD|WS_CLIPSIBLINGS,bounds,this,100))throw std::runtime_error("The game viewport could not open.");
         viewport->FUN_00463c30(world);boost::shared_ptr<RBX::DataModel> dm=world->FUN_0046edc0();
-        RBX::Security::Impersonator identity(RBX::Security::LocalGUI);
-        {RBX::DataModel::Lock lock(dm);
-            RBX::Network::Players* players=dm->create<RBX::Network::Players>();
-            players->createLocalPlayer(0);players->getLocalPlayer()->loadCharacter();RBX::GuiBuilder hud;hud.buildPlayerList(dm.get());dm->create<RBX::RunService>()->run();}
+        startSimulation(dm);
+        {RBX::DataModel::Lock lock(dm);RBX::GuiBuilder hud;hud.buildPlayerList(dm.get());}
         joining=false;viewport->ShowWindow(SW_SHOW);viewport->SetFocus();viewport->Invalidate(FALSE);viewport->UpdateWindow();
-        if(ClassicNetwork::active())ClassicNetwork::started();
+        if(ClassicNetwork::active())ClassicNetwork::started(dm.get());
     }
     LRESULT fromLobby(HWND sender,COPYDATASTRUCT* data){
         DWORD pid=0;if(!sender||!data||!IsWindow(sender))return 0;
@@ -95,23 +118,24 @@ class GameFrame:public CFrameWnd {
         const wchar_t* raw=(const wchar_t*)data->lpData;size_t chars=data->cbData/sizeof(wchar_t);
         if(raw[chars-1]!=0||wcslen(raw)!=chars-1)return 0;
         switch(data->dwData){
-        case PlayerWindow::Lobby:lobby=sender;joining=false;resize();::ShowWindow(lobby,SW_SHOW);return 1;
+        case PlayerWindow::Lobby:lobby=sender;joining=false;resize();::ShowWindow(lobby,SW_SHOW);if(!launchURL.empty())PostMessage(WM_APP+145);return 1;
         case PlayerWindow::Loading:if(!viewport)progress(CString(raw));return 1;
-        case PlayerWindow::Online:case PlayerWindow::Local:case PlayerWindow::Terrain:case PlayerWindow::Error:
+        case PlayerWindow::Online:case PlayerWindow::Local:case PlayerWindow::Terrain:case PlayerWindow::Error:case PlayerWindow::Notice:
             if(!pending.empty())return 0;pending=raw;operation=(int)data->dwData;PostMessage(PlayerWindow::Play);return 1;
         case PlayerWindow::Return:if(joining || viewport)PostMessage(PlayerWindow::Leave);return 1;
         case PlayerWindow::Fullscreen:if(full!=(*raw==L'1'))fullscreen();return 1;
         }return 0;
     }
 public:
-    GameFrame():viewport(NULL),shell(NULL),shellPid(0),lobby(NULL),joining(true),hasLobby(false),full(false),stage("Opening EPIKBLOX Player"),operation(0){
+    GameFrame():viewport(NULL),shell(NULL),shellPid(0),lobby(NULL),joining(true),hasLobby(false),full(false),stage("Opening EPIKBLOX Player"),operation(0),lastLaunchTick(0),minimized(false){
         ZeroMemory(&placement,sizeof(placement));placement.length=sizeof(placement);}
     ~GameFrame(){if(lobby && ::IsWindow(lobby))::PostMessage(lobby,WM_CLOSE,0,0);if(shell)CloseHandle(shell);}
     BOOL openWindow(){
         LPCTSTR klass=AfxRegisterWndClass(CS_DBLCLKS,LoadCursor(NULL,IDC_ARROW),NULL,AfxGetApp()->LoadIcon(128));
-        STARTUPINFO si={sizeof(si)};GetStartupInfo(&si);int x=(si.dwFlags&STARTF_USEPOSITION)?(int)si.dwX:70,y=(si.dwFlags&STARTF_USEPOSITION)?(int)si.dwY:60;
-        if(!Create(klass,"EPIKBLOX Player",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CRect(x,y,x+1180,y+760),NULL,NULL,0,NULL))return FALSE;
-        ShowWindow(AfxGetApp()->m_nCmdShow);UpdateWindow();return TRUE;
+        RECT bounds=ClassicWindow::restoreRect();
+        if(!Create(klass,"EPIKBLOX Player",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CRect(bounds),NULL,NULL,0,NULL))return FALSE;
+        ::SetPropW(m_hWnd,L"Epikblox.Player.Profile",ClassicProtocol::profile());
+        ClassicWindow::show(m_hWnd,AfxGetApp()->m_nCmdShow);UpdateWindow();ClassicWindow::timing("player-frame");return TRUE;
     }
     void openFile(const std::wstring& file,const CString& user,int port,const char* key,bool hosted){
         struct Imported{CString path;~Imported(){if(!path.IsEmpty())DeleteFile(path);}} imported;
@@ -136,19 +160,70 @@ public:
     }
 protected:
     virtual LRESULT WindowProc(UINT msg,WPARAM w,LPARAM l){
-        if(msg==WM_COPYDATA)return fromLobby((HWND)w,(COPYDATASTRUCT*)l);
+        if(msg==WM_APP+145){deliverLaunch();return 0;}
+        if(msg==WM_COPYDATA){
+            COPYDATASTRUCT* cd=(COPYDATASTRUCT*)l;
+            if(cd && cd->dwData==ClassicProtocol::message){
+                if(!cd->lpData || cd->cbData<2 || cd->cbData>3602 || cd->cbData%2)return 0;
+                const wchar_t* data=(const wchar_t*)cd->lpData;size_t n=cd->cbData/sizeof(wchar_t);
+                if(data[n-1] || wcslen(data)!=n-1 || !ClassicProtocol::valid(data))return 0;
+                if(lastLaunch==data && GetTickCount()-lastLaunchTick<2000)return 1;
+                lastLaunch=data;lastLaunchTick=GetTickCount();launchURL=data;
+                if(viewport)returnToLobby();PostMessage(WM_APP+145);return 1;
+            }
+            return fromLobby((HWND)w,cd);
+        }
         if(msg==PlayerWindow::Play){
             int kind=operation;operation=0;std::wstring data;data.swap(pending);
+            if(kind==PlayerWindow::Notice){AfxMessageBox(CString(data.c_str()),MB_OK|MB_ICONINFORMATION);return 0;}
             if(kind==PlayerWindow::Terrain){ClassicPlaces::terrainError();return 0;}
-            if(kind==PlayerWindow::Error){AfxMessageBox(CString(data.c_str()),MB_ICONERROR);returnToLobby();return 0;}
+            if(kind==PlayerWindow::Error){int choice=AfxMessageBox(CString(data.c_str()),MB_RETRYCANCEL|MB_ICONERROR);returnToLobby();if(choice==IDRETRY && lobby)::PostMessage(lobby,PlayerWindow::Retry,0,0);return 0;}
             if(viewport)return 0;
             std::wistringstream in(data);std::wstring path,user,port,key;std::getline(in,path);std::getline(in,user);std::getline(in,port);std::getline(in,key);
             openFile(path,CString(user.c_str()),_wtoi(port.c_str()),CString(key.c_str()),kind==PlayerWindow::Online);return 0;
         }
         if(msg==PlayerWindow::Leave){returnToLobby();return 0;}
-        if(msg==WM_TIMER && w==29 && shell && WaitForSingleObject(shell,0)==WAIT_OBJECT_0){PostMessage(WM_CLOSE);return 0;}
-        if(msg==WM_SIZE && w!=SIZE_MINIMIZED)resize();
+        if(msg==PlayerWindow::Disconnected){
+            returnToLobby();
+            if(lobby && AfxMessageBox("The connection to the game server closed.",MB_RETRYCANCEL|MB_ICONERROR)==IDRETRY)
+                ::PostMessage(lobby,PlayerWindow::Retry,0,0);
+            return 0;
+        }
+        if(msg==WM_TIMER && w==29 && shell && WaitForSingleObject(shell,0)==WAIT_OBJECT_0){
+            KillTimer(29);CloseHandle(shell);shell=NULL;lobby=NULL;
+            if(!viewport)PostMessage(PlayerWindow::ReopenLobby);return 0;
+        }
+        if(msg==PlayerWindow::ReopenLobby){
+            if(shell || viewport)return 0;
+            if(AfxMessageBox("The Player home page closed unexpectedly. Reopen it?",MB_RETRYCANCEL|MB_ICONERROR)==IDRETRY){
+                progress("Opening the Player home page");
+                if(!openLobby(std::vector<std::wstring>()))PostMessage(WM_CLOSE);
+            }else PostMessage(WM_CLOSE);
+            return 0;
+        }
+        if(msg==0x02e0 && !full){ClassicWindow::dpiChanged(m_hWnd,l);resize();return 0;}
+        if(msg==WM_SIZE){
+            bool restored=minimized && w!=SIZE_MINIMIZED;
+            minimized=w==SIZE_MINIMIZED;
+            if(!minimized)resize();
+            if(restored)PostMessage(RefreshSurface);
+        }
+        if(msg==WM_DISPLAYCHANGE || (msg==WM_POWERBROADCAST && (w==PBT_APMRESUMEAUTOMATIC || w==PBT_APMRESUMESUSPEND)))
+            PostMessage(RefreshSurface);
+        if(msg==RefreshSurface){
+            if(!IsIconic() && viewport && viewport->GetSafeHwnd() && viewport->IsWindowVisible()){
+                CRect area;viewport->GetClientRect(area);
+                if(area.Width()>0 && area.Height()>0){
+                    viewport->FUN_0045f670(SIZE_RESTORED,area.Width(),area.Height());
+                    viewport->Invalidate(FALSE);
+                }
+            }else if(!IsIconic() && lobby && ::IsWindowVisible(lobby)){
+                ::RedrawWindow(lobby,NULL,NULL,RDW_INVALIDATE|RDW_ALLCHILDREN);
+            }
+            return 0;
+        }
         if(msg==WM_SETFOCUS){if(viewport && viewport->GetSafeHwnd() && !joining)viewport->SetFocus();else if(lobby && !joining)::SetFocus(lobby);}
+        if(msg==WM_MOUSEWHEEL && viewport && !joining && viewport->IsWindowVisible())return viewport->SendMessage(msg,w,l);
         if(msg==WM_KEYDOWN && w==VK_F11){fullscreen();return 0;}
         if(msg==WM_ERASEBKGND)return TRUE;
         if(msg==WM_PAINT && joining){CPaintDC dc(this);CRect r;GetClientRect(r);dc.FillSolidRect(r,RGB(36,39,45));int y=r.CenterPoint().y;
@@ -175,6 +250,10 @@ void reset(RBX::DataModel* dm) {
     if(ClassicNetwork::active()){ClassicNetwork::reset();return;}
     RBX::Network::Player* p=local(dm);if(!p||!p->getCharacter())return;
     RBX::Humanoid* h=p->getCharacter()->findFirstChildOfType<RBX::Humanoid>();if(h){h->setHealth(0);respawnAt=GetTickCount()+1800;}
+}
+void disconnected(RBX::DataModel* dm){
+    if(playerMode() && AfxGetMainWnd())AfxGetMainWnd()->PostMessage(PlayerWindow::Disconnected);
+    else leave(dm);
 }
 void leave(RBX::DataModel* dm) {
     if(playerMode()){if(AfxGetMainWnd())AfxGetMainWnd()->PostMessage(PlayerWindow::Leave);return;}

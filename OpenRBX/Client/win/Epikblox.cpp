@@ -1,7 +1,11 @@
+#include "ClassicWindow.h"
+#include "ClassicProtocol.h"
 #include "Epikblox.h"
 #include "ClassicOutfit.h"
 #include "ClassicPlaces.h"
 #include "ClassicGame.h"
+#include "ClassicDialogs.h"
+#include "ClassicCrash.h"
 
 #include "AboutEpikbloxDialog.h"
 #include "App.h"
@@ -200,7 +204,7 @@ CIDEDocManager::CIDEDocManager(bool p_unk0x04)
 	AddDocTemplate(m_unk0x24);
 
 	m_unk0x20 = new CRbxDocTemplate(
-		185, RUNTIME_CLASS(CBrowserDoc), RUNTIME_CLASS(CChildFrame), RUNTIME_CLASS(CIDEBrowserView)
+		185, RUNTIME_CLASS(CNullDoc), RUNTIME_CLASS(CChildFrame), RUNTIME_CLASS(CStudioStartView)
 	);
 	AddDocTemplate(m_unk0x20);
 
@@ -330,16 +334,31 @@ BOOL CEpikbloxApp::FUN_0044dac0(bool p_unk0x04)
 }
 
 // FUNCTION: ROBLOX 0x0044dc00
+int CEpikbloxApp::DoMessageBox(LPCTSTR prompt,UINT type,UINT help)
+{
+	if(m_pMainWnd && ::IsWindow(m_pMainWnd->GetSafeHwnd())){
+		CStringW text(prompt);
+		int answer=ClassicDialogs::message(m_pMainWnd->GetSafeHwnd(),ClassicGame::playerMode()?L"EPIKBLOX Player":L"EPIKBLOX Studio",text,type);
+		if(answer!=-1)return answer;
+	}
+	return CWinApp::DoMessageBox(prompt,type,help);
+}
+
 void CEpikbloxApp::OnAppAbout()
 {
-	CAboutEpikbloxDialog aboutDlg;
-	aboutDlg.DoModal();
+    CVersionInfo info;
+    info.Load(AfxGetInstanceHandle());
+    CString version=info.GetFileVersionAsString();
+    version.Replace(", ", ".");version.Replace(",", ".");
+    CStringW text;
+    text.Format(L"EPIKBLOX Studio %ls\r\n\r\nClassic place editor for Windows\r\nOpenRBX physics and Luau scripting", (LPCWSTR)CStringW(version));
+    ClassicDialogs::message(AfxGetMainWnd()->GetSafeHwnd(),L"About EPIKBLOX Studio",text,MB_OK);
 }
 
 // FUNCTION: ROBLOX 0x0044dc90
 void CEpikbloxApp::FUN_0044dc90()
 {
-	ShellExecute(AfxGetMainWnd()->GetSafeHwnd(), "open", "https://epikblox-website.justusguy421.workers.dev/", NULL, NULL, SW_SHOWDEFAULT);
+	ShellExecute(AfxGetMainWnd()->GetSafeHwnd(), "open", "https://epikblox-website.justusguy421.workers.dev/help", NULL, NULL, SW_SHOWNORMAL);
 }
 
 // FUNCTION: ROBLOX 0x0044e100 FOLDED
@@ -411,7 +430,10 @@ BOOL CEpikbloxApp::FUN_0044e180(std::string script)
 // FUNCTION: ROBLOX 0x0044e250
 void CEpikbloxApp::FUN_0044e250()
 {
-	static_cast<CIDEDocManager*>(m_pDocManager)->m_unk0x20->OpenDocumentFile(NULL);
+    CDocTemplate* pages=static_cast<CIDEDocManager*>(m_pDocManager)->m_unk0x20;
+    POSITION open=pages->GetFirstDocPosition();
+    if(open){CDocument* doc=pages->GetNextDoc(open);POSITION pos=doc->GetFirstViewPosition();if(pos)doc->GetNextView(pos)->GetParentFrame()->ActivateFrame();return;}
+    pages->OpenDocumentFile(NULL);
 }
 
 HRESULT CEpikbloxApp::createPlaceWindow(IWorkspace** workspace)
@@ -554,16 +576,7 @@ static void FUN_004500e0()
 CEpikbloxCommandLineInfo::CEpikbloxCommandLineInfo()
 	: m_unk0x24(false), m_unk0x25(false), m_unk0x26(false), m_unk0x27(false)
 {
-	if (__argc > 0) {
-		std::string commandLine;
-		for (int i = 0; i < __argc; i++) {
-			if (i != 0) {
-				commandLine += " ";
-			}
-			commandLine += __argv[i];
-		}
-		RBX::StandardOut::singleton()->print(RBX::MESSAGE_INFO, "%s", commandLine.c_str());
-	}
+
 }
 
 // FUNCTION: ROBLOX 0x00450800
@@ -730,6 +743,8 @@ int runClassicRoom(const char* filename);
 
 BOOL CEpikbloxApp::InitInstance()
 {
+	if(__argc==2 && !strcmp(__argv[1],"--crash-notice")){ClassicCrash::notice();return FALSE;}
+	ClassicWindow::enableDpi();ClassicWindow::timing("start");
 	if (__argc == 3 && strcmp(__argv[1], "--native-room") == 0) {
 		if (!CWinApp::InitInstance() || !AfxOleInit()) return FALSE;
 		try {
@@ -790,8 +805,9 @@ BOOL CEpikbloxApp::InitInstance()
 			_AtlModule.RegisterServer(TRUE);
 		}
 		else {
+			if(ClassicGame::playerMode() && ClassicProtocol::forward(ClassicProtocol::argument()))return FALSE;
+			ClassicProtocol::registerPlayer();
 			runUpdater();
-			ClassicPlaces::mountMedia();
 			RBX::Profiling::init(true);
 			RBX::Reflection::Metadata::FUN_00447680();
 
@@ -831,6 +847,7 @@ BOOL CEpikbloxApp::InitInstance()
 				}
 
 				if (!ClassicPlaces::welcome()) return FALSE;
+				ClassicPlaces::mountMedia();
 				ep_discord_start_for_role(GetCurrentProcessId(),TRUE);
 				ClassicPlaces::startConnection();
 				registerPlaceFile();
@@ -839,7 +856,7 @@ BOOL CEpikbloxApp::InitInstance()
 						ProcessShellCommand(cmdInfo);
 						return FUN_00451550(cmdInfo.m_unk0x28.begin(), cmdInfo.m_unk0x28.end());
 					}
-					CWinApp::OnFileNew();
+					FUN_0044e250();
 					return TRUE;
 				}
 

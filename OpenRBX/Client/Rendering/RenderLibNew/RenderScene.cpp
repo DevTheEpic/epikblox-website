@@ -139,10 +139,6 @@ void RenderScene::FUN_0052c9b0(Ogre::VisualEngine* engine, bool p_unk0x8e)
 		}
 	}
 
-	if (lighting->shadowedLightArray.size()>0) {
-		const G3D::GLight& sun=lighting->shadowedLightArray[0];
-		updateStudSun(sun.position.xyz(),sun.color);
-	} else updateStudSun(G3D::Vector3::unitY(),G3D::Color3::black());
 }
 
 // STUB: ROBLOX 0x0052d400
@@ -376,9 +372,8 @@ void RenderScene::render(G3D::RenderDevice* rd, const G3D::GCamera& camera)
 			}
 
 			if (lighting->shadowedLightArray.size()>0) {
-				const G3D::GLight& sun=lighting->shadowedLightArray[0];
-				addClassicLighting(materialLevel->m_unk0x28->getTechnique(0),materialLevel->mBaseTexture->filename,
-					materialLevel->transparent(),sun.position.xyz(),sun.color);
+				addClassicGloss(materialLevel->m_unk0x28->getTechnique(0), materialLevel->mBaseTexture->filename,
+					materialLevel->transparent());
 			}
 
 			if (0.0f < materialLevel->reflect()) {

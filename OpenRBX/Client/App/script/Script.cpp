@@ -91,9 +91,10 @@ void Script::onAncestorChanged(const AncestorChanged& event)
 	for (Instance* i = getParent(); i != NULL; i = i->getParent()) {
 		IScriptOwner* scriptOwner = dynamic_cast<IScriptOwner*>(i);
 
-		if (scriptOwner && (newOwner = scriptOwner->scriptShouldRun(this)) != NULL) {
-			break;
-		}
+		const std::string& cls=i->getClassName().name;
+		if (cls=="ServerStorage" || cls=="ReplicatedStorage") { newOwner=NULL; break; }
+		if (cls=="ServerScriptService") { newOwner=scriptOwner->scriptShouldRun(this); break; }
+		if (!newOwner && scriptOwner) newOwner=scriptOwner->scriptShouldRun(this);
 	}
 
 	if (newOwner != owner) {

@@ -1,4 +1,6 @@
 #include "humanoid/Humanoid.h"
+#include "humanoid/RigJoint.h"
+#include "util/ContentProvider.h"
 
 #include "appdraw/DrawAdorn.h"
 #include "humanoid/FallingDown.h"
@@ -32,6 +34,15 @@
 namespace RBX {
 
 char sHumanoid[] = "Humanoid";
+
+boost::shared_ptr<ModelInstance> Humanoid::loadDefaultCharacter()
+{
+    std::vector<boost::shared_ptr<Instance> > items;
+    ContentProvider::singleton().load(ContentId::fromAssets("fonts/character.rbxm"),items);
+    boost::shared_ptr<ModelInstance> model=items.size()==1 ? boost::dynamic_pointer_cast<ModelInstance>(items.front()) : boost::shared_ptr<ModelInstance>();
+    if(!model || !modelIsCharacter(model.get()))throw std::runtime_error("The default Epikblox character rig could not be loaded.");
+    return model;
+}
 
 using namespace Reflection;
 
@@ -90,7 +101,7 @@ static BoundFuncDesc<Humanoid, void(float), 1> func_TakeDamage(
 );
 
 static BoundFuncDesc<Humanoid, void(G3D::Vector3, boost::shared_ptr<Instance>), 2> func_MoveTo(
-	&Humanoid::moveTo2, "MoveTo", "location", "part", FunctionDescriptor::AnyCaller
+	&Humanoid::moveTo2, "MoveTo", "location", "part", boost::shared_ptr<Instance>(), FunctionDescriptor::AnyCaller
 );
 
 SignalDesc<Humanoid, void()> Humanoid::event_Died("Died");
@@ -166,6 +177,7 @@ PartInstance* Humanoid::getLocalHeadFromContext(const Instance* context)
 // FUNCTION: ROBLOX 0x005e9110
 bool Humanoid::hasWalkToPoint(G3D::Vector3& worldPosition) const
 {
+    if(walkMode==WORLD_POINT_MOVE){worldPosition=walkToPoint;return true;}
 	if (walkToPart != NULL && Workspace::findWorkspace(this) != NULL &&
 		Workspace::contextInWorkspace(walkToPart.get())) {
 		worldPosition = walkToPart->getCoordinateFrame().pointToWorldSpace(walkToPoint);
@@ -384,7 +396,7 @@ PartInstance* Humanoid::getRightArm() const
 JointInstance* Humanoid::findRightShoulder() const
 {
 	PartInstance* torso = getTorso();
-	return static_cast<JointInstance*>(torso ? torso->findFirstChildByName("Right Shoulder") : NULL);
+	return dynamic_cast<JointInstance*>(torso ? torso->findFirstChildByName("Right Shoulder") : NULL);
 }
 
 // FUNCTION: WEBSERVICE 0x100a26a0
@@ -456,82 +468,19 @@ const CoordinateFrame Humanoid::getLocation() const
 // FUNCTION: ROBLOX 0x005eae10
 void Humanoid::buildJoints()
 {
-	ModelInstance* character = getCharacterFromHumanoid(this);
-
-	if (character) {
-		PartInstance* head = getHead();
-		PartInstance* torso = getTorso();
-		PartInstance* rightArm = getRightArm();
-		PartInstance* leftArm = getLeftArm();
-		PartInstance* rightLeg = getRightLeg();
-		PartInstance* leftLeg = getLeftLeg();
-
-		if (torso) {
-			head->getPrimitive()->getBody()->setCanThrottle(false);
-			torso->getPrimitive()->getBody()->setCanThrottle(false);
-			rightArm->getPrimitive()->getBody()->setCanThrottle(false);
-			leftArm->getPrimitive()->getBody()->setCanThrottle(false);
-			rightLeg->getPrimitive()->getBody()->setCanThrottle(false);
-			leftLeg->getPrimitive()->getBody()->setCanThrottle(false);
-
-			boost::shared_ptr<AutoJoint> rightShoulder = newJoint(true);
-			boost::shared_ptr<AutoJoint> leftShoulder = newJoint(true);
-			boost::shared_ptr<AutoJoint> rightHip = newJoint(true);
-			boost::shared_ptr<AutoJoint> leftHip = newJoint(true);
-			boost::shared_ptr<AutoJoint> neck = newJoint(false);
-
-			rightShoulder->setName("Right Shoulder");
-			leftShoulder->setName("Left Shoulder");
-			rightHip->setName("Right Hip");
-			leftHip->setName("Left Hip");
-			neck->setName("Neck");
-
-			rightShoulder->setPart0(torso);
-			leftShoulder->setPart0(torso);
-			rightHip->setPart0(torso);
-			leftHip->setPart0(torso);
-			neck->setPart0(torso);
-
-			rightShoulder->setPart1(rightArm);
-			leftShoulder->setPart1(leftArm);
-			rightHip->setPart1(rightLeg);
-			leftHip->setPart1(leftLeg);
-			neck->setPart1(head);
-
-			G3D::Matrix3 xPos = normalIdToMatrix3(NORM_X);
-			G3D::Matrix3 xNeg = normalIdToMatrix3(NORM_X_NEG);
-			G3D::Matrix3 yPos = normalIdToMatrix3(NORM_Y);
-
-			G3D::CoordinateFrame rightShoulderP(xPos, G3D::Vector3(1.0f, 0.5f, 0.0f));
-			G3D::CoordinateFrame leftShoulderP(xNeg, G3D::Vector3(-1.0f, 0.5f, 0.0f));
-			G3D::CoordinateFrame rightHipP(xPos, G3D::Vector3(1.0f, -1.0f, 0.0f));
-			G3D::CoordinateFrame leftHipP(xNeg, G3D::Vector3(-1.0f, -1.0f, 0.0f));
-			G3D::CoordinateFrame neckP(yPos, G3D::Vector3(0.0f, 1.0f, 0.0f));
-
-			G3D::CoordinateFrame rightArmP(xPos, G3D::Vector3(-0.5f, 0.5f, 0.0f));
-			G3D::CoordinateFrame leftArmP(xNeg, G3D::Vector3(0.5f, 0.5f, 0.0f));
-			G3D::CoordinateFrame rightLegP(xPos, G3D::Vector3(0.5f, 1.0f, 0.0f));
-			G3D::CoordinateFrame leftLegP(xNeg, G3D::Vector3(-0.5f, 1.0f, 0.0f));
-			G3D::CoordinateFrame headP(yPos, G3D::Vector3(0.0f, -0.5f, 0.0f));
-
-			rightShoulder->setC0(rightShoulderP);
-			leftShoulder->setC0(leftShoulderP);
-			rightHip->setC0(rightHipP);
-			leftHip->setC0(leftHipP);
-			neck->setC0(neckP);
-
-			rightShoulder->setC1(rightArmP);
-			leftShoulder->setC1(leftArmP);
-			rightHip->setC1(rightLegP);
-			leftHip->setC1(leftLegP);
-			neck->setC1(headP);
-
-			rightShoulder->setParent(torso);
-			leftShoulder->setParent(torso);
-			rightHip->setParent(torso);
-			leftHip->setParent(torso);
-			neck->setParent(torso);
-		}
+	PartInstance* torso=getTorso();
+	if(!getCharacterFromHumanoid(this) || !torso)return;
+	torso->getPrimitive()->getBody()->setCanThrottle(false);
+	for(int i=0;i<RigJoint::Count;++i){
+		PartInstance* part=RigJoint::limb(this,i);
+		if(!part)continue;
+		part->getPrimitive()->getBody()->setCanThrottle(false);
+		if(torso->findFirstChildByName(RigJoint::name(i)))continue;
+		boost::shared_ptr<AutoJoint> joint=newJoint(i!=RigJoint::Neck);
+		G3D::CoordinateFrame c0,c1;RigJoint::frames(i,c0,c1);
+		joint->setName(RigJoint::name(i));
+		joint->setPart0(torso);joint->setPart1(part);
+		joint->setC0(c0);joint->setC1(c1);joint->setParent(torso);
 	}
 }
 
@@ -544,7 +493,7 @@ G3D::Vector3 Humanoid::getIntendedMovementVector(bool setWalkMode)
 	if (walkMode == DIRECTION_MOVE) {
 		result = walkDirection;
 	}
-	else if (walkMode == CLICK_TO_MOVE) {
+	else if (walkMode == CLICK_TO_MOVE || walkMode==WORLD_POINT_MOVE) {
 		PartInstance* torso = getTorso();
 		G3D::Vector3 worldPosition;
 
@@ -562,7 +511,7 @@ G3D::Vector3 Humanoid::getIntendedMovementVector(bool setWalkMode)
 
 			worldPosition.y = 0;
 
-			if (sqrtf(distance) < 2.0f) {
+			if (((walkMode==WORLD_POINT_MOVE) ? worldPosition.squaredMagnitude()<1.f : sqrtf(distance)<2.f)) {
 				if (setWalkMode) {
 					walkMode = DIRECTION_MOVE;
 				}
@@ -913,6 +862,9 @@ void Humanoid::setTargetPoint(const G3D::Vector3& value)
 // FUNCTION: ROBLOX 0x005ed9b0
 void Humanoid::moveTo(const G3D::Vector3& worldPosition, PartInstance* part)
 {
+    if(!part){
+        setWalkToPart(NULL);setWalkToPoint(worldPosition);walkMode=WORLD_POINT_MOVE;walkTimer=240;return;
+    }
 	if (part) {
 		G3D::Vector3 local = part->getCoordinateFrame().pointToObjectSpace(worldPosition);
 		walkToPoint = local + G3D::Vector3::unitX();
@@ -1027,8 +979,8 @@ void Humanoid::cameraSetWalkOrientation(float rad, bool noAdjust)
 void Humanoid::moveTo2(G3D::Vector3 worldPosition, boost::shared_ptr<Instance> part)
 {
 	PartInstance* p = dynamic_cast<PartInstance*>(part.get());
-	if (!p) {
-		throw std::runtime_error("Argument error: A Part is required");
+	if (part && !p) {
+		throw std::runtime_error("MoveTo expects a Part or nil for the relative target.");
 	}
 
 	moveTo(worldPosition, p);

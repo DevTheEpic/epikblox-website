@@ -45,7 +45,8 @@ public:
 		HAS_PART = 0,
 		HAS_POINT = 1,
 		CLICK_TO_MOVE = 2,
-		DIRECTION_MOVE = 3
+		DIRECTION_MOVE = 3,
+        WORLD_POINT_MOVE = 4
 	};
 
 	// SIZE 0x08
@@ -88,6 +89,7 @@ public:
 
 	virtual ~Humanoid();
 
+	static boost::shared_ptr<ModelInstance> loadDefaultCharacter();
 	static Humanoid* modelIsCharacter(const Instance* instance);
 	static Humanoid* getLocalHumanoidFromContext(const Instance* context);
 	static PartInstance* getLocalHeadFromContext(const Instance* context);
@@ -137,7 +139,7 @@ public:
 	bool getSit() const { return sit; }
 	// FUNCTION: WEBSERVICE 0x100fc260
 	// FUNCTION: ROBLOX 0x006386e0
-	bool canSit() const { return !sit && currentState->getName() == "Running"; }
+	bool canSit() const { return !sit && currentState.get() && currentState->getName() == "Running"; }
 	World* getWorld() const { return world; }
 
 	// FUNCTION: WEBSERVICE 0x100a07d0

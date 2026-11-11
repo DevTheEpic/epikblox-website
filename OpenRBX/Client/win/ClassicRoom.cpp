@@ -1,9 +1,13 @@
 #include "StdAfx.h"
 #include "Workspace.h"
+#include "ClassicRig.h"
+#include "ClassicStorage.h"
 #include "humanoid/Humanoid.h"
+#include "humanoid/RigJoint.h"
 #include "network/Player.h"
 #include "network/Players.h"
 #include "security/SecurityContext.h"
+#include "script/ScriptContext.h"
 #include "util/ContentProvider.h"
 #include "util/RunStateOwner.h"
 #include "v8datamodel/Backpack.h"
@@ -32,6 +36,7 @@ struct SeatState
 	Vector3 walk;
 	bool jump;
 	float previousY;
+	std::string reportedTool;
 	SeatState() : walk(Vector3::zero()), jump(false), previousY(0) {}
 };
 
@@ -119,6 +124,7 @@ class Room : public Listener<Instance, DescendentAdded>
 	DataModel* dm;
 	RBX::Workspace* workspace;
 	Network::Players* players;
+	ClassicStorage::Writer storage;
 	std::map<unsigned, SeatState> seats;
 	std::map<int, boost::shared_ptr<PartInstance> > parts;
 	std::map<int, CoordinateFrame> previous;
@@ -168,7 +174,7 @@ class Room : public Listener<Instance, DescendentAdded>
 			Instance* child = parent->getChild(i);
 			PartInstance* part = dynamic_cast<PartInstance*>(child);
 			IndexValue* index = part ? dynamic_cast<IndexValue*>(part->findFirstChildByName("__EpikbloxNetId")) : NULL;
-			if (index && index->getValue() >= 0 && index->getValue() < 50000) {
+			if (index && index->getValue() >= 0 && index->getValue() < 100000) {
 				int id = index->getValue();
 				parts[id] = shared_from(part);
 				indexed.insert(part);
@@ -190,7 +196,7 @@ class Room : public Listener<Instance, DescendentAdded>
 		}
 		PartInstance* torso = h->getTorso();
 		CoordinateFrame frame = torso->getCoordinateFrame();
-		frame.translation = feet + Vector3(0, 3, 0);
+		frame.translation = feet + Vector3(0, ClassicRig::floorToTorso(h), 0);
 		torso->setCoordinateFrame(frame);
 		torso->setLinearVelocity(Vector3::zero());
 		torso->setRotationalVelocity(Vector3::zero());
@@ -201,19 +207,51 @@ class Room : public Listener<Instance, DescendentAdded>
 	{
 		for (std::map<unsigned, SeatState>::iterator i = seats.begin(); i != seats.end(); ++i) {
 			Humanoid* h = humanoid(i->second);
-			if (!h || !h->getTorso()) {
+			ModelInstance* character = i->second.player->getCharacter();
+			PartInstance* torso = character ? dynamic_cast<PartInstance*>(character->findFirstChildByName("Torso")) : NULL;
+			if (!h || !torso) {
 				continue;
 			}
-			PartInstance* torso = h->getTorso();
+			if (tick % 3 == 0) {
+				Tool* tool = character->findFirstChildOfType<Tool>();
+				typedef Value<std::string, sStringValue> ToolId;
+				ToolId* tag = tool ? dynamic_cast<ToolId*>(tool->findFirstChildByName("__EpikbloxToolId")) : NULL;
+				std::string key = tag ? tag->getValue() : "";
+				if (key.size() > 96 || key.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_{}:-") != std::string::npos) key.clear();
+				if (key != i->second.reportedTool) {
+					out << "@H " << i->first << ' ' << (key.empty() ? "-" : key) << '\n';
+					i->second.reportedTool = key;
+				}
+				if (h->getHealth() <= 0) {
+					const char* names[] = {"Torso", "Head", "Right Arm", "Left Arm", "Right Leg", "Left Leg"};
+					std::ostringstream pose;
+					for (int limb = 0; limb < 6; ++limb) {
+						PartInstance* part = dynamic_cast<PartInstance*>(character->findFirstChildByName(names[limb]));
+						if (!part) break;
+						const CoordinateFrame& frame = part->getCoordinateFrame();
+						appendVector(pose, frame.translation);
+						G3D::Quat q(frame.rotation);
+						pose << ' ' << q.x << ' ' << q.y << ' ' << q.z << ' ' << q.w;
+						if (limb == 5) out << "@R " << i->first << pose.str() << '\n';
+					}
+				}
+			}
 			const CoordinateFrame& cf = torso->getCoordinateFrame();
-			const Vector3 feet = cf.translation - Vector3(0, 3, 0);
+			const Vector3 feet = cf.translation - Vector3(0, ClassicRig::floorToTorso(h), 0);
 			const Vector3 speed = torso->getLinearVelocity();
 			const Vector3 look = cf.lookVector();
 			out << "@A " << i->first;
 			appendVector(out, feet);
 			appendVector(out, speed);
 			out << ' ' << atan2f(look.x, look.z) << ' ' << h->getHealth() << ' '
-				<< (fabs(speed.y) < 1.5f && fabs(feet.y - i->second.previousY) < 0.09f ? 1 : 0) << '\n';
+				<< (fabs(speed.y) < 1.5f && fabs(feet.y - i->second.previousY) < 0.09f ? 1 : 0);
+			if(tick%3==0){
+				for(int j=0;j<RigJoint::Neck;++j){
+					Motor* motor=dynamic_cast<Motor*>(torso->findFirstChildByName(RigJoint::name(j)));
+					out<<' '<<(motor?motor->getCurrentAngle():0.f);
+				}
+			}
+			out<<'\n';
 			i->second.previousY = feet.y;
 		}
 		for (std::map<int, boost::shared_ptr<PartInstance> >::iterator i = parts.begin(); i != parts.end();) {
@@ -258,12 +296,13 @@ class Room : public Listener<Instance, DescendentAdded>
 			}
 			++i;
 		}
+		storage.flush(out);
 		out << "@T " << tick << '\n';
 	}
 
 public:
-	Room(DataModel* model)
-		: dm(model), workspace(dm->getWorkspace()), players(dm->create<Network::Players>()), nextPart(0), firstNew(0),
+	Room(DataModel* model,const PlaceReferents& authored)
+		: dm(model), workspace(dm->getWorkspace()), players(dm->create<Network::Players>()), storage(dm,authored), nextPart(0), firstNew(0),
 		  loading(true)
 	{
 		readParts(workspace);
@@ -467,10 +506,14 @@ int runClassicRoom(const char* filename)
 		if (!input) {
 			throw std::runtime_error("Cannot open the room place");
 		}
-		raw->FUN_0046ef00(input);
+		{ RBX::DataModel::Lock guard(raw->FUN_0046edc0()); raw->FUN_0046edc0()->ensurePlaceServices(true); }
+		RBX::PlaceReferents ids;
 		RBX::DataModel* dm = raw->FUN_0046edc0().get();
 		RBX::DataModel::Lock lock(dm);
-		Room room(dm);
+		dm->create<RBX::ScriptContext>()->setNetworkServer();
+		if(input.peek()=='R')raw->FUN_0046ef00(input);
+		else{RBX::readNetworkPlace(input,dm,ids);dm->getWorkspace()->joinAllHack();}
+		Room room(dm,ids);
 		writePipe("@READY openrbx-2007 1\n");
 		std::string line;
 		char buf[4096];

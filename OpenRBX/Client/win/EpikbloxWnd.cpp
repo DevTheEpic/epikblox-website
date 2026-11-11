@@ -514,6 +514,7 @@ void CEpikbloxWnd::FUN_00462450(bool p_unk0x04)
 	stats.cpuRenderTotal.tick();
 	timer.reset();
 	float milliseconds;
+	const int samplesBefore = m_unk0xb0->m_unk0x18.FUN_00671ea0();
 	{
 		RBX::DataModel::Lock lock(m_unk0x70);
 		m_unk0x70->renderPass2d(m_unk0xac.get(), this);
@@ -526,7 +527,7 @@ void CEpikbloxWnd::FUN_00462450(bool p_unk0x04)
 	}
 	stats.cpuRenderTotal.tock();
 
-	if (Ogre::g_unk0x00949dd0) {
+	if (Ogre::g_unk0x00949dd0 && m_unk0xb0->m_unk0x18.FUN_00671ea0() != samplesBefore) {
 		m_unk0xb0->m_unk0x18.FUN_00671ef0(0).m_unk0x00 = milliseconds;
 	}
 
@@ -569,7 +570,7 @@ void CEpikbloxWnd::FUN_00462630(bool p_unk0x04)
 bool CEpikbloxWnd::FUN_00462710()
 {
 	CPaintDC dc(this);
-	if (!m_unk0xb0 || !m_unk0xb0->m_unk0x0c || IsRectEmpty(&dc.m_ps.rcPaint)) return false;
+	if (::IsIconic(::GetAncestor(m_hWnd,GA_ROOT)) || !m_unk0xb0 || !m_unk0xb0->m_unk0x0c || IsRectEmpty(&dc.m_ps.rcPaint)) return false;
 	FUN_00462630(true);
 	return true;
 }

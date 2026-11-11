@@ -218,6 +218,10 @@ BrickColor::BrickMap::BrickMap()
 	insert(lego_226, 253, 234, 140, "Cool yellow");
 	insert(lego_232, 125, 187, 221, "Dove blue");
 	insert(lego_268, 52, 43, 117, "Medium lilac");
+	insert(static_cast<Number>(1002), 205, 205, 205, "Mid gray");
+	insert(static_cast<Number>(1013), 4, 175, 236, "Cyan");
+	insert(static_cast<Number>(1019), 0, 255, 255, "Toothpaste");
+	insert(static_cast<Number>(1027), 159, 243, 233, "Pastel blue-green");
 
 	colorPalette.push_back(BrickColor(lego_1));
 	colorPalette.push_back(BrickColor(lego_208));
@@ -268,6 +272,11 @@ BrickColor::BrickMap& BrickColor::BrickMap::singleton()
 const BrickColor::Colors& BrickColor::colorPalette()
 {
 	return BrickMap::singleton().colorPalette;
+}
+
+const BrickColor::Colors& BrickColor::allColors()
+{
+	return BrickMap::singleton().allColors;
 }
 
 // FUNCTION: WEBSERVICE 0x10093d20

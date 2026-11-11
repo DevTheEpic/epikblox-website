@@ -241,11 +241,9 @@ GuiResponse DataModel::FUN_0058f350(const GuiEvent& event)
 
 	switch (event.eventType) {
 	case UIEvent::MOUSE_WHEEL_FORWARD:
-		verb = workspace->getVerb("CameraZoomIn");
-		break;
+		return workspace->zoomCamera(1) ? GuiResponse::used() : GuiResponse::notUsed();
 	case UIEvent::MOUSE_WHEEL_BACKWARD:
-		verb = workspace->getVerb("CameraZoomOut");
-		break;
+		return workspace->zoomCamera(-1) ? GuiResponse::used() : GuiResponse::notUsed();
 	case UIEvent::KEY_DOWN:
 		if (event.key > SDLK_0 && event.key <= SDLK_9) {
 			if (localBackpack->FUN_0060d7d0(event.key - SDLK_0)) {
@@ -275,11 +273,9 @@ GuiResponse DataModel::FUN_0058f350(const GuiEvent& event)
 			}
 			break;
 		case SDLK_i:
-			verb = workspace->getVerb("CameraZoomIn");
-			break;
+			return workspace->zoomCamera(1) ? GuiResponse::used() : GuiResponse::notUsed();
 		case SDLK_o:
-			verb = workspace->getVerb("CameraZoomOut");
-			break;
+			return workspace->zoomCamera(-1) ? GuiResponse::used() : GuiResponse::notUsed();
 		case SDLK_PAGEUP:
 			verb = workspace->getVerb("CameraTiltDown");
 			break;

@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "util/ClassicSkyFolder.h"
+#include "util/ClassicSkyMedia.h"
 
 namespace RBX {
 
@@ -60,14 +61,14 @@ G3D::SkyRef Sky::getG3DSky(Sky* sky)
 			std::string filenames[6];
 
 			{
-				filenames[0] = ContentProvider::singleton().getFile(sky->skyFt);
+				filenames[0] = skyImageFile(sky->skyFt);
 				G3D::GImage image;
 				image.load(filenames[0]);
-				filenames[1] = testImage(ContentProvider::singleton().getFile(sky->skyBk), image);
-				filenames[2] = testImage(ContentProvider::singleton().getFile(sky->skyUp), image);
-				filenames[3] = testImage(ContentProvider::singleton().getFile(sky->skyDn), image);
-				filenames[4] = testImage(ContentProvider::singleton().getFile(sky->skyRt), image);
-				filenames[5] = testImage(ContentProvider::singleton().getFile(sky->skyLf), image);
+				filenames[1] = testImage(skyImageFile(sky->skyBk), image);
+				filenames[2] = testImage(skyImageFile(sky->skyUp), image);
+				filenames[3] = testImage(skyImageFile(sky->skyDn), image);
+				filenames[4] = testImage(skyImageFile(sky->skyRt), image);
+				filenames[5] = testImage(skyImageFile(sky->skyLf), image);
 			}
 
 			std::string directory = RBX::classicSkyFolder();

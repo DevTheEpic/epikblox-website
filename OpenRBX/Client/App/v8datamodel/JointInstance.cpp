@@ -146,7 +146,7 @@ AutoJoint::~AutoJoint()
 bool AutoJoint::askSetParent(const Instance* instance) const
 {
 	return instance->getDescriptor() == Instance::classDescriptor() ||
-		   instance->getDescriptor() == PartInstance::classDescriptor();
+		   dynamic_cast<const PartInstance*>(instance)!=NULL;
 }
 
 // FUNCTION: WEBSERVICE 0x100d8ad0

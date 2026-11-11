@@ -19,11 +19,11 @@ class Seat : public DescribedCreatable<Seat, PartInstance, sSeat>
 {
 private:
 	boost::signals::scoped_connection seatTouched;    // 0x290
-	boost::signals::scoped_connection humanoidJumped; // 0x2a4
+	boost::signals::scoped_connection humanoidSeated; // 0x2a4
 
 	void onEvent_seatTouched(boost::shared_ptr<Instance> other);
-	void onEvent_humanoidJumped(bool active);
-	void seatCharacter(Humanoid* h);
+	void onEvent_humanoidSeated(bool active);
+	bool seatCharacter(Humanoid* h);
 	void unseatCharacter();
 
 	boost::shared_ptr<Weld> weld; // 0x2b8

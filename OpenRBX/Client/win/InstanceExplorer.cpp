@@ -1,8 +1,9 @@
 #include "InstanceExplorer.h"
+#include "StudioEdit.h"
+#include "ClassicDialogs.h"
 #include "v8datamodel/Decal.h"
 #include "v8datamodel/PartInstance.h"
 #include "v8datamodel/DataModel.h"
-#include <fstream>
 
 #include "util/Events.h"
 #include "util/Http.h"
@@ -26,19 +27,6 @@ HRESULT FUN_0041e630(BSTR url)
 	return FUN_0041e610(CString(url));
 }
 
-static void insertObject(RBX::DataModel* model, RBX::Instance* parent, boost::shared_ptr<RBX::Instance> object)
-{
-	if (!object || !parent || !object->canSetParent(parent)) throw std::runtime_error("Choose a compatible parent in Explorer");
-	std::auto_ptr<RBX::UndoState> before(new RBX::UndoState);
-	std::auto_ptr<RBX::RedoState> after(new RBX::RedoState);
-	before->addParentProperty(*object);
-	object->setParent(parent);
-	after->addParentProperty(*object);
-	model->pushState("Insert "+object->getClassName().toString(),before.release(),after.release());
-	model->create<RBX::Selection>()->setSelection(object.get());
-	model->setDirty(true);
-}
-
 // FUNCTION: ROBLOX 0x0041e6d0
 InsertDecal::InsertDecal(RBX::DataModel* dataModel, const char* name) : RBX::EditSelectionVerb(name, dataModel)
 {
@@ -55,18 +43,34 @@ void InsertDecal::doIt(RBX::IDataState* dataState)
 {
 	RBX::Instance* target=FUN_0041f500();
 	if (!target) return;
-	CFileDialog dialog(TRUE,NULL,NULL,OFN_FILEMUSTEXIST,"Images (*.png;*.jpg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp||");
-	if (dialog.DoModal()!=IDOK) return;
-	CString suffix=dialog.GetFileExt();suffix.MakeLower();
-	const char* mime=suffix=="png"?"image/png":(suffix=="bmp"?"image/bmp":"image/jpeg");
-	std::ifstream file(dialog.GetPathName(),std::ios::binary);
-	if (!file) throw std::runtime_error("Could not read the image");
-	RBX::ContentId id=RBX::ContentProvider::singleton().registerContent(file,RBX::Name::declare(mime,-1));
+    HWND owner=AfxGetMainWnd()->GetSafeHwnd();
+    const bool tiled=getName().toString()=="InsertTexture";
+    std::vector<std::wstring> sources;
+    sources.push_back(L"Enter an image asset ID");sources.push_back(L"Browse uploaded images");sources.push_back(L"Upload a PNG");
+    int choice=ClassicDialogs::choose(owner,tiled?L"Insert texture":L"Insert decal",L"Choose an Epikblox image",sources);
+    if(choice<0)return;
+    if(choice>0){
+        const wchar_t* url=choice==1 ? L"https://epikblox-website.justusguy421.workers.dev/assets?type=image" : L"https://epikblox-website.justusguy421.workers.dev/assets/upload";
+        if((INT_PTR)ShellExecuteW(owner,L"open",url,NULL,NULL,SW_SHOWNORMAL)<=32)throw std::runtime_error("Could not open the asset website in your browser.");
+    }
+    std::wstring input;
+    if (!ClassicDialogs::prompt(AfxGetMainWnd()->GetSafeHwnd(), L"Insert image",
+            L"Paste the numeric image ID or its epikbloxassetid:// reference.", input)) return;
+    std::wstring::size_type start=input.find_first_not_of(L" \t\r\n");
+    if (start==std::wstring::npos) throw std::runtime_error("Enter the uploaded image asset ID.");
+    input=input.substr(start,input.find_last_not_of(L" \t\r\n")-start+1);
+    if (input.size()>40 || input.find_first_not_of(L"epikbloxastd:/0123456789")!=std::wstring::npos)
+        throw std::runtime_error("Enter a numeric Epikblox image asset ID.");
+    std::string uri(input.begin(),input.end());
+    if (uri.find("epikbloxassetid://")!=0) uri="epikbloxassetid://"+uri;
+    if (FUN_0041f500()!=target || !target->getParent()) return;
+    RBX::ContentId id(uri);
+    if (!id.isRegisteredAsset()) throw std::runtime_error("Enter a valid Epikblox image asset ID.");
 	boost::shared_ptr<RBX::Decal> object;
 	if (getName().toString()=="InsertTexture") object=RBX::Creatable<RBX::Instance>::create<RBX::Texture>();
 	else object=RBX::Creatable<RBX::Instance>::create<RBX::Decal>();
 	object->setTexture(RBX::TextureId(id));
-	insertObject(dataModel,target,object);
+	StudioEdit::insert(dataModel,target,object);
 }
 
 // STUB: ROBLOX 0x0041f810
@@ -91,15 +95,30 @@ RBX::Instance* InsertObject::FUN_0041fb40() const
 void InsertObject::doIt(RBX::IDataState* dataState)
 {
 	RBX::Instance* target=FUN_0041fb40();
-	static const char* classes[]={"Part","SpawnLocation","Model","Script","LocalScript","Tool","Hat","Sound","Camera","Decal","Texture","StringValue","IntValue","BoolValue"};
-	CMenu menu;menu.CreatePopupMenu();
-	for (unsigned i=0;i<sizeof(classes)/sizeof(classes[0]);++i) menu.AppendMenu(MF_STRING,1+i,classes[i]);
-	CPoint point;GetCursorPos(&point);
+	if (!target) return;
+	static const char* classes[]={"Folder","Model","Part","SpawnLocation","Seat","Humanoid","Tool","Hat","Camera",
+		"Script","LocalScript","Sound","SpecialMesh","BlockMesh","CylinderMesh","Decal","Texture",
+		"Snap","Weld","Glue","Motor","Rotate","RotateP","RotateV","StringValue","IntValue","BoolValue","NumberValue","ObjectValue"};
+	CMenu menu; menu.CreatePopupMenu();
+	std::vector<boost::shared_ptr<RBX::Instance> > choices;
+	for (unsigned i=0;i<sizeof(classes)/sizeof(classes[0]);++i) {
+		boost::shared_ptr<RBX::Instance> item=RBX::Instance::create(RBX::Name::lookup(classes[i]));
+		if (item && item->canSetParent(target)) {
+			choices.push_back(item);
+			menu.AppendMenu(MF_STRING,choices.size(),classes[i]);
+		}
+	}
+    const UINT npcCommand=1000;
+    boost::shared_ptr<RBX::Instance> model=RBX::Instance::create(RBX::Name::lookup("Model"));
+    if(model && model->canSetParent(target))menu.AppendMenu(MF_STRING,npcCommand,"NPC (classic noob)");
+	CPoint point; GetCursorPos(&point);
 	UINT choice=menu.TrackPopupMenu(TPM_RETURNCMD|TPM_NONOTIFY,point.x,point.y,AfxGetMainWnd());
-	if (!choice || choice>sizeof(classes)/sizeof(classes[0])) return;
-	boost::shared_ptr<RBX::Instance> item=RBX::AbstractFactoryProduct<RBX::Instance>::create(RBX::Name::lookup(classes[choice-1]));
-	if (item && !item->canSetParent(target) && item->canSetParent(dataModel->getWorkspace())) target=dataModel->getWorkspace();
-	insertObject(dataModel,target,item);
+    if(choice==npcCommand){StudioEdit::insertNpc(dataModel,target);return;}
+    if(choice && choice<=choices.size()){
+        boost::shared_ptr<RBX::Instance> object=choices[choice-1];
+        if(dynamic_cast<RBX::PartInstance*>(object.get()))StudioEdit::place(dataModel,object.get());
+        StudioEdit::insert(dataModel,target,object);
+    }
 }
 
 // STUB: ROBLOX 0x0041fef0

@@ -6,7 +6,8 @@ struct Surface { float4 position : POSITION; float2 uv : TEXCOORD0; float3 world
 Surface vertexMain(Vertex v) {
     Surface o;
     o.position = mul(worldViewProjection,v.position);
-    o.worldPos = mul(world,v.position).xyz;
+    o.position.z -= o.position.w * (2.0 / 16777216.0);
+    o.worldPos = mul((float3x3)world,v.position.xyz);
     o.normal = mul((float3x3)world,v.normal);
     o.uv = v.uv;
     return o;
@@ -27,6 +28,8 @@ float4 pixelMain(Surface f) : COLOR {
     float3 bumped = normalize(N * map.z + T * map.x + B * map.y);
     float delta = saturate(dot(bumped,sunlight.xyz)) - saturate(dot(N,sunlight.xyz));
     // DESTCOLOR + SRCCOLOR blend multiplies the existing surface by twice this value.
-    float light = 0.5 + 0.34 * sunlight.w * delta;
+    float footprint = max(length(dx), length(dy));
+    float coverage = 1.0 - smoothstep(0.12, 0.75, footprint);
+    float light = 0.5 + 0.34 * sunlight.w * delta * coverage;
     return float4(light,light,light,1);
 }

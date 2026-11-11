@@ -1,3 +1,4 @@
+#include "ClassicWindow.h"
 #include "MainFrm.h"
 
 #include "PropGrid.h"
@@ -10,6 +11,7 @@
 #include "SettingsDialog.h"
 #include "StandardOutputView.h"
 #include "WebToolbox.h"
+#include "ModelToolbox.h"
 #include "util/FileSystem.h"
 #include "util/Log.h"
 #include "util/StandardOut.h"
@@ -40,13 +42,14 @@ IMPLEMENT_DYNCREATE(MyXTPCommandBars, CXTPCommandBars)
 // FUNCTION: ROBLOX 0x00432550
 bool CMainFrame::FUN_00432550(int nCmdShow)
 {
-	m_unk0xf4.LoadWindowPos(this, "CMainFrameV2");
+	if(m_unk0xf4.LoadWindowPos("CMainFrameV2") && MonitorFromRect(&m_unk0xf4.rcNormalPosition,MONITOR_DEFAULTTONULL)) {
+        m_unk0xf4.showCmd=(nCmdShow==SW_HIDE || nCmdShow==SW_MINIMIZE || nCmdShow==SW_SHOWMINIMIZED || nCmdShow==SW_SHOWMINNOACTIVE)?nCmdShow:SW_SHOWMAXIMIZED;
+        SetWindowPlacement(&m_unk0xf4);
+    }
 
-	if (nCmdShow) {
-		nCmdShow = m_unk0xf4.showCmd;
-	}
-
-	return ShowWindow(nCmdShow) != FALSE;
+	ClassicWindow::show(m_hWnd,nCmdShow);
+	ClassicWindow::timing("studio-frame");
+	return IsWindowVisible()!=FALSE;
 }
 
 // FUNCTION: ROBLOX 0x00432590
@@ -56,7 +59,10 @@ BOOL CMainFrame::PreCreateWindow(CREATESTRUCT& cs)
 		return FALSE;
 	}
 
-	cs.lpszClass = AfxRegisterWndClass(0, NULL, NULL, AfxGetApp()->LoadIcon(128));
+	RECT r=ClassicWindow::restoreRect();
+    cs.x=r.left;cs.y=r.top;cs.cx=r.right-r.left;cs.cy=r.bottom-r.top;
+    cs.style&=~WS_VISIBLE;
+    cs.lpszClass = AfxRegisterWndClass(0, NULL, NULL, AfxGetApp()->LoadIcon(128));
 	return TRUE;
 }
 
@@ -390,8 +396,12 @@ void CMainFrame::FUN_00433b20(CXTPPropExchange* pPX, BOOL p_unk0x08)
 	param.bSerializeControls = p_unk0x08;
 	param.bLoadSilent = TRUE;
 
-	CXTPPropExchangeSection commandBarsSection(pPX->GetSection("CommandBars"));
-	commandBars->DoPropExchange(&commandBarsSection, &param);
+    long toolbarVersion=2;
+    PX_Long(pPX,"HomeToolbarVersion",toolbarVersion,0);
+    if(!pPX->IsLoading() || toolbarVersion==2){
+        CXTPPropExchangeSection commandBarsSection(pPX->GetSection("CommandBars"));
+        commandBars->DoPropExchange(&commandBarsSection,&param);
+    }
 
 	CXTPPropExchangeSection shortcuts(pPX->GetSection("Shortcuts"));
 	commandBars->GetShortcutManager()->DoPropExchange(&shortcuts);
@@ -631,22 +641,28 @@ bool CMainFrame::FUN_00434970(bool p_unk0x04)
 	command->EnableDocking(xtpFlagAlignTop | xtpFlagAlignBottom | xtpFlagFloating | xtpFlagHideWrap | xtpFlagStretched);
 	command->SetVisible(FALSE);
 
-	CXTPToolBar* build=commandBars->Add("Build Tools",xtpBarLeft);
-	if (!build) return false;
-	build->SetBarID(4820);
-	build->EnableDocking(xtpFlagAlignLeft | xtpFlagAlignRight | xtpFlagFloating);
-	build->SetIconSize(CSize(32,32));
-	build->SetButtonSize(CSize(42,42));
-	const UINT buildIds[]={32867,32871,32869,32835,32836};
-	const char* labels[]={"Drag","Move","Scale","Rotate 90 degrees","Tilt 90 degrees"};
-	for (int i=0;i<5;++i) {
-		CXTPControl* control=build->GetControls()->Add(xtpControlButton,buildIds[i]);
-		control->SetCaption(labels[i]);
-		CXTPControls* old=(i<3 ? mouse : standard)->GetControls();
-		if (CXTPControl* duplicate=old->FindControl(buildIds[i])) old->Remove(duplicate);
-	}
-	DockRightOf(test, standard);
-	DockRightOf(mouse, test);
+    standard->SetVisible(FALSE);mouse->SetVisible(FALSE);test->SetVisible(FALSE);camera->SetVisible(FALSE);
+    CXTPToolBar* build=commandBars->Add("Home",xtpBarTop);
+    if(!build)return false;
+    build->SetBarID(4845);
+    build->SetIconSize(CSize(32,32));
+    build->SetButtonSize(CSize(46,54));
+    BOOL alpha=FALSE;
+    CBitmap sheet;sheet.Attach(CXTPImageManagerIcon::LoadBitmapFromResource(MAKEINTRESOURCE(0x85),&alpha));
+    CImageList icons;
+    if(sheet.GetSafeHandle() && icons.Create(16,16,alpha?ILC_COLOR32:ILC_COLOR24|ILC_MASK,0,1)){
+        if(alpha)icons.Add(&sheet,(CBitmap*)NULL);else icons.Add(&sheet,RGB(255,0,255));
+        HICON part=icons.ExtractIcon(1);
+        if(part){commandBars->GetImageManager()->SetIcon(CXTPImageManagerIconHandle(part),4825,CSize(16,16));DestroyIcon(part);}
+    }
+    const UINT actions[]={57600,57601,57603,57643,57644,4825,32867,32871,32869,32835,32966,32968};
+    const char* labels[]={"New","Open","Save","Undo","Redo","Part","Drag","Move","Scale","Rotate","Play","Stop"};
+    for(unsigned i=0;i<sizeof(actions)/sizeof(actions[0]);++i){
+        CXTPControl* control=build->GetControls()->Add(xtpControlButton,actions[i]);
+        control->SetCaption(labels[i]);
+        control->SetStyle(xtpButtonIconAndCaptionBelow);
+        if(i==3 || i==5 || i==10)control->SetBeginGroup(TRUE);
+    }
 
 	commandBars->HideCommands(hiddenCommands, _countof(hiddenCommands));
 	commandBars->GetCommandBarsOptions()->bAlwaysShowFullMenus = TRUE;
@@ -722,6 +738,7 @@ void CMainFrame::FUN_00434d90(CCmdUI* pCmdUI)
 // FUNCTION: ROBLOX 0x00434e20
 void CMainFrame::OnDestroy()
 {
+	CStandardOutputView::capture(false);
 	AfxGetApp()->WriteProfileInt("Settings", "fullscreen", m_unk0xe0 != false);
 
 	if (m_unk0xe0) {
@@ -890,7 +907,7 @@ LRESULT CMainFrame::FUN_004357f0(WPARAM wParam, LPARAM lParam)
 				return TRUE;
 			}
 			case 0xbf: {
-				CWnd* view = pane->AttachView(this, RUNTIME_CLASS(CWebToolbox));
+				CWnd* view = pane->AttachView(this, RUNTIME_CLASS(CModelToolbox));
 				if (view && ::IsWindow(view->m_hWnd)) {
 					view->SendMessage(WM_INITIALUPDATE);
 				}
@@ -1037,7 +1054,9 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	m_unk0x120.InstallDockingPanes(this);
 	m_unk0x120.SetTheme(xtpPaneThemeVisualStudio2005);
 
+	CStandardOutputView::capture(true);
 	m_unk0x26c.Attach(this, FALSE);
+	m_unk0x26c.SetFlags(xtpWorkspaceShowCloseTab | xtpWorkspaceHideClose);
 	m_unk0x26c.GetPaintManager()->m_bShowIcons = FALSE;
 	m_unk0x26c.EnableToolTips(xtpTabToolTipAlways);
 
@@ -1070,7 +1089,13 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 }
 
 // clang-format off
+LRESULT CMainFrame::OnClassicDpiChanged(WPARAM,LPARAM suggested)
+{
+	ClassicWindow::dpiChanged(m_hWnd,suggested);RecalcLayout();return 0;
+}
+
 BEGIN_MESSAGE_MAP(CMainFrame, CXTPMDIFrameWnd)
+	ON_MESSAGE(0x02e0,OnClassicDpiChanged)
 	ON_WM_ACTIVATE()
 	ON_WM_GETMINMAXINFO()
 	ON_WM_ACTIVATEAPP()
@@ -1081,6 +1106,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CXTPMDIFrameWnd)
 	ON_WM_PAINT()
 	ON_COMMAND(0x809f, FUN_00433d10)
 	ON_UPDATE_COMMAND_UI(0x809f, FUN_00453eb0)
+	ON_COMMAND(33022, FUN_00433ce0)
+	ON_UPDATE_COMMAND_UI(33022, FUN_00453eb0)
 	ON_COMMAND(0x8042, FUN_00433ce0)
 	ON_UPDATE_COMMAND_UI(0x8042, FUN_00453eb0)
 	ON_COMMAND(0x8018, FUN_00432650)

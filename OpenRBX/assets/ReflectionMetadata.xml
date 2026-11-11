@@ -3,6 +3,34 @@
     <Properties></Properties>
     <Item class="ReflectionMetadataClass">
       <Properties>
+        <string name="Name">Folder</string>
+        <string name="ExplorerOrder">4</string>
+        <string name="ExplorerImageIndex">39</string>
+      </Properties>
+    </Item>
+    <Item class="ReflectionMetadataClass">
+      <Properties>
+        <string name="Name">ReplicatedStorage</string>
+        <string name="ExplorerOrder">7</string>
+        <string name="ExplorerImageIndex">43</string>
+      </Properties>
+    </Item>
+    <Item class="ReflectionMetadataClass">
+      <Properties>
+        <string name="Name">ServerScriptService</string>
+        <string name="ExplorerOrder">8</string>
+        <string name="ExplorerImageIndex">45</string>
+      </Properties>
+    </Item>
+    <Item class="ReflectionMetadataClass">
+      <Properties>
+        <string name="Name">ServerStorage</string>
+        <string name="ExplorerOrder">9</string>
+        <string name="ExplorerImageIndex">-2</string>
+      </Properties>
+    </Item>
+    <Item class="ReflectionMetadataClass">
+      <Properties>
         <string name="Name">Tool</string>
         <bool name="Preliminary">true</bool>
         <string name="ExplorerOrder">3</string>

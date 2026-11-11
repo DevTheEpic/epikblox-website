@@ -8,8 +8,8 @@ import time
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from classic_profile import ORIGIN
+from classic_protocol import UPDATE_ID
 
-UPDATE_ID = "0.5.1"
 SERVER = "https://epikblox-website.onrender.com"
 
 def fetch(origin, query):

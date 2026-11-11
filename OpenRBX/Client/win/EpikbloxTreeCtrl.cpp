@@ -5,6 +5,8 @@
 #include "Epikblox.h"
 #include "EpikbloxTreeCtrlNode.h"
 #include "SelectionTreeCtrl.h"
+#include "StudioEdit.h"
+#include "util/RunStateOwner.h"
 #include "script/Script.h"
 #include "util/scopedassign.h"
 #include "v8datamodel/Workspace.h"
@@ -69,6 +71,7 @@ class CEnabledCmdUI : public CCmdUI
 {
 public:
 	// FUNCTION: ROBLOX 0x00422250
+	CEnabledCmdUI() : m_unk0x28(FALSE) {}
 	virtual void Enable(BOOL bOn = TRUE)
 	{
 		m_unk0x28 = bOn;
@@ -87,6 +90,22 @@ DECOMP_SIZE_ASSERT(CEnabledCmdUI, 0x2c)
 // STUB: ROBLOX 0x00422270
 void CSelectionTreeCtrl::FUN_00422270(CPoint point)
 {
+	const bool keyboard = point.x == -1 && point.y == -1;
+	HTREEITEM targetItem = GetSelectedItem();
+	if (!keyboard) {
+		CPoint local=point;
+		ScreenToClient(&local);
+		UINT flags=0;
+		targetItem=HitTest(local,&flags);
+		if (!(flags & TVHT_ONITEM)) targetItem=NULL;
+	}
+	boost::shared_ptr<RBX::Instance> target;
+	boost::shared_ptr<RBX::DataModel> model=m_unk0xe8;
+	if (targetItem && model) {
+		CEpikbloxTreeCtrlNode* node=reinterpret_cast<CEpikbloxTreeCtrlNode*>(GetItemData(targetItem));
+		if (node) target=node->m_unk0x0c;
+	}
+	PasteVerb* paste=model ? dynamic_cast<PasteVerb*>(model->getWorkspace()->getVerb("PasteInto")) : NULL;
 	CMenu* popup = m_unk0xc4.GetSubMenu(0);
 	if (popup) {
 		for (UINT i = 0; i < popup->GetMenuItemCount(); i++) {
@@ -100,21 +119,32 @@ void CSelectionTreeCtrl::FUN_00422270(CPoint point)
 				continue;
 			}
 
-			AfxGetMainWnd()->OnCmdMsg(state.m_nID, CN_UPDATE_COMMAND_UI, &state, NULL);
+			if (state.m_nID==33015) {
+				state.Enable(paste && paste->canPasteIn(target.get()) && model->create<RBX::RunService>()->isEditState());
+			} else {
+				AfxGetMainWnd()->OnCmdMsg(state.m_nID,CN_UPDATE_COMMAND_UI,&state,NULL);
+			}
 			popup->EnableMenuItem(i, MF_BYPOSITION | (state.m_unk0x28 ? MF_ENABLED : MF_DISABLED));
 		}
 
-		if (point.x == -1 && point.y == -1) {
-			CRect rect;
-			GetClientRect(&rect);
-			point = rect.CenterPoint();
-			ClientToScreen(&point);
-			CXTPCommandBars::TrackPopupMenu(
-				popup, TPM_CENTERALIGN | TPM_VCENTERALIGN, point.x, point.y, GetParentFrame()
-			);
-		}
-		else {
-			CXTPCommandBars::TrackPopupMenu(popup, 0, point.x, point.y, GetParentFrame());
+        if(point.x==-1 && point.y==-1){
+            CRect rect;
+            if(!GetSelectedItem() || !GetItemRect(GetSelectedItem(),rect,TRUE))GetClientRect(&rect);
+            point=rect.CenterPoint();ClientToScreen(&point);
+        }
+        CWnd* frame=AfxGetMainWnd();
+        UINT chosen=::TrackPopupMenuEx(popup->GetSafeHmenu(),TPM_LEFTALIGN|TPM_TOPALIGN|TPM_RIGHTBUTTON|TPM_RETURNCMD|TPM_NONOTIFY,point.x,point.y,GetSafeHwnd(),NULL);
+		if (chosen==33015) {
+			if (paste && model==m_unk0xe8) {
+				try {
+					RBX::DataModel::Lock lock(model);
+					if (model->create<RBX::RunService>()->isEditState()) paste->pasteIn(target.get());
+				} catch (const std::exception& e) {
+					AfxMessageBox(e.what(),MB_ICONINFORMATION);
+				}
+			}
+		} else if (chosen) {
+			frame->SendMessage(WM_COMMAND,MAKEWPARAM(chosen,0),0);
 		}
 	}
 }
@@ -168,11 +198,24 @@ BOOL CEpikbloxTreeCtrl::PreCreateWindow(CREATESTRUCT& cs)
 }
 
 // STUB: ROBLOX 0x00422da0
+void CSelectionTreeCtrl::OnRButtonUp(UINT flags,CPoint point)
+{
+    ClientToScreen(&point);FUN_00422270(point);
+}
+
 void CSelectionTreeCtrl::OnRButtonDown(UINT nFlags, CPoint point)
 {
-	CXTTreeCtrl::OnRButtonDown(nFlags, point);
-	ClientToScreen(&point);
-	FUN_00422270(point);
+    RBX::ScopedAssign<undefined> syncing(m_unk0xcd,true);
+    SetFocus();
+    UINT flags=0;
+    HTREEITEM hit=HitTest(point,&flags);
+    if(hit && (flags&TVHT_ONITEM) && m_unk0xe8){
+        CEpikbloxTreeCtrlNode* node=reinterpret_cast<CEpikbloxTreeCtrlNode*>(GetItemData(hit));
+        RBX::DataModel::Lock lock(m_unk0xe8);
+        RBX::Selection* selected=VTable0x148();
+        if(node && node->m_unk0x0c && !selected->isSelected(node->m_unk0x0c.get()))
+            selected->setSelection(node->m_unk0x0c.get());
+    }
 }
 
 // FUNCTION: ROBLOX 0x00422de0
@@ -358,7 +401,8 @@ HTREEITEM CSelectionTreeCtrl::FUN_00423cc0(HTREEITEM item)
 		CEpikbloxTreeCtrlNode* node = reinterpret_cast<CEpikbloxTreeCtrlNode*>(GetItemData(item));
 		if (node) {
 			boost::shared_ptr<RBX::Instance> instance = node->m_unk0x0c;
-			if (instance && instance->FUN_00422f10(VTable0x148()->begin(), VTable0x148()->end())) {
+			RBX::DataModel::Lock lock(m_unk0xe8);
+			if (instance && StudioEdit::canMoveSelection(m_unk0xe8.get(),instance.get())) {
 				return item;
 			}
 		}
@@ -378,7 +422,7 @@ void CSelectionTreeCtrl::OnMouseMove(UINT nFlags, CPoint point)
 		HTREEITEM target = HitTest(point, &flags);
 		if (target) {
 			if (flags & TVHT_ONITEM) {
-				target = FUN_00423cc0(target);
+				SetCursor(LoadCursor(NULL,FUN_00423cc0(target)?IDC_ARROW:IDC_NO));
 			}
 			else {
 				target = NULL;
@@ -476,6 +520,7 @@ int FUN_00425240(const RBX::Reflection::ClassDescriptor* descriptor)
 		"Script", "ServerScriptService", "Workspace", "Tool", "Camera"};
 	for (unsigned i = 0; i < sizeof(classes)/sizeof(classes[0]); ++i)
 		if (descriptor->name.toString() == classes[i]) return 38+i;
+	if (descriptor->name.toString() == "ServerStorage") return I_IMAGENONE;
 	if (descriptor->name.toString() == "SoundService") return 38;
 	boost::shared_ptr<RBX::Reflection::Metadata::Reflection> reflection =
 		RBX::Reflection::Metadata::Reflection::FUN_004480c0();
@@ -896,22 +941,6 @@ void CEpikbloxTreeCtrl::FUN_00428720(NMHDR* pNMHDR, LRESULT* pResult)
 }
 
 // STUB: ROBLOX 0x00428770
-static void FUN_00428770(RBX::Instance* parent, boost::shared_ptr<RBX::Instance> child)
-{
-	if (child->getParent() == parent) {
-		return;
-	}
-
-	RBX::Workspace* workspace = RBX::Workspace::findWorkspace(parent);
-	if (workspace && !child->isDescendentOf(workspace)) {
-		std::vector<boost::shared_ptr<RBX::Instance> > instances;
-		instances.push_back(child);
-		workspace->insertInstances(instances, workspace, RBX::INSERT_TO_TREE, RBX::SUPPRESS_PROMPTS);
-	}
-
-	child->setParent(parent);
-}
-
 // FUNCTION: ROBLOX 0x00428b40
 CSelectionTreeCtrl::~CSelectionTreeCtrl()
 {
@@ -939,34 +968,22 @@ template class RBX::MarshaledListener<RBX::Instance, RBX::DescendentAdded, RBX::
 template class RBX::MarshaledListener<RBX::Instance, RBX::DescendentRemoving, RBX::Instance, RBX::DescendentRemoving>;
 
 // STUB: ROBLOX 0x00429040
-void CSelectionTreeCtrl::OnLButtonUp(UINT nFlags, CPoint point)
+void CSelectionTreeCtrl::OnLButtonUp(UINT nFlags,CPoint point)
 {
-	Default();
-
-	if (m_unk0xf0.get()) {
-		CImageList::DragLeave(this);
-		CImageList::EndDrag();
-		ReleaseCapture();
-		m_unk0xf0.reset();
-
-		HTREEITEM target = GetDropHilightItem();
-		if (target) {
-			CEpikbloxTreeCtrlNode* node = reinterpret_cast<CEpikbloxTreeCtrlNode*>(GetItemData(target));
-			if (node) {
-				boost::shared_ptr<RBX::Instance> instance = node->m_unk0x0c;
-				RBX::DataModel::Lock lock(m_unk0xe8);
-				if (instance) {
-					std::for_each(
-						VTable0x148()->begin(), VTable0x148()->end(), boost::bind(&FUN_00428770, instance.get(), _1)
-					);
-				}
-				m_unk0xe8->clearStack();
-				m_unk0xe8->setDirty(true);
-			}
-		}
-
-		SelectDropTarget(NULL);
-	}
+    if(!m_unk0xf0.get()){CXTTreeCtrl::OnLButtonUp(nFlags,point);return;}
+    UINT flags=0;HTREEITEM item=HitTest(point,&flags);
+    if(!(flags&TVHT_ONITEM))item=NULL;
+    CImageList::DragLeave(NULL);CImageList::EndDrag();m_unk0xf0.reset();
+    if(GetCapture()==this)ReleaseCapture();
+    SelectDropTarget(NULL);
+    if(!item || !m_unk0xe8)return;
+    CEpikbloxTreeCtrlNode* node=reinterpret_cast<CEpikbloxTreeCtrlNode*>(GetItemData(item));
+    if(!node || !node->m_unk0x0c)return;
+    boost::shared_ptr<RBX::Instance> target=node->m_unk0x0c;
+    try{
+        {RBX::DataModel::Lock lock(m_unk0xe8);StudioEdit::moveSelection(m_unk0xe8.get(),target.get());}
+        Expand(item,TVE_EXPAND);FUN_00426f50();Invalidate(FALSE);
+    }catch(const std::exception& error){AfxMessageBox(error.what(),MB_ICONINFORMATION);}
 }
 
 // clang-format off
@@ -989,6 +1006,7 @@ BEGIN_MESSAGE_MAP(CSelectionTreeCtrl, CEpikbloxTreeCtrl)
 	ON_NOTIFY_REFLECT(TVN_SELCHANGED, FUN_004232d0)
 	ON_NOTIFY_REFLECT(TVN_SELCHANGING, FUN_00422230)
 	ON_WM_RBUTTONDOWN()
+    ON_WM_RBUTTONUP()
 	ON_NOTIFY_REFLECT(TVN_BEGINDRAG, FUN_00423630)
 	ON_WM_MOUSEMOVE()
 	ON_WM_LBUTTONUP()

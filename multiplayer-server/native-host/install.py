@@ -11,13 +11,13 @@ import time
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
-WINDOWS = "6f59e91fcd4d33c904c7aa4d86b01280d76d9ff00eacb718fdf9c9346c412ef2"
-ENGINE = "a87cdb692f5009f905d3739e1c9a27565d01f5112505941e52336b604d20363d"
+WINDOWS = "33b9696d6d87af0990b81fcbaee6ddd29bafb26cad7cf66323037b8b81f56c6c"
+ENGINE = "00141d5cc27a0e479050652f1fcfb4374cbae8281a4d3110636d42ea5ca110c1"
 BASE = "https://epikblox-website.justusguy421.workers.dev/download/bundles/" + WINDOWS
 CHUNKS = {
-    0: (16777216, "f4c6b0259e41d3b63b4b50b1e0efd0be0b1e43651abb85ac07152274253c96f2"),
-    2: (16777216, "b2977ecc820ec97f0aa1a0ee87e54c8a45b2ea7bf071660a79a8e16b123a8fc8"),
-    18: (7605573, "300d75e7d5f6b54480f5414fac9da2968b95f1f3a9804ac47649d9bd49c7c371"),
+    0: (16777216, "da829ac03c5d0b2c66b59945539e7055ded0b7a37f8cb9a4716ebbe2e5a16973"),
+    2: (16777216, "a4924a19c9b253ed0896d4106fc44b0b4f5c5ac0508152f9a397267c0cd6c9e9"),
+    18: (7780892, "7b971cf7a980f9a79885b955f5aa943f130e84444e0cc69ab693dd3dfff9009c"),
 }
 WINE = "https://github.com/Kron4ek/Wine-Builds/releases/download/11.0/wine-11.0-amd64-wow64.tar.xz"
 WINE_SHA = "39574efa1132c3ca0d5c77dd2eddbe4a49cca0d6cc2c290ff4924493a1c40314"

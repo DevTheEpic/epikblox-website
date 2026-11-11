@@ -11,8 +11,11 @@
 #include <string>
 #include "json.hpp"
 #include "../Client/win/ClassicPlayerWindow.h"
+#include "../Client/win/ClassicWindow.h"
+#include "../Client/win/ClassicProtocol.h"
 using json=nlohmann::json;namespace fs=std::filesystem;
 extern "C" {
+int ep_site_studio_init(void*,const char*);
 int ep_site_process();int ep_site_init(void*,const char*,const char*,const char*,const char*,const char*);
 void ep_site_tick();void ep_site_probe_paint();int ep_site_state();void ep_site_show(int);int ep_site_pop(char*,int);
 void ep_site_post(const char*);void ep_site_execute(const char*);void ep_site_close();void ep_site_retry();
@@ -23,7 +26,7 @@ const char* origin="https://epikblox-website.onrender.com";
 HWND window,parentWindow;bool joining=false,announced=false;fs::path binaries,root,profile;
 bool fullscreen=false,playing=false,closing=false;WINDOWPLACEMENT placement={sizeof(placement)};
 HANDLE helper=nullptr,output=nullptr,job=nullptr;
-std::string inputBuffer,pendingURL;
+std::string inputBuffer,pendingURL,lastURL,checkedURL;bool bridgeReady=false;
 HWND gameList,actionPlay,actionLocal,actionRetry,feedback;bool fallback=false,manualFallback=false,painted=false;ULONGLONG startedAt;
 void setFallback(bool value,bool manual);
 bool tell(UINT command,const std::wstring& text=L""){
@@ -57,7 +60,7 @@ void setFullscreen(bool on){if(on==fullscreen)return;
     else{SetWindowLongW(window,GWL_STYLE,WS_OVERLAPPEDWINDOW|WS_VISIBLE|WS_CLIPCHILDREN);SetWindowPlacement(window,&placement);SetWindowPos(window,nullptr,0,0,0,0,SWP_FRAMECHANGED|SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER);}
     fullscreen=on;send({{"kind","fullscreen"},{"fullscreen",on}});
 }
-void lobby(bool game){playing=game;ep_site_show(!game&&!fallback);if(!parentWindow){ShowWindow(window,game?SW_HIDE:SW_SHOW);if(!game)SetForegroundWindow(window);}send({{"kind","game"},{"active",game}});}
+void lobby(bool game){playing=game;if(!game && ep_site_state()<0)setFallback(true,false);ep_site_show(!game&&!fallback);if(!parentWindow){ShowWindow(window,game?SW_HIDE:SW_SHOW);if(!game)SetForegroundWindow(window);}send({{"kind","game"},{"active",game}});}
 void closeHandles(){if(helper)CloseHandle(helper);if(output)CloseHandle(output);if(job)CloseHandle(job);helper=output=job=nullptr;inputBuffer.clear();}
 void startHelper(const json& message){
     if(helper)throw std::runtime_error("A game is already opening.");
@@ -76,6 +79,21 @@ void startHelper(const json& message){
     std::string body=instruction.dump()+"\n";DWORD wrote=0;if(ok)ok=WriteFile(inWrite,body.data(),(DWORD)body.size(),&wrote,nullptr)&&wrote==body.size();
     secureErase(body);CloseHandle(inWrite);if(!ok){closeHandles();throw std::runtime_error("The game helper could not start.");}
     if(parentWindow && message.contains("url")){joining=true;tell(PlayerWindow::Loading,L"Joining game");}
+}
+void dispatchLaunch(){
+    if(pendingURL.empty() || joining || playing || helper)return;
+    std::string cookie;
+    if(checkedURL!=pendingURL){checkedURL=pendingURL;cookie=restore();}
+    if(!cookie.empty()){
+        auto url=pendingURL;pendingURL.clear();checkedURL.clear();lastURL=url;
+        try{startHelper({{"url",url},{"cookie",cookie}});}
+        catch(const std::exception& error){if(parentWindow)tell(PlayerWindow::Error,wide(error.what()));}
+        secureErase(cookie);return;
+    }
+    if(bridgeReady){
+        auto js="window.epikNativePlayer.launch("+json(pendingURL).dump()+");";
+        ep_site_execute(js.c_str());pendingURL.clear();checkedURL.clear();
+    }
 }
 void pollHelper(){
     if(!helper)return;char buf[4096];DWORD ready=0,n=0;
@@ -96,8 +114,9 @@ void pickLocal(){wchar_t path[32768]={};OPENFILENAMEW d={sizeof(d)};d.hwndOwner=
 void request(json& event){
     auto m=event.value("message",json::object());auto a=m.value("action",std::string());auto id=m.value("id",int64_t(0));std::string cookie=event.value("cookie",std::string());json v=json::object();
     try{
-        if(a=="session"){if(m.value("loggedIn",false)&&!cookie.empty())remember(cookie);else fs::remove(profile/L"native-session.bin");v={{"saved",true}};}
-        else if(a=="play"){if(cookie.empty())throw std::runtime_error("Sign in to join a game.");startHelper({{"url",m.value("url",std::string())},{"cookie",cookie}});v={{"started",true}};}
+        if(a=="interface-ready"){bridgeReady=true;v={{"ready",true}};}
+        else if(a=="session"){if(m.value("loggedIn",false)&&!cookie.empty())remember(cookie);else fs::remove(profile/L"native-session.bin");v={{"saved",true}};}
+        else if(a=="play"){if(cookie.empty())throw std::runtime_error("Sign in to join a game.");lastURL=m.value("url",std::string());startHelper({{"url",lastURL},{"cookie",cookie}});v={{"started",true}};}
         else if(a=="logout"){if(!cookie.empty()&&!helper)startHelper({{"logout",true},{"cookie",cookie}});fs::remove(profile/L"native-session.bin");v={{"signedOut",true}};}
         else if(a=="fullscreen-state")v={{"fullscreen",fullscreen}};
         else if(a=="fullscreen"||a=="fullscreen-set"){setFullscreen(m.value("fullscreen",!fullscreen));v={{"fullscreen",fullscreen}};}
@@ -126,12 +145,21 @@ void setFallback(bool value,bool manual){
 }
 void selectedGame(){
     int i=(int)SendMessageW(gameList,LB_GETCURSEL,0,0);if(i<0||i>=8||helper)return;auto cookie=restore();
-    if(cookie.empty()){MessageBoxW(window,L"Sign in on the website to join an online game.",L"EPIKBLOX Player",MB_OK|MB_ICONINFORMATION);setFallback(false,false);ep_site_retry();return;}
+    if(cookie.empty()){if(parentWindow)tell(PlayerWindow::Notice,L"Sign in on the website to join an online game.");
+        else if(feedback)SetWindowTextW(feedback,L"Sign in on the website to join an online game.");setFallback(false,false);ep_site_retry();return;}
     try{startHelper({{"url",std::string("https://epikblox-website.justusguy421.workers.dev/play/")+games[i]+"/"},{"cookie",cookie}});}
-    catch(const std::exception& e){MessageBoxA(window,e.what(),"EPIKBLOX Player",MB_ICONERROR);}secureErase(cookie);
+    catch(const std::exception& e){if(parentWindow)tell(PlayerWindow::Error,wide(e.what()));else if(feedback)SetWindowTextW(feedback,wide(e.what()).c_str());}secureErase(cookie);
 }
 LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
     if(m==PlayerWindow::Back){joining=false;lobby(false);if(parentWindow)ep_site_show(!fallback);return 0;}
+    if(m==WM_COPYDATA && (HWND)w==parentWindow && l){
+        auto data=(COPYDATASTRUCT*)l;
+        if(data->dwData!=ClassicProtocol::message || !data->lpData || data->cbData<2 || data->cbData>3602 || data->cbData%2)return 0;
+        auto raw=(const wchar_t*)data->lpData;size_t count=data->cbData/sizeof(wchar_t);
+        if(raw[count-1] || wcslen(raw)!=count-1 || !ClassicProtocol::valid(raw))return 0;
+        pendingURL=utf(raw);return 1;
+    }
+    if(m==PlayerWindow::Retry){if(!lastURL.empty())pendingURL=lastURL;return 0;}
     if(m==WM_CLOSE){closing=true;return 0;}
     if(m==WM_SIZE&&fallback)layoutFallback();
     if(m==WM_COMMAND&&(LOWORD(w)==42||(LOWORD(w)==41&&HIWORD(w)==LBN_DBLCLK))){selectedGame();return 0;}
@@ -141,26 +169,59 @@ LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
     return DefWindowProcW(h,m,w,l);
 }
 }
+static int showStudioSite(HINSTANCE instance,HWND parent,const fs::path& local){
+    WNDCLASSW cls={};cls.lpfnWndProc=DefWindowProcW;cls.hInstance=instance;cls.lpszClassName=L"EpikbloxStudioWebsite";cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);
+    RegisterClassW(&cls);
+    RECT r={};GetClientRect(parent,&r);
+    HWND child=CreateWindowExW(0,cls.lpszClassName,L"Epikblox website",WS_CHILD|WS_CLIPCHILDREN|WS_VISIBLE,0,0,r.right,r.bottom,parent,nullptr,instance,nullptr);
+    if(!child)return 2;
+    fs::path dir=local/L"Epikblox"/L"StudioWebsite";HANDLE use=CreateMutexW(nullptr,FALSE,L"Local\\EpikbloxStudioWebsiteProfile");
+    bool separate=use && GetLastError()==ERROR_ALREADY_EXISTS;
+    if(separate)dir/=std::to_wstring(GetCurrentProcessId());
+    const int ok=ep_site_studio_init(child,utf(dir.wstring()).c_str());if(ok!=1){if(use)CloseHandle(use);return 3;}
+    HWND retry=nullptr;bool quit=false;
+    while(IsWindow(parent)&&IsWindow(child)&&!quit){
+        MSG m;while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){
+            if(m.message==WM_QUIT || (m.message==WM_CLOSE && m.hwnd==child)){quit=true;break;}
+            if(m.hwnd==child && m.message==WM_COMMAND && LOWORD(m.wParam)==1){ep_site_retry();if(retry){DestroyWindow(retry);retry=nullptr;}continue;}
+            TranslateMessage(&m);DispatchMessageW(&m);
+        }
+        if(quit)break;RECT area;GetClientRect(parent,&area);
+        if(area.right!=r.right || area.bottom!=r.bottom){r=area;MoveWindow(child,0,0,r.right,r.bottom,TRUE);}
+        ep_site_tick();
+        if(ep_site_state()<0 && !retry)retry=CreateWindowW(L"BUTTON",L"Website unavailable. Retry",WS_CHILD|WS_VISIBLE|WS_TABSTOP,20,20,210,34,child,(HMENU)1,instance,nullptr);
+        char data[4096];while(ep_site_pop(data,sizeof(data))>0){}
+        MsgWaitForMultipleObjects(0,nullptr,FALSE,16,QS_ALLINPUT);
+    }
+    ep_site_close();if(IsWindow(child))DestroyWindow(child);if(use)CloseHandle(use);
+    return 0;
+}
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show){
-    int child=ep_site_process();if(child>=0)return child;
+    ClassicWindow::enableDpi();int child=ep_site_process();if(child>=0)return child;
     try{
         wchar_t me[32768],local[32768];GetModuleFileNameW(nullptr,me,32768);binaries=fs::path(me).parent_path();root=binaries.parent_path();
-        GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);profile=fs::path(local)/L"Epikblox"/L"Player";
+        GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
+        int count=0;LPWSTR* start=CommandLineToArgvW(GetCommandLineW(),&count);
+        HWND studio=nullptr;
+        if(start && count==2 && wcsncmp(start[1],L"--studio-start=",15)==0)studio=(HWND)(UINT_PTR)_wcstoui64(start[1]+15,nullptr,10);
+        if(start)LocalFree(start);
+        if(studio)return IsWindow(studio)?showStudioSite(instance,studio,local):2;
+        profile=fs::path(local)/L"Epikblox"/L"Player";
         auto updater=LoadLibraryW((binaries/L"EpikbloxUpdater.dll").c_str());if(updater){using Check=void(__cdecl*)(const wchar_t*);auto check=(Check)GetProcAddress(updater,"EpikbloxCheckUpdates");if(check)check(root.c_str());}
         fs::create_directories(profile);if(!fs::exists(profile/L"migrated")){for(auto p:{root/L"UserData"/L"Profile"/L"native-session.bin",fs::path(local)/L"EpikBloxClient"/L"UserData"/L"native-session.bin"})if(fs::is_regular_file(p)&&!fs::exists(profile/L"native-session.bin")){fs::copy_file(p,profile/L"native-session.bin");break;}std::ofstream(profile/L"migrated").put('1');}
         int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);if(argv){for(int i=1;i<argc;++i){std::wstring a=argv[i];if(a.rfind(L"--epik-host=",0)==0)parentWindow=(HWND)(UINT_PTR)_wcstoui64(a.c_str()+12,nullptr,10);else if(a.find(L"epikblox://")==0||a.find(L"https://epikblox-website.")==0)pendingURL=utf(a);}LocalFree(argv);}
         WNDCLASSW wc={};wc.lpfnWndProc=proc;wc.hInstance=instance;wc.lpszClassName=L"EpikbloxClassicShell";wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(128));wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=(HBRUSH)(COLOR_WINDOW+1);RegisterClassW(&wc);
         if(parentWindow&&!IsWindow(parentWindow))return 1;
         window=CreateWindowExW(0,wc.lpszClassName,L"EPIKBLOX Player", (parentWindow?WS_CHILD:WS_OVERLAPPEDWINDOW)|WS_CLIPCHILDREN,parentWindow?0:CW_USEDEFAULT,parentWindow?0:CW_USEDEFAULT,1180,760,parentWindow,nullptr,instance,nullptr);if(!window)return 1;
-        if(!parentWindow)ShowWindow(window,show);std::string cookie=restore(),script=read(binaries/L"player-bridge.js");if(script.empty())throw std::runtime_error("The Player interface is missing.");
-        int ok=ep_site_init(window,utf(profile.wstring()).c_str(),origin,"EpikbloxApp/Desktop/1.290.11430 EpikbloxClassic/0.5.1",script.c_str(),cookie.c_str());secureErase(cookie);if(ok==2)return 0;if(ok!=1)throw std::runtime_error("The Player interface could not open.");
+        if(!parentWindow)ClassicWindow::show(window,show);std::string cookie=restore(),script=read(binaries/L"player-bridge.js");if(script.empty())throw std::runtime_error("The Player interface is missing.");
+        int ok=ep_site_init(window,utf(profile.wstring()).c_str(),origin,"EpikbloxApp/Desktop/1.290.11430 EpikbloxClassic/0.5.2",script.c_str(),cookie.c_str());secureErase(cookie);if(ok==2)return 0;if(ok!=1)throw std::runtime_error("The Player interface could not open.");
         if(!parentWindow)ep_discord_start_for_role(GetCurrentProcessId(),FALSE);startedAt=GetTickCount64();
         while(!closing && (!parentWindow || IsWindow(parentWindow))){MSG m;while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){if(m.message==WM_QUIT){closing=true;break;}TranslateMessage(&m);DispatchMessageW(&m);}if(closing)break;
             ep_site_tick();ep_site_probe_paint();if(parentWindow && !announced && !playing && !joining && ep_site_state()==1)showLobby();char buffer[32768];int n;
             while((n=ep_site_pop(buffer,sizeof(buffer)))>0){auto event=json::parse(buffer,buffer+n,nullptr,false);SecureZeroMemory(buffer,n);if(!event.is_object())continue;auto kind=event.value("kind",std::string());
-                if(kind=="request")request(event);else if(kind=="native-lobby")setFallback(!fallback,true);else if(kind=="lobby-painted"){painted=true;showLobby();if(fallback&&!manualFallback)setFallback(false,false);}else if(kind=="error"&&!playing)setFallback(true,false);else if(kind=="loaded"&&!pendingURL.empty()){auto js="window.epikNativePlayer?.launch("+json(pendingURL).dump()+");";ep_site_execute(js.c_str());pendingURL.clear();}}
+                if(kind=="request")request(event);else if(kind=="native-lobby")setFallback(!fallback,true);else if(kind=="lobby-painted"){painted=true;showLobby();if(fallback&&!manualFallback)setFallback(false,false);}else if(kind=="error"){bridgeReady=false;painted=false;if(!playing){setFallback(true,false);SetWindowTextW(feedback,wide(event.value("message",std::string("The website could not load."))).c_str());}}else if(kind=="loaded")ClassicWindow::timing("website-loaded");}
             if(!painted&&!fallback&&!playing&&GetTickCount64()-startedAt>12000)setFallback(true,false);
-            pollHelper();MsgWaitForMultipleObjects(0,nullptr,FALSE,15,QS_ALLINPUT);}
+            pollHelper();dispatchLaunch();MsgWaitForMultipleObjects(0,nullptr,FALSE,15,QS_ALLINPUT);}
         closeHandles();ep_discord_stop();ep_site_close();DestroyWindow(window);return 0;
-    }catch(const std::exception& e){MessageBoxA(window,e.what(),"EPIKBLOX Player",MB_ICONERROR);return 1;}
+    }catch(const std::exception& e){if(parentWindow && window)tell(PlayerWindow::Error,wide(e.what()));else MessageBoxW(NULL,L"The Player home page could not start.",L"EPIKBLOX Player",MB_ICONERROR);return 1;}
 }

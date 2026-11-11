@@ -183,7 +183,7 @@ int ScriptContext::wait(lua_State* thread)
 
 // FUNCTION: WEBSERVICE 0x1005fb70
 // FUNCTION: ROBLOX 0x0056cd40
-int ScriptContext::print(lua_State* L)
+static int logScriptMessage(lua_State* L, MessageType type)
 {
 	std::string message;
 
@@ -208,10 +208,13 @@ int ScriptContext::print(lua_State* L)
 		lua_pop(L, 1);
 	}
 
-	StandardOut::singleton()->print(MESSAGE_OUTPUT, "[%s] %s",ep_isclient(L)?"Client":"Server",message.substr(0,4096).c_str());
+	StandardOut::singleton()->print(type, "[%s] %s",ep_isclient(L)?"Client":"Server",message.substr(0,4096).c_str());
 
 	return 0;
 }
+
+int ScriptContext::print(lua_State* L){return logScriptMessage(L,MESSAGE_OUTPUT);}
+static int scriptWarning(lua_State* L){return logScriptMessage(L,MESSAGE_WARNING);}
 
 } // namespace RBX
 
@@ -238,7 +241,9 @@ namespace RBX {
 void ScriptContext::reportError(lua_State* thread)
 {
 	const char* message=lua_tostring(thread,-1);
-	StandardOut::singleton()->print(MESSAGE_ERROR,"[%s] %s",ep_isclient(thread)?"Client":"Server",message?message:"Script error");
+	const char* name=ep_scriptname(thread);
+	const bool prefix=name && *name && (!message || strncmp(message,name,strlen(name))!=0);
+	StandardOut::singleton()->print(MESSAGE_ERROR,"[%s] %s%s%s",ep_isclient(thread)?"Client":"Server",prefix?name:"",prefix?": ":"",message?message:"Script error");
 	if(DebugSettings::singleton().getStackTracingEnabled())StandardOut::singleton()->print(MESSAGE_INFO,"%s",ep_trace(thread));
 }
 
@@ -336,7 +341,7 @@ void ScriptContext::closeState()
 // FUNCTION: WEBSERVICE 0x10066200
 // FUNCTION: ROBLOX 0x00572b00
 ScriptContext::ScriptContext()
-	: globalState(NULL), nextPendingScripts(boost::posix_time::second_clock::local_time()), scriptsDisabled(false), networkClient(false)
+	: globalState(NULL), nextPendingScripts(boost::posix_time::second_clock::local_time()), scriptsDisabled(false), networkRole(StudioRole)
 {
 	setName("Script Context");
 }
@@ -460,6 +465,10 @@ ScriptContext::Result ScriptContext::resume(lua_State* thread, int narg)
 	case 0:
 		return Success;
 
+	case 42:
+		yieldEvent->queueWaiter(thread,0);
+		return Yield;
+
 	case LUA_YIELD:
 		if (!ep_captured(thread)) {
 			yieldEvent->queueWaiter(thread);
@@ -485,7 +494,7 @@ void ScriptContext::openState()
 
 		contextCount++;
 
-		ep_setcontext(globalState,this);ep_guard(globalState,guardedCall);
+		ep_setcontext(globalState,this);ep_guard(globalState,guardedCall);ep_beginframe(globalState);
 		lua_pop(globalState, luaopen_base(globalState));
 		openLibrary(globalState, luaopen_string, "string");
 		openLibrary(globalState, luaopen_math, "math");
@@ -528,6 +537,10 @@ void ScriptContext::openState()
 		lua_pushcfunction(globalState, print);
 		lua_settable(globalState, LUA_GLOBALSINDEX);
 
+		lua_pushstring(globalState,"warn");
+		lua_pushcfunction(globalState,scriptWarning);
+		lua_settable(globalState,LUA_GLOBALSINDEX);
+
 		lua_pushstring(globalState, "tick");
 		lua_pushcfunction(globalState, tick);
 		lua_settable(globalState, LUA_GLOBALSINDEX);
@@ -566,7 +579,9 @@ void ScriptContext::resume(
 
 	int narg = pushArguments(thread);
 
-	if (resume(thread, narg) != Error) {
+	const Result result=resume(thread,narg);
+	if(result==Yield && ep_preempted(thread))return;
+	if (result != Error) {
 		const int returnCount = lua_gettop(thread) - top + 1;
 
 		try {
@@ -590,7 +605,8 @@ void ScriptContext::resume(
 // FUNCTION: ROBLOX 0x005743c0
 void ScriptContext::startScript(boost::shared_ptr<Script> script)
 {
-	if (networkClient && !dynamic_cast<LocalScript*>(script.get())) return;
+	const bool local=dynamic_cast<LocalScript*>(script.get())!=NULL;
+	if ((networkRole==ClientRole && !local) || (networkRole==ServerRole && local)) return;
 	if (scriptsDisabled) {
 		pendingScripts.push_back(script);
 		return;
@@ -637,7 +653,7 @@ void ScriptContext::startScript(boost::shared_ptr<Script> script)
 		resume(thread, 0);
 	}
 
-	lua_settop(thread, 0);
+	if(!ep_preempted(thread))lua_settop(thread,0);
 }
 
 // FUNCTION: WEBSERVICE 0x10068220
@@ -772,6 +788,8 @@ std::auto_ptr<std::vector<Reflection::Value> > ScriptContext::executeInNewThread
 // FUNCTION: ROBLOX 0x005750b0
 void ScriptContext::onEvent(const RunService* source, Heartbeat event)
 {
+	if(globalState)ep_beginframe(globalState);
+	if(clientStates.find(this)!=clientStates.end() && clientStates[this])ep_beginframe(clientStates[this]);
 	if (boost::posix_time::second_clock::local_time() >= nextPendingScripts) {
 		startPendingScripts();
 		nextPendingScripts = boost::posix_time::second_clock::local_time() + boost::posix_time::seconds(1);

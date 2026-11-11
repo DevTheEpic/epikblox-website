@@ -1,10 +1,12 @@
 #include "v8xml/SerializerV2.h"
+#include "v8xml/NetworkPlace.h"
 
 #include "decomp.h"
 #include "util/ContentProvider.h"
 #include "util/Name.h"
 #include "util/standardout.h"
 #include "v8datamodel/DataModel.h"
+#include "v8datamodel/LegacyGeometry.h"
 #include "v8xml/XmlElement.h"
 #include "v8xml/XmlSerializer.h"
 
@@ -37,6 +39,7 @@ public:
 	);
 
 	bool resolveIDREF(IDREFBinding binding);
+	void getReferents(RBX::PlaceReferents& ids) const;
 
 	virtual bool resolveRefs();
 
@@ -253,6 +256,29 @@ void SerializerV2::isolateHandles(XmlElement* root)
 	isolate(root, isolationMap);
 }
 
+static void reportGeometryCompatibility(RBX::Instance* root)
+{
+	std::vector<RBX::Instance*> pending(1, root);
+	unsigned wedgeColliders = 0, wedgeMaterials = 0, legacyCylinders = 0;
+	while (!pending.empty()) {
+		RBX::Instance* item = pending.back();
+		pending.pop_back();
+		if (RBX::WedgePart* wedge = dynamic_cast<RBX::WedgePart*>(item)) {
+			if (wedge->getCanCollide()) ++wedgeColliders;
+			if (wedge->material != 256) ++wedgeMaterials;
+		} else if (RBX::CylinderMesh* mesh = dynamic_cast<RBX::CylinderMesh*>(item)) {
+			if (mesh->bevel || mesh->bevelRoundness || mesh->bulge || mesh->lodX != 2 || mesh->lodY != 2) ++legacyCylinders;
+		}
+		for (unsigned i = 0; i < item->numChildren(); ++i) pending.push_back(item->getChild(i));
+	}
+	if (wedgeColliders)
+		RBX::StandardOut::singleton()->print(RBX::MESSAGE_WARNING, "%u WedgePart objects use box collision in classic physics. Their visible slopes and saved geometry are preserved.", wedgeColliders);
+	if (wedgeMaterials)
+		RBX::StandardOut::singleton()->print(RBX::MESSAGE_WARNING, "%u WedgePart objects use a saved material that renders as classic plastic.", wedgeMaterials);
+	if (legacyCylinders)
+		RBX::StandardOut::singleton()->print(RBX::MESSAGE_WARNING, "%u CylinderMesh objects contain bevel, bulge or LOD settings that are saved but have no effect in the classic renderer.", legacyCylinders);
+}
+
 // FUNCTION: WEBSERVICE 0x100988e0
 // FUNCTION: ROBLOX 0x005a4370
 void SerializerV2::load(XmlElement* root, RBX::DataModel* dataModel)
@@ -262,11 +288,39 @@ void SerializerV2::load(XmlElement* root, RBX::DataModel* dataModel)
 	dataModel->readChildren(root, binder);
 
 	binder.resolveRefs();
+	reportGeometryCompatibility(dataModel);
+}
+
+void ArchiveBinder::getReferents(RBX::PlaceReferents& ids) const
+{
+	ids.clear();
+	for(std::map<std::string,RBX::InstanceHandle>::const_iterator it=idMap.begin();it!=idMap.end();++it){
+		if(!it->second.empty())ids.insert(std::make_pair(it->first,boost::weak_ptr<RBX::Instance>(it->second.getTarget())));
+	}
+}
+
+void RBX::readNetworkPlace(std::istream& stream,DataModel* model,PlaceReferents& ids)
+{
+	TextXmlParser parser(stream.rdbuf());
+	std::auto_ptr<XmlElement> root=parser.parse();
+	int version=0;
+	if(!root.get() || (root->getTag()!=tag_epikblox && root->getTag()!=tag_roblox) ||
+	   !root->findAttribute(tag_version) || !root->findAttribute(tag_version)->getValue(version) || version!=4)
+		throw std::runtime_error("The server supplied an invalid place document.");
+	ArchiveBinder binder;
+	model->readChildren(root.get(),binder);binder.resolveRefs();binder.getReferents(ids);
+	reportGeometryCompatibility(model);
+	model->setDirty(false);
 }
 
 // FUNCTION: WEBSERVICE 0x10098970
 // FUNCTION: ROBLOX 0x005a4400
 void SerializerV2::loadXML(std::istream& stream, RBX::DataModel* dataModel)
+{
+	loadXML(stream, dataModel, NULL);
+}
+
+void SerializerV2::loadXML(std::istream& stream, RBX::DataModel* dataModel, RBX::PlaceReferents* ids)
 {
 	TextXmlParser machine(stream.rdbuf());
 	std::auto_ptr<XmlElement> root = machine.parse();
@@ -282,7 +336,11 @@ void SerializerV2::loadXML(std::istream& stream, RBX::DataModel* dataModel)
 			throw std::runtime_error("SerializerV2::loadXML schemaVersionLoading<4");
 		}
 
-		load(root.get(), dataModel);
+		ArchiveBinder binder;
+		dataModel->readChildren(root.get(),binder);
+		binder.resolveRefs();
+		if (ids) binder.getReferents(*ids);
+		reportGeometryCompatibility(dataModel);
 	}
 	else {
 		schemaVersionLoading = 1;
@@ -295,6 +353,11 @@ void SerializerV2::loadXML(std::istream& stream, RBX::DataModel* dataModel)
 // STUB: WEBSERVICE 0x10098b30
 // STUB: ROBLOX 0x005a45c0
 void SerializerV2::load(std::istream& stream, RBX::DataModel* dataModel)
+{
+	load(stream, dataModel, NULL);
+}
+
+void SerializerV2::load(std::istream& stream, RBX::DataModel* dataModel, RBX::PlaceReferents* ids)
 {
 	char header[5];
 	header[4] = 0;
@@ -364,5 +427,5 @@ void SerializerV2::load(std::istream& stream, RBX::DataModel* dataModel)
 		}
 	}
 
-	loadXML(stream, dataModel);
+	loadXML(stream, dataModel, ids);
 }

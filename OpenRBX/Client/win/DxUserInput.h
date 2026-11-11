@@ -17,6 +17,7 @@ class DxUserInput : public RBX::UserInputBase
 	bool keys[SDLK_LAST];
 	volatile LONG wrap;
 	CPoint previous;
+	int wheelRemainder;
 	bool draggingLeft, draggingRight, rawMouse, pointerLocked;
 	CPoint anchor, rightAnchor, restorePoint, absoluteMouse;
 	bool haveAbsolute;

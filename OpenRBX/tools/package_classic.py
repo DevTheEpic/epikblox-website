@@ -62,6 +62,8 @@ def package(executable, helper, dependencies, original, output, notices=(), play
             continue
         rel = path.relative_to(content)
         name = path.name
+        if rel.parts[0] == "shaders" and name in {"SurfacesNormals.png", "StudStripNormals.png", "vs_3_0.asm", "ps_3_0.asm"}:
+            continue
         owned = (rel.parts[0] in {"terrain","accessories","shaders"} or
                  rel.parts[0]=="textures" and (name.startswith("Epikblox") or name in {"face.png","SpawnLocation.png","Character.png"}) or
                  rel.parts[0]=="fonts" and (name=="character.rbxm" or name.startswith("Epikblox") and name.endswith(".mesh")) or

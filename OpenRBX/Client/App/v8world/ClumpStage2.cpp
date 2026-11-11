@@ -674,7 +674,9 @@ void TreeStage::onEdgeAdded(Edge* e)
 	e->putInPipeline(this);
 
 	if (Joint::isJoint(e) && static_cast<Joint*>(e)->getJointType() >= Joint::ANCHOR_JOINT) {
-		insertJoint(static_cast<Joint*>(e));
+		Joint* joint=static_cast<Joint*>(e);
+		insertJoint(joint);
+		if(joint->getJointType()==Joint::MOTOR_JOINT)static_cast<AssemblyStage*>(getDownstream())->addMotor(joint);
 		return;
 	}
 
@@ -685,6 +687,7 @@ void TreeStage::onEdgeAdded(Edge* e)
 // FUNCTION: ROBLOX 0x006461f0
 void TreeStage::onEdgeRemoving(Edge* e)
 {
+	if(MotorJoint::isMotorJoint(e))static_cast<AssemblyStage*>(getDownstream())->removeMotor(static_cast<Joint*>(e));
 	if (Joint::isJoint(e) && static_cast<Joint*>(e)->getJointType() >= Joint::ANCHOR_JOINT) {
 		Joint* joint = static_cast<Joint*>(e);
 

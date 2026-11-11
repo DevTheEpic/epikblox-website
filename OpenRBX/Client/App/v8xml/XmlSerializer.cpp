@@ -369,6 +369,11 @@ void TextXmlWriter::serializeNode(const XmlElement* xmlNode, int depth)
 		if (contentId.isNull()) {
 			stream << "<null></null>";
 		}
+        else if (contentId.isPlaceAsset()) {
+            stream << "<url>";
+            encodedWrite(stream,contentId.c_str());
+            stream << "</url>";
+        }
 		else {
 			stream << "<hash>";
 			stream << xmlNode->toString(this);
@@ -404,12 +409,15 @@ void TextXmlWriterWithEmbeddedContent::serializeNode(const XmlElement* xmlNode, 
 			if (contentId.isNull()) {
 				stream << "<null></null>";
 			}
-			else if (contentId.isAsset() || contentId.isHttp()) {
+			else if (contentId.isAsset() || contentId.isHttp() || contentId.isRegisteredAsset()) {
 				stream << "<url>";
 				TextXmlWriter::encodedWrite(stream, contentId.c_str());
 				stream << "</url>";
 			}
-			else if (embeddedContent.find(contentId) == embeddedContent.end()) {
+			else if (contentId.toString().size()!=32 || contentId.toString().find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos) {
+                throw std::runtime_error("Upload this media at /assets/upload and use its Epikblox asset ID.");
+            }
+            else if (embeddedContent.find(contentId) == embeddedContent.end()) {
 				embeddedContent.insert(contentId);
 
 				std::auto_ptr<std::istream> contentStream;
@@ -557,10 +565,14 @@ std::auto_ptr<XmlElement> TextXmlParser::parse()
 						if (legacyHashes.find(hash) != legacyHashes.end()) {
 							hash = legacyHashes[hash];
 						}
-						newElement->setValue(RBX::ContentId(hash.c_str(), *mimeType));
+						if (hash.size()!=32 || hash.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)
+                            throw std::runtime_error("Invalid embedded content hash");
+                        newElement->setValue(RBX::ContentId(hash.c_str(), *mimeType));
 					}
 					else if (tagName.substr(0, 3) == "url") {
-						newElement->setValue(RBX::ContentId(readText(true).c_str(), *mimeType));
+						RBX::ContentId uri(readText(true),*mimeType);
+                        if (!uri.isPlaceAsset()) throw std::runtime_error("Upload the media at /assets/upload and use its Epikblox asset ID.");
+                        newElement->setValue(uri);
 					}
 					else if (tag_null == tagName) {
 						newElement->setValue(RBX::ContentId());

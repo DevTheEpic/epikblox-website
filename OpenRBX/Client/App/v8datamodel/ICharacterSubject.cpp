@@ -60,14 +60,14 @@ bool ICharacterSubject::zoom(const float in, CoordinateFrame& cameraGoal, Coordi
 {
 	G3D::Vector3 focusToGoal = cameraGoal.translation - cameraFocus.translation;
 
-	float currentDistance = wasOccluded ? unoccludedDistance : focusToGoal.magnitude();
+	float currentDistance = std::max(Camera::distanceMin(),requestedDistance(focusToGoal.magnitude()));
 	float newDistance = std::min(Camera::distanceMaxCharacter(), Camera::getNewZoomDistance(currentDistance, in));
 
 	if (newDistance == currentDistance) {
 		return false;
 	}
 
-	if (currentDistance<.001f) focusToGoal=G3D::Vector3(0,0,1);
+	if (focusToGoal.squaredMagnitude()<.000001f) focusToGoal=-cameraGoal.lookVector();
 	cameraGoal.translation = cameraFocus.translation + focusToGoal.direction()*newDistance;
 	unoccludedDistance = newDistance;
 	wasOccluded = false;

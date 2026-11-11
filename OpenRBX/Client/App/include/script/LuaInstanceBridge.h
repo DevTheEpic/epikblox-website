@@ -21,6 +21,7 @@ inline int Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_tostring(
 	const boost::shared_ptr<Reflection::DescribedBase>& value, lua_State* L
 )
 {
+	if (!clientCanSee(L,value.get())) { lua_pushliteral(L,"Instance"); return 1; }
 	if (Instance* instance = dynamic_cast<Instance*>(value.get())) {
 		lua_pushstring(L, instance->getName().c_str());
 	}

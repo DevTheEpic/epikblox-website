@@ -50,12 +50,12 @@ boost::shared_ptr<TopMenuBar> GuiBuilder::buildMenu()
 // FUNCTION: ROBLOX 0x00614430
 void GuiBuilder::buildRightPaletteItems(Adorn* adorn, boost::shared_ptr<TopMenuBar> palette)
 {
-	palette->addGuiItem(
-		Creatable<Instance>::create<ImageButton>(adorn, getVerb("FirstPersonIndicator"), "FirstPersonIndicator")
-	);
-	palette->addGuiItem(Creatable<Instance>::create<ImageButton>(adorn, getVerb("ReportAbuse"), "ReportAbuse"));
-
-
+	const char* actions[] = {"FirstPersonIndicator", "ReportAbuse"};
+	for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i) {
+		Verb* action = getVerb(actions[i]);
+		if (action)
+			palette->addGuiItem(Creatable<Instance>::create<ImageButton>(adorn, action, std::string(actions[i])));
+	}
 }
 
 // FUNCTION: ROBLOX 0x00614ab0

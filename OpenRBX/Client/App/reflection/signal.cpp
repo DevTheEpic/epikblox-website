@@ -83,12 +83,14 @@ boost::shared_ptr<SignalInstance> Signal::getSignalInstance() const
 // FUNCTION: ROBLOX 0x005a92d0
 SignalSource::~SignalSource()
 {
+	disconnect_all_slots();
 }
 
 // FUNCTION: WEBSERVICE 0x10095ed0
 // FUNCTION: ROBLOX 0x005a9320
 void SignalSource::disconnect_all_slots()
 {
+	if(signals)for(SignalMap::iterator i=signals->begin();i!=signals->end();++i)i->second->source=NULL;
 	signals.reset();
 }
 

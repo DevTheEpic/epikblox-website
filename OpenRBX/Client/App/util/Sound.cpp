@@ -572,7 +572,7 @@ void SoundChannel::update3D(FMOD::Channel* channel)
 FMOD::Sound* Sound::get()
 {
 	if (!fmod_sound) {
-		boost::shared_ptr<const std::string> data = ContentProvider::singleton().requestContentString(id);
+		boost::shared_ptr<const std::string> data = ContentProvider::singleton().requestContentString(id, ".wav");
 		if (!data) {
 			return NULL;
 		}
@@ -688,7 +688,17 @@ void SoundService::gcSounds(LoadedSounds& sounds)
 // FUNCTION: ROBLOX 0x005c43b0
 void SoundChannel::onEvent(const RunService* source, Heartbeat event)
 {
-	if (!isPaused()) {
+    if (sound && !fmod_channel && soundId.isRegisteredAsset()) {
+        ContentProvider& provider = ContentProvider::singleton();
+        std::string file;
+        if (provider.requestContentFile(soundId,file,".wav")) playSound(this);
+        else if (provider.hasContent(soundId) || provider.isUrlBad(soundId.c_str())) {
+            releaseChannel();
+            updateListenState();
+        }
+        return;
+    }
+	if (fmod_channel && !isPaused()) {
 		update3D(fmod_channel);
 	}
 }
@@ -881,7 +891,7 @@ SoundChannel::SoundChannel()
 // FUNCTION: ROBLOX 0x005c6980
 void SoundChannel::updateListenState()
 {
-	if (part && is3D && fmod_channel) {
+	if ((part && is3D && fmod_channel) || (sound && !fmod_channel && soundId.isRegisteredAsset())) {
 		startListening(ServiceProvider::find<RunService>(this), this);
 	}
 	else {
@@ -1005,7 +1015,11 @@ void SoundChannel::playSound(Instance* context)
 				checkResult(fmod_channel->setPaused(false));
 
 				updateListenState();
-			}
+			} else if (context==this && soundId.isRegisteredAsset() && !ContentProvider::singleton().hasContent(soundId)) {
+                updateListenState();
+            } else {
+                releaseChannel();
+            }
 		}
 	}
 	catch (std::exception& e) {
@@ -1046,10 +1060,11 @@ void SoundChannel::setSoundId(SoundId value)
 		soundId = value;
 
 		if (!soundDisabled && GameSettings::singleton().soundEnabled) {
-			ContentProvider::singleton().requestContentString(soundId);
+			ContentProvider::singleton().requestContentString(soundId, ".wav");
 		}
 
 		releaseChannel();
+        updateListenState();
 
 		raisePropertyChanged(sound_desc_SoundId);
 	}
@@ -1095,6 +1110,7 @@ void SoundChannel::play()
 // FUNCTION: ROBLOX 0x005c7760
 void SoundChannel::pause()
 {
+    if (!fmod_channel) releaseChannel();
 	if (fmod_channel) {
 		checkResultNoThrow(fmod_channel->setPaused(true));
 	}
@@ -1111,6 +1127,7 @@ void SoundChannel::pause()
 // FUNCTION: ROBLOX 0x005c77b0
 void SoundChannel::stop()
 {
+    if (!fmod_channel) releaseChannel();
 	if (fmod_channel) {
 		checkResultNoThrow(fmod_channel->setUserData(NULL));
 		checkResultNoThrow(fmod_channel->stop());
@@ -1176,7 +1193,7 @@ void SoundChannel::onAncestorChanged(const AncestorChanged& event)
 		if (soundService && soundService->enabled()) {
 			soundDisabled = false;
 
-			ContentProvider::singleton().requestContentString(soundId);
+			ContentProvider::singleton().requestContentString(soundId, ".wav");
 
 			updateListenState();
 			if (playCount > 0) {

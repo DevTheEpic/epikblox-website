@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {Physics,STEP} from './physics.js';
 import {nativePlaceXML} from './native-place.js';
+import {SharedStorage} from './shared-storage.js';
 
 const xyz=values=>({x:values[0],y:values[1],z:values[2]});
 const wire=values=>values.map(value=>{
@@ -19,6 +20,7 @@ export class NativePhysics extends Physics {
     this.handles=new Map();
     this.sequence=0;
     this.tickId=0;
+    this.storage=new SharedStorage();
     this.blasts=new Map();
     this.toolIds=new Set((serverScene?.objects??[]).filter(item=>item.class==='Tool').map(item=>item.id));
     this.blastId=0;
@@ -64,7 +66,7 @@ export class NativePhysics extends Physics {
             const line=buffer.slice(0,newline).trimEnd();buffer=buffer.slice(newline+1);
             if(line.startsWith('@'))this.receive(line);
           }
-          if(buffer.length>8192)throw Error('Invalid native room response.');
+          if(buffer.length>(buffer.startsWith('@S ')?525000:8192))throw Error('Invalid native room response.');
         }catch(error){this.fail(error);}
       });
       await new Promise((resolve,reject)=>{
@@ -123,6 +125,8 @@ export class NativePhysics extends Physics {
 
   place(a,position,q) {
     super.place(a,position,q);
+    a.deathPose=null;
+    a.heldTool=null;
     this.send('SPAWN '+a.nativeId+' '+wire(position));
   }
 
@@ -147,12 +151,21 @@ export class NativePhysics extends Physics {
 
   receive(line) {
     const [op,idText,...fields]=line.split(' ');
+    if(op==='@S'){
+      if(fields.length!==3)throw Error('Invalid native storage record.');
+      this.storage.record(idText,...fields);return;
+    }
     if(op==='@READY') {
       if(idText!=='openrbx-2007'||fields[0]!=='1')throw Error('Incompatible native room.');
       clearTimeout(this.deadline);this.ready?.();this.ready=null;this.rejectStart=null;return;
     }
     if(op==='@ERROR')throw Error(line.slice(7,507));
     const id=Number(idText);
+    if(op==='@H'){
+      const actor=this.handles.get(id);
+      if(actor && fields.length===1)actor.heldTool=this.toolIds.has(fields[0])?fields[0]:null;
+      return;
+    }
     if(op==='@D'){
       const key=fields.pop();
       if(!Number.isSafeInteger(id) || id<0 || id>=this.parts.originalLength+2048 ||
@@ -171,8 +184,15 @@ export class NativePhysics extends Physics {
     }
     const v=fields.map(Number);
     if(!Number.isSafeInteger(id)||v.some(n=>!Number.isFinite(n)))throw Error('Invalid native physics snapshot.');
-    if(op==='@A'&&v.length===9) {
+    if(op==='@R'){
+      const actor=this.handles.get(id);
+      if(actor && v.length===42 && v.every((n,i)=>Math.abs(n)<(i%7<3?100000:1.001)))
+        actor.deathPose=v.map((n,i)=>Number(n.toFixed(i%7<3?3:4)));
+      return;
+    }
+    if(op==='@A' && (v.length===9||v.length===13)) {
       const a=this.handles.get(id);if(!a)return;
+      if(v.length===13)a.jointAngles=v.slice(9,13);
       const grounded=!!v[8],priorY=a.velocity.y;
       a.velocity=xyz(v.slice(3,6));a.vy=v[4];a.yaw=v[6];a.grounded=grounded;
       a.speed=Math.hypot(v[3],v[5]);a.time+=STEP;

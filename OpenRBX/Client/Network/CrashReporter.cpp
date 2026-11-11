@@ -80,45 +80,10 @@ LONG WINAPI CrashExceptionFilter(_EXCEPTION_POINTERS* ExceptionInfo)
 	return CrashReporter::singleton->ProcessException(ExceptionInfo);
 }
 
-LPTOP_LEVEL_EXCEPTION_FILTER WINAPI
-MyDummySetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER lpTopLevelExceptionFilter)
-{
-	return NULL;
-}
-
-// FUNCTION: WEBSERVICE 0x1018b560
-// FUNCTION: ROBLOX 0x004b8040
-BOOL PreventSetUnhandledExceptionFilter()
-{
-	HMODULE hKernel32 = LoadLibrary("kernel32.dll");
-	if (hKernel32 == NULL) {
-		return FALSE;
-	}
-
-	void* pOrgEntry = GetProcAddress(hKernel32, "SetUnhandledExceptionFilter");
-	if (pOrgEntry == NULL) {
-		return FALSE;
-	}
-
-	unsigned char newJump[100];
-	DWORD dwOrgEntryAddr = (DWORD) pOrgEntry;
-	dwOrgEntryAddr += 5;
-	void* pNewFunc = &MyDummySetUnhandledExceptionFilter;
-	DWORD dwNewEntryAddr = (DWORD) pNewFunc;
-	DWORD dwRelativeAddr = dwNewEntryAddr - dwOrgEntryAddr;
-
-	newJump[0] = 0xe9;
-	memcpy(&newJump[1], &dwRelativeAddr, sizeof(pNewFunc));
-	SIZE_T bytesWritten;
-	BOOL bRet = WriteProcessMemory(GetCurrentProcess(), pOrgEntry, newJump, sizeof(pNewFunc) + 1, &bytesWritten);
-	return bRet;
-}
-
 // FUNCTION: WEBSERVICE 0x1018b5e0
 // FUNCTION: ROBLOX 0x004b80c0
 void CrashReporter::Start()
 {
 	SetUnhandledExceptionFilter(CrashExceptionFilter);
 
-	PreventSetUnhandledExceptionFilter();
 }

@@ -11,7 +11,8 @@ namespace RBX {
 G3D::ReferenceCountedPointer<TextureProxyBase> Textures::getTextureProxy(Adorn* adorn, const ContentId& id)
 {
 	try {
-		std::string fileName = ContentProvider::singleton().getFile(id);
+		std::string fileName;
+		if (!ContentProvider::singleton().requestContentFile(id,fileName)) return NULL;
 
 		return adorn->createTextureProxy(fileName);
 	}

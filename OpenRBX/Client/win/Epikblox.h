@@ -58,6 +58,7 @@ class CEpikbloxApp : public CWinApp
 public:
 	CEpikbloxApp();
 	~CEpikbloxApp();
+	virtual int DoMessageBox(LPCTSTR prompt,UINT type,UINT help);
 
 	virtual BOOL InitInstance(); // vtable+0x58
 	virtual int Run();           // vtable+0x5c

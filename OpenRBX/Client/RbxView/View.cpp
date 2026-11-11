@@ -13,6 +13,7 @@
 #include "v8datamodel/Lighting.h"
 #include "v8datamodel/PartInstance.h"
 #include "v8datamodel/Sky.h"
+#include "util/ClassicSkyMedia.h"
 #include "v8datamodel/Workspace.h"
 
 #include <GLG3D/Sky.h>
@@ -120,6 +121,7 @@ void View::updateLighting()
 	if (!lightingValid) {
 		Lighting* lighting = dataModel ? dataModel->create<Lighting>() : NULL;
 
+		if (!lighting->isSkySuppressed() && waitingForSkyImages(lighting->sky.get())) return;
 		if (lighting->isSkySuppressed()) {
 			sky = NULL;
 		}

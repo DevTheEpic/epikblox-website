@@ -405,3 +405,38 @@ BOOL CBrowserView::OnEraseBkgnd(CDC* pDC)
 {
 	return TRUE;
 }
+
+IMPLEMENT_DYNCREATE(CStudioStartView,CView)
+BEGIN_MESSAGE_MAP(CStudioStartView,CView)
+    ON_WM_TIMER()
+    ON_WM_DESTROY()
+    ON_WM_LBUTTONUP()
+END_MESSAGE_MAP()
+void CStudioStartView::openSite()
+{
+    wchar_t module[MAX_PATH];GetModuleFileNameW(NULL,module,MAX_PATH);PathRemoveFileSpecW(module);
+    std::wstring dir=std::wstring(module)+L"\\Player Runtime",exe=dir+L"\\EPIKBLOX Browser.exe";
+    CStringW command;command.Format(L"\"%ls\" --studio-start=%u",exe.c_str(),(unsigned)(UINT_PTR)m_hWnd);
+    STARTUPINFOW si={sizeof(si)};PROCESS_INFORMATION pi={};
+    BOOL created=CreateProcessW(exe.c_str(),command.GetBuffer(),NULL,NULL,FALSE,0,NULL,dir.c_str(),&si,&pi);command.ReleaseBuffer();
+    failed=!created;
+    if(created){CloseHandle(pi.hThread);browser=pi.hProcess;SetTimer(1,300,NULL);}
+    Invalidate(FALSE);
+}
+void CStudioStartView::OnInitialUpdate(){
+    CView::OnInitialUpdate();GetDocument()->SetTitle("Start Page");if(!browser)openSite();
+}
+void CStudioStartView::OnDraw(CDC* dc){
+    CRect area;GetClientRect(area);dc->FillSolidRect(area,GetSysColor(COLOR_WINDOW));
+    dc->SetBkMode(TRANSPARENT);area.DeflateRect(16,16);
+    dc->DrawText(failed?"The website could not open. Click here to retry, or use File to open a place.":"Opening the Epikblox website...",area,DT_LEFT|DT_WORDBREAK);
+}
+void CStudioStartView::OnLButtonUp(UINT flags,CPoint point){if(failed && !browser)openSite();else CView::OnLButtonUp(flags,point);}
+void CStudioStartView::OnTimer(UINT_PTR id){
+    if(browser && WaitForSingleObject(browser,0)==WAIT_OBJECT_0){KillTimer(1);CloseHandle(browser);browser=NULL;failed=true;Invalidate(FALSE);}
+    CView::OnTimer(id);
+}
+void CStudioStartView::OnDestroy(){
+    KillTimer(1);HWND child=::FindWindowExW(m_hWnd,NULL,L"EpikbloxStudioWebsite",NULL);if(child)::PostMessage(child,WM_CLOSE,0,0);
+    if(browser){CloseHandle(browser);browser=NULL;}CView::OnDestroy();
+}

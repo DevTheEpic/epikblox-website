@@ -136,6 +136,7 @@ static void pushLuaValue(RBX::Reflection::ConstProperty p, lua_State* L)
 			lua_createtable(L, end - iter, 0);
 			int index = 1;
 			while (iter != end) {
+				if (!RBX::Lua::clientCanSee(L,iter->get())) { ++iter; continue; }
 				RBX::Lua::SharedPtrBridge<RBX::Reflection::DescribedBase>::push(L, *iter);
 				lua_rawseti(L, -2, index);
 				++iter;
@@ -180,9 +181,21 @@ namespace Lua {
 
 // FUNCTION: WEBSERVICE 0x100ac300
 // FUNCTION: ROBLOX 0x005fd2c0
+bool isServerOnly(const Instance* object)
+{
+	for(const Instance* p=object;p;p=p->getParent())
+		if(p->getClassName().name=="ServerStorage" || p->getClassName().name=="ServerScriptService")return true;
+	return false;
+}
+bool clientCanSee(lua_State* L,const Reflection::DescribedBase* object)
+{
+	return !ep_isclient(L) || !isServerOnly(dynamic_cast<const Instance*>(object));
+}
+
 boost::shared_ptr<Instance> ObjectBridge::getInstance(lua_State* L, unsigned int index)
 {
 	boost::shared_ptr<Reflection::DescribedBase> object = SharedPtrBridge<Reflection::DescribedBase>::getPtr(L, index);
+	if (object && !clientCanSee(L,object.get())) throw std::runtime_error("This object is visible to server Scripts only");
 	if (object && !dynamic_cast<Instance*>(object.get())) {
 		throw std::runtime_error(
 			G3D::format("Object %s is not an Instance", Reflection::ClassDescriptor::rootDescriptor().name.name.c_str())
@@ -209,7 +222,7 @@ bool listed(const char* name, const char* words)
 	return std::string(words).find(std::string(" ") + name + " ") != std::string::npos;
 }
 
-const char* const editable = " Part SpawnLocation Seat Model Folder Humanoid Tool HopperBin Hat Accoutrement SpecialMesh BlockMesh CylinderMesh Decal Texture Sound Snap Weld Glue Motor Rotate RotateP RotateV StringValue IntValue NumberValue BoolValue ObjectValue CFrameValue Vector3Value Color3Value BrickColorValue BodyVelocity BodyPosition BodyForce BodyGyro BodyAngularVelocity Explosion ForceField Message Hint Team Shirt Pants ShirtGraphic Skin Sky ";
+const char* const editable = " Part WedgePart SpawnLocation Seat Model Folder Humanoid Tool HopperBin Hat Accoutrement SpecialMesh BlockMesh CylinderMesh Decal Texture Sound Snap Weld ManualWeld Glue Motor Rotate RotateP RotateV StringValue IntValue NumberValue BoolValue ObjectValue CFrameValue Vector3Value Color3Value BrickColorValue BodyVelocity BodyPosition BodyForce BodyGyro BodyAngularVelocity Explosion ForceField Message Hint Team Shirt Pants ShirtGraphic Skin Sky ";
 const char* const services = " Workspace Players Lighting SoundService Soundscape RunService RunServiceInstance Debris StarterPack Teams JointsService ServerScriptService ReplicatedStorage ServerStorage ";
 const char* const localTypes = " Sound Decal Texture Message Hint StringValue IntValue NumberValue BoolValue ";
 const char* const queryMethods = " GetChildren getChildren children FindFirstChild findFirstChild IsA isA IsAncestorOf IsDescendantOf IsDescendentOf GetFullName GetPlayers getPlayers GetPlayerFromCharacter playerFromCharacter PlayerFromCharacter FindService GetService service Service GetMouse GetModelCFrame ";
@@ -248,12 +261,14 @@ bool localObject(lua_State* L, int index, bool add)
 	return present;
 }
 
-void checkParent(RBX::Instance* child, RBX::Instance* parent)
+void checkParent(lua_State* L,RBX::Instance* child, RBX::Instance* parent)
 {
 	if (!parent) return;
 	accessible(parent);
 	unsigned depth = 0;
 	for (RBX::Instance* p = parent; p; p = p->getParent()) {
+		if(ep_isclient(L) && listed(p->getClassName().c_str()," ReplicatedStorage ServerStorage ServerScriptService "))
+			throw std::runtime_error("Changing storage contents requires a server Script");
 		if (p == child || ++depth > 56) throw std::runtime_error("Invalid or too deeply nested Parent");
 	}
 	if (!child->canSetParent(parent)) throw std::runtime_error("This class cannot be parented here");
@@ -270,12 +285,12 @@ std::string safeContent(lua_State* L, int index)
 	size_t size;
 	const char* text = luaL_checklstring(L, index, &size);
 	std::string uri(text, size);
-	if (!gameCode(L) || uri.empty()) return uri;
+	if (!gameCode(L) || uri.empty() || RBX::ContentId(uri).isRegisteredAsset()) return uri;
 	std::replace(uri.begin(), uri.end(), '\\', '/');
 	if (uri.size() > 240 || uri.compare(0, 11, "rbxasset://") != 0 ||
 	    uri.find("..") != std::string::npos || uri.find("//", 11) != std::string::npos ||
 	    uri.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-./", 11) != std::string::npos)
-		throw std::runtime_error("Content must refer to a bundled Epikblox asset");
+		throw std::runtime_error("Upload the media at /assets/upload and use its Epikblox asset ID");
 	size_t slash = uri.find('/', 11);
 	if (slash == std::string::npos || !listed(uri.substr(11, slash-11).c_str(), " textures sounds fonts meshes accessories legacy "))
 		throw std::runtime_error("Unknown Epikblox asset directory");
@@ -417,6 +432,7 @@ void Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_newindex(
 	if (gameCode(L)) {
 		Instance* target = dynamic_cast<Instance*>(object.get());
 		accessible(target);
+		if(!clientCanSee(L,target))throw std::runtime_error("This object is visible to server Scripts only");
 		const char* cls=target->getClassName().c_str();
 		if (strcmp(cls,"Player")==0 && !listed(name, " TeamColor Neutral "))
 			throw std::runtime_error(G3D::format("Player.%s is read-only for game scripts",name));
@@ -454,7 +470,7 @@ void Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_newindex(
 
 			boost::shared_ptr<Instance> parent = ObjectBridge::getInstance(L, 3);
 			if (instance->getParent() != parent.get()) {
-				if (gameCode(L)) checkParent(instance, parent.get());
+				if (gameCode(L)) checkParent(L,instance, parent.get());
 				if (!instance->canSetParent(parent.get())) {
 					StandardOut::singleton()->print(
 						MESSAGE_WARNING,
@@ -496,7 +512,7 @@ int ObjectBridge::newInstance(lua_State* thread)
 	if (lua_gettop(thread) >= 2) {
 		boost::shared_ptr<Instance> parent = getInstance(thread, 2);
 		if (parent) {
-			if (gameCode(thread)) checkParent(instance.get(), parent.get());
+			if (gameCode(thread)) checkParent(thread,instance.get(), parent.get());
 			instance->setParent(parent.get());
 		}
 	}
@@ -541,6 +557,7 @@ int ObjectBridge::callMemberFunction(lua_State* L)
 	if (gameCode(L)) {
 		Instance* target = dynamic_cast<Instance*>(instance.get());
 		accessible(target);
+		if(!clientCanSee(L,target))throw std::runtime_error("This object is visible to server Scripts only");
 		const char* name = desc->name.name.c_str();
 		if (!listed(name, queryMethods) && !listed(name, changeMethods))
 			throw std::runtime_error(G3D::format("%s.%s is unavailable to game scripts", target->getClassName().c_str(), name));
@@ -576,14 +593,14 @@ int Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_index(
 	}
 
 	if (!name || !*name) throw std::runtime_error("Empty member name");
+	if (strcmp(name,"ClassName")==0 || strcmp(name,"className")==0) {
+		if(!clientCanSee(L,object.get()))return luaL_error(L,"This object is visible to server Scripts only");
+		lua_pushstring(L,object->getDescriptor().name.c_str());return 1;
+	}
 	if (gameCode(L)) {
 		Instance* target = dynamic_cast<Instance*>(object.get());
 		accessible(target);
-		if (ep_isclient(L)) {
-			for (Instance* p = target; p; p = p->getParent())
-				if (listed(p->getClassName().c_str(), " ServerStorage ServerScriptService "))
-					throw std::runtime_error("This object is visible to server Scripts only");
-		}
+		if(!clientCanSee(L,target))throw std::runtime_error("This object is visible to server Scripts only");
 		if (listed(name, " Source LinkedSource ")) throw std::runtime_error("Script source is private");
 		if (!ep_isclient(L) && strcmp(name, "LocalPlayer") == 0) { lua_pushnil(L); return 1; }
 	}
@@ -623,6 +640,10 @@ int Bridge<boost::shared_ptr<Reflection::DescribedBase>, 0>::on_index(
 	Instance* instance = dynamic_cast<Instance*>(object.get());
 	if (instance) {
 		Instance* child = instance->findFirstChildByName(name);
+		if (!child && listed(name,services)) {
+			ServiceProvider* provider=dynamic_cast<ServiceProvider*>(instance);
+			if(provider)child=provider->findExistingService(name).get();
+		}
 		if (child) {
 			SharedPtrBridge<Reflection::DescribedBase>::push(L, shared_from(child));
 			return 1;

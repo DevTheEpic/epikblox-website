@@ -17,6 +17,7 @@
 #include "v8datamodel/Lighting.h"
 #include "v8datamodel/PartInstance.h"
 #include "v8datamodel/Sky.h"
+#include "util/ClassicSkyMedia.h"
 #include "v8datamodel/Workspace.h"
 
 #include <G3D/GImage.h>
@@ -159,12 +160,12 @@ void View::FUN_0050c5c0(void* rd)
 
 	std::string skyFolder = RBX::classicSkyFolder();
 	try {
-		files[0] = ContentProvider::singleton().getFile(ft);
-		files[1] = ContentProvider::singleton().getFile(bk);
-		files[2] = ContentProvider::singleton().getFile(lf);
-		files[3] = ContentProvider::singleton().getFile(rt);
-		files[4] = ContentProvider::singleton().getFile(up);
-		files[5] = ContentProvider::singleton().getFile(dn);
+		files[0] = skyImageFile(ft);
+		files[1] = skyImageFile(bk);
+		files[2] = skyImageFile(lf);
+		files[3] = skyImageFile(rt);
+		files[4] = skyImageFile(up);
+		files[5] = skyImageFile(dn);
 	}
 	catch (...) {
 		files[0] = skyFolder + "null_plainsky512_ft.jpg";
@@ -254,6 +255,7 @@ void View::FUN_0050d3d0(void* rd)
 		Ogre::VisualEngine* engine = static_cast<Ogre::VisualEngine*>(rd);
 		Lighting* lighting = dataModel ? dataModel->create<Lighting>() : NULL;
 
+		if (!lighting->isSkySuppressed() && waitingForSkyImages(lighting->sky.get())) return;
 		if (lighting->isSkySuppressed()) {
 			engine->m_unk0x04->setSkyBox(
 				false,

@@ -114,7 +114,7 @@ function json(value, status = 200, headers = {}) {
   return Response.json(value, {status, headers: {'Cache-Control': 'no-store', ...headers}});
 }
 
-async function consumeAttempt(db, actorId) {
+export async function consumeAttempt(db, actorId) {
   const hour = 3600000;
   const now = Date.now();
   const reset = (Math.floor(now / hour) + 1) * hour;
@@ -133,9 +133,9 @@ async function consumeAttempt(db, actorId) {
   return null;
 }
 
-async function boundedBody(request) {
-  if (Number(request.headers.get('content-length')) > uploadBodyLimit)
-    throw new AssetError('The asset upload exceeds 5 MiB.', 413);
+export async function boundedBody(request, limit = uploadBodyLimit, tooLarge = 'The asset upload exceeds 5 MiB.') {
+  if (Number(request.headers.get('content-length')) > limit)
+    throw new AssetError(tooLarge, 413);
   const reader = request.body?.getReader();
   if (!reader) throw new AssetError('Choose a file to upload.');
   let bytes = Buffer.alloc(0);
@@ -145,12 +145,12 @@ async function boundedBody(request) {
       const {done, value} = await reader.read();
       if (done) break;
       const next = total + value.byteLength;
-      if (next > uploadBodyLimit) {
+      if (next > limit) {
         await reader.cancel().catch(() => {});
-        throw new AssetError('The asset upload exceeds 5 MiB.', 413);
+        throw new AssetError(tooLarge, 413);
       }
       if (next > bytes.length) {
-        const grown = Buffer.allocUnsafe(Math.min(uploadBodyLimit, Math.max(65536, next, bytes.length * 2)));
+        const grown = Buffer.allocUnsafe(Math.min(limit, Math.max(65536, next, bytes.length * 2)));
         bytes.copy(grown, 0, 0, total);
         bytes = grown;
       }

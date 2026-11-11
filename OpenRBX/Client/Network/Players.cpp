@@ -1,4 +1,5 @@
 #include "network/Players.h"
+#include "v8datamodel/Backpack.h"
 
 #include "PacketIds.h"
 #include "Streaming.h"
@@ -558,7 +559,7 @@ void Players::onChildAdded(Instance* child)
 
 		if (backendProcessing(this, true)) {
 			startListening(player, this);
-			player->rebuildBackpack();
+			if (!player->getPlayerBackpack()) Creatable<Instance>::create<Backpack>()->setParent(player);
 
 			if (Teams* teams = ServiceProvider::find<Teams>(this)) {
 				teams->assignNewPlayerToTeam(player);
